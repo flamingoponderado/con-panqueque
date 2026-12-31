@@ -32,7 +32,7 @@ def rbsBody : ProgHOL 64 := prologue rbLocals
       (.ite (.cmp .equal (vv rbW) (.const 2)) (.return (vv lRn)) (.return (.const 0)))))
     (.return (.const 0)))
 
-def rbBody (C : Ctx) : ProgHOL 64 := prologue rbLocals
+def rbBody (_C : Ctx) : ProgHOL 64 := prologue rbLocals
   (.ite (tagIsE rbH 8)
     (nodeP rbH (.seq (.assign .local rbW (.load .one (vv lRp)))
       (.ite (.cmp .equal (vv rbW) (.const 2))
@@ -80,7 +80,7 @@ theorem rbs_spec (C : Ctx) (s : AState) (h : EIdx) :
   rw [show (h.tag == ETag.lit) = true by rw [ha]; rfl]
   simp only [ite_true]
   refine specR_litNodeI rbH h ha (by simp +decide [Env.get, ctxEnv]) (by decide)
-    (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv]) (by decide) (fun l P hv hln => ?_)
+    (by simp +decide [Env.get, ctxEnv]) (by simp +decide [ctxEnv]) (by decide) (fun l P hv hln => ?_)
   cases l with
   | natVal n =>
     refine specR_loadI' rbW (vv lRp) P (P + BitVec.ofNat 64 0) 0 (by decide) (by simp [vwΓ]) (by simp) (wordsAt_mem0 P 0 _ _) ?_
@@ -111,7 +111,7 @@ theorem rb_spec (C : Ctx) (hok : CtxOK C)
   rw [show (h.tag == ETag.lit) = true by rw [ha]; rfl]
   simp only [ite_true]
   refine specR_litNodeI rbH h ha (by simp +decide [Env.get, ctxEnv]) (by decide)
-    (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv]) (by decide) (fun l P hv _ => ?_)
+    (by simp +decide [Env.get, ctxEnv]) (by simp +decide [ctxEnv]) (by decide) (fun l P hv _ => ?_)
   cases l with
   | natVal n =>
     refine specR_loadI' rbW (vv lRp) P (P + BitVec.ofNat 64 0) 0 (by decide) (by simp [vwΓ]) (by simp) (wordsAt_mem0 P 0 _ _) ?_
@@ -296,7 +296,7 @@ theorem bzDone_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok :
 
 theorem ret0_at {C : Ctx} {H1 : List (BitVec 64)} (hp : C.H <+: H1) {s : AState} {Γ : Env} {M : Mem} {D : List MlS} :
     SpecR (σ := σ) (Inv (ctxH C H1) s Γ M D) (.return (.const 0)) s (pure none) (UD.PostO C) :=
-  specR_returnI _ 0 rfl (fun t ht => ⟨H1, hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  specR_returnI _ 0 rfl (fun _t ht => ⟨H1, hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 /-- **`natByteSize`**: `RdBytes.bsS`. -/
 theorem bs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)

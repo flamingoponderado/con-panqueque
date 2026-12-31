@@ -121,7 +121,7 @@ theorem Rl_get (x y N i j k : Nat) (hk : k < N) :
       BitVec.ofNat 64 (if k < i + j then dg (Tm x y i j) k else dg (Pm x y i) k) := by
   simp [Rl]
 
-theorem Rl_step (x y N i j : Nat) (h : i + j < N) :
+theorem Rl_step (x y N i j : Nat) (_h : i + j < N) :
     (Rl x y N i j).set (i + j) (BitVec.ofNat 64 (dg (Tm x y i (j + 1)) (i + j))) = Rl x y N i (j + 1) := by
   apply List.ext_getElem
   · simp [Rl_length]
@@ -141,7 +141,7 @@ theorem Rl_read (x y N i j : Nat) (h : i + j < N) :
     (Rl x y N i j)[i + j]? = some (BitVec.ofNat 64 (dg (Pm x y i) (i + j))) := by
   rw [List.getElem?_eq_getElem (by rw [Rl_length]; exact h), Rl_get x y N i j _ h, ite_eq_right (by omega)]
 
-theorem Rl_row (x y N i : Nat) (hy : y < B ^ (limbs y).length) (h : i + (limbs y).length < N) :
+theorem Rl_row (x y N i : Nat) (hy : y < B ^ (limbs y).length) (_h : i + (limbs y).length < N) :
     (Rl x y N i (limbs y).length).set (i + (limbs y).length) (BitVec.ofNat 64 (cr x y i (limbs y).length)) =
       Rl x y N (i + 1) 0 := by
   apply List.ext_getElem

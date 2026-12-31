@@ -85,12 +85,12 @@ theorem nat_none (d : Nat) (h : StkH env e.getAppFn) : reduceNat (rV env) env d 
     have h : ¬ NatOp c := h.1
     unfold NatOp at h
     simp only [not_or] at h
-    simp only [h.1, h.2.1, false_and, if_false]; rfl
+    simp only [h.1, h.2.1, false_and, ite_false]; rfl
   · rename_i c a b
     have h : ¬ NatOp c := h.1
     unfold NatOp at h
     simp only [not_or] at h
-    simp only [h, or_self, if_false]; rfl
+    simp only [h, or_self, ite_false]; rfl
   · rfl
 
 theorem loop_congr {x y : Expr} (d n : Nat) (h : whnfCore .verified false env d x = whnfCore .verified false env d y) : whnfLoop (rV env) env d (n + 1) x = whnfLoop (rV env) env d (n + 1) y := by
@@ -111,7 +111,7 @@ theorem WhR.delta {c : Name} {us : List Level} {as : List Expr} {cv : ConstantVa
   have hu : unfoldDefinition env (Expr.mkAppN (.const c us) as) = some (Expr.mkAppN (v.instantiateLevelParams cv.levelParams us) as) := by
     unfold unfoldDefinition
     rw [Expr.getAppFn_mkAppN, Expr.getAppArgs_mkAppN]
-    simp only [Expr.getAppFn, hc, hl, if_true, Expr.getAppArgs, List.nil_append]
+    simp only [Expr.getAppFn, hc, hl, ite_true, Expr.getAppArgs, List.nil_append]
   rw [show n + (k + 1) + 1 = (n + 1) + k + 1 by omega, h d (n + 1)]
   show whnfStep _ _ _ _ _ = _
   simp only [whnfStep, whnfCore_def, core_stk d h0, nat_none d h0, hu, bind, Except.bind]

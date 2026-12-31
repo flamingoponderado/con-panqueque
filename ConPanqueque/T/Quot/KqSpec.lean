@@ -19,7 +19,7 @@ set_option maxHeartbeats 4000000 in
 /-- **`checkDecl` at a quotient record**: every kind. -/
 theorem kq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode)
     (pins : List INatOpPinSet) (C : Ctx) (hok : CtxOK C) (hc : QCodes mode C)
-    (hs : C.side = false) (hpl : C.saved = none) (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
+    (_hs : C.side = false) (hpl : C.saved = none) (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
     (hf : ConPanqueque.Front.FrontOK C) (hA : denoteN C.St.ns default = some .anonymous)
     (k : ConLeche.QuotKind) (cv : IConstantVal) (q : Nat) (hrc : RecCVQ C q cv) (s : AState) :
     SpecR (σ := σ) (Pre C s (kdParams.zip [cellA C q, BitVec.ofNat 64 (qkN k), 0])) (kqBody C) s

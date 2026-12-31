@@ -54,7 +54,7 @@ theorem colGet_set {ν : Type} (col : Array (Option ν)) {v : Nat} (hv : v < col
   unfold colGet
   rw [Array.getElem?_setIfInBounds]
   split
-  · rename_i h; subst h; simp [hv]
+  · rename_i h; subst h; simp
   · rfl
 
 /-- **A write to a field is the cons.** -/
@@ -112,7 +112,7 @@ theorem cellOf_set {τ : Type} (memo : Array (FMemo τ)) {f : Nat} (hf : f < mem
   unfold cellOf
   rw [Array.getElem?_setIfInBounds]
   split
-  · rename_i h; subst h; simp [hf]
+  · rename_i h; subst h; simp
   · rfl
 
 /-- **The pair (cell, table) of every frame denotes the frame's slice of a map** `g` (frame,
@@ -195,8 +195,8 @@ theorem CellTab.take {τ ν : Type} {memo : Array (FMemo τ)} {pick : FMemo τ �
   refine ⟨fun f' n' hm => ?_, fun f' n' => ?_⟩
   · rw [cellOf_set memo hf] at hm
     by_cases hff : f = f'
-    · subst hff; rw [if_pos rfl, hc] at hm; exact nomatch hm
-    · rw [if_neg hff] at hm; exact h.empty f' n' hm
+    · subst hff; rw [ite_eq_left rfl, hc] at hm; exact nomatch hm
+    · rw [ite_eq_right hff] at hm; exact h.empty f' n' hm
   · rw [hg, cellOf_set memo hf]
     by_cases hff : f = f'
     · subst hff
@@ -204,10 +204,10 @@ theorem CellTab.take {τ ν : Type} {memo : Array (FMemo τ)} {pick : FMemo τ �
       by_cases hnn : n = n'
       · subst hnn; simp
       · have : ¬ (f, n) = (f, n') := fun e => hnn (Prod.mk.inj e).2
-        rw [if_neg this, if_neg hnn, h.map f n', hn, h.empty f n' hn]
+        rw [ite_eq_right this, ite_eq_right hnn, h.map f n', hn, h.empty f n' hn]
         simp
     · have : ¬ (f, n) = (f', n') := fun e => hff (Prod.mk.inj e).1
-      rw [if_neg this, if_neg hff]
+      rw [ite_eq_right this, ite_eq_right hff]
       exact h.map f' n'
 
 /-- The word of this map written in a cell that keeps its node. -/
@@ -220,8 +220,8 @@ theorem CellTab.write {τ ν : Type} {memo : Array (FMemo τ)} {pick : FMemo τ 
   refine ⟨fun f' n' hm => ?_, fun f' n' => ?_⟩
   · rw [cellOf_set memo hf] at hm
     by_cases hff : f = f'
-    · subst hff; rw [if_pos rfl, hc] at hm; exact nomatch hm
-    · rw [if_neg hff] at hm; exact h.empty f' n' hm
+    · subst hff; rw [ite_eq_left rfl, hc] at hm; exact nomatch hm
+    · rw [ite_eq_right hff] at hm; exact h.empty f' n' hm
   · rw [hg, cellOf_set memo hf]
     by_cases hff : f = f'
     · subst hff
@@ -229,10 +229,10 @@ theorem CellTab.write {τ ν : Type} {memo : Array (FMemo τ)} {pick : FMemo τ 
       by_cases hnn : n = n'
       · subst hnn; simp
       · have : ¬ (f, n) = (f, n') := fun e => hnn (Prod.mk.inj e).2
-        rw [if_neg this, if_neg hnn, h.map f n', hn]
+        rw [ite_eq_right this, ite_eq_right hnn, h.map f n', hn]
         simp [hnn]
     · have : ¬ (f, n) = (f', n') := fun e => hff (Prod.mk.inj e).1
-      rw [if_neg this, if_neg hff]
+      rw [ite_eq_right this, ite_eq_right hff]
       exact h.map f' n'
 
 /-- An entry put into the table, for a node that is not the cell's. -/
@@ -245,14 +245,14 @@ theorem CellTab.put {τ ν : Type} {memo : Array (FMemo τ)} {pick : FMemo τ �
     by_cases hk : (f, n) = (f', n')
     · obtain ⟨rfl, rfl⟩ := Prod.mk.inj hk
       rw [hm] at hn; exact nomatch hn
-    · rw [if_neg hk]; exact h.empty f' n' hn
+    · rw [ite_eq_right hk]; exact h.empty f' n' hn
   · unfold updG
     rw [assoc]
     by_cases hk : (f, n) = (f', n')
     · obtain ⟨rfl, rfl⟩ := Prod.mk.inj hk
-      rw [if_pos rfl, if_pos rfl, hm]
+      rw [ite_eq_left rfl, ite_eq_left rfl, hm]
       simp [hne]
-    · rw [if_neg hk, if_neg hk]
+    · rw [ite_eq_right hk, ite_eq_right hk]
       exact h.map f' n'
 
 /-- **The insertion of `eval_app2`** (`11_eval.pk:96-104`): into the frame's cell if it is free
@@ -293,13 +293,13 @@ theorem evPutP_ok {τ : Type} {homeE homeT : Nat → Nat × Nat → Nat}
       ⟨Lt, hLt, hct.take hf hn (n := n) rfl gt fun f' n' => ?_⟩⟩, by simp⟩
     · rw [cellOf_set memo hf] at hm ⊢
       by_cases hff : f = f'
-      · subst hff; rw [if_pos rfl] at hm; exact nomatch hm
-      · rw [if_neg hff] at hm ⊢; exact h.clean f' hm
+      · subst hff; rw [ite_eq_left rfl] at hm; exact nomatch hm
+      · rw [ite_eq_right hff] at hm ⊢; exact h.clean f' hm
     · by_cases hk : (f, n) = (f', n')
       · obtain ⟨rfl, rfl⟩ := Prod.mk.inj hk
-        rw [if_pos rfl, hct.map f n, hn]
+        rw [ite_eq_left rfl, hct.map f n, hn]
         simp [hmty, hct.empty f n hn]
-      · rw [if_neg hk]
+      · rw [ite_eq_right hk]
   · split at hp
     · rename_i hn0 hn
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hp)
@@ -310,12 +310,12 @@ theorem evPutP_ok {τ : Type} {homeE homeT : Nat → Nat × Nat → Nat}
           fun f' n' => ?_⟩⟩, by simp⟩
       · rw [cellOf_set memo hf] at hm ⊢
         by_cases hff : f = f'
-        · subst hff; rw [if_pos rfl] at hm; exact absurd hm hn0
-        · rw [if_neg hff] at hm ⊢; exact h.clean f' hm
+        · subst hff; rw [ite_eq_left rfl] at hm; exact absurd hm hn0
+        · rw [ite_eq_right hff] at hm ⊢; exact h.clean f' hm
       · by_cases hk : (f, n) = (f', n')
         · obtain ⟨rfl, rfl⟩ := Prod.mk.inj hk
-          rw [if_pos rfl, hct.map f n, if_pos hn]
-        · rw [if_neg hk]
+          rw [ite_eq_left rfl, hct.map f n, ite_eq_left hn]
+        · rw [ite_eq_right hk]
     · rename_i hn0 hn
       split at hp
       case h_2 => exact nomatch hp
@@ -331,7 +331,7 @@ theorem evPutP_err {τ : Type} {homeE : Nat → Nat × Nat → Nat} {maxn f n v 
     {memo : Array (FMemo τ)} {ev : List (Option ((Nat × Nat) × Nat))} {e : Err}
     (hf : f < memo.size) (hp : evPutP homeE maxn f n v memo ev = .error e) : e = .cap := by
   unfold evPutP at hp
-  rw [if_pos hf] at hp
+  rw [ite_eq_left hf] at hp
   split at hp
   · exact nomatch hp
   · split at hp
@@ -380,13 +380,13 @@ theorem tytPutP_ok {τ : Type} {homeE homeT : Nat → Nat × Nat → Nat}
       ⟨Lt, hLt, hct.take hf hn rfl _ fun _ _ => rfl⟩⟩, by simp⟩
     · rw [cellOf_set memo hf] at hm ⊢
       by_cases hff : f = f'
-      · subst hff; rw [if_pos rfl] at hm; exact nomatch hm
-      · rw [if_neg hff] at hm ⊢; exact h.clean f' hm
+      · subst hff; rw [ite_eq_left rfl] at hm; exact nomatch hm
+      · rw [ite_eq_right hff] at hm ⊢; exact h.clean f' hm
     · by_cases hk : (f, n) = (f', n')
       · obtain ⟨rfl, rfl⟩ := Prod.mk.inj hk
-        rw [if_pos rfl, hce.map f n, hn]
+        rw [ite_eq_left rfl, hce.map f n, hn]
         simp [hmev, hce.empty f n hn]
-      · rw [if_neg hk]
+      · rw [ite_eq_right hk]
   · split at hp
     · rename_i hn0 hn
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hp)
@@ -397,12 +397,12 @@ theorem tytPutP_ok {τ : Type} {homeE homeT : Nat → Nat × Nat → Nat}
           fun _ _ => rfl⟩⟩, by simp⟩
       · rw [cellOf_set memo hf] at hm ⊢
         by_cases hff : f = f'
-        · subst hff; rw [if_pos rfl] at hm; exact absurd hm hn0
-        · rw [if_neg hff] at hm ⊢; exact h.clean f' hm
+        · subst hff; rw [ite_eq_left rfl] at hm; exact absurd hm hn0
+        · rw [ite_eq_right hff] at hm ⊢; exact h.clean f' hm
       · by_cases hk : (f, n) = (f', n')
         · obtain ⟨rfl, rfl⟩ := Prod.mk.inj hk
-          rw [if_pos rfl, hce.map f n, if_pos hn]
-        · rw [if_neg hk]
+          rw [ite_eq_left rfl, hce.map f n, ite_eq_left hn]
+        · rw [ite_eq_right hk]
     · rename_i hn0 hn
       split at hp
       case h_2 => exact nomatch hp

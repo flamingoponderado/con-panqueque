@@ -101,11 +101,11 @@ theorem pim_spec (C : Ctx) (hok : CtxOK C)
       (pin_cell (ctxOK_H hok H) i (by omega)) ?_
     rw [pinIn_step C i e n hil]
     by_cases heq : C.pins.names[i]! = n
-    · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, pmParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, heq]; exact congrArg Enc.idxW heq)
+    · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, pmParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact congrArg Enc.idxW heq)
         (fun _ => ?_) (fun h => absurd h (by decide))
       exact specR_returnI _ 1 rfl (fun t ht => ⟨H, List.prefix_refl _, by simp [boolW, heq], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     · have hne : Enc.idxW C.pins.names[i]! ≠ Enc.idxW n := fun h => heq (idxW_inj h)
-      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, pmParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne]; exact hne)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, pmParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
         (fun h => absurd rfl h) (fun _ => ?_)
       rw [beq_false_of_ne (Ne.symm heq), Bool.false_or]
       refine specR_callPure (C := ctxH C H) pmR fPim pmParams [vv pmN, .op .add [vv pmI, .const 1], vv pmE]
@@ -176,7 +176,7 @@ def fNon := ofString "natOpName"
 theorem pinMem_append (C : Ctx) (is js : List Nat) (n : NIdx) : pinMem C (is ++ js) n = (pinMem C is n || pinMem C js n) := by
   unfold pinMem
   apply Bool.eq_iff_iff.mpr
-  simp [List.contains_iff_mem, or_and_right, exists_or]
+  simp
 
 /-- One pin read, then the rest. -/
 theorem pinAt_step {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) {α : Type} (i : Nat) (hi : i < pinCount)

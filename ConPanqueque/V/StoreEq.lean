@@ -22,7 +22,7 @@ theorem nstore_str (st : NStore) (p : NIdx) (s : String) :
       ({ st with pers := { st.pers with strs := r.1 }, scr := { st.scr with strs := r.2.1 } }, r.2.2) := by
   obtain ⟨pers, scr, on⟩ := st
   simp only [NStore.intern, NTables.find?, NTables.push, twoTier, tierInt, mkN, Idx.tierS, Idx.tierP]
-  cases on <;> simp only [Bool.false_and, Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
+  cases on <;> simp only [Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.strs.find? ⟨p, s⟩ <;> simp
   · cases h : pers.strs.find? ⟨p, s⟩ <;> simp only
     cases h2 : scr.strs.find? ⟨p, s⟩ <;> simp
@@ -34,7 +34,7 @@ theorem nstore_anon (st : NStore)  :
       ({ st with pers := { st.pers with anons := r.1 }, scr := { st.scr with anons := r.2.1 } }, r.2.2) := by
   obtain ⟨pers, scr, on⟩ := st
   simp only [NStore.intern, NTables.find?, NTables.push, twoTier, tierInt, mkN, Idx.tierS, Idx.tierP]
-  cases on <;> simp only [Bool.false_and, Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
+  cases on <;> simp only [Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.anons.find? AnonNode.mk <;> simp
   · cases h : pers.anons.find? AnonNode.mk <;> simp only
     cases h2 : scr.anons.find? AnonNode.mk <;> simp
@@ -46,7 +46,7 @@ theorem nstore_num (st : NStore) (p : NIdx) (n : Nat) :
       ({ st with pers := { st.pers with nums := r.1 }, scr := { st.scr with nums := r.2.1 } }, r.2.2) := by
   obtain ⟨pers, scr, on⟩ := st
   simp only [NStore.intern, NTables.find?, NTables.push, twoTier, tierInt, mkN, Idx.tierS, Idx.tierP]
-  cases on <;> simp only [Bool.false_and, Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
+  cases on <;> simp only [Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.nums.find? ⟨p, n⟩ <;> simp
   · cases h : pers.nums.find? ⟨p, n⟩ <;> simp only
     cases h2 : scr.nums.find? ⟨p, n⟩ <;> simp
@@ -58,7 +58,7 @@ theorem lstore_zero (st : LStore)  :
       ({ st with pers := { st.pers with zeros := r.1 }, scr := { st.scr with zeros := r.2.1 } }, r.2.2) := by
   obtain ⟨ns, pers, scr, on⟩ := st
   simp only [LStore.intern, LTables.find?, LTables.push, twoTier, tierInt, mkN, Idx.tierS, Idx.tierP]
-  cases on <;> simp only [Bool.false_and, Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
+  cases on <;> simp only [Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.zeros.find? ZeroNode.mk <;> simp
   · cases h : pers.zeros.find? ZeroNode.mk <;> simp only
     cases h2 : scr.zeros.find? ZeroNode.mk <;> simp
@@ -70,7 +70,7 @@ theorem lstore_succ (st : LStore) (u : LIdx) :
       ({ st with pers := { st.pers with succs := r.1 }, scr := { st.scr with succs := r.2.1 } }, r.2.2) := by
   obtain ⟨ns, pers, scr, on⟩ := st
   simp only [LStore.intern, LTables.find?, LTables.push, twoTier, tierInt, mkN, Idx.tierS, Idx.tierP]
-  cases on <;> simp only [Bool.false_and, Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
+  cases on <;> simp only [Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.succs.find? ⟨u⟩ <;> simp
   · cases h : pers.succs.find? ⟨u⟩ <;> simp only
     cases h2 : scr.succs.find? ⟨u⟩ <;> simp
@@ -82,7 +82,7 @@ theorem lstore_max (st : LStore) (u v : LIdx) :
       ({ st with pers := { st.pers with maxs := r.1 }, scr := { st.scr with maxs := r.2.1 } }, r.2.2) := by
   obtain ⟨ns, pers, scr, on⟩ := st
   simp only [LStore.intern, LTables.find?, LTables.push, twoTier, tierInt, mkN, Idx.tierS, Idx.tierP]
-  cases on <;> simp only [Bool.false_and, Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
+  cases on <;> simp only [Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.maxs.find? ⟨u, v⟩ <;> simp
   · cases h : pers.maxs.find? ⟨u, v⟩ <;> simp only
     cases h2 : scr.maxs.find? ⟨u, v⟩ <;> simp
@@ -94,7 +94,7 @@ theorem lstore_imax (st : LStore) (u v : LIdx) :
       ({ st with pers := { st.pers with imaxs := r.1 }, scr := { st.scr with imaxs := r.2.1 } }, r.2.2) := by
   obtain ⟨ns, pers, scr, on⟩ := st
   simp only [LStore.intern, LTables.find?, LTables.push, twoTier, tierInt, mkN, Idx.tierS, Idx.tierP]
-  cases on <;> simp only [Bool.false_and, Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
+  cases on <;> simp only [Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.imaxs.find? ⟨u, v⟩ <;> simp
   · cases h : pers.imaxs.find? ⟨u, v⟩ <;> simp only
     cases h2 : scr.imaxs.find? ⟨u, v⟩ <;> simp
@@ -106,7 +106,7 @@ theorem lstore_param (st : LStore) (n : NIdx) :
       ({ st with pers := { st.pers with params := r.1 }, scr := { st.scr with params := r.2.1 } }, r.2.2) := by
   obtain ⟨ns, pers, scr, on⟩ := st
   simp only [LStore.intern, LTables.find?, LTables.push, twoTier, tierInt, mkN, Idx.tierS, Idx.tierP]
-  cases on <;> simp only [Bool.false_and, Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
+  cases on <;> simp only [Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.params.find? ⟨n⟩ <;> simp
   · cases h : pers.params.find? ⟨n⟩ <;> simp only
     cases h2 : scr.params.find? ⟨n⟩ <;> simp
@@ -118,7 +118,7 @@ theorem lsstore_list (st : LsStore) (us : List LIdx) :
       ({ st with pers := { st.pers with lists := r.1 }, scr := { st.scr with lists := r.2.1 } }, r.2.2) := by
   obtain ⟨ls, pers, scr, on⟩ := st
   simp only [LsStore.intern, LsTables.find?, LsTables.push, twoTier, tierInt, mkN, Idx.tierS, Idx.tierP]
-  cases on <;> simp only [Bool.false_and, Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
+  cases on <;> simp only [Bool.and_false, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.lists.find? ⟨us⟩ <;> simp
   · cases h : pers.lists.find? ⟨us⟩ <;> simp only
     cases h2 : scr.lists.find? ⟨us⟩ <;> simp
@@ -132,7 +132,7 @@ theorem estore_bvar (st : EStore) (i : Nat) :
         (st.derOfView (.bvar i)) (mkN ETag.bvar 0) (mkN ETag.bvar 1)
       ({ st with pers := { st.pers with bvars := r.1 }, scr := { st.scr with bvars := r.2.1 } }, r.2.2) := by
   obtain ⟨lss, pers, scr, on⟩ := st
-  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN, mkW,
+  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN,
     Idx.tierS, Idx.tierP]
   cases on <;> simp only [Bool.false_and, Bool.true_and, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.bvars.find? ⟨i⟩ <;> simp
@@ -147,7 +147,7 @@ theorem estore_fvar (st : EStore) (idx : Nat) (ty : EIdx) :
         (st.derOfView (.fvar idx ty)) (mkN ETag.fvar 0) (mkN ETag.fvar 1)
       ({ st with pers := { st.pers with fvars := r.1 }, scr := { st.scr with fvars := r.2.1 } }, r.2.2) := by
   obtain ⟨lss, pers, scr, on⟩ := st
-  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN, mkW,
+  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN,
     Idx.tierS, Idx.tierP]
   cases on <;> simp only [Bool.false_and, Bool.true_and, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.fvars.find? ⟨idx, ty⟩ <;> simp
@@ -162,7 +162,7 @@ theorem estore_sort (st : EStore) (u : LIdx) :
         (st.derOfView (.sort u)) (mkN ETag.sort 0) (mkN ETag.sort 1)
       ({ st with pers := { st.pers with sorts := r.1 }, scr := { st.scr with sorts := r.2.1 } }, r.2.2) := by
   obtain ⟨lss, pers, scr, on⟩ := st
-  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN, mkW,
+  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN,
     Idx.tierS, Idx.tierP]
   cases on <;> simp only [Bool.false_and, Bool.true_and, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.sorts.find? ⟨u⟩ <;> simp
@@ -177,7 +177,7 @@ theorem estore_const (st : EStore) (n : NIdx) (us : LsIdx) :
         (st.derOfView (.const n us)) (mkN ETag.const 0) (mkN ETag.const 1)
       ({ st with pers := { st.pers with consts := r.1 }, scr := { st.scr with consts := r.2.1 } }, r.2.2) := by
   obtain ⟨lss, pers, scr, on⟩ := st
-  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN, mkW,
+  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN,
     Idx.tierS, Idx.tierP]
   cases on <;> simp only [Bool.false_and, Bool.true_and, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.consts.find? ⟨n, us⟩ <;> simp
@@ -192,7 +192,7 @@ theorem estore_app (st : EStore) (f a : EIdx) :
         (st.derOfView (.app f a)) (mkW 0) (mkW 1)
       ({ st with pers := { st.pers with apps := r.1 }, scr := { st.scr with apps := r.2.1 } }, r.2.2) := by
   obtain ⟨lss, pers, scr, on⟩ := st
-  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN, mkW,
+  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkW,
     Idx.tierS, Idx.tierP]
   cases on <;> simp only [Bool.false_and, Bool.true_and, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.apps.find? ⟨f, a⟩ <;> simp
@@ -207,7 +207,7 @@ theorem estore_lam (st : EStore) (ty b : EIdx) :
         (st.derOfView (.lam ty b)) (mkN ETag.lam 0) (mkN ETag.lam 1)
       ({ st with pers := { st.pers with lams := r.1 }, scr := { st.scr with lams := r.2.1 } }, r.2.2) := by
   obtain ⟨lss, pers, scr, on⟩ := st
-  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN, mkW,
+  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN,
     Idx.tierS, Idx.tierP]
   cases on <;> simp only [Bool.false_and, Bool.true_and, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.lams.find? ⟨ty, b⟩ <;> simp
@@ -222,7 +222,7 @@ theorem estore_forallE (st : EStore) (ty b : EIdx) :
         (st.derOfView (.forallE ty b)) (mkN ETag.forallE 0) (mkN ETag.forallE 1)
       ({ st with pers := { st.pers with foralls := r.1 }, scr := { st.scr with foralls := r.2.1 } }, r.2.2) := by
   obtain ⟨lss, pers, scr, on⟩ := st
-  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN, mkW,
+  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN,
     Idx.tierS, Idx.tierP]
   cases on <;> simp only [Bool.false_and, Bool.true_and, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.foralls.find? ⟨ty, b⟩ <;> simp
@@ -237,7 +237,7 @@ theorem estore_letE (st : EStore) (ty v b : EIdx) :
         (st.derOfView (.letE ty v b)) (mkN ETag.letE 0) (mkN ETag.letE 1)
       ({ st with pers := { st.pers with lets := r.1 }, scr := { st.scr with lets := r.2.1 } }, r.2.2) := by
   obtain ⟨lss, pers, scr, on⟩ := st
-  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN, mkW,
+  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN,
     Idx.tierS, Idx.tierP]
   cases on <;> simp only [Bool.false_and, Bool.true_and, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.lets.find? ⟨ty, v, b⟩ <;> simp
@@ -252,7 +252,7 @@ theorem estore_lit (st : EStore) (l : ConLeche.Literal) :
         (st.derOfView (.lit l)) (mkN ETag.lit 0) (mkN ETag.lit 1)
       ({ st with pers := { st.pers with lits := r.1 }, scr := { st.scr with lits := r.2.1 } }, r.2.2) := by
   obtain ⟨lss, pers, scr, on⟩ := st
-  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN, mkW,
+  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN,
     Idx.tierS, Idx.tierP]
   cases on <;> simp only [Bool.false_and, Bool.true_and, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.lits.find? ⟨l⟩ <;> simp
@@ -267,7 +267,7 @@ theorem estore_proj (st : EStore) (n : NIdx) (i : Nat) (e : EIdx) :
         (st.derOfView (.proj n i e)) (mkN ETag.proj 0) (mkN ETag.proj 1)
       ({ st with pers := { st.pers with projs := r.1 }, scr := { st.scr with projs := r.2.1 } }, r.2.2) := by
   obtain ⟨lss, pers, scr, on⟩ := st
-  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN, mkW,
+  simp only [EStore.intern, EStore.persFindMaybe, ETables.find?, ETables.push, twoTier, tierInt, mkN,
     Idx.tierS, Idx.tierP]
   cases on <;> simp only [Bool.false_and, Bool.true_and, ite_false, ite_true, Bool.false_eq_true]
   · cases h : pers.projs.find? ⟨n, i, e⟩ <;> simp

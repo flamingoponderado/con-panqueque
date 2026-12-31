@@ -49,7 +49,7 @@ theorem mpres_restore {α δ : Type} [BEq α] [Hashable α] {s : PState σ} {tb 
   · exact Or.inr ⟨m, d, c, g, h⟩
 
 theorem memoProbe_spec {α δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
-    (t : PState σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
+    (t : PState σ) (enc : α → List (BitVec 64)) (_dW : δ → BitVec 64 × BitVec 64)
     (hinj : ∀ x y, enc x = enc y → x = y) (tb : Tbl α Nat δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64))
     (slots : List Nat) (hu : Nat) (g : VGeo) (b' : Nat) (G KB : BitVec 64) (x : α) (hxl : (enc x).length < 2 ^ 61)
     (hb : b' ≤ 56) (hcap : g.cap < 2 ^ 30)
@@ -113,6 +113,7 @@ section
 variable {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [DecidableEq K] [Inhabited V] {enc : K → List (BitVec 64)}
   {valW : V → BitVec 64}
 
+omit [LawfulBEq K] in
 /-- A hit's value word: row `i` of the key holds the memo's answer at `D + 16 i`. -/
 theorem memo_value {t : PState σ} {g : VGeo} {m : Std.HashMap K V} {tb : Tbl K Nat V}
     {rows : List K} {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {hu : Nat}
@@ -171,7 +172,7 @@ theorem one_add_ne (i : Nat) (hi : i < 2 ^ 30) : (1 : BitVec 64) + BitVec.ofNat 
   have := congrArg BitVec.toNat h
   simp [BitVec.toNat_add] at this; omega
 
-theorem memoGet_spec {α : Type} (G KB : BitVec 64) (g : VGeo) (hinj : ∀ x y, enc x = enc y → x = y) (m : Std.HashMap K V) (k : K)
+theorem memoGet_spec (G KB : BitVec 64) (g : VGeo) (hinj : ∀ x y, enc x = enc y → x = y) (m : Std.HashMap K V) (k : K)
     (s : AState) (u : PState σ)
     (hm : MemoAtG enc valW u G g m) (hK : Words u KB (enc k)) (hkl : (enc k).length < 2 ^ 61)
     (hgk : u.globals.lookup gKb = some (.val (.word KB)))
@@ -278,6 +279,7 @@ def memoInsBody : ProgHOL 64 :=
   .dec lK .one (.var .global gKb) (.dec lL .one (vv pLen) (.dec lDv .one (vv pVal) (.dec lDv2 .one (.const 0)
     (withGeoS pG internVGB))))
 
+omit [Inhabited V] in
 theorem vresG_restore {α : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α] {s : PState σ}
     {enc : α → List (BitVec 64)} {dW : V → BitVec 64 × BitVec 64} {hwd : Nat → BitVec 64} {mkI : Nat → Nat}
     {tb : Tbl α Nat V} {g : VGeo} {x : α} {d : V} (y : MlS) (v : BitVec 64)
@@ -339,13 +341,15 @@ def memoSetBody : ProgHOL 64 :=
       (.seq (.store (.op .add [vv lMd, .shift .lsl (.op .sub [vv lMx, .const 1]) (.const 4)]) (vv pVal))
         (.return (.const 0)))))
 
+omit [Inhabited V] in
 theorem tierInt_find_self {α : Type} [BEq α] [LawfulBEq α] [Hashable α] (tb : Tbl α Nat V) (k : α) (v : V) :
     (tierInt tb k v id).1.find? k = some (tierInt tb k v id).2 := by
   unfold tierInt
   cases h : tb.find? k with
   | some i => simp [h]
-  | none => simp [Tbl.find?, Tbl.push, Std.HashMap.getElem?_insert]
+  | none => simp [Tbl.find?, Tbl.push]
 
+omit [Inhabited V] in
 theorem idx_lt_of_find {α : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α] {tb : Tbl α Nat V}
     {rows : List α} (hr : TblRel tb rows id) {k : α} {i : Nat} (hf : tb.find? k = some i) : i < rows.length := by
   have := hr.cons k
@@ -549,7 +553,7 @@ theorem specR_memoGetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (hne :
       have e1 : (encMemo (h, d))[1]'hj = BitVec.ofNat 64 d := by
         simp only [encMemo, limbs_small d (by omega), h0, ite_false]; rfl
       rw [e1]; exact hM _ _ (by simp)
-  have G := memoGet_spec (σ := σ) (α := Unit) (C.mG (.e mk)) C.KB (C.mg (.e mk)) encMemo_inj (memoSel mk s.memos) (h, d) s u (by have hx := hsr.memo mk; rw [memoAtE_ne hne hne'] at hx; exact hx) hW
+  have G := memoGet_spec (σ := σ) (C.mG (.e mk)) C.KB (C.mg (.e mk)) encMemo_inj (memoSel mk s.memos) (h, d) s u (by have hx := hsr.memo mk; rw [memoAtE_ne hne hne'] at hx; exact hx) hW
     (by simp only [encMemo, List.length_cons, limbs_small d (by omega)]; split <;> simp)
     hsr.gkb h1 h2 (by rw [hsr.code]; exact hcodeP)
   refine specR_congr (hget (h, d) s) (specR_mono G (fun v hv => hv) (fun a w s' st hp => ?_))

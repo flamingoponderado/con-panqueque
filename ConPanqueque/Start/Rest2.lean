@@ -60,7 +60,7 @@ theorem rest_verdict2 (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPin
     (hZb : Γ.get kZb = some (cellA C jN)) (hTN : Γ.get fTN = some (cellA C jN))
     (hRB : Γ.get kRB = some (cellA C rb)) (hCD : Γ.get kCapD = some (BitVec.ofNat 64 capD))
     (hZL : Γ.get kZL = some (Enc.idxW s.pins.zeroLevel))
-    (hRA : Γ.get kRA = some (cellA C j0)) (hRL : Γ.get kRL = some (BitVec.ofNat 64 (8 * Lw)))
+    (hRA : Γ.get kRA = some (cellA C j0)) (_hRL : Γ.get kRL = some (BitVec.ofNat 64 (8 * Lw)))
     (hRM : Γ.get kRM = some (BitVec.ofNat 64 (8 * Lw - 16)))
     (nb : List (BitVec 8)) (hl : nb.length = 8 * Lw) (hH : C.H = writeH Hb (cellA C j0) j0 0 nb)
     (hbi : ConPanqueque.T.Decl.BasisInv C)
@@ -108,7 +108,7 @@ theorem rest_verdict2 (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPin
   · rw [ite_eq_right (by simp [bw, hgd])]; exact Or.inl (stop_hang _)
   rw [ite_eq_left (by simp [bw, hgd])]
   rcases T.step_assignI (C := C1) kBA (.op .add [vv kRA, .const 8]) (cellA C1 (j0 + 1)) (hD _ (by simp)) (by
-      simp only [sev, vv, Γ2, T.Env.get_cons, ite_eq_right (show kRA ≠ kBN by decide), hRA, Option.bind_eq_bind,
+      simp only [sev, vv, T.Env.get_cons, ite_eq_right (show kRA ≠ kBN by decide), hRA, Option.bind_eq_bind,
         Option.bind_some, Option.pure_def]
       rw [show cellA C1 (j0 + 1) = cellA C j0 + BitVec.ofNat 64 (8 * 1) from cellA_add C j0 1]; rfl) t2 hinv1 with
     hs3 | ⟨hn3, hinv3⟩
@@ -129,7 +129,7 @@ theorem rest_verdict2 (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPin
   have hw59 : w.toNat < 2 ^ 59 := by omega
   have hcapE : sev Γ3 capE = some (BitVec.ofNat 64 c0) := by
     simp only [capE, sev, vv, Γ3, Γ2, T.Env.get_cons, ite_eq_right (show kBN ≠ kBA by decide), ite_eq_left,
-      show (4 : BitVec 64).toNat < 64 by decide, ite_true, Option.map_some, Option.bind_eq_bind, Option.bind_some,
+      show (4 : BitVec 64).toNat < 64 by decide, Option.map_some, Option.bind_eq_bind, Option.bind_some,
       Option.pure_def]
     congr 1; apply BitVec.eq_of_toNat_eq
     simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]; omega
@@ -158,8 +158,8 @@ theorem rest_verdict2 (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPin
   have h3c : 3 * cap < 2 ^ 64 := by omega
   rcases T.step_assignI (C := C1) kZn (.op .add [vv fCap, .op .add [vv fCap, vv fCap]]) (BitVec.ofNat 64 (3 * cap))
       (hD _ (by simp)) (by
-        simp only [sev, vv, Γ5, T.Env.get_cons, ite_eq_left, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
-        congr 1; apply BitVec.eq_of_toNat_eq; simp <;> omega) t5 hinv5 with hs6 | ⟨hn6, hinv6⟩
+        simp only [sev, vv, T.Env.get_cons, ite_eq_left, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
+        congr 1; apply BitVec.eq_of_toNat_eq; simp; omega) t5 hinv5 with hs6 | ⟨hn6, hinv6⟩
   · exact Or.inl (seq_stop _ _ _ hs6)
   generalize ht6 : (evaluateHOLFiniteState t5 (.assign .local kZn (.op .add [vv fCap, .op .add [vv fCap, vv fCap]]))).2
     = t6 at hinv6
@@ -173,7 +173,7 @@ theorem rest_verdict2 (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPin
   rcases T.step_assignI (C := C1) fTL (.op .add [vv fTN, .shift .lsl (vv fCap) (.const 3)]) (cellA C (jN + cap))
       (hD _ (by simp)) (by
         simp only [sev, vv, hTN6, Γ6, Γ5, T.Env.get_cons, ite_eq_right (show fCap ≠ kZn by decide), ite_eq_left,
-          show (3 : BitVec 64).toNat < 64 by decide, ite_true, Option.map_some, Option.bind_eq_bind, Option.bind_some,
+          show (3 : BitVec 64).toNat < 64 by decide, Option.map_some, Option.bind_eq_bind, Option.bind_some,
           Option.pure_def]
         rw [show (3 : BitVec 64).toNat = 3 from rfl, shl_ofNat _ _ (by omega), ← hcl cap (by omega)])
       t6 hinv6 with hs7 | ⟨hn7, hinv7⟩
@@ -184,13 +184,13 @@ theorem rest_verdict2 (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPin
   let Γ7 : Env := (fTL, cellA C (jN + cap)) :: Γ6
   rcases T.step_assignI (C := C1) fTE (.op .add [vv fTL, .shift .lsl (vv fCap) (.const 3)]) (cellA C (jN + 2 * cap))
       (hD _ (by simp)) (by
-        simp only [sev, vv, Γ7, Γ6, Γ5, T.Env.get_cons, ite_eq_right (show fCap ≠ kZn by decide),
+        simp only [sev, vv, T.Env.get_cons, ite_eq_right (show fCap ≠ kZn by decide),
           ite_eq_right (show fCap ≠ fTL by decide), ite_eq_left,
-          show (3 : BitVec 64).toNat < 64 by decide, ite_true, Option.map_some, Option.bind_eq_bind, Option.bind_some,
+          show (3 : BitVec 64).toNat < 64 by decide, Option.map_some, Option.bind_eq_bind, Option.bind_some,
           Option.pure_def]
         rw [show (3 : BitVec 64).toNat = 3 from rfl, shl_ofNat _ _ (by omega), ← hcl cap (by omega),
           ← hcl (2 * cap) (by omega), BitVec.add_assoc]
-        congr 1; apply BitVec.eq_of_toNat_eq; simp <;> omega)
+        congr 1; apply BitVec.eq_of_toNat_eq; simp; omega)
       t7 hinv7 with hs8 | ⟨hn8, hinv8⟩
   · exact Or.inl (seq_stop _ _ _ hs8)
   generalize ht8 : (evaluateHOLFiniteState t7 (.assign .local fTE (.op .add [vv fTL, .shift .lsl (vv fCap)

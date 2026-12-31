@@ -38,35 +38,33 @@ theorem evalLE_eq {t1 t2 : PanSemStateExact 64 σ} (h : t1 = t2) (i1 : Decidable
 
 section
 variable (s : PanSemStateFiniteExact 64 σ) (L : HolFiniteMapExact MlS (ValueHOL 64)) (x : MlS)
-  (hL : ∀ y, y ≠ x → L.lookup y = s.locals.lookup y)
-include hL
 
 mutual
-theorem eval_offx : ∀ (e : ExpHOL 64), ev x e = false →
+theorem eval_offx (hL : ∀ y, y ≠ x → L.lookup y = s.locals.lookup y) : ∀ (e : ExpHOL 64), ev x e = false →
     @evalHOLExact 64 σ _ ({ s with locals := L } : PanSemStateFiniteExact 64 σ).toExact
       (fun a => Classical.propDecidable (s.memaddrs a)) e =
     @evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) e
   | .const _, _ => by simp only [evalHOLExact]
   | .var .local y, h => by
-    simp only [evalHOLExact, PanSemStateFiniteExact.toExact]
+    simp only [evalHOLExact]
     exact hL y (by simpa [ev] using h)
-  | .var .global _, _ => by simp only [evalHOLExact, PanSemStateFiniteExact.toExact]
+  | .var .global _, _ => by simp only [evalHOLExact]
   | .load _ a, h => by
-    simp only [evalHOLExact]; rw [eval_offx a (by simpa [ev] using h)]
+    simp only [evalHOLExact]; rw [eval_offx hL a (by simpa [ev] using h)]
   | .load32 a, h => by
-    simp only [evalHOLExact]; rw [eval_offx a (by simpa [ev] using h)]
+    simp only [evalHOLExact]; rw [eval_offx hL a (by simpa [ev] using h)]
   | .loadByte a, h => by
-    simp only [evalHOLExact]; rw [eval_offx a (by simpa [ev] using h)]
+    simp only [evalHOLExact]; rw [eval_offx hL a (by simpa [ev] using h)]
   | .op _ args, h => by
-    simp only [evalHOLExact]; rw [evalList_offx args (by simpa [ev] using h)]
+    simp only [evalHOLExact]; rw [evalList_offx hL args (by simpa [ev] using h)]
   | .panop _ args, h => by
-    simp only [evalHOLExact]; rw [evalList_offx args (by simpa [ev] using h)]
+    simp only [evalHOLExact]; rw [evalList_offx hL args (by simpa [ev] using h)]
   | .cmp _ a b, h => by
     simp only [ev, Bool.or_eq_false_iff] at h
-    simp only [evalHOLExact]; rw [eval_offx a h.1, eval_offx b h.2]
+    simp only [evalHOLExact]; rw [eval_offx hL a h.1, eval_offx hL b h.2]
   | .shift _ a b, h => by
     simp only [ev, Bool.or_eq_false_iff] at h
-    simp only [evalHOLExact]; rw [eval_offx a h.1, eval_offx b h.2]
+    simp only [evalHOLExact]; rw [eval_offx hL a h.1, eval_offx hL b h.2]
   | .baseAddr, _ => by simp only [evalHOLExact]
   | .topAddr, _ => by simp only [evalHOLExact]
   | .bytesInWord, _ => by simp only [evalHOLExact]
@@ -75,7 +73,7 @@ theorem eval_offx : ∀ (e : ExpHOL 64), ev x e = false →
   | .nstruct _ _, h => by simp [ev] at h
   | .nfield _ _, h => by simp [ev] at h
 
-theorem evalList_offx : ∀ (es : List (ExpHOL 64)), evs x es = false →
+theorem evalList_offx (hL : ∀ y, y ≠ x → L.lookup y = s.locals.lookup y) : ∀ (es : List (ExpHOL 64)), evs x es = false →
     @evalListHOLExact 64 σ _ ({ s with locals := L } : PanSemStateFiniteExact 64 σ).toExact
       (fun a => Classical.propDecidable (s.memaddrs a)) es =
     @evalListHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) es
@@ -83,7 +81,7 @@ theorem evalList_offx : ∀ (es : List (ExpHOL 64)), evs x es = false →
   | e :: es, h => by
     simp only [evs, Bool.or_eq_false_iff] at h
     simp only [evalListHOLExact]
-    rw [eval_offx e h.1, evalList_offx es h.2]
+    rw [eval_offx hL e h.1, evalList_offx hL es h.2]
 end
 end
 
@@ -119,7 +117,7 @@ theorem isValid_xr {x : MlS} {s1 s2 : PanSemStateFiniteExact 64 σ} (h : XR x s1
     isValidValueHOLExact s2.toExact k y v = isValidValueHOLExact s1.toExact k y v := by
   rw [h.oth]
   cases k
-  · simp only [isValidValueHOLExact, lookupKvarHOLExact, PanSemStateFiniteExact.toExact]
+  · simp only [isValidValueHOLExact, lookupKvarHOLExact]
     by_cases hy : y = x
     · subst hy
       revert hS
@@ -133,7 +131,7 @@ theorem isValid_xr_ne {x : MlS} {s1 s2 : PanSemStateFiniteExact 64 σ} (h : XR x
     isValidValueHOLExact s2.toExact k y v = isValidValueHOLExact s1.toExact k y v := by
   rw [h.oth]
   cases k
-  · simp only [isValidValueHOLExact, lookupKvarHOLExact, PanSemStateFiniteExact.toExact]
+  · simp only [isValidValueHOLExact, lookupKvarHOLExact]
     rw [h.off y (fun e => hy ⟨rfl, e⟩)]
   · rfl
 
@@ -219,7 +217,7 @@ theorem resVar_eq_of_off {x : MlS} {L M : HolFiniteMapExact MlS (ValueHOL 64)}
 theorem ofExact_mf (t : PanSemStateFiniteExact 64 σ) (m : RiscV.Word 64 → HolWordLab 64) (f : HolFfiState σ) (h) :
     PanSemStateFiniteExact.ofExact { t.toExact with memory := m, ffi := f } h = { t with memory := m, ffi := f } := by
   cases t
-  simp only [PanSemStateFiniteExact.ofExact, PanSemStateFiniteExact.toExact]
+  simp only [PanSemStateFiniteExact.ofExact]
 
 
 theorem fpost_re {x : MlS} {d : DK} {s1 s2 u1 u2 : PanSemStateFiniteExact 64 σ}
@@ -268,9 +266,9 @@ theorem fl_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, dk x p ≠ .de
       evaluateHOLFiniteState_eq_evaluate_def { s with locals := L } .tick]
     dsimp only
     by_cases hk : s.clock = 0
-    · rw [if_pos hk, if_pos (show ({ s with locals := L } : PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
+    · rw [ite_eq_left hk, ite_eq_left (show ({ s with locals := L } : PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
       exact fpost_same _
-    · rw [if_neg hk, if_neg (show ¬ ({ s with locals := L } : PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
+    · rw [ite_eq_right hk, ite_eq_right (show ¬ ({ s with locals := L } : PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
       exact fpost_L hL none (decClockHOLFinite s) rfl (by simp [dk])
   | .assign k y e, hd => by
     intro s L _ hL hS
@@ -324,8 +322,7 @@ theorem fl_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, dk x p ≠ .de
     rw [eval_offx s L x hL a he.1, eval_offx s L x hL v he.2]
     repeat' split
     all_goals (try simp_all only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq, reduceCtorEq,
-      HolFfiResult.final.injEq, HolFfiResult.ret.injEq, forall_eq', forall_eq, imp_false, not_true_eq_false,
-      false_implies, implies_true, and_imp, forall_apply_eq_imp_iff, forall_apply_eq_imp_iff₂])
+      forall_eq', imp_false])
     all_goals (try subst_vars)
     all_goals (try (exfalso; simp_all; done))
     all_goals first
@@ -342,8 +339,8 @@ theorem fl_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, dk x p ≠ .de
     rw [eval_offx s L x hL a he.1, eval_offx s L x hL v he.2]
     repeat' split
     all_goals (try simp_all only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq, reduceCtorEq,
-      HolFfiResult.final.injEq, HolFfiResult.ret.injEq, forall_eq', forall_eq, imp_false, not_true_eq_false,
-      false_implies, implies_true, and_imp, forall_apply_eq_imp_iff, forall_apply_eq_imp_iff₂])
+      forall_eq', imp_false,
+      implies_true])
     all_goals (try subst_vars)
     all_goals (try (exfalso; simp_all; done))
     all_goals first
@@ -360,8 +357,8 @@ theorem fl_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, dk x p ≠ .de
     rw [eval_offx s L x hL a he.1, eval_offx s L x hL v he.2]
     repeat' split
     all_goals (try simp_all only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq, reduceCtorEq,
-      HolFfiResult.final.injEq, HolFfiResult.ret.injEq, forall_eq', forall_eq, imp_false, not_true_eq_false,
-      false_implies, implies_true, and_imp, forall_apply_eq_imp_iff, forall_apply_eq_imp_iff₂])
+      forall_eq', imp_false,
+      implies_true])
     all_goals (try subst_vars)
     all_goals (try (exfalso; simp_all; done))
     all_goals first
@@ -380,9 +377,8 @@ theorem fl_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, dk x p ≠ .de
     have hdk : dk x (.return e) = .pass := by simp [dk, he]
     rw [hdk]
     repeat' split
-    all_goals (try simp_all only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq, reduceCtorEq,
-      HolFfiResult.final.injEq, HolFfiResult.ret.injEq, forall_eq', forall_eq, imp_false, not_true_eq_false,
-      false_implies, implies_true, and_imp, forall_apply_eq_imp_iff, forall_apply_eq_imp_iff₂])
+    all_goals (try simp_all only [Option.some.injEq, reduceCtorEq,
+      not_true_eq_false])
     all_goals (try subst_vars)
     all_goals (try (exfalso; simp_all; done))
     all_goals first
@@ -401,21 +397,21 @@ theorem fl_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, dk x p ≠ .de
     have hdk : dk x (.extCall g a b c d) = .pass := by simp [dk, he]
     rw [hdk]
     rcases ha : (@evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) a) with
-      _ | ⟨⟨⟨a1⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only [ha]) <;> (try exact fpost_L hL _ s rfl (by simp))
+      _ | ⟨⟨⟨a1⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only) <;> (try exact fpost_L hL _ s rfl (by simp))
     rcases hb : (@evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) b) with
-      _ | ⟨⟨⟨l1⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only [hb]) <;> (try exact fpost_L hL _ s rfl (by simp))
+      _ | ⟨⟨⟨l1⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only) <;> (try exact fpost_L hL _ s rfl (by simp))
     rcases hc : (@evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) c) with
-      _ | ⟨⟨⟨a2⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only [hc]) <;> (try exact fpost_L hL _ s rfl (by simp))
+      _ | ⟨⟨⟨a2⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only) <;> (try exact fpost_L hL _ s rfl (by simp))
     rcases hd : (@evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) d) with
-      _ | ⟨⟨⟨l2⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only [hd]) <;> (try exact fpost_L hL _ s rfl (by simp))
+      _ | ⟨⟨⟨l2⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only) <;> (try exact fpost_L hL _ s rfl (by simp))
     try dsimp only
     rcases h5 : readBytearrayWordHOL (byteWidth := 8) a1 l1.toNat
         (@panMemLoadByteWord8HOL 64 _ s.memory s.memaddrs (fun a => Classical.propDecidable (s.memaddrs a)) s.be) with
-      _ | bytes1 <;> (try simp only [h5]) <;> (try exact fpost_L hL _ s rfl (by simp))
+      _ | bytes1 <;> (try simp only) <;> (try exact fpost_L hL _ s rfl (by simp))
     rcases h6 : readBytearrayWordHOL (byteWidth := 8) a2 l2.toNat
         (@panMemLoadByteWord8HOL 64 _ s.memory s.memaddrs (fun a => Classical.propDecidable (s.memaddrs a)) s.be) with
-      _ | bytes2 <;> (try simp only [h6]) <;> (try exact fpost_L hL _ s rfl (by simp))
-    rcases h7 : callFFIHOL s.ffi (.extCall g) bytes1 bytes2 with ⟨nf, nb⟩ | ev <;> (try simp only [h7])
+      _ | bytes2 <;> (try simp only) <;> (try exact fpost_L hL _ s rfl (by simp))
+    rcases h7 : callFFIHOL s.ffi (.extCall g) bytes1 bytes2 with ⟨nf, nb⟩ | ev <;> (try simp only)
     · exact fpost_L hL none _ rfl (by simp)
     · exact fpost_same _
   | .seq a b, hd => by
@@ -480,7 +476,7 @@ theorem fl_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, dk x p ≠ .de
     dsimp only
     rw [eval_offx s L x hL c hc]
     rcases hcv : (@evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) c) with
-      _ | ⟨⟨⟨w⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only [hcv]) <;> (try exact fpost_L hL _ s rfl (by simp))
+      _ | ⟨⟨⟨w⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only) <;> (try exact fpost_L hL _ s rfl (by simp))
     · by_cases hw : w = 0
       · simp only [hw, ite_true]
         refine fpost_weak (fl_step x n ih b hdb s L hn hL ?_) ?_
@@ -571,13 +567,13 @@ theorem fl_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, dk x p ≠ .de
     simp only [evalHOLFinite]
     rw [eval_offx s L x hL c hc]
     rcases hcv : (@evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) c) with
-      _ | ⟨⟨⟨w⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only [hcv]) <;> (try exact fpost_L hL _ s rfl (by simp))
+      _ | ⟨⟨⟨w⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only) <;> (try exact fpost_L hL _ s rfl (by simp))
     by_cases hw : w ≠ 0
     · rw [ite_eq_left hw, ite_eq_left hw]
       by_cases hk : s.clock = 0
-      · rw [if_pos hk, if_pos (show ({ s with locals := L } : PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
+      · rw [ite_eq_left hk, ite_eq_left (show ({ s with locals := L } : PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
         exact fpost_same _
-      rw [if_neg hk, if_neg (show ¬ ({ s with locals := L } : PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
+      rw [ite_eq_right hk, ite_eq_right (show ¬ ({ s with locals := L } : PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
       have hSb : SameSh ((decClockHOLFinite s).locals.lookup x) (L.lookup x) ∨ occ x b = false := by
         rcases hS with h | h
         · exact Or.inl h
@@ -646,9 +642,9 @@ theorem fl_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, dk x p ≠ .de
         obtain ⟨body, callee, rs⟩ := z
         dsimp only
         by_cases hk : s.clock = 0
-        · rw [if_pos hk, if_pos (show ({ s with locals := L } : PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
+        · rw [ite_eq_left hk, ite_eq_left (show ({ s with locals := L } : PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
           exact fpost_same _
-        rw [if_neg hk, if_neg (show ¬ ({ s with locals := L } : PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
+        rw [ite_eq_right hk, ite_eq_right (show ¬ ({ s with locals := L } : PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
         rw [show callEntryStateHOLFinite { s with locals := L } callee = callEntryStateHOLFinite s callee from rfl]
         generalize evaluateHOLFiniteState (callEntryStateHOLFinite s callee) body = C
         obtain ⟨rc, st⟩ := C
@@ -659,7 +655,7 @@ theorem fl_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, dk x p ≠ .de
           | returned v =>
             dsimp only
             by_cases hsh : shapeEqHOL (shapeOfHOLExact v) rs = true
-            · rw [if_pos hsh, if_pos hsh]
+            · rw [ite_eq_left hsh, ite_eq_left hsh]
               rcases hargs.2 with rfl | rfl | ⟨k, y, rfl⟩
               · exact fpost_same _
               · exact fpost_L hL none { st with locals := s.locals } rfl (by simp [dk, hargs.1])
@@ -684,7 +680,7 @@ theorem fl_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, dk x p ≠ .de
                       simp only [upd_at hy]; exact h0
                     · exact fpost_L hL none _ rfl (by simp)
                   · exact fpost_same _
-            · rw [if_neg hsh, if_neg hsh]; exact fpost_same _
+            · rw [ite_eq_right hsh, ite_eq_right hsh]; exact fpost_same _
           | exception eid v =>
             dsimp only
             rcases hargs.2 with rfl | rfl | ⟨k, y, rfl⟩ <;> exact fpost_same _
@@ -713,7 +709,7 @@ theorem shOne_valid {s : PanSemStateFiniteExact 64 σ} {x : MlS} {v : ValueHOL 6
     (hv : isValidValueHOLExact s.toExact .local x v = true) (h : ShOne (s.locals.lookup x)) :
     ShOne ((s.locals.update (x, v)).lookup x) := by
   obtain ⟨w, hw, hsh⟩ := h
-  simp only [isValidValueHOLExact, lookupKvarHOLExact, PanSemStateFiniteExact.toExact, hw, hsh] at hv
+  simp only [isValidValueHOLExact, lookupKvarHOLExact, hw, hsh] at hv
   exact ⟨v, by simp [FUPDATE], shapeEq_one hv⟩
 
 /-- What a single run keeps. -/

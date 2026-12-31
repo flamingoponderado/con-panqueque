@@ -562,10 +562,10 @@ theorem np_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     rw [ite_eq_left (show (e.tag == ETag.app) = true by simp [ht4, ETag.app])]
     refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv npE) (Enc.idxW e) (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
-    refine specR_viewAppI e ht4 (by simp) (by simp +decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+    refine specR_viewAppI e ht4 (by simp) (by simp +decide) (by simp +decide [Env.get, ctxEnv]) (by decide)
       (fun f x P => ?_)
     dsimp only
-    refine specR_loadI' npF _ (P + 0) P (Enc.idxW f) (by decide) (by simp [sev]) (by simp) (List.mem_cons_self ..) ?_
+    refine specR_loadI' npF _ (P + 0) P (Enc.idxW f) (by decide) (by simp) (by simp) (List.mem_cons_self ..) ?_
     refine specR_loadI' npX _ (P + 8) (P + 8) (Enc.idxW x) (by decide) (by simp +decide [sev]) rfl
       (List.mem_cons_of_mem _ (List.mem_cons_self ..)) ?_
     refine specR_dropM ?_

@@ -97,7 +97,7 @@ theorem dcsK_ok : ∀ (m : Nat) {st st' : StateD} {k : List DeclRec → Bool} {l
     · cases h'
     · next d a1 =>
       rw [e1] at a1
-      rw [parseLines, if_neg (by simp), fLine_ok a1] at h
+      rw [parseLines, ite_eq_right (by simp), fLine_ok a1] at h
       simp only at h
       split at h
       · cases h
@@ -111,7 +111,7 @@ theorem dcsK_ok : ∀ (m : Nat) {st st' : StateD} {k : List DeclRec → Bool} {l
         · exact .tail _ (g5 ln d' hl hr)
     · next r a0 a1 =>
       rw [e1] at a1
-      rw [parseLines, if_neg (by simp), fLine_ok a1] at h
+      rw [parseLines, ite_eq_right (by simp), fLine_ok a1] at h
       simp only at h
       split at h
       · cases h

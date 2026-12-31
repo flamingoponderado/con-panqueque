@@ -126,7 +126,7 @@ noncomputable def iaP3 (C : Ctx) (x : List W) : PM σ SR :=
                                       [99, 104, 101, 99, 107, 95, 97, 114,
                                         103])
                                     [x.getD 0 0, x.getD 11 0, w, w_1]).call
-                                (fun x_1 =>
+                                (fun _x_1 =>
                                   PM.pure (SR.norm (w_1 :: w :: v :: x)))
                                 PM.throw))
                           PM.throw))

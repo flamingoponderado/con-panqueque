@@ -688,10 +688,10 @@ theorem ic_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (Big.word_lt_iff i args.length (by unfold B; omega) (by unfold B; omega)).mpr hlt
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, icParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hw])
       (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv icH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, icParams, ctxEnv]) ?_
-    refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]) (by decide) (fun v P hv htn _ => ?_)
     refine specR_congr (view_bind_eq h v _ s hv) ?_
     refine Knot.specR_tagIteV icH h 6 (by decide) (by decide) (by simp +decide [Env.get, icParams, ctxEnv])
       (fun htg => ?_) (fun htg => ?_)
@@ -712,7 +712,7 @@ theorem ic_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
         [vv icAc, .const 0, vv icL, .const (BitVec.ofNat 64 coreWalkFuel), vv icT, .const 0] (ExQ.irrBody C)
         [cellA C oac, BitVec.ofNat 64 0, BitVec.ofNat 64 acc.length, BitVec.ofNat 64 coreWalkFuel, Enc.idxW ty,
           BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.irr
-        ⟨by simp +decide [Env.get, icParams, ctxEnv] <;> rfl, rfl, by simp, rfl, by simp, rfl, trivial⟩
+        ⟨by simp +decide [Env.get, icParams, ctxEnv], rfl, by simp, rfl, by simp, rfl, trivial⟩
         (ExQ.irr_spec ra (ctxH C H) hok1 (codesQ_H hc.q H) acc.toArray oac (show BlkAt H oac (acc.toArray.toList.map Enc.idxW) by simpa using hb) (by simp; omega) s
           coreWalkFuel 0 acc.length 0 ty CV.coreWalkFuel_lt (by decide) (by omega) (by decide)) (fun ty2 s1 => ?_)
       refine Big.specR_callKC (C := ctxH C H) icTa fI kParams [vv kFu, vv kD, vv icX] (inferE C fIB)
@@ -747,7 +747,7 @@ theorem ic_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
           [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b, cellA C qa, BitVec.ofNat 64 args.length, cellA C o4,
             BitVec.ofNat 64 (i + 1)] (by decide) rfl (by decide) hc.self
           ⟨by simp +decide [Env.get, icParams, ctxEnv], by simp +decide [Env.get, icParams, ctxEnv], by simp,
-            by simp +decide [Env.get, icParams, ctxEnv], by simp +decide [Env.get, icParams, ctxEnv], by simp <;> rfl,
+            by simp +decide [Env.get, icParams, ctxEnv], by simp +decide [Env.get, icParams, ctxEnv], by simp; rfl,
             by simp +decide [sev, Env.get, icParams, ctxEnv]; exact word_add1_eq i, trivial⟩
           (PostB (ctxH C H4)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
           (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu icParams _ rfl hlk)
@@ -784,7 +784,7 @@ theorem ic_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
           [vv icAc, .const 0, vv icL, .const (BitVec.ofNat 64 coreWalkFuel), vv icH, .const 0] (ExQ.irrBody C)
           [cellA C oac, BitVec.ofNat 64 0, BitVec.ofNat 64 acc.length, BitVec.ofNat 64 coreWalkFuel, Enc.idxW h,
             BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.irr
-          ⟨by simp +decide [Env.get, icParams, ctxEnv] <;> rfl, rfl, by simp, rfl,
+          ⟨by simp +decide [Env.get, icParams, ctxEnv], rfl, by simp, rfl,
             by simp +decide [Env.get, icParams, ctxEnv], rfl, trivial⟩
           (ExQ.irr_spec ra (ctxH C H) hok1 (codesQ_H hc.q H) acc.toArray oac (show BlkAt H oac (acc.toArray.toList.map Enc.idxW) by simpa using hb) (by simp; omega) s
             coreWalkFuel 0 acc.length 0 h CV.coreWalkFuel_lt (by decide) (by omega) (by decide)) (fun ty2 s1 => ?_)
@@ -796,7 +796,7 @@ theorem ic_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
           [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW ty2, cellA C qa, BitVec.ofNat 64 args.length, cellA C o,
             BitVec.ofNat 64 i] (by decide) rfl (by decide) hc.self
           ⟨by simp +decide [Env.get, icParams, ctxEnv], by simp +decide [Env.get, icParams, ctxEnv], by simp,
-            by simp +decide [Env.get, icParams, ctxEnv], by simp +decide [Env.get, icParams, ctxEnv], by simp <;> rfl,
+            by simp +decide [Env.get, icParams, ctxEnv], by simp +decide [Env.get, icParams, ctxEnv], by simp,
             by simp +decide [Env.get, icParams, ctxEnv], trivial⟩
           (PostB (ctxH C H')) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H'', hp'', hw, hsr⟩ => ⟨H'', hp'', hw, hsr⟩)
           (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu icParams _ rfl hlk)
@@ -808,7 +808,7 @@ theorem ic_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
           (fun t ht => ⟨H5, hp'.trans hp5, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
       · have hn0 : v.tagN ≠ 0 := by
           rw [htn]; intro e; apply htg0; apply UInt32.toNat_inj.mp; rw [e]; rfl
-        cases v <;> (try simp [ENodeView.tagN] at hn6 hn0) <;>
+        cases v <;> (simp [ENodeView.tagN] at hn6 hn0) <;>
           exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   · have hlt' : ¬ i < args.toArray.size := by simpa using hlt
     rw [dite_eq_right hlt']

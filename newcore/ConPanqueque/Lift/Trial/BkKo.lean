@@ -45,13 +45,13 @@ theorem constOk_of {env env' : Env} {M : Name → List Nat → V} {Q : QCtx} {T 
     (hc : RcC ps t) (hs : t.constsResolve env' = true) (ht : TypedQ env M Q T cx d us t) (hQ : QHasT Q T env') (s : Level) : classConstOk (semOps V env M s) (mkFEnv env') ⟨n, ps, t⟩ = .ok () := by
   obtain ⟨t', v, e1, e2, -⟩ := semSort_ok (s := s) (ht.row hQ hs 0)
   unfold classConstOk
-  simp only [mkFEnv_find?, mkFEnv_env, constsResolveF_eq, hf, reserved_lit hr, hn, hc.cl, hc.nf, hc.lv, hs, Option.isSome_none, bind, Except.bind, pure, Except.pure, e1, e2, if_true, Bool.false_eq_true, if_false, ite_true, ite_false]
+  simp only [mkFEnv_find?, mkFEnv_env, constsResolveF_eq, hf, reserved_lit hr, hn, hc.cl, hc.nf, hc.lv, hs, Option.isSome_none, bind, Except.bind, pure, Except.pure, e1, e2, ite_true, Bool.false_eq_true, ite_false]
 
 /-- **The reference's check of one generated type.** -/
 theorem recTyOk_of {ops : CheckerOps CheckM} {env' : Env} {g : ClassGen} {k c : Nat} {rc : RecShape} {E : Expr} (h1 : rc.tgt = (g.cls.getD c default).member.getD k) (h2 : rc.rP = g.nP + g.slots.length) (h3 : rc.mI = rc.rP + (g.cls.getD c default).nIdx) (h4 : classGenRecTy g c = some E)
     (h5 : classConstOk ops (mkFEnv env') { rc.cvR with type := E } = .ok ()) (h6 : ops.isDefEq env' 0 rc.cvR.type E = .ok true) : classRecTyOk ops (mkFEnv env') g k rc rc.cvR c = .ok { rc.cvR with type := E } := by
   unfold classRecTyOk classRecTyCheck
-  simp only [h4, h5, h6, ← h1, ← h2, ← h3, mkFEnv_env, unwrapOr, beq_self_eq_true, Bool.and_self, bind, Except.bind, pure, Except.pure, if_true, ite_true]
+  simp only [h4, h5, h6, ← h1, ← h2, ← h3, mkFEnv_env, unwrapOr, beq_self_eq_true, Bool.and_self, bind, Except.bind, pure, Except.pure, ite_true]
 
 variable {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop} {G : Gx σ C X} {g0 : State} {s s' : St σ}
 

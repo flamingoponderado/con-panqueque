@@ -644,7 +644,7 @@ theorem zq_spec (C : Ctx) (hc : ZwCodes C) (s : AState) (hwf : LStoreWF s.store.
   -- zero
   · rcases v with _ | ⟨a⟩ | ⟨a, b⟩ | ⟨a, b⟩ | ⟨n⟩
     · refine specR_ifI _ 1 (by simp [sev, LNodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-      exact specR_returnI _ (boolW false) (by simp [boolW]; rfl) (fun t ht => ⟨rfl, by simp [zps, zall], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      exact specR_returnI _ (boolW false) (by simp [boolW]; rfl) (fun t ht => ⟨rfl, by simp [zps], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     all_goals first
       | (obtain ⟨_, h, _⟩ := ConRon.Bridge.denoteL_succ_inv hwf hv hd; cases h)
       | (obtain ⟨_, _, h, _⟩ := ConRon.Bridge.denoteL_max_inv hwf hv hd; cases h)
@@ -655,7 +655,7 @@ theorem zq_spec (C : Ctx) (hc : ZwCodes C) (s : AState) (hwf : LStoreWF s.store.
     rotate_left
     · refine specR_ifI _ 0 (by simp [sev, LNodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_ifI _ 1 (by simp [sev, LNodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-      exact specR_returnI _ (boolW false) (by simp [boolW]; rfl) (fun t ht => ⟨rfl, by simp [zps, zall], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      exact specR_returnI _ (boolW false) (by simp [boolW]; rfl) (fun t ht => ⟨rfl, by simp [zps], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     all_goals first
       | (have h := ConRon.Bridge.denoteL_zero_inv hwf hv hd; cases h)
       | (obtain ⟨_, _, h, _⟩ := ConRon.Bridge.denoteL_max_inv hwf hv hd; cases h)
@@ -683,7 +683,7 @@ theorem zq_spec (C : Ctx) (hc : ZwCodes C) (s : AState) (hwf : LStoreWF s.store.
       subst eH hw
       refine specR_ifI _ 0 (by simp [sev, LNodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       cases hq2 : (zps q).contains qn
-      · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+      · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
         refine specR_callPure zqX fZq zqParams [vv zqQ, vv zqA] zqBody [Enc.idxW qh, Enc.idxW _] ((zps _).contains qn)
           (by decide) rfl (by decide) hc.zq ⟨by simp +decide [Env.get, zqParams, ctxEnv], by simp, trivial⟩
           (PostBS C s) (fun b w _ H' => H' = C.H ∧ w = boolW b)
@@ -693,7 +693,7 @@ theorem zq_spec (C : Ctx) (hc : ZwCodes C) (s : AState) (hwf : LStoreWF s.store.
         subst eH2 hw
         exact specR_returnI _ (boolW ((zps p).contains qn)) (by simp)
           (fun t ht => ⟨rfl, by simp [zps] at hq2 ⊢; simp [hq2], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-      · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+      · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
         exact specR_returnI _ (boolW true) (by simp [boolW]; rfl)
           (fun t ht => ⟨rfl, by simp [zps] at hq2 ⊢; simp [hq2], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     all_goals first
@@ -749,7 +749,7 @@ theorem zq_spec (C : Ctx) (hc : ZwCodes C) (s : AState) (hwf : LStoreWF s.store.
         (fun w H1 hp1 ⟨eH1, hw⟩ => ?_)
       subst eH1 hw
       exact specR_returnI _ (boolW (decide (qn = nm))) (by simp)
-        (fun t ht => ⟨rfl, by by_cases e : qn = nm <;> simp [zps, e, eq_comm], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+        (fun t ht => ⟨rfl, by by_cases e : qn = nm <;> simp [zps, e], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     all_goals first
       | (have h := ConRon.Bridge.denoteL_zero_inv hwf hv hd; cases h)
       | (obtain ⟨_, h, _⟩ := ConRon.Bridge.denoteL_succ_inv hwf hv hd; cases h)
@@ -813,10 +813,10 @@ theorem za_spec (C : Ctx) (hc : ZwCodes C) (s : AState) (hwf : LStoreWF s.store.
       subst eH hw
       refine specR_ifI _ 0 (by simp [sev, LNodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       cases hq2 : zall ls q
-      · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+      · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
         exact specR_returnI _ (boolW false) (by simp [boolW]; rfl)
           (fun t ht => ⟨rfl, by rw [zall_max, hq2]; simp, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-      · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+      · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
         refine specR_callPure zaX fZa zaParams [vv zaS, vv zaA] zaBody [Enc.idxW sh, Enc.idxW _] (zall ls _)
           (by decide) rfl (by decide) hc.za ⟨by simp +decide [Env.get, zaParams, ctxEnv], by simp, trivial⟩
           (PostBS C s) (fun b w _ H' => H' = C.H ∧ w = boolW b)
@@ -899,7 +899,7 @@ theorem zw_spec (C : Ctx) (hc : ZwCodes C) (s : AState) (hwf : LStoreWF s.store.
     (fun w H1 hp1 ⟨eH1, hw⟩ => ?_)
   subst eH1 hw
   cases hs : nz ls
-  · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+  · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_callPure zwY fNz0 [nzU] [vv zwU] nzBody [Enc.idxW uh] (nz lu) (by decide) rfl (by decide) hc.nz0
       ⟨by simp +decide [Env.get, zwParams, ctxEnv], trivial⟩ (PostBS C s) (fun b w _ H' => H' = C.H ∧ w = boolW b)
       (fun b w s' st ⟨hs, hw, hsr⟩ => ⟨C.H, List.prefix_refl _, ⟨rfl, hw⟩, by rw [hs]; exact hsr⟩)
@@ -907,7 +907,7 @@ theorem zw_spec (C : Ctx) (hc : ZwCodes C) (s : AState) (hwf : LStoreWF s.store.
       (fun w H2 hp2 ⟨eH2, hw⟩ => ?_)
     subst eH2 hw
     cases hu : nz lu
-    · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_callPure zwZ fZa zaParams [vv zwS, vv zwU] zaBody [Enc.idxW sh, Enc.idxW uh] (zall ls lu)
         (by decide) rfl (by decide) hc.za
         ⟨by simp +decide [Env.get, zwParams, ctxEnv], by simp +decide [Env.get, zwParams, ctxEnv], trivial⟩
@@ -917,9 +917,9 @@ theorem zw_spec (C : Ctx) (hc : ZwCodes C) (s : AState) (hwf : LStoreWF s.store.
         (fun w H3 hp3 ⟨eH3, hw⟩ => ?_)
       subst eH3 hw
       exact specR_returnI _ (boolW (zall ls lu)) (by simp) (fun t ht => ⟨rfl, by simp, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-    · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       exact specR_returnI _ (boolW false) (by simp [boolW]; rfl) (fun t ht => ⟨rfl, by simp, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+  · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     exact specR_returnI _ (boolW true) (by simp [boolW]; rfl) (fun t ht => ⟨rfl, by simp, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end

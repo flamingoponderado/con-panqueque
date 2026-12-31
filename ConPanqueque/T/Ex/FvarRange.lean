@@ -418,7 +418,7 @@ theorem fvarOfData_word (der : UInt64) :
   simp only [BitVec.toNat_and, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, ConLeche.fvarOfData]
   have e : (32767#64).toNat = 2 ^ 15 - 1 := rfl
   rw [e, Nat.and_two_pow_sub_one_eq_mod]
-  simp [UInt64.toNat_div, UInt64.toNat_mod]
+  simp
 
 def fFvarB := ofString "fvarB"
 

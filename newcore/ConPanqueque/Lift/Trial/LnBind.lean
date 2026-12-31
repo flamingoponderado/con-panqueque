@@ -35,7 +35,7 @@ theorem Mask.clip_half {d m : Mask} {r1 r : Nat} (h : m.clip r1 = m) (h1 : r1 �
   obtain ⟨a1, a2⟩ := Mask.fit_low h (by omega)
   have a3 : m.low < 2 ^ r := Nat.lt_of_lt_of_le a1 (Nat.pow_le_pow_right (by decide) h1)
   unfold Mask.clip
-  rw [if_pos hr, if_pos hr]
+  rw [ite_eq_left hr, ite_eq_left hr]
   refine ConPanqueque.Lift.Nd.mask_ext ?_ ?_
   · show d.low &&& (2 ^ r - 1) ||| m.low = (m.low ||| d.low) &&& (2 ^ r - 1)
     rw [Nat.and_two_pow_sub_one_eq_mod, Nat.and_two_pow_sub_one_eq_mod, Nat.or_mod_two_pow, Nat.mod_eq_of_lt a3, Nat.or_comm]

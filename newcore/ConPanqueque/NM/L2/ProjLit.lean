@@ -193,14 +193,14 @@ theorem sim_projLit {li : LitOps} (hli : li.OK) (sn i c : Nat) (N : Name) (C : V
     | strVal str =>
       dsimp only
       by_cases hg : s0.atoms.name sn = stringName ∧ i = 0 ∧ s0.cfg.strOk = true
-      · rw [if_pos hg]
+      · rw [ite_eq_left hg]
         have hg' : N = stringName ∧ i = 0 ∧ strLitStored env = true ∧ strTableOk env = true := by
           obtain ⟨h1, h2, h3⟩ := hg
           rw [hct.strOk, Bool.and_eq_true] at h3
           exact ⟨hN ▸ h1, h2, h3⟩
         have hp : NM.projLit env N i (.lit (.strVal str)) =
             some (.lit (.byteArrayVal str.toUTF8)) := by
-          unfold NM.projLit; exact if_pos hg'
+          unfold NM.projLit; exact ite_eq_left hg'
         rw [hp]
         refine Sim.bindLF (R := VR) (b := .lit (.byteArrayVal str.toUTF8)) ?_
           fun v s1 hI1 hle1 hv => fin v _ s1 hv
@@ -209,10 +209,10 @@ theorem sim_projLit {li : LitOps} (hli : li.OK) (sn i c : Nat) (N : Name) (C : V
         obtain ⟨g, hv, ev⟩ := bytesG hli hI.wf hI.cok hlx hm
         exact ⟨g.le, g.wf, g.cok, g.inj hI.inj, by rw [g.c], by rw [g.c],
           hI.cov.plain hI.wf g.le g.plain, hv, ev⟩
-      · rw [if_neg hg]
+      · rw [ite_eq_right hg]
         have hp : NM.projLit env N i (.lit (.strVal str)) = none := by
           unfold NM.projLit
-          refine if_neg fun hg' => hg ?_
+          refine ite_eq_right fun hg' => hg ?_
           obtain ⟨h1, h2, h3, h4⟩ := hg'
           exact ⟨hN.trans h1, h2, by rw [hct.strOk, h3, h4]; rfl⟩
         rw [hp]
@@ -220,7 +220,7 @@ theorem sim_projLit {li : LitOps} (hli : li.OK) (sn i c : Nat) (N : Name) (C : V
     | byteArrayVal b =>
       dsimp only
       by_cases hg : s0.atoms.name sn = byteArrayName ∧ i = 0 ∧ s0.cfg.bytesOk = true
-      · rw [if_pos hg]
+      · rw [ite_eq_left hg]
         have hg' : N = byteArrayName ∧ i = 0 ∧ byteLitStored env = true ∧
             byteTableOk env = true := by
           obtain ⟨h1, h2, h3⟩ := hg
@@ -229,7 +229,7 @@ theorem sim_projLit {li : LitOps} (hli : li.OK) (sn i c : Nat) (N : Name) (C : V
         have hp : NM.projLit env N i (.lit (.byteArrayVal b)) = some (byteDataV b) := by
           unfold NM.projLit
           dsimp only
-          rw [if_pos hg', eval_byteLitData]
+          rw [ite_eq_left hg', eval_byteLitData]
         rw [hp]
         refine Sim.bindLF (R := VR) (b := byteDataV b) ?_ fun v s1 hI1 hle1 hv => fin v _ s1 hv
         refine Sim.lift fun st v st' hI hst hm => ?_
@@ -240,10 +240,10 @@ theorem sim_projLit {li : LitOps} (hli : li.OK) (sn i c : Nat) (N : Name) (C : V
           hI.cov.plain hI.wf g.le g.plain, hv, ?_⟩
         rw [ev, nu8, nu8of, namk]
         rfl
-      · rw [if_neg hg]
+      · rw [ite_eq_right hg]
         have hp : NM.projLit env N i (.lit (.byteArrayVal b)) = none := by
           unfold NM.projLit
-          refine if_neg fun hg' => hg ?_
+          refine ite_eq_right fun hg' => hg ?_
           obtain ⟨h1, h2, h3, h4⟩ := hg'
           exact ⟨hN.trans h1, h2, by rw [hct.bytesOk, h3, h4]; rfl⟩
         rw [hp]

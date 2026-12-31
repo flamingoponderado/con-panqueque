@@ -45,7 +45,7 @@ def binLineP (f : MlS) (fF : Nat → MlS) : ProgHOL 64 :=
     (.seq (callTo fV2 (fF 0) [vv kBA, vv kBN, vv kPos])
       (capG fI (capG fU (capG fV2 (exBinP f)))))
 
-theorem binLine_spec (C : Ctx) (hok : CtxOK C) (f : MlS) (fF : Nat → MlS) (body : Nat → ProgHOL 64)
+theorem binLine_spec (C : Ctx) (_hok : CtxOK C) (f : MlS) (fF : Nat → MlS) (body : Nat → ProgHOL 64)
     (rmk : Nat → Nat → ExprRec → Prop) (hinj : ∀ a c a' c' d, rmk a c d → rmk a' c' d → a = a' ∧ c = c') (s : AState) (Γ : Env) (M : Mem) (D : List MlS)
     (hD : ∀ x ∈ [fU, fV2], x ∈ D) (st : StateD) (jE cap : Nat)
     (b : ByteArray) (bufJ : Nat) (r : ExprRec) (pos : USize) (i : Nat)
@@ -85,9 +85,9 @@ theorem binLine_spec (C : Ctx) (hok : CtxOK C) (f : MlS) (fF : Nat → MlS) (bod
   have g2 : ∀ y, y ≠ fV2 → y ≠ fU → Γ2.get y = Γ.get y := fun y h h' => by
     simp only [Γ2, Env.get_cons, ite_eq_right h, ite_eq_right h']
   refine specR_capG fI i (by rw [g2 _ (by decide) (by decide)]; exact hI) (fun hiN hI' => ?_)
-  refine specR_capG fU _ (by simp only [Γ2, Env.get_cons, ite_eq_right (show fU ≠ fV2 by decide), ite_eq_left]; rw [hn1])
+  refine specR_capG fU _ (by simp only [Env.get_cons, ite_eq_right (show fU ≠ fV2 by decide), ite_eq_left]; rw [hn1])
     (fun haN hU' => ?_)
-  refine specR_capG fV2 _ (by simp only [Γ2, Env.get_cons, ite_eq_left]; rw [hn0]) (fun hcN hV' => ?_)
+  refine specR_capG fV2 _ (by simp only [Env.get_cons, ite_eq_left]; rw [hn0]) (fun hcN hV' => ?_)
   exact hspec Γ2 _ _ hr0 (by have := natCap_lt; omega) (by have := natCap_lt; omega) (by have := natCap_lt; omega)
     (by rw [g2 _ (by decide) (by decide)]; exact hTE) (by rw [g2 _ (by decide) (by decide)]; exact hC) hI' hU' hV'
 
@@ -266,11 +266,11 @@ theorem letLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
   have g3 : ∀ y, y ≠ fTN → y ≠ fV2 → y ≠ fU → Γ3.get y = Γ.get y := fun y h0 h h' => by
     simp only [Γ3, Env.get_cons, ite_eq_right h0]; exact g2 y h h'
   refine specR_capG fI i (by rw [g3 _ (by decide) (by decide) (by decide)]; exact hI) (fun hiN hI' => ?_)
-  refine specR_capG fU _ (by simp only [Γ3, Γ2, Env.get_cons, ite_eq_right (show fU ≠ fTN by decide),
+  refine specR_capG fU _ (by simp only [Env.get_cons, ite_eq_right (show fU ≠ fTN by decide),
     ite_eq_right (show fU ≠ fV2 by decide), ite_eq_left]; rw [hn1]) (fun haN hU' => ?_)
-  refine specR_capG fV2 _ (by simp only [Γ3, Γ2, Env.get_cons, ite_eq_right (show fV2 ≠ fTN by decide), ite_eq_left]; rw [hn2])
+  refine specR_capG fV2 _ (by simp only [Env.get_cons, ite_eq_right (show fV2 ≠ fTN by decide), ite_eq_left]; rw [hn2])
     (fun hbN hV' => ?_)
-  refine specR_capG fTN _ (by simp only [Γ3, Env.get_cons, ite_eq_left]; rw [hn0]) (fun hcN hW' => ?_)
+  refine specR_capG fTN _ (by simp only [Env.get_cons, ite_eq_left]; rw [hn0]) (fun hcN hW' => ?_)
   have := natCap_lt
   exact exLet_spec ra C hok hcL s Γ3 M D (fun x hx => hD x (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp))
@@ -332,11 +332,11 @@ theorem projLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
   have g3 : ∀ y, y ≠ fW3 → y ≠ fV2 → y ≠ fU → Γ3.get y = Γ.get y := fun y h0 h h' => by
     simp only [Γ3, Env.get_cons, ite_eq_right h0]; exact g2 y h h'
   refine specR_capG fI i (by rw [g3 _ (by decide) (by decide) (by decide)]; exact hI) (fun hiN hI' => ?_)
-  refine specR_capG fU _ (by simp only [Γ3, Γ2, Env.get_cons, ite_eq_right (show fU ≠ fW3 by decide),
+  refine specR_capG fU _ (by simp only [Env.get_cons, ite_eq_right (show fU ≠ fW3 by decide),
     ite_eq_right (show fU ≠ fV2 by decide), ite_eq_left]; rw [hn1]) (fun haN hU' => ?_)
-  refine specR_capG fV2 _ (by simp only [Γ3, Γ2, Env.get_cons, ite_eq_right (show fV2 ≠ fW3 by decide), ite_eq_left]; rw [hn2])
+  refine specR_capG fV2 _ (by simp only [Env.get_cons, ite_eq_right (show fV2 ≠ fW3 by decide), ite_eq_left]; rw [hn2])
     (fun hbN hV' => ?_)
-  refine specR_capG fW3 _ (by simp only [Γ3, Env.get_cons, ite_eq_left]; rw [hn0]) (fun hcN hW' => ?_)
+  refine specR_capG fW3 _ (by simp only [Env.get_cons, ite_eq_left]; rw [hn0]) (fun hcN hW' => ?_)
   have := natCap_lt
   have h62 : natCap < 2 ^ 63 := by unfold natCap; decide
   exact exProj_spec ra C hok hcP s Γ3 M D (fun x hx => hD x (by
@@ -393,7 +393,7 @@ theorem constLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
   have g2 : ∀ y, y ≠ fV2 → y ≠ fU → Γ2.get y = Γ.get y := fun y h h' => by
     simp only [Γ2, Env.get_cons, ite_eq_right h, ite_eq_right h']
   refine specR_capG fI i (by rw [g2 _ (by decide) (by decide)]; exact hI) (fun hiN hI' => ?_)
-  refine specR_capG fU _ (by simp only [Γ2, Env.get_cons, ite_eq_right (show fU ≠ fV2 by decide), ite_eq_left]; rw [hn1])
+  refine specR_capG fU _ (by simp only [Env.get_cons, ite_eq_right (show fU ≠ fV2 by decide), ite_eq_left]; rw [hn1])
     (fun haN hU' => ?_)
   have := natCap_lt
   have hus : (s2.getD 1 default).list.length < 2 ^ 60 := by

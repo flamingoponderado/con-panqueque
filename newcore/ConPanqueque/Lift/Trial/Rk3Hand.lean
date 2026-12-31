@@ -41,7 +41,7 @@ theorem idR_lt {α : Type} {t : IdTable α} {N : Nat} {g : Nat → α} (h : Txt.
   · exfalso
     have hs := h.size
     unfold IdTable.get? at hx
-    rw [dif_neg (by omega), Std.HashMap.getElem?_of_isEmpty h.sp] at hx; cases hx
+    rw [dite_eq_right (by omega), Std.HashMap.getElem?_of_isEmpty h.sp] at hx; cases hx
 
 theorem name_get {st : StateD} {u : Nat} {n : Name} (h : st.name u = .ok n) : st.names.get? u = some n := by
   unfold StateD.name at h

@@ -16,7 +16,7 @@ variable {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop} {F : W → Pro
   {D : RdB} {s' : St σ} {l : List UInt8} {d : Nat} {q : W} {Q : W → St σ → Prop}
 
 /-- **A list whose items are read so far.** -/
-def LstJ {α : Type} (dec : ConLeche.Json → Option α) (Inv : List α → St σ → Prop) (C : Ctx) (p : W) (z : Nat) (s : St σ) (l : List UInt8) (tx : List (List UInt8) → List UInt8) (vs : List W) (x : St σ) : Prop :=
+def LstJ {α : Type} (dec : ConLeche.Json → Option α) (Inv : List α → St σ → Prop) (_C : Ctx) (p : W) (z : Nat) (s : St σ) (l : List UInt8) (tx : List (List UInt8) → List UInt8) (vs : List W) (x : St σ) : Prop :=
   ∃ (U : List (List UInt8)) (cs : List α) (e : Nat), vs = [p + nw e, p] ∧ Decs dec U cs ∧ At (Bt s.mem p) (l ++ tx U) e ∧ e ≤ z ∧ Inv cs x
 
 /-- **A list of items**: the loop, for any reader of an item. -/

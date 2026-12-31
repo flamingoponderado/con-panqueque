@@ -52,7 +52,7 @@ variable {ops : CheckerOps CheckM} {env : Env} {ctx : NestCtx} {f : Nat} {prog :
 
 theorem pos_ord (h : e.nestOcc ctx.names ctx.nP (ctx.hiAt prog.length) = false) : nestPos ops env ctx (f + 1) prog dep kb e st = .ok (.ordinary, e, st) := by
   rw [nestPos]; simp only [nestWhnf, h, Bool.false_eq_true, ite_false]
-  simp only [bind, Except.bind, pure, Except.pure, h, Bool.not_false, ite_true, Bool.false_eq_true, ite_false]
+  simp only [bind, Except.bind, pure, Except.pure, h, Bool.not_false, ite_true]
 
 /-- The walk of a head normal form that mentions the block. -/
 theorem pos_whnf (h : e.nestOcc ctx.names ctx.nP (ctx.hiAt prog.length) = true) (hw : ops.whnf env dep e = .ok w) (h2 : w.nestOcc ctx.names ctx.nP (ctx.hiAt prog.length) = false) :

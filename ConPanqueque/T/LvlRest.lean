@@ -149,7 +149,7 @@ theorem specR_ifSign {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D 
 
 theorem specR_retOB {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (k : Nat) (o : Option Bool)
     (hk : BitVec.ofNat 64 k = obW o) : SpecR (σ := σ) (Inv C s Γ M D) (retK k) s (pure o) (PostOB C) :=
-  specR_returnI _ _ rfl (fun t ht => ⟨hk, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  specR_returnI _ _ rfl (fun _t ht => ⟨hk, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 theorem callRetOB {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS}
     (f : MlS) (ps : List MlS) (es : List (ExpHOL 64)) (B : ProgHOL 64) (vs : List (BitVec 64))
@@ -431,7 +431,7 @@ theorem rest_spec (C : Ctx) (hok : CtxOK C)
       (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifSign d hdl hdh (by simp +decide [gD]) (fun hneg => ?_) (fun hpos => ?_)
     · have : ¬ (0 ≤ d) := by omega
-      simp only [ge_iff_le, this, decide_false, ite_false] at hV
+      simp only [ge_iff_le, this, decide_false] at hV
       subst hV
       exact callRetOB (C := ctxH C H) fImax leqParams [vv pFu, vv pLa, vv pLb, vv pD] (imBody C)
           [BitVec.ofNat 64 n, wl, wr, iW d] (by decide) rfl (by decide) hcR

@@ -192,10 +192,10 @@ theorem keep_q4 {Γ Γ' : Env} (ha : AgreeQ ((ocD, 0) :: (ocC, 0) :: (ocB, 0) ::
     (by rcases hy with rfl | rfl | rfl | rfl <;> decide) (by rcases hy with rfl | rfl | rfl | rfl <;> decide)
     (by rcases hy with rfl | rfl | rfl | rfl <;> decide) (by rcases hy with rfl | rfl | rfl | rfl <;> decide)
     (by rcases hy with rfl | rfl | rfl | rfl <;> decide) (by rcases hy with rfl | rfl | rfl | rfl <;> decide)]
-  rw [Env.get_cons, if_neg (by rcases hy with rfl | rfl | rfl | rfl <;> decide), Env.get_cons,
-    if_neg (by rcases hy with rfl | rfl | rfl | rfl <;> decide), Env.get_cons,
-    if_neg (by rcases hy with rfl | rfl | rfl | rfl <;> decide), Env.get_cons,
-    if_neg (by rcases hy with rfl | rfl | rfl | rfl <;> decide)]
+  rw [Env.get_cons, ite_eq_right (by rcases hy with rfl | rfl | rfl | rfl <;> decide), Env.get_cons,
+    ite_eq_right (by rcases hy with rfl | rfl | rfl | rfl <;> decide), Env.get_cons,
+    ite_eq_right (by rcases hy with rfl | rfl | rfl | rfl <;> decide), Env.get_cons,
+    ite_eq_right (by rcases hy with rfl | rfl | rfl | rfl <;> decide)]
 
 /-- `specR_pinI`, keeping the value local too. -/
 theorem specR_pinI4 (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} {D : List MlS} (G : GenEnv C D 12)

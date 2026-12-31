@@ -302,7 +302,7 @@ theorem collect (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hctx 
       exact fin hc3 (hp2.trans hm3 (Nat.le_refl _)) (.inl ⟨hv, hnd, hve, hu⟩) (by omega)
 
 /-- **The walk over the chunks** that the node reaches into: how many entries they have, and the frame below them (0: nothing below is used). -/
-theorem walk (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {σm : MSt} {mp : Nat} {ep sh : W} (hW : MW C σm mp ep sh s.mem I fs)
+theorem walk (_H : McE C X hctx hD hX slot S Lp Rl T nn) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {σm : MSt} {mp : Nat} {ep sh : W} (hW : MW C σm mp ep sh s.mem I fs)
     {y n inst Mw : W} {ii : Nat} {e : ConLeche.Expr} {l : List NM.Val} (hN : s.clock ≤ N) (hy : EnvM σm I fs y ii l)
     (hbit : ∀ j : Nat, j < 63 → (Mw >>> j &&& 1 = 0 ↔ uses e j = false)) (hu : ∀ j, uses e j = true → j < 63) {Q : SR → St σ → Prop}
     (hQ : ∀ s' k src, s'.mem = s.mem → s'.ffi = s.ffi → s'.clock ≤ N → k ≤ 63 →

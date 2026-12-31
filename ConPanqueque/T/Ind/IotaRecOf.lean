@@ -86,7 +86,7 @@ theorem ro_none (C : Ctx) (vals : List (BitVec 64)) :
   Knot.params_none C roLocals roParams vals (by decide) (by decide)
 
 /-- The functions `iotaRecOf` calls, and theirs. -/
-structure ROCodes (C : Ctx) extends IRCodes C : Prop where
+structure ROCodes (C : Ctx) : Prop extends IRCodes C where
   ro : C.code.lookup fIotaRecOf = some (roParams.map (fun p => (p, ShapeHOL.one)), roBody, .one)
   sp : C.code.lookup fStripPis = some ([(pFu, .one), (pH, .one)], stripBody C fStripPis 6, .one)
 
@@ -174,7 +174,7 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     have hyl : y ∉ roLocals := by
       simp only [roParams, List.mem_cons, List.not_mem_nil, or_false] at hy
       rcases hy with rfl|rfl|rfl <;> decide
-    simp only [sev, sev_vv, hΓ y hyl, h]
+    simp only [sev_vv, hΓ y hyl, h]
   have vT : Γ0.get roT = some (Enc.idxW cv.type) := by simp +decide [Γ0, Env.get, roParams, ctxEnv]
   have vM : Γ0.get roM = some (BitVec.ofNat 64 mI) := by simp +decide [Γ0, Env.get, roParams, ctxEnv]
   have vR : Γ0.get roR = some (BitVec.ofNat 64 rP) := by simp +decide [Γ0, Env.get, roParams, ctxEnv]
@@ -186,15 +186,15 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   let nIdx := mI - rP
   refine specR_pureBind nIdx ?_
   refine rb_tsub (D := ctxLocals ++ roLocals) C hc.ts mI rP (by omega) (by omega) H s roN (vv roM) (vv roR)
-    (by simp +decide [ctxLocals, roLocals])
-    (by have e : sev Γ0 (vv roM) = some (BitVec.ofNat 64 mI) := by simp only [sev, sev_vv, vM]
+    (by simp +decide)
+    (by have e : sev Γ0 (vv roM) = some (BitVec.ofNat 64 mI) := by simp only [sev_vv, vM]
         exact e)
-    (by have e : sev Γ0 (vv roR) = some (BitVec.ofNat 64 rP) := by simp only [sev, sev_vv, vR]
+    (by have e : sev Γ0 (vv roR) = some (BitVec.ofNat 64 rP) := by simp only [sev_vv, vR]
         exact e) (fun H1 hp1 => ?_)
   let Γ1 : Env := (roN, BitVec.ofNat 64 nIdx) :: Γ0
   have hΓ1 : ∀ z, z ∉ roLocals → Γ1.get z = Γ0.get z := fun z hz => cnl (by decide) hz
   -- the rule prefix
-  refine ro_strip C hok hc.sp rP (by omega) cv.type H1 s roA (vv roR) (vv roT) (by simp +decide [ctxLocals, roLocals])
+  refine ro_strip C hok hc.sp rP (by omega) cv.type H1 s roA (vv roR) (vv roT) (by simp +decide)
     (pk Γ1 hΓ1 roR (by decide) _ vR) (pk Γ1 hΓ1 roT (by decide) _ vT) (fun o wa s1 H2 hp2 hr1 hn1 hs1 => ?_)
   have hp12 : H1 <+: H2 := hp2
   rcases o with _ | ⟨pre, rst⟩
@@ -212,9 +212,9 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   have hne : cellA C oa ≠ 0 := cellA_ne0 C hok oa (by omega)
   refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
     (fun h => absurd rfl h) (fun _ => ?_)
-  refine UD.specR_heapLoadI' (C := ctxH C H2) roL (vv roA) oa _ ha0 (by simp +decide [ctxLocals, roLocals])
-    (by simp [sev, Env.get_cons]; rfl) ?_
-  refine UD.specR_heapLoadI' (C := ctxH C H2) roS _ (oa + 1 + pre.length) _ haL (by simp +decide [ctxLocals, roLocals])
+  refine UD.specR_heapLoadI' (C := ctxH C H2) roL (vv roA) oa _ ha0 (by simp +decide)
+    (by simp [Env.get_cons]; rfl) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H2) roS _ (oa + 1 + pre.length) _ haL (by simp +decide)
     (by
       simp only [sev, sev_vv, Env.get_cons]; simp +decide
       show cellA C oa + _ = cellA C _
@@ -224,9 +224,9 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   have hΓ2 : ∀ z, z ∉ roLocals → Γ2.get z = Γ0.get z := fun z hz => by
     simp only [Γ2]; rw [cnl (by decide) hz, cnl (by decide) hz, cnl (by decide) hz]; exact hΓ1 z hz
   -- the indices and the major
-  refine ro_strip C hok hc.sp (nIdx + 1) (by omega) rst H2 s1 roB _ (vv roS) (by simp +decide [ctxLocals, roLocals])
-    (by simp only [sev, sev_vv, Γ2, Env.get_cons]; simp +decide; exact word_add1_eq nIdx)
-    (by simp [Γ2, sev, Env.get_cons]) (fun o wb s2 H3 hp3 hr2 hn2 hs2 => ?_)
+  refine ro_strip C hok hc.sp (nIdx + 1) (by omega) rst H2 s1 roB _ (vv roS) (by simp +decide)
+    (by simp only [sev, sev_vv, Env.get_cons]; simp +decide; exact word_add1_eq nIdx)
+    (by simp [Env.get_cons]) (fun o wb s2 H3 hp3 hr2 hn2 hs2 => ?_)
   have hp23 : H2 <+: H3 := hp3
   rcases o with _ | ⟨doms, body⟩
   · have e0 := hn2 rfl
@@ -243,9 +243,9 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   have hne3 : cellA C ob ≠ 0 := cellA_ne0 C hok ob (by omega)
   refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne3)
     (fun h => absurd rfl h) (fun _ => ?_)
-  refine UD.specR_heapLoadI' (C := ctxH C H3) roC (vv roB) ob _ hb0 (by simp +decide [ctxLocals, roLocals])
-    (by simp [sev, Env.get_cons]; rfl) ?_
-  refine UD.specR_heapLoadI' (C := ctxH C H3) roE _ (ob + 1 + doms.length) _ hbL (by simp +decide [ctxLocals, roLocals])
+  refine UD.specR_heapLoadI' (C := ctxH C H3) roC (vv roB) ob _ hb0 (by simp +decide)
+    (by simp [Env.get_cons]; rfl) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H3) roE _ (ob + 1 + doms.length) _ hbL (by simp +decide)
     (by
       simp only [sev, sev_vv, Env.get_cons]; simp +decide
       show cellA C ob + _ = cellA C _
@@ -259,8 +259,8 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   rw [show mI - rP = nIdx from rfl]
   -- the body's head
   refine specR_callNIM roH fGetAppFn [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv roE]
-    getAppFnBody [BitVec.ofNat 64 coreWalkFuel, Enc.idxW body] (by decide) rfl (by simp +decide [ctxLocals, roLocals]) hc.ga
-    ⟨rfl, by simp +decide [Γ3, sev, Env.get_cons], trivial⟩
+    getAppFnBody [BitVec.ofNat 64 coreWalkFuel, Enc.idxW body] (by decide) rfl (by simp +decide) hc.ga
+    ⟨rfl, by simp +decide [Env.get_cons], trivial⟩
     (fun a w s' st => getAppFn coreWalkFuel body s2 = .ok (a, s') ∧ Post (ctxH C H3) s2 a w s' st)
     (fun a w s' st ⟨_, _, hs, hsr⟩ => hs ▸ hsr)
     (fun u' hu _ hlk => specR_run (fun t ht => by
@@ -287,9 +287,9 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     refine specR_congr (m' := iotaRecMajor pre doms nIdx pre.length k >>= fun r => pure r) (by rw [bind_pure]) ?_
     refine specR_callNIH (C := ctxH C H3) roX fIotaRecMajor irmParams [vv roA, vv roR, vv roB, vv roN, vv roK]
       (irmBody C) [cellA C oa, BitVec.ofNat 64 pre.length, cellA C ob, BitVec.ofNat 64 nIdx, BitVec.ofNat 64 k]
-      (by decide) rfl (by simp +decide [ctxLocals, roLocals]) hc.irm
-      ⟨by simp [sev, gA], by rw [hpl]; exact pk Γ hΓ roR (by decide) _ vR, by simp [sev, gB], by simp [sev, gN],
-        by simp [sev, gK], trivial⟩
+      (by decide) rfl (by simp +decide) hc.irm
+      ⟨by simp [gA], by rw [hpl]; exact pk Γ hΓ roR (by decide) _ vR, by simp [gB], by simp [gN],
+        by simp [gK], trivial⟩
       (PostIR (ctxH C H3)) (fun o w _ H' => (o = none → w = 0) ∧
         ∀ rr, o = some rr → ∃ ob', w = cellA C ob' ∧ IotaRecRep C H' ob' rr)
       (fun o w s' st ⟨H', hp', hsr, h1, h2⟩ => ⟨H', hp', ⟨h1, h2⟩, hsr⟩)
@@ -297,15 +297,15 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         (irm_spec ra C hok hc.toIRCodes pre doms oa ob nIdx k (by omega) (by omega) hk63 (by omega) H3 hp03 ha04 hpre4
           hdoms4 s2))
       (fun o wx s5 H5 hp5 ⟨h1, h2⟩ => ?_)
-    exact specR_returnI _ wx (by simp [sev, Env.get_cons]) (fun t ht => ⟨H5,
+    exact specR_returnI _ wx (by simp [Env.get_cons]) (fun t ht => ⟨H5,
       (((hp1.trans hp12).trans hp23).trans hp5), sr_of_eq ht.sr rfl rfl rfl rfl, h1, h2⟩)
   refine Knot.specR_tagIteV roH hd 0 (by decide) (by decide) (by simp) (fun htg => ?_) (fun htg => ?_)
   · rw [ite_eq_left (show (hd.tag == ETag.bvar) = true by simp [htg, ETag.bvar])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, Env.get_cons, ctxEnv] <;> rfl) ?_
-    refine specR_assignI lDh (vv roH) (Enc.idxW hd) (by decide) (by simp +decide [sev, Env.get_cons]) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
+    refine specR_assignI lDh (vv roH) (Enc.idxW hd) (by decide) (by simp +decide [Env.get_cons]) ?_
     have h0 : hd.tag = 0 := htg
     refine specR_viewXI ConRon.Arena.viewBVar projBVar hd (fun vw hvw => viewBVar_run hd h0 s2 vw hvw)
-      (by simp) (by simp +decide [Env.get_cons] <;> rfl) (by simp +decide [Env.get, Env.get_cons, ctxEnv] <;> rfl)
+      (by simp) (by simp +decide [Env.get_cons]; rfl) (by simp +decide [Env.get, Env.get_cons, ctxEnv]; rfl)
       (by decide) (fun vw P htg' hsh => ?_)
     have hΓ5 : ∀ (Γ : Env) (x : MlS) (v : BitVec 64), x ∈ roLocals → (∀ z, z ∉ roLocals → Γ.get z = Γ0.get z) →
         ∀ z, z ∉ roLocals → Env.get ((x, v) :: Γ) z = Γ0.get z := fun Γ x v hx hΓ z hz => by
@@ -317,24 +317,22 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       · subst i0
         refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, encEView, Enc.encBVar, Enc.limbs,
             Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun hw => absurd hw (by decide))
-        refine specR_assignI roK (.const 0) 0 (by simp +decide [ctxLocals, roLocals]) rfl ?_
+        refine specR_assignI roK (.const 0) 0 (by simp +decide) rfl ?_
         refine rest 0 _ _ (by decide) ?_ ?_ ?_ ?_ ?_
         · intro z hz; repeat rw [cnl (by decide) hz]
-          try exact hΓ3 z hz
-        all_goals simp +decide [Γ3, Γ2, Γ1, Env.get_cons]
+        all_goals simp +decide [Env.get_cons]
       · by_cases ib : i < 2 ^ 64
         · have hl : Enc.limbs i = [BitVec.ofNat 64 i] := by rw [limbs_small i ib]; simp [i0]
           refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, encEView, Enc.encBVar, hl,
               Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun hw => absurd rfl hw) (fun _ => ?_)
           refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, encEView, Enc.encBVar, hl,
               Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun hw => absurd hw (by decide))
-          refine specR_loadI' roK _ (P + 0) (P + BitVec.ofNat 64 0) (BitVec.ofNat 64 i) (by simp +decide [ctxLocals, roLocals])
+          refine specR_loadI' roK _ (P + 0) (P + BitVec.ofNat 64 0) (BitVec.ofNat 64 i) (by simp +decide)
             (by simp +decide [sev, Env.get_cons]) rfl
             (by have := wordsAt_mem0 P (BitVec.ofNat 64 i) [] (M := []); simpa [encEView, Enc.encBVar, hl] using this) ?_
           refine rest i _ _ ib ?_ ?_ ?_ ?_ ?_
           · intro z hz; repeat rw [cnl (by decide) hz]
-            try exact hΓ3 z hz
-          all_goals simp +decide [Γ3, Γ2, Γ1, Env.get_cons]
+          all_goals simp +decide [Env.get_cons]
         · have hl := limbs_len_ge2 i (by omega)
           have hlt : (Enc.limbs i).length < 2 ^ 61 := hsh
           have hn0 : BitVec.ofNat 64 (Enc.limbs i).length ≠ 0#64 := by

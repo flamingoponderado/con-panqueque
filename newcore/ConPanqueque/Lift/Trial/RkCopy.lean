@@ -45,7 +45,7 @@ theorem Bt_st8 {C : Ctx} (hA : DomAll C) {m m' : W → W} {a b : W} (h1 : 2 ^ 30
 noncomputable def copyP (C : Ctx) (p len lf x0 : W) (T : List W) (k : List W → PM σ SR) : PM σ SR :=
   PM.popS (fun vs => vs.tail.tail)
     ((PM.popS (fun vs => vs.tail.tail.tail.tail.tail.tail)
-        (PM.while (fun x1 x2 => some (if x1.getD 4 0 < x1.getD 3 0 then 1 else 0))
+        (PM.while (fun x1 _x2 => some (if x1.getD 4 0 < x1.getD 3 0 then 1 else 0))
           (fun x =>
             PM.ev (fun x_1 => ld64 C x_1.mem ((x.set 5 (x.getD 5 0 + 8)).getD 5 0)) fun v =>
               if BitVec.toNat (x.getD 1 0) < 64 then
@@ -58,7 +58,7 @@ noncomputable def copyP (C : Ctx) (p len lf x0 : W) (T : List W) (k : List W →
       fun x =>
       PM.upd (fun x_1 => st8 C x_1 (x.getD 1 0 + x.getD 0 0) 0)
         ((PM.popS List.tail
-          ((PM.while (fun x1 x2 => some (x1.getD 0 0 &&& 7)) (fun x => PM.upd (fun x_1 => st8 C x_1 (x.getD 0 0) 0) (PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))))
+          ((PM.while (fun x1 _x2 => some (x1.getD 0 0 &&& 7)) (fun x => PM.upd (fun x_1 => st8 C x_1 (x.getD 0 0) 0) (PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))))
               ((x.getD 1 0 + x.getD 0 0 + 1) :: x)).seqS
             fun x =>
             PM.upd (fun x_1 => st64 C x_1 (x.getD 0 0) 0)

@@ -56,7 +56,7 @@ theorem EPre.vd (h : EPre L T nn ty b s I fs) (hG : GenRd L T nn IP) : Vd fs := 
   · obtain ⟨w, p, -, -, -, -, -, -, q, -⟩ := hG ty b s I fs c h hc hk
     exact (q rs e).2.2
 
-theorem c_row_wp (hctx : CtxOK C Nm.prog Nm.exns) {c w : W} (hw : ld32 C s.mem (98784247808 + c <<< (2 : Nat)) = some w) (h0 : w ≠ 0) :
+theorem c_row_wp (_hctx : CtxOK C Nm.prog Nm.exns) {c w : W} (hw : ld32 C s.mem (98784247808 + c <<< (2 : Nat)) = some w) (h0 : w ≠ 0) :
     wp (Nm.l_c_row C c) (fun x s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ x = 94489280512 + w <<< (7 : Nat)) X s := by
   dsimp only [Nm.l_c_row, Nm.s_c_row]
   exact wp_ev (a := w) (by exact hw) (wp_retS (wp_seqI (fun vs s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ vs = [w, c]) (wp_ite (fun q => absurd q h0) fun _ => wp_pure ⟨rfl, rfl, rfl⟩)

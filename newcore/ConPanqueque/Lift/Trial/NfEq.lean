@@ -27,7 +27,7 @@ theorem lift_asg {a : Atoms} (hn : ∀ i j, a.name i = a.name j → i = j) (ψ :
   refine ⟨fun n => if h : ∃ i, a.name i = n then ψ (h.choose + 1) else 0, fun i => ?_⟩
   have h : ∃ j, a.name j = a.name i := ⟨i, rfl⟩
   show _ = dite _ _ _
-  rw [dif_pos h, hn _ _ h.choose_spec]
+  rw [dite_eq_left h, hn _ _ h.choose_spec]
 
 theorem lower_asg {a : Atoms} (φ : Name → Nat) : ∃ ψ : Nat → Nat, ∀ i, ψ (i + 1) = φ (a.name i) := ⟨fun j => φ (a.name (j - 1)), fun _ => rfl⟩
 

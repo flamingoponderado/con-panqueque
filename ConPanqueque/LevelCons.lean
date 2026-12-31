@@ -118,7 +118,7 @@ theorem succStores_spec {σ : Type} (ra : RuntimeAssumptions) (t : PanSemStateFi
       · split at ha
         · subst_vars; bv_omega
         · have := hi.2.2 a w ha; bv_omega
-  · exact .succ hnz (by simp [h3, h2, h1, ext, n08, n016, w1])
-      (by simp [h3, h2, h1, ext, n816, w2]) (by simp [h3, ext, w3]) (levelAt_mono s13 hl)
+  · exact .succ hnz (by simp [h3, h2, h1, ext, w1])
+      (by simp [h3, h2, h1, ext, w2]) (by simp [h3, ext, w3]) (levelAt_mono s13 hl)
 
 end ConPanqueque.LevelCons

@@ -14,7 +14,7 @@ open ConLeche.Json
 
 variable {σ : Type}
 
-theorem fe_str_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z + 64 ≤ n) (hp0 : 69793218560 ≤ p.toNat) (hp : p.toNat + n ≤ 86973087744) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0) {d0 i : Nat} {Yi : List UInt8} (Ii : IntText Yi i) (vi : i < 1000000000) (hd0 : d0 ≤ 20) (T0 : At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d0)
+theorem fe_str_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (_hn : 512 ≤ n) {z : Nat} (hzn : z + 64 ≤ n) (hp0 : 69793218560 ≤ p.toNat) (hp : p.toNat + n ≤ 86973087744) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0) {d0 i : Nat} {Yi : List UInt8} (Ii : IntText Yi i) (_vi : i < 1000000000) (hd0 : d0 ≤ 20) (T0 : At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d0)
     (hK : ∀ (s' : St σ) (l : List UInt8) (y : String), LnAt s.mem p l (.expr i (.strVal y)) → StrS C s s' 132070244352 (y.toList.map Char.toNat) →
       wp (Nm.l_blob_mk C 0 132070244352 (nw y.toList.length)) (fun b s2 => wp (Nm.l_fe_misc C (p + nw (l.length + 1)) (nw i) 10 b 0 0) Q X s2.dec) X s') :
     wp (Nm.l_fe_str C p (p + nw d0) (nw i)) Q X s := by

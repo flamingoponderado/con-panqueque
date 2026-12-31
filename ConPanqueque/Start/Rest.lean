@@ -37,7 +37,7 @@ theorem rest_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinS
     (hTE : Γ.get fTE = some (cellA C (jN + 2 * cap))) (hC : Γ.get fCap = some (BitVec.ofNat 64 cap))
     (hRB : Γ.get kRB = some (cellA C rb)) (hCD : Γ.get kCapD = some (BitVec.ofNat 64 capD))
     (hZL : Γ.get kZL = some (Enc.idxW s.pins.zeroLevel))
-    (hRA : Γ.get kRA = some (cellA C j0)) (hRL : Γ.get kRL = some (BitVec.ofNat 64 (8 * Lw)))
+    (hRA : Γ.get kRA = some (cellA C j0)) (_hRL : Γ.get kRL = some (BitVec.ofNat 64 (8 * Lw)))
     (hRM : Γ.get kRM = some (BitVec.ofNat 64 (8 * Lw - 16)))
     (nb : List (BitVec 8)) (hl : nb.length = 8 * Lw) (hH : C.H = writeH Hb (cellA C j0) j0 0 nb)
     (hbi : ConPanqueque.T.Decl.BasisInv C)
@@ -76,7 +76,7 @@ theorem rest_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinS
     rw [List.getElem?_eq_getElem (show j0 < H'.length by omega), Option.getD_some] at this; exact this
   let Γ2 : Env := (kBN, w) :: Γ
   have hg : sev Γ2 (.cmp .lower (vv kBN) (vv kRM)) = some (bw (w.toNat < 8 * Lw - 16)) :=
-    sev_lower Γ2 (vv kBN) (vv kRM) w.toNat (8 * Lw - 16) (by simp [Γ2, sev, vv, Env.get_cons]) (by
+    sev_lower Γ2 (vv kBN) (vv kRM) w.toNat (8 * Lw - 16) (by simp [Γ2, sev, vv]) (by
       simp only [sev, vv, Γ2, Env.get_cons, ite_eq_right (show kRM ≠ kBN by decide)]; exact hRM) w.isLt (by omega)
   rw [ite_word t2 _ _ _ _ (inv_ev hinv1 hg)]
   by_cases hgd : w.toNat < 8 * Lw - 16
@@ -84,7 +84,7 @@ theorem rest_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinS
   · rw [ite_eq_right (by simp [bw, hgd])]; exact Or.inl (stop_hang _)
   rw [ite_eq_left (by simp [bw, hgd])]
   rcases step_assignI (C := C1) kBA (.op .add [vv kRA, .const 8]) (cellA C1 (j0 + 1)) (hD _ (by simp)) (by
-      simp only [sev, vv, Γ2, Env.get_cons, ite_eq_right (show kRA ≠ kBN by decide), hRA, Option.bind_eq_bind,
+      simp only [sev, vv, Env.get_cons, ite_eq_right (show kRA ≠ kBN by decide), hRA, Option.bind_eq_bind,
         Option.bind_some, Option.pure_def]
       rw [show cellA C1 (j0 + 1) = cellA C j0 + BitVec.ofNat 64 (8 * 1) from cellA_add C j0 1]; rfl) t2 hinv1 with
     hs3 | ⟨hn3, hinv3⟩
@@ -109,7 +109,7 @@ theorem rest_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinS
       (by rw [g3 _ (by decide) (by decide)]; exact hZb) (by rw [g3 _ (by decide) (by decide)]; exact hZn)
       (by rw [g3 _ (by decide) (by decide)]; exact hTN) (by rw [g3 _ (by decide) (by decide)]; exact hTL)
       (by rw [g3 _ (by decide) (by decide)]; exact hTE) (by rw [g3 _ (by decide) (by decide)]; exact hC)
-      (by simp [Γ3, Env.get_cons])
+      (by simp [Γ3])
       (by simp only [Γ3, Γ2, Env.get_cons, ite_eq_right (show kBN ≠ kBA by decide), ite_eq_left]; rw [hbsz, ← hw])
       (by rw [g3 _ (by decide) (by decide)]; exact hRB) (by rw [g3 _ (by decide) (by decide)]; exact hCD)
       (by rw [g3 _ (by decide) (by decide)]; exact hZL) t3 hinv3 with hs4 | ⟨hret, rc, hrc, hacc⟩

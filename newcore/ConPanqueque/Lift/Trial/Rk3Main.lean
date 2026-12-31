@@ -167,8 +167,8 @@ noncomputable def rkTl (C : Ctx) (x : List W) : PM σ SR :=
                                 (PM.pure (SR.norm ((v <<< (2 : Nat) &&& 0 - 4096) :: x))))).seqS
                         fun x =>
                         ((Fd C Nm.prog (nm [114, 107, 95, 111, 114, 100, 101, 114]) []).call
-                              (fun x_1 => PM.pure (SR.norm x)) PM.throw).seqS
-                          fun x => PM.pure (SR.retv 0)
+                              (fun _x_1 => PM.pure (SR.norm x)) PM.throw).seqS
+                          fun _x => PM.pure (SR.retv 0)
 
 section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {R : RdC σ C X} {S : Sm} {st : StateD} {p : W} {s : St σ}

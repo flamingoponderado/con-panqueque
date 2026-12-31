@@ -82,9 +82,9 @@ theorem kOk_of {Q : QCtx} {D : Nat → Expr} {env env' : Env} (h : QOk Q D env e
     · obtain ⟨k1, rfl, -⟩ := k
       have hx : ∃ c, Q.pos c = some j := ⟨c, k1⟩
       show (if j < Q.nq then _ else _) = _
-      rw [if_pos (h.lt k1), dif_pos hx, h.inj hx.choose_spec k1]
+      rw [ite_eq_left (h.lt k1), dite_eq_left hx, h.inj hx.choose_spec k1]
     · show (if Q.nq + i < Q.nq then _ else _) = _
-      rw [if_neg (by omega), Nat.add_sub_cancel_left]
+      rw [ite_eq_right (by omega), Nat.add_sub_cancel_left]
   have ty : ∀ {j c us T}, Q.K D j c us T → σ' j ∈ˢ Sem.eval M φ σ' ρ₀ T ∧ WellDenotedTy M φ σ' ρ₀ T := by
     intro j c us T k
     have k' := k

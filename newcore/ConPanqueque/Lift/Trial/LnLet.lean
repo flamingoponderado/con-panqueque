@@ -32,7 +32,7 @@ theorem wp_nd {B : Nat → Nat} {p : W} {l : List UInt8} {d : Nat} (_ : At B l d
     (hk : ∀ nd q e, q = p + nw e → e ≤ d + 5 → At B (l ++ ndT nd) e → Q (.norm (L q)) s) : wp m Q X s :=
   h.imp (fun _ _ ⟨e1, nd, q, e, e2, h1, h2, h3⟩ => by subst e1 e2; exact hk nd q e h1 h2 h3) fun _ _ _ x => x
 
-theorem fe_let_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z < n) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0) {d0 i : Nat} {Yi : List UInt8} (Ii : IntText Yi i) (vi : i < 1000000000) (hd0 : d0 ≤ 20) (T0 : At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d0) (hie : s.mem 68719483136 = nw i)
+theorem fe_let_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z < n) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0) {d0 i : Nat} {Yi : List UInt8} (Ii : IntText Yi i) (vi : i < 1000000000) (hd0 : d0 ≤ 20) (T0 : At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d0) (_hie : s.mem 68719483136 = nw i)
     (hK : ∀ s' : St σ, s'.mem = s.mem → s'.ffi = s.ffi → ∀ (l : List UInt8) (nd : Bool) (b x t v : Nat) (yt yv yb : W), LnAt s.mem p l (.expr i (.letE x t v b nd)) → b < i → t < i → v < i → ld32 C s.mem (108447924224 + nw t <<< (2 : Nat)) = some yt → ld32 C s.mem (108447924224 + nw v <<< (2 : Nat)) = some yv → ld32 C s.mem (108447924224 + nw b <<< (2 : Nat)) = some yb → wp (Nm.l_fe_letn C (p + nw (l.length + 1)) (nw i) yt yv yb) Q X s') :
     wp (Nm.l_fe_let C p (p + nw d0) (nw i)) Q X s := by
   have hB := Bt_lt s.mem p
@@ -175,7 +175,7 @@ theorem fe_let_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X 
   rw [Fd_letn hctx, hq26]
   exact wp_call (h.imp (fun _ _ h => wp_pure h) fun _ _ _ x => wp_throw x)
 
-theorem fe_proj_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z < n) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0) {d0 i : Nat} {Yi : List UInt8} (Ii : IntText Yi i) (vi : i < 1000000000) (hd0 : d0 ≤ 20) (T0 : At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d0) (hie : s.mem 68719483136 = nw i)
+theorem fe_proj_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z < n) {Q : W → St σ → Prop} {s : St σ} (_hz : Bt s.mem p z = 0) {d0 i : Nat} {Yi : List UInt8} (Ii : IntText Yi i) (vi : i < 1000000000) (hd0 : d0 ≤ 20) (T0 : At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d0) (_hie : s.mem 68719483136 = nw i)
     (hK : ∀ s' : St σ, s'.mem = s.mem → s'.ffi = s.ffi → ∀ (l : List UInt8) (k x n : Nat) (yn yx : W), LnAt s.mem p l (.expr i (.proj n k x)) → k < 1000000000 → x < i → n < (s.mem 68719483144).toNat → ld32 C s.mem (114890375168 + nw n <<< (2 : Nat)) = some yn → ld32 C s.mem (108447924224 + nw x <<< (2 : Nat)) = some yx → wp (Nm.l_fe_misc C (p + nw (l.length + 1)) (nw i) 12 yn yx (nw k)) Q X s') :
     wp (Nm.l_fe_proj C p (p + nw d0) (nw i)) Q X s := by
   have hB := Bt_lt s.mem p

@@ -61,27 +61,27 @@ theorem lineFunKB_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (b 
   let u0 := lineFunLocals.foldl (fun s (x, w) => setVarHOLFinite x (.val (.word w)) s) t
   have L : ∀ y, u0.locals.lookup y = _ := hlk
   have e := lineStmt_spec t A b hp hb hc i hi u0 rfl rfl rfl rfl rfl
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2]; exact lb)
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sN, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2]; exact ln)
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sI, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2]; exact li)
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    ⟨0, by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK,
+    ⟨0, by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK,
       sIdx, sPl, sC, sK, sV, sKK, sE2]⟩
-    (by intro y hy; simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hy
+    (by intro y hy; simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
         rcases hy with rfl | rfl | rfl | rfl | rfl <;>
-          exact ⟨0, by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG,
+          exact ⟨0, by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG,
             sW, sIK, sIdx, sPl, sC, sK, sV, sKK, sE2]⟩)
   rcases e with hs | ⟨hn, hout, f1, f2, f3, f4, f5⟩
   · exact Or.inl (seq_stop u0 _ _ hs)

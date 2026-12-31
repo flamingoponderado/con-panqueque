@@ -25,10 +25,10 @@ def lineVsF (C : Ctx) (jN jL jE cap : Nat) (wi wf wa : BitVec 64) (bufJ bsz rb c
 abbrev lineEnvF (C : Ctx) (jN jL jE cap : Nat) (wi wf wa : BitVec 64) (bufJ bsz rb capD : Nat) : Env :=
   ctxEnv C ++ linePs.zip (lineVsF C jN jL jE cap wi wf wa bufJ bsz rb capD)
 
-theorem fastCoreG_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
+theorem fastCoreG_spec (_ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (_hok : CtxOK C)
     (fn : MlS) (rmk : Nat → Nat → ConLeche.Frontend.ExprRec → Prop)
-    (s : AState) (st : StateD) (jN jL jE cap rb capD : Nat) (hrel : TblRel C.H jE cap st.exprs)
-    (hcap : 8 * cap < 2 ^ 64) (bufJ bsz : Nat) (e f a : Nat) (he : e < natCap) (hf : f < natCap) (ha : a < natCap)
+    (s : AState) (st : StateD) (jN jL jE cap rb capD : Nat) (_hrel : TblRel C.H jE cap st.exprs)
+    (_hcap : 8 * cap < 2 ^ 64) (bufJ bsz : Nat) (e f a : Nat) (he : e < natCap) (hf : f < natCap) (ha : a < natCap)
     (hex : ∀ (Γ : Env) (D : List MlS), (∀ x ∈ [fx, fy, fz, fh], x ∈ D) → ∀ (i a b : Nat), i < 2 ^ 64 → a < 2 ^ 64 →
       b < 2 ^ 64 → Γ.get fTE = some (cellA C jE) → Γ.get fCap = some (BitVec.ofNat 64 cap) →
       Γ.get fI = some (BitVec.ofNat 64 i) → Γ.get fU = some (BitVec.ofNat 64 a) → Γ.get fV2 = some (BitVec.ofNat 64 b) → ∀ r, rmk a b r →
@@ -45,15 +45,15 @@ theorem fastCoreG_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
   have gC : Γ.get fCap = some (BitVec.ofNat 64 cap) := by simp +decide [Γ, lineEnvF, ctxEnv, linePs, lineVsF, Env.get]
   refine specR_declAdd fU _ gU ?_
   unfold fastCoreG
-  refine specR_assignI fV2 (vv kPos) (BitVec.ofNat 64 a) (by simp +decide [binL, ctxLocals]) (by simpa [sev, vv] using gP) ?_
+  refine specR_assignI fV2 (vv kPos) (BitVec.ofNat 64 a) (by simp +decide) (by simpa [sev, vv] using gP) ?_
   have L : ∀ y, y ≠ fV2 → Env.get ((fV2, BitVec.ofNat 64 a) :: Γ) y = Γ.get y := fun y h => by
     simp only [Env.get_cons, ite_eq_right h]
   refine specR_capG fI e (by rw [L _ (by decide), Nat.min_eq_left (Nat.le_of_lt he)]; exact gI) (fun _ hI => ?_)
   refine specR_capG fU f (by rw [L _ (by decide), Nat.min_eq_left (Nat.le_of_lt hf)]; exact gU) (fun _ hU => ?_)
-  refine specR_capG fV2 a (by rw [Nat.min_eq_left (Nat.le_of_lt ha)]; simp [Env.get_cons]) (fun _ hV => ?_)
+  refine specR_capG fV2 a (by rw [Nat.min_eq_left (Nat.le_of_lt ha)]; simp) (fun _ hV => ?_)
   exact hex _ _ (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl <;> simp +decide [binL, ctxLocals])
+      rcases hx with rfl | rfl | rfl | rfl <;> simp +decide)
     e f a (by omega) (by omega) (by omega)
     (by rw [L _ (by decide)]; exact gTE) (by rw [L _ (by decide)]; exact gC) hI hU hV r hr
 
@@ -124,7 +124,7 @@ def fastTryP (fF fL : MlS) (rest next : ProgHOL 64) : ProgHOL 64 :=
 
 /-- **One fast try refines `applyLine`**: a match takes the line function, otherwise `next`. -/
 theorem specR_fastTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
-    {rest : ProgHOL 64} (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hf : FrontOK C)
+    {rest : ProgHOL 64} (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (_hf : FrontOK C)
     (fc : FrontCodes σ C)
     (fF fL fn : MlS) (body : ProgHOL 64) (model : List UInt8 → Nat → Option (Nat × Nat × Nat × Nat))
     (rmk : Nat → Nat → ConLeche.Frontend.ExprRec → Prop) (hfsp : FastFunSpec (σ := σ) body model)
@@ -167,7 +167,7 @@ theorem specR_fastTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : 
     simp only [Γ4, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2.1]
   have L : ∀ y, y ≠ kTg → y ≠ kS0 → y ≠ kIx → y ≠ kNx → y ≠ kR0 → Γ4.get y = Γ.get y :=
     fun y a1 a2 a3 a4 a5 => g4 y (by simp [a1, a2, a3, a4, a5])
-  have gNx : Γ4.get kNx = some w := by simp (config := {decide := true}) [Γ4, Env.get_cons]
+  have gNx : Γ4.get kNx = some w := by simp (config := {decide := true}) [Γ4]
   refine specR_ifI _ _ (sev_eq_c' Γ4 kNx w 0 gNx) (fun h0 => ?_) (fun h0 => ?_)
   · -- no fast match: the next try
     exact hnext Γ4 g4
@@ -182,13 +182,13 @@ theorem specR_fastTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : 
     have hqL : q ≤ b.size := by simpa using hq
     have hq64 : (USize.ofNat q).toNat = q := by
       have := hbuf.small
-      rw [USize.toNat_ofNat']; simp only [USize.size_eq_two_pow, hbuf.plat.bits]; exact Nat.mod_eq_of_lt (by omega)
+      rw [USize.toNat_ofNat']; simp only [hbuf.plat.bits]; exact Nat.mod_eq_of_lt (by omega)
     refine specR_ifI _ _ (sev_eq_c' Γ4 kLn (BitVec.ofNat 64 n) 0
       (by rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hLn))
       (fun _ => specR_hangI) (fun hn0 => ?_)
     have hn : n ≠ 0 := by intro e; subst e; simp [bw] at hn0
     refine specR_guardIx e cap hfs.lay.capN (by have := hfs.lay.cap8; omega)
-      (by rw [Nat.min_eq_left (Nat.le_of_lt he)]; simp (config := {decide := true}) [Γ4, Env.get_cons])
+      (by rw [Nat.min_eq_left (Nat.le_of_lt he)]; simp (config := {decide := true}))
       (by rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h4) (fun hic => ?_)
     rw [applyLine_expr _ _ _ _ hn]
     simp only [bind_assoc, pure_bind]
@@ -201,16 +201,16 @@ theorem specR_fastTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : 
         (fun y hy => by
           have hy' : y ≠ kR0 := fun e => hy (by simp [e])
           simp only [Env.get_cons, ite_eq_right hy']; exact g4 y hy)
-        (by simp (config := {decide := true}) only [Env.get_cons, ite_eq_left, ite_eq_right, Γ4]; rw [hq64]))
+        (by simp (config := {decide := true}) only [Env.get_cons, ite_eq_left, ite_eq_right]; rw [hq64]))
     simp only [lineArgsF, lineVsF, EvAll, sev, vv]
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h1
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h2
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h3
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h4
-    · simp (config := {decide := true}) [Γ4, Env.get_cons]
-    · simp (config := {decide := true}) [Γ4, Env.get_cons]
-    · simp (config := {decide := true}) [Γ4, Env.get_cons]
+    · simp (config := {decide := true})
+    · simp (config := {decide := true})
+    · simp (config := {decide := true})
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h7
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h8
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h9
@@ -240,7 +240,7 @@ theorem specR_fastTryErr {α : Type} {m : AM α} {R : α → BitVec 64 → AStat
   have g4 : ∀ y, y ∉ [kTg, kS0, kIx, kNx, kR0] → Γ4.get y = Γ.get y := fun y hy => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
     simp only [Γ4, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2.1]
-  refine specR_ifI _ _ (sev_eq_c' Γ4 kNx w 0 (by simp (config := {decide := true}) [Γ4, Env.get_cons]))
+  refine specR_ifI _ _ (sev_eq_c' Γ4 kNx w 0 (by simp (config := {decide := true}) [Γ4]))
     (fun _ => hnext Γ4 g4) (fun h0 => ?_)
   rcases hP with e | ⟨x, y, e, q, hm, -⟩
   · subst e; simp [bw] at h0
@@ -283,16 +283,16 @@ theorem fastCoreLet_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (
   refine specR_declAdd fU _ gU ?_
   refine specR_declAdd fTN _ gN ?_
   unfold fastCoreLet
-  refine specR_assignI fV2 (vv kPos) (BitVec.ofNat 64 vl) (by simp +decide [letL, ctxLocals]) (by simpa [sev, vv] using gP) ?_
+  refine specR_assignI fV2 (vv kPos) (BitVec.ofNat 64 vl) (by simp +decide) (by simpa [sev, vv] using gP) ?_
   have L : ∀ y, y ≠ fV2 → Env.get ((fV2, BitVec.ofNat 64 vl) :: Γ) y = Γ.get y := fun y h => by
     simp only [Env.get_cons, ite_eq_right h]
   refine specR_capG fI e (by rw [L _ (by decide), Nat.min_eq_left (Nat.le_of_lt he)]; exact gI) (fun _ hI => ?_)
   refine specR_capG fU ty (by rw [L _ (by decide), Nat.min_eq_left (Nat.le_of_lt hty)]; exact gU) (fun _ hU => ?_)
-  refine specR_capG fV2 vl (by rw [Nat.min_eq_left (Nat.le_of_lt hvl)]; simp [Env.get_cons]) (fun _ hV => ?_)
+  refine specR_capG fV2 vl (by rw [Nat.min_eq_left (Nat.le_of_lt hvl)]; simp) (fun _ hV => ?_)
   refine specR_capG fTN bd (by rw [L _ (by decide), Nat.min_eq_left (Nat.le_of_lt hbd)]; exact gN) (fun _ hW => ?_)
   exact exLet_spec ra C hok hcL s _ [] _ (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp +decide [letL, ctxLocals])
+      rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st jE cap hrel hcap nm nd e ty vl bd (by omega) (by omega) (by omega) (by omega)
     (by rw [L _ (by decide)]; exact gTE) (by rw [L _ (by decide)]; exact gC) hI hU hV hW
 
@@ -302,7 +302,7 @@ theorem sev_subW (Γ : Env) (e1 e2 : ExpHOL 64) (a b : BitVec 64)
     (h1 : sev Γ e1 = some a) (h2 : sev Γ e2 = some b) : sev Γ (.op .sub [e1, e2]) = some (a - b) := by
   simp [sev, h1, h2]
 
-theorem ofNat_succ_sub1 (n : Nat) (h : n + 1 < 2 ^ 64) : BitVec.ofNat 64 (n + 1) - 1 = BitVec.ofNat 64 n := by
+theorem ofNat_succ_sub1 (n : Nat) (_h : n + 1 < 2 ^ 64) : BitVec.ofNat 64 (n + 1) - 1 = BitVec.ofNat 64 n := by
   apply BitVec.eq_of_toNat_eq
   simp [BitVec.toNat_sub]
   omega
@@ -356,7 +356,7 @@ theorem specR_fastLetTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R
     simp only [Γ4, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2.1]
   have L : ∀ y, y ≠ kTg → y ≠ kS0 → y ≠ kIx → y ≠ kNx → y ≠ kR0 → Γ4.get y = Γ.get y :=
     fun y a1 a2 a3 a4 a5 => g4 y (by simp [a1, a2, a3, a4, a5])
-  have gNx : Γ4.get kNx = some w := by simp (config := {decide := true}) [Γ4, Env.get_cons]
+  have gNx : Γ4.get kNx = some w := by simp (config := {decide := true}) [Γ4]
   refine specR_ifI _ _ (sev_eq_c' Γ4 kNx w 0 gNx) (fun _ => hnext Γ4 g4) (fun h0 => ?_)
   have hw0 : w ≠ 0 := by intro e; subst e; simp [bw] at h0
   rcases hP with e | ⟨vl, ty, e, q, hfa, hvl, hty, he, hq, rfl, rfl, rfl, rfl⟩
@@ -369,7 +369,7 @@ theorem specR_fastLetTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R
   have hqL : q ≤ b.size := by simpa using hq
   have hq64 : (USize.ofNat q).toNat = q := by
     have := hbuf.small
-    rw [USize.toNat_ofNat']; simp only [USize.size_eq_two_pow, hbuf.plat.bits]; exact Nat.mod_eq_of_lt (by omega)
+    rw [USize.toNat_ofNat']; simp only [hbuf.plat.bits]; exact Nat.mod_eq_of_lt (by omega)
   refine specR_ifI _ _ (sev_eq_c' Γ4 kLn (BitVec.ofNat 64 n) 0
     (by rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hLn))
     (fun _ => specR_hangI) (fun hn0 => ?_)
@@ -390,7 +390,7 @@ theorem specR_fastLetTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R
   let Γ5 : Env := (kR0, w2') :: (kR0, w1') :: (kR0, w0') :: (kR0, w') :: Γ4
   have g5 : ∀ y, y ≠ kR0 → Γ5.get y = Γ4.get y := fun y h => by
     simp only [Γ5, Env.get_cons, ite_eq_right h]
-  have gR : Γ5.get kR0 = some w2' := by simp [Γ5, Env.get_cons]
+  have gR : Γ5.get kR0 = some w2' := by simp [Γ5]
   refine specR_ifI _ _ (sev_eq_c' Γ5 kR0 w2' 0 gR) (fun _ => specR_hangI) (fun hr0 => ?_)
   rcases hB with e0 | ⟨bd, x', e', q', hbl, hbd, rfl⟩
   · subst e0; simp [bw] at hr0
@@ -401,7 +401,7 @@ theorem specR_fastLetTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R
   have L5 : ∀ y, y ≠ kTg → y ≠ kS0 → y ≠ kIx → y ≠ kNx → y ≠ kR0 → Γ5.get y = Γ.get y :=
     fun y a1 a2 a3 a4 a5 => by rw [g5 y a5]; exact L y a1 a2 a3 a4 a5
   refine specR_guardIx e cap hfs.lay.capN (by have := hfs.lay.cap8; omega)
-    (by rw [g5 _ (by decide), Nat.min_eq_left (Nat.le_of_lt he)]; simp (config := {decide := true}) [Γ4, Env.get_cons])
+    (by rw [g5 _ (by decide), Nat.min_eq_left (Nat.le_of_lt he)]; simp (config := {decide := true}) [Γ4])
     (by rw [L5 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h4) (fun hic => ?_)
   rw [applyLine_expr _ _ _ _ hn]
   simp only [bind_assoc, pure_bind]
@@ -412,8 +412,8 @@ theorem specR_fastLetTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R
     (fun st' w'' s' H' hf'' => hk st' s' H' _ hf''
       (fun y hy => by
         have hy' : y ≠ kR0 := fun e => hy (by simp [e])
-        rw [Env.get_cons, if_neg hy', g5 y hy']; exact g4 y hy)
-      (by rw [Env.get_cons, if_neg (show kNx ≠ kR0 by decide), g5 _ (by decide), gNx, hq64]))
+        rw [Env.get_cons, ite_eq_right hy', g5 y hy']; exact g4 y hy)
+      (by rw [Env.get_cons, ite_eq_right (show kNx ≠ kR0 by decide), g5 _ (by decide), gNx, hq64]))
   simp only [lineArgsL, lineVsL, EvAll]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   · rw [sev_subW Γ5 (vv kR0) (.const 1) _ 1 (by simpa [sev, vv] using gR) (by simp [sev]),
@@ -421,9 +421,9 @@ theorem specR_fastLetTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R
   · simp only [sev, vv]; rw [L5 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h2
   · simp only [sev, vv]; rw [L5 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h3
   · simp only [sev, vv]; rw [L5 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h4
-  · simp only [sev, vv]; rw [g5 _ (by decide)]; simp (config := {decide := true}) [Γ4, Env.get_cons]
-  · simp only [sev, vv]; rw [g5 _ (by decide)]; simp (config := {decide := true}) [Γ4, Env.get_cons]
-  · simp only [sev, vv]; rw [g5 _ (by decide)]; simp (config := {decide := true}) [Γ4, Env.get_cons]
+  · simp only [sev, vv]; rw [g5 _ (by decide)]; simp (config := {decide := true}) [Γ4]
+  · simp only [sev, vv]; rw [g5 _ (by decide)]; simp (config := {decide := true}) [Γ4]
+  · simp only [sev, vv]; rw [g5 _ (by decide)]; simp (config := {decide := true}) [Γ4]
   · simp only [sev, vv]; rw [L5 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h7
   · simp only [sev, vv]; rw [L5 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h8
   · simp only [sev, vv]; rw [L5 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h9
@@ -446,7 +446,7 @@ theorem specR_fastLetTryErr {α : Type} {m : AM α} {R : α → BitVec 64 → AS
   have g4 : ∀ y, y ∉ [kTg, kS0, kIx, kNx, kR0] → Γ4.get y = Γ.get y := fun y hy => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
     simp only [Γ4, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2.1]
-  refine specR_ifI _ _ (sev_eq_c' Γ4 kNx w 0 (by simp (config := {decide := true}) [Γ4, Env.get_cons]))
+  refine specR_ifI _ _ (sev_eq_c' Γ4 kNx w 0 (by simp (config := {decide := true}) [Γ4]))
     (fun _ => hnext Γ4 g4) (fun h0 => ?_)
   rcases hP with e | ⟨x, y, e, q, hm, -⟩
   · subst e; simp [bw] at h0
@@ -470,7 +470,7 @@ theorem strL_noneF (C : Ctx) (jN jL jE cap : Nat) (wi wf wa : BitVec 64) (bufJ b
 
 theorem usize_ofNat_toNat_of_small {b : ByteArray} (hp : Plat b) (hs : b.size < 2 ^ 59) (q : Nat) (hq : q ≤ b.size + 8) :
     (USize.ofNat q).toNat = q := by
-  rw [USize.toNat_ofNat']; simp only [USize.size_eq_two_pow, hp.bits]; exact Nat.mod_eq_of_lt (by omega)
+  rw [USize.toNat_ofNat']; simp only [hp.bits]; exact Nat.mod_eq_of_lt (by omega)
 
 theorem fastCoreStr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hf : FrontOK C)
     (hcN : C.code.lookup fInternNStr = some ([(pKeyN, .one), (lEn, .one), (lEp, .one), (lHn, .one)], nameStrBody, .one))
@@ -495,15 +495,15 @@ theorem fastCoreStr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (
   have hq64 := usize_ofNat_toNat_of_small hbuf.plat hbuf.small q (by omega)
   refine specR_declAdd fU _ gU ?_
   unfold strLineFP
-  refine specR_assignI kQ (vv kPos) (BitVec.ofNat 64 q) (by simp +decide [strL, ctxLocals]) (by simpa [sev, vv] using gP) ?_
+  refine specR_assignI kQ (vv kPos) (BitVec.ofNat 64 q) (by simp +decide) (by simpa [sev, vv] using gP) ?_
   have L : ∀ y, y ≠ kQ → Env.get ((kQ, BitVec.ofNat 64 q) :: Γ) y = Γ.get y := fun y h => by
     simp only [Env.get_cons, ite_eq_right h]
   exact strTail_spec ra C hok hf hcN hsc hcS s _ [] _ (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-        simp +decide [strL, ctxLocals])
+        simp +decide)
     st jN cap hrel hcap bufJ b hbuf n pr str0 (USize.ofNat q) e0 hsc0 _ (by rw [Nat.min_eq_left (Nat.le_of_lt hpr)])
-    (by rw [L _ (by decide)]; exact gU) (by rw [hq64]; simp [Env.get_cons])
+    (by rw [L _ (by decide)]; exact gU) (by rw [hq64]; simp)
     (by rw [L _ (by decide)]; exact gTN) (by rw [L _ (by decide)]; exact gC)
     (by rw [L _ (by decide), Nat.min_eq_left (Nat.le_of_lt hn)]; exact gI)
     (by rw [L _ (by decide)]; exact gBA) (by rw [L _ (by decide)]; exact gBN)
@@ -574,14 +574,14 @@ theorem specR_fastStrHead {α : Type} {m : AM α} {R : α → BitVec 64 → ASta
     simp only [Γ4, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2.1]
   have L : ∀ y, y ≠ kTg → y ≠ kS0 → y ≠ kIx → y ≠ kNx → y ≠ kR0 → Γ4.get y = Γ.get y :=
     fun y a1 a2 a3 a4 a5 => g4 y (by simp [a1, a2, a3, a4, a5])
-  have gNx : Γ4.get kNx = some w := by simp (config := {decide := true}) [Γ4, Env.get_cons]
+  have gNx : Γ4.get kNx = some w := by simp (config := {decide := true}) [Γ4]
   unfold fastStrHead
   refine specR_seqIteI _ _ (sev_eq_c' Γ4 kNx w 0 gNx) (fun _ => ?_) (fun h0 => ?_)
   · -- no prefix match
     refine specR_assignI kTg (.const 0) 0 (hD _ (by simp)) (by simp [sev]) ?_
-    refine hno _ (fun y hy => ?_) (by simp [Env.get_cons])
+    refine hno _ (fun y hy => ?_) (by simp)
     have hy' : y ≠ kTg := fun e => hy (by simp [e])
-    rw [Env.get_cons, if_neg hy']; exact g4 y hy
+    rw [Env.get_cons, ite_eq_right hy']; exact g4 y hy
   -- the prefix matched
   have hw0 : w ≠ 0 := by intro e; subst e; simp [bw] at h0
   rcases hP with e | ⟨pr, pr', nn, q, hfa, hpr, -, hnn, hq, rfl, rfl, rfl, rfl⟩
@@ -607,9 +607,9 @@ theorem specR_fastStrHead {α : Type} {m : AM α} {R : α → BitVec 64 → ASta
   refine specR_callK3 hok kTg kTg kTg kTg fFastStrT sB sN sI fastStrTFun (vv kBA) (vv kBN) (vv kR0) (cellA C bufJ)
     (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 ee.toNat) (FastPT b.data.toList ee.toNat) (by decide) (by decide)
     (by decide) (hD _ (by simp)) (hD _ (by simp)) (hD _ (by simp)) (hD _ (by simp)) fc.cFastStrT
-    (by simp (config := {decide := true}) only [sev, vv, Γ5, Γ4, Env.get_cons, ite_false, hBA])
-    (by simp (config := {decide := true}) only [sev, vv, Γ5, Γ4, Env.get_cons, ite_false, hBN])
-    (by simp [sev, vv, Γ5, Env.get_cons])
+    (by simp (config := {decide := true}) only [sev, vv, Env.get_cons, ite_false, hBA])
+    (by simp (config := {decide := true}) only [sev, vv, Env.get_cons, ite_false, hBN])
+    (by simp [sev, vv])
     (fun t callee ht c1 c2 c3 => fastStrTFun_spec (callEntryStateHOLFinite t callee) (cellA C bufJ) C.KB
       b.data.toList ee.toNat
       (bytesAt_congr (t := t) (bufOK_bytes (H := C.H) hok hbuf (by rw [ctxH_self]; exact ht) hbuf.pk
@@ -621,13 +621,13 @@ theorem specR_fastStrHead {α : Type} {m : AM α} {R : α → BitVec 64 → ASta
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
     simp only [Γ6, Γ5, Γ4, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1,
       ite_eq_right hy.2.2.2.1, ite_eq_right hy.2.2.2.2]
-  have gT : Γ6.get kTg = some w2' := by simp [Γ6, Env.get_cons]
+  have gT : Γ6.get kTg = some w2' := by simp [Γ6]
   rcases hT with rfl | ⟨htl, rfl⟩
   · exact hno Γ6 g6 gT
   · exact hyes Γ6 pr nn q ee str g6 hfa hpr hnn hqL hss hpe hee htl gT
-      (by simp (config := {decide := true}) [Γ6, Γ5, Γ4, Env.get_cons])
-      (by simp (config := {decide := true}) [Γ6, Γ5, Γ4, Env.get_cons])
-      (by simp (config := {decide := true}) [Γ6, Γ5, Γ4, Env.get_cons])
+      (by simp (config := {decide := true}) [Γ6, Γ5, Γ4])
+      (by simp (config := {decide := true}) [Γ6, Γ5, Γ4])
+      (by simp (config := {decide := true}) [Γ6, Γ5, Γ4])
 
 section
 variable {F rb capD jN jL jE cap bufJ : Nat} {b : ByteArray}
@@ -703,7 +703,7 @@ theorem specR_fastStrTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h10
   refine specR_assignI kNx (vv kTg) (BitVec.ofNat 64 (ee.toNat + 4)) (hD _ (by simp))
     (by simp only [sev, vv, Env.get_cons, ite_eq_right (show kTg ≠ kR0 by decide)]; exact gT) ?_
-  refine hk st' s' H' _ hf'' (fun y hy => ?_) (by rw [hnx64]; simp [Env.get_cons])
+  refine hk st' s' H' _ hf'' (fun y hy => ?_) (by rw [hnx64]; simp)
   have a4 : y ≠ kNx := fun e => hy (by simp [e])
   have a5 : y ≠ kR0 := fun e => hy (by simp [e])
   simp only [Env.get_cons, ite_eq_right a4, ite_eq_right a5]; exact g' y hy
@@ -751,16 +751,16 @@ theorem fastCoreNum_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (
   have gC : Γ.get fCap = some (BitVec.ofNat 64 cap) := by simp +decide [Γ, lineEnvF, ctxEnv, linePs, lineVsF, Env.get]
   refine specR_declAdd fU _ gU ?_
   unfold numLineFP
-  refine specR_assignI fV2 (vv kPos) (BitVec.ofNat 64 x) (by simp +decide [numL, ctxLocals]) (by simpa [sev, vv] using gP) ?_
+  refine specR_assignI fV2 (vv kPos) (BitVec.ofNat 64 x) (by simp +decide) (by simpa [sev, vv] using gP) ?_
   have L : ∀ y, y ≠ fV2 → Env.get ((fV2, BitVec.ofNat 64 x) :: Γ) y = Γ.get y := fun y h => by
     simp only [Env.get_cons, ite_eq_right h]
   exact nmNum_spec ra C hok hf hcN s _ [] _ (fun y hy => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
-      rcases hy with rfl | rfl | rfl | rfl | rfl <;> simp +decide [numL, ctxLocals])
+      rcases hy with rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st jN cap hrel hcap n pr x (by omega) (by omega)
     (by rw [L _ (by decide)]; exact gTN) (by rw [L _ (by decide)]; exact gC)
     (by rw [L _ (by decide)]; exact gI) (by rw [L _ (by decide)]; exact gU)
-    (by rw [Nat.min_eq_left (Nat.le_of_lt hx)]; simp [Env.get_cons])
+    (by rw [Nat.min_eq_left (Nat.le_of_lt hx)]; simp)
 
 section
 variable {F rb capD jN jL jE cap bufJ : Nat} {b : ByteArray}
@@ -799,7 +799,7 @@ theorem specR_fastNumTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R
     simp only [Γ4, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2.1]
   have L : ∀ y, y ≠ kTg → y ≠ kS0 → y ≠ kIx → y ≠ kNx → y ≠ kR0 → Γ4.get y = Γ.get y :=
     fun y a1 a2 a3 a4 a5 => g4 y (by simp [a1, a2, a3, a4, a5])
-  have gNx : Γ4.get kNx = some w := by simp (config := {decide := true}) [Γ4, Env.get_cons]
+  have gNx : Γ4.get kNx = some w := by simp (config := {decide := true}) [Γ4]
   refine specR_ifI _ _ (sev_eq_c' Γ4 kNx w 0 gNx) (fun h0 => ?_) (fun h0 => ?_)
   · -- no fast match: the next try
     exact hnext Γ4 g4
@@ -814,13 +814,13 @@ theorem specR_fastNumTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R
     have hqL : q ≤ b.size := by simpa using hq
     have hq64 : (USize.ofNat q).toNat = q := by
       have := hbuf.small
-      rw [USize.toNat_ofNat']; simp only [USize.size_eq_two_pow, hbuf.plat.bits]; exact Nat.mod_eq_of_lt (by omega)
+      rw [USize.toNat_ofNat']; simp only [hbuf.plat.bits]; exact Nat.mod_eq_of_lt (by omega)
     refine specR_ifI _ _ (sev_eq_c' Γ4 kLn (BitVec.ofNat 64 n) 0
       (by rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hLn))
       (fun _ => specR_hangI) (fun hn0 => ?_)
     have hn : n ≠ 0 := by intro e; subst e; simp [bw] at hn0
     refine specR_guardIx e cap hfs.lay.capN (by have := hfs.lay.cap8; omega)
-      (by rw [Nat.min_eq_left (Nat.le_of_lt he)]; simp (config := {decide := true}) [Γ4, Env.get_cons])
+      (by rw [Nat.min_eq_left (Nat.le_of_lt he)]; simp (config := {decide := true}))
       (by rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h4) (fun hic => ?_)
     rw [applyLine_name _ _ _ _ hn]
     simp only [bind_assoc, pure_bind]
@@ -832,16 +832,16 @@ theorem specR_fastNumTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R
         (fun y hy => by
           have hy' : y ≠ kR0 := fun e => hy (by simp [e])
           simp only [Env.get_cons, ite_eq_right hy']; exact g4 y hy)
-        (by simp (config := {decide := true}) only [Env.get_cons, ite_eq_left, ite_eq_right, Γ4]; rw [hq64]))
+        (by simp (config := {decide := true}) only [Env.get_cons, ite_eq_left, ite_eq_right]; rw [hq64]))
     simp only [lineArgsF, lineVsF, EvAll, sev, vv]
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h1
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h2
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h3
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h4
-    · simp (config := {decide := true}) [Γ4, Env.get_cons]
-    · simp (config := {decide := true}) [Γ4, Env.get_cons]
-    · simp (config := {decide := true}) [Γ4, Env.get_cons]
+    · simp (config := {decide := true})
+    · simp (config := {decide := true})
+    · simp (config := {decide := true})
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h7
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h8
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h9
@@ -870,7 +870,7 @@ theorem specR_fastTryErrG {α : Type} {m : AM α} {R : α → BitVec 64 → ASta
   have g4 : ∀ y, y ∉ [kTg, kS0, kIx, kNx, kR0] → Γ4.get y = Γ.get y := fun y hy => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
     simp only [Γ4, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2.1]
-  refine specR_ifI _ _ (sev_eq_c' Γ4 kNx w 0 (by simp (config := {decide := true}) [Γ4, Env.get_cons]))
+  refine specR_ifI _ _ (sev_eq_c' Γ4 kNx w 0 (by simp (config := {decide := true}) [Γ4]))
     (fun _ => hnext Γ4 g4) (fun h0 => ?_)
   rcases hP with e | ⟨x, y, e, q, hm, -⟩
   · subst e; simp [bw] at h0
@@ -916,18 +916,18 @@ theorem fastCoreConst_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
   have hus : us.length < 2 ^ 60 := by have := hbuf.small; have := scanNatList_len hnl; omega
   refine specR_declAdd fU _ gU ?_
   unfold constLineFP
-  refine specR_assignI fV2 (vv kPos) (BitVec.ofNat 64 pu) (by simp +decide [constL, ctxLocals])
+  refine specR_assignI fV2 (vv kPos) (BitVec.ofNat 64 pu) (by simp +decide)
     (by simpa [sev, vv] using gP) ?_
   have L : ∀ y, y ≠ fV2 → Env.get ((fV2, BitVec.ofNat 64 pu) :: Γ) y = Γ.get y := fun y h => by
     simp only [Env.get_cons, ite_eq_right h]
   exact exConst_spec ra C hok hnc hcN hcLs hcC s _ [] _ (fun y hy => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
-      rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [constL, ctxLocals])
+      rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st jE jL jN cap hrel hrell hreln hcap hcapN bufJ b hbuf us hus _
     (Or.inl ⟨USize.ofNat pu, eu, by rw [hpu64], hnl⟩) e n (by omega) (by omega)
     (by rw [L _ (by decide)]; exact gTE) (by rw [L _ (by decide)]; exact gTL) (by rw [L _ (by decide)]; exact gTN)
     (by rw [L _ (by decide)]; exact gC) (by rw [L _ (by decide)]; exact gI) (by rw [L _ (by decide)]; exact gU)
-    (by rw [L _ (by decide)]; exact gBA) (by rw [L _ (by decide)]; exact gBN) (by simp [Env.get_cons])
+    (by rw [L _ (by decide)]; exact gBA) (by rw [L _ (by decide)]; exact gBN) (by simp)
 
 /-- `fastConst`'s call, as `specR_fastCallG`. -/
 theorem specR_fastConstCall {α : Type} {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} {rest : ProgHOL 64}
@@ -955,7 +955,7 @@ variable {F rb capD jN jL jE cap bufJ : Nat} {b : ByteArray}
 
 /-- **The const try refines `applyLine`**, as `specR_fastTry`. -/
 theorem specR_fastConstTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
-    {rest : ProgHOL 64} (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hf : FrontOK C)
+    {rest : ProgHOL 64} (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (_hf : FrontOK C)
     (fc : FrontCodes σ C)
     (nxt : ProgHOL 64)
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS)
@@ -987,7 +987,7 @@ theorem specR_fastConstTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} 
     simp only [Γ4, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2.1]
   have L : ∀ y, y ≠ kTg → y ≠ kS0 → y ≠ kIx → y ≠ kNx → y ≠ kR0 → Γ4.get y = Γ.get y :=
     fun y a1 a2 a3 a4 a5 => g4 y (by simp [a1, a2, a3, a4, a5])
-  have gNx : Γ4.get kNx = some w := by simp (config := {decide := true}) [Γ4, Env.get_cons]
+  have gNx : Γ4.get kNx = some w := by simp (config := {decide := true}) [Γ4]
   refine specR_ifI _ _ (sev_eq_c' Γ4 kNx w 0 gNx) (fun h0 => ?_) (fun h0 => ?_)
   · -- no fast match: the next try
     exact hnext Γ4 g4
@@ -1000,13 +1000,13 @@ theorem specR_fastConstTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} 
     obtain ⟨rfl, rfl⟩ := hs'
     have hq64 : (USize.ofNat q).toNat = q := by
       have := hbuf.small
-      rw [USize.toNat_ofNat']; simp only [USize.size_eq_two_pow, hbuf.plat.bits]; exact Nat.mod_eq_of_lt (by omega)
+      rw [USize.toNat_ofNat']; simp only [hbuf.plat.bits]; exact Nat.mod_eq_of_lt (by omega)
     refine specR_ifI _ _ (sev_eq_c' Γ4 kLn (BitVec.ofNat 64 n) 0
       (by rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hLn))
       (fun _ => specR_hangI) (fun hn0 => ?_)
     have hn : n ≠ 0 := by intro e; subst e; simp [bw] at hn0
     refine specR_guardIx e cap hfs.lay.capN (by have := hfs.lay.cap8; omega)
-      (by rw [Nat.min_eq_left (Nat.le_of_lt he)]; simp (config := {decide := true}) [Γ4, Env.get_cons])
+      (by rw [Nat.min_eq_left (Nat.le_of_lt he)]; simp (config := {decide := true}))
       (by rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h4) (fun hic => ?_)
     rw [applyLine_expr _ _ _ _ hn]
     simp only [bind_assoc, pure_bind]
@@ -1019,16 +1019,16 @@ theorem specR_fastConstTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} 
         (fun y hy => by
           have hy' : y ≠ kR0 := fun e => hy (by simp [e])
           simp only [Env.get_cons, ite_eq_right hy']; exact g4 y hy)
-        (by simp (config := {decide := true}) only [Env.get_cons, ite_eq_left, ite_eq_right, Γ4]; rw [hq64]))
+        (by simp (config := {decide := true}) only [Env.get_cons, ite_eq_left, ite_eq_right]; rw [hq64]))
     simp only [lineArgsF, lineVsF, EvAll, sev, vv]
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h1
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h2
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h3
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h4
-    · simp (config := {decide := true}) [Γ4, Env.get_cons]
-    · simp (config := {decide := true}) [Γ4, Env.get_cons]
-    · simp (config := {decide := true}) [Γ4, Env.get_cons]
+    · simp (config := {decide := true})
+    · simp (config := {decide := true})
+    · simp (config := {decide := true})
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h7
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h8
     · rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h9
@@ -1050,7 +1050,7 @@ theorem specR_fastConstTryErr {α : Type} {m : AM α} {R : α → BitVec 64 → 
   have g4 : ∀ y, y ∉ [kTg, kS0, kIx, kNx, kR0] → Γ4.get y = Γ.get y := fun y hy => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
     simp only [Γ4, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2.1]
-  refine specR_ifI _ _ (sev_eq_c' Γ4 kNx w 0 (by simp (config := {decide := true}) [Γ4, Env.get_cons]))
+  refine specR_ifI _ _ (sev_eq_c' Γ4 kNx w 0 (by simp (config := {decide := true}) [Γ4]))
     (fun _ => hnext Γ4 g4) (fun h0 => ?_)
   rcases hP with e | ⟨pu, n, e, q, us, eu, -, hl, -⟩
   · subst e; simp [bw] at h0

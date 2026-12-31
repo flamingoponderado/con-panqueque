@@ -142,7 +142,7 @@ theorem trimGo_get_inv {m : Mask} : ∀ {env : List Val} {k i : Nat} {v : Val},
         simp only [List.getElem?_cons_zero, Option.some.injEq] at h ⊢
         by_cases hk : m.keep k = true
         · simpa [hk] using h
-        · rw [if_neg hk] at h
+        · rw [ite_eq_right hk] at h
           subst h
           exact nomatch hd
       | succ i =>

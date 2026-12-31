@@ -28,7 +28,7 @@ set_option maxHeartbeats 4000000 in
 /-- **The parameters of a key** mention the block's parameters only. -/
 theorem Kx.guardL (x : Kx V G g0 s) {l : List W} (kn kd kp : Nat) {a : W} {ds : List Expr} {np : Nat} (ha : x.Ts a ds) (hl : ds.length < 2 ^ 32) (hnp : np < 2 ^ 32) (h1 : l.getD kn 0 = nw ds.length) (h2 : l.getD kd 0 = a) (h3 : l.getD kp 0 = nw np) {Q : SR → St σ → Prop}
     (hQ : ∀ s2 (y : Kx V G g0 s2), x.Le x.top NoW y → (∀ a ∈ ds, a.looseBVarsBounded 0 = true ∧ a.fvarRange ≤ np) → Q (.norm (nw ds.length :: l)) s2) :
-    wp (PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD (kn + 1) 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD (kd + 1) 0 + x.getD 0 0 <<< (2 : Nat))) fun v => PM.popS List.tail ((Fd C Nm.prog (nm [120, 111, 95, 98, 118, 98]) [v]).call (fun w => if w = 0 then PM.popS List.tail (((Fd C Nm.prog (nm [120, 111, 95, 102, 118, 103, 101]) [v, x.getD (kp + 1) 0]).call (fun w => PM.pure (SR.norm (w :: v :: x))) PM.throw).seqS fun x => if x.getD 0 0 = 0 then PM.pure (SR.norm (x.set 2 (x.getD 2 0 + 1))) else PM.throw (nm [69, 114, 114]) 18) else PM.throw (nm [69, 114, 114]) 18) PM.throw)) (0 :: l)) Q X s := by
+    wp (PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD (kn + 1) 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD (kd + 1) 0 + x.getD 0 0 <<< (2 : Nat))) fun v => PM.popS List.tail ((Fd C Nm.prog (nm [120, 111, 95, 98, 118, 98]) [v]).call (fun w => if w = 0 then PM.popS List.tail (((Fd C Nm.prog (nm [120, 111, 95, 102, 118, 103, 101]) [v, x.getD (kp + 1) 0]).call (fun w => PM.pure (SR.norm (w :: v :: x))) PM.throw).seqS fun x => if x.getD 0 0 = 0 then PM.pure (SR.norm (x.set 2 (x.getD 2 0 + 1))) else PM.throw (nm [69, 114, 114]) 18) else PM.throw (nm [69, 114, 114]) 18) PM.throw)) (0 :: l)) Q X s := by
   have e1 : ∀ i, nw i + 1 = nw (i + 1) := fun i => by rw [← nwA]; rfl
   refine wp_count (a := 0) (b := kn + 1) (n := ds.length) hl (fun i vs s5 => i ≤ ds.length ∧ vs = nw i :: l ∧ ∃ y : Kx V G g0 s5, x.Le x.top NoW y ∧ ∀ a ∈ ds.take i, a.looseBVarsBounded 0 = true ∧ a.fvarRange ≤ np)
     (fun i vs s2 ⟨h, e, _⟩ => by subst e; exact ⟨h, rfl, h1⟩) ?_ ?_ (i0 := 0) ⟨Nat.zero_le _, rfl, x, .refl _, fun _ h => (nomatch h)⟩
@@ -63,7 +63,7 @@ set_option maxHeartbeats 4000000 in
 /-- **A member's name occurs** in some parameter. -/
 theorem Kx.anyOcc (x : Kx V G g0 s) {l : List W} (kn kd kt : Nat) {a : W} {ds : List Expr} {names : List Name} (hN : ∃ p, s.mem 292057776272 = p ∧ x.Nma p names) (ha : x.Ts a ds) (hl : ds.length < 2 ^ 32) (h1 : l.getD kn 0 = nw ds.length) (h2 : l.getD kd 0 = a) (h3 : l.getD kt 0 = nw names.length)
     {Q : SR → St σ → Prop} (hQ : ∀ s2 (y : Kx V G g0 s2) (b : W), x.Le x.top NoW y → (b ≠ 0 → ds.any (fun x => x.nestOcc names 0 0) = true) → Q (.norm (b :: nw ds.length :: l)) s2) :
-    wp (PM.while (fun x1 x2 => some (if x1.getD 1 0 < x1.getD (kn + 2) 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD (kd + 2) 0 + x.getD 1 0 <<< (2 : Nat))) fun y => PM.ev (fun s => ld64 C s.mem 292057776272) fun y_1 => (Fd C Nm.prog (nm [120, 111, 95, 110, 101, 115, 116, 95, 111, 99, 99]) [y, y_1, x.getD (kt + 2) 0, 0, 0]).call (fun w => PM.popS List.tail ((if w = 0 then PM.pure (SR.norm (w :: x)) else PM.pure (SR.norm (w :: x.set 0 1))).seqS fun x => PM.pure (SR.norm (x.set 2 (x.getD 2 0 + 1))))) PM.throw) (0 :: 0 :: l)) Q X s := by
+    wp (PM.while (fun x1 _x2 => some (if x1.getD 1 0 < x1.getD (kn + 2) 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD (kd + 2) 0 + x.getD 1 0 <<< (2 : Nat))) fun y => PM.ev (fun s => ld64 C s.mem 292057776272) fun y_1 => (Fd C Nm.prog (nm [120, 111, 95, 110, 101, 115, 116, 95, 111, 99, 99]) [y, y_1, x.getD (kt + 2) 0, 0, 0]).call (fun w => PM.popS List.tail ((if w = 0 then PM.pure (SR.norm (w :: x)) else PM.pure (SR.norm (w :: x.set 0 1))).seqS fun x => PM.pure (SR.norm (x.set 2 (x.getD 2 0 + 1))))) PM.throw) (0 :: 0 :: l)) Q X s := by
   have e1 : ∀ i, nw i + 1 = nw (i + 1) := fun i => by rw [← nwA]; rfl
   obtain ⟨p, p1, p2⟩ := hN
   refine wp_count (a := 1) (b := kn + 2) (n := ds.length) hl (fun i vs s5 => i ≤ ds.length ∧ ∃ b : W, vs = b :: nw i :: l ∧ (b ≠ 0 → ds.any (fun x => x.nestOcc names 0 0) = true) ∧ ∃ y : Kx V G g0 s5, x.Le x.top NoW y)
@@ -96,7 +96,7 @@ set_option maxHeartbeats 4000000 in
 /-- **Every parameter is typed.**  The key's check reads more; here only the state counts. -/
 theorem Kx.ixeL (x : Kx V G g0 s) (Y : Gy G) {q : QCtx} {T : Nat → Expr} {p lpp nlp : W} {Lp : List W} (qb : QB x q T p lpp nlp Lp) {l : List W} (kn kd : Nat) {a : W} {ds : List Expr} (ha : x.Ts a ds) (hl : ds.length < 2 ^ 32) (h1 : l.getD kn 0 = nw ds.length) (h2 : l.getD kd 0 = a)
     {Q : SR → St σ → Prop} (hQ : ∀ s2 (y : Kx V G g0 s2), x.Le x.top QsW y → (∀ m, y.P m → x.P m) → Q (.norm (nw ds.length :: l)) s2) :
-    wp (PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD (kn + 1) 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD (kd + 1) 0 + x.getD 0 0 <<< (2 : Nat))) fun v => ((Fd C Nm.prog (nm [105, 120, 101, 95, 99, 104, 101, 99, 107]) [v]).call (fun x_1 => PM.pure (SR.norm x)) PM.throw).seqS fun x => PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))) (0 :: l)) Q X s := by
+    wp (PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD (kn + 1) 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD (kd + 1) 0 + x.getD 0 0 <<< (2 : Nat))) fun v => ((Fd C Nm.prog (nm [105, 120, 101, 95, 99, 104, 101, 99, 107]) [v]).call (fun _x_1 => PM.pure (SR.norm x)) PM.throw).seqS fun x => PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))) (0 :: l)) Q X s := by
   have e1 : ∀ i, nw i + 1 = nw (i + 1) := fun i => by rw [← nwA]; rfl
   refine wp_count (a := 0) (b := kn + 1) (n := ds.length) hl (fun i vs s5 => i ≤ ds.length ∧ vs = nw i :: l ∧ ∃ y : Kx V G g0 s5, x.Le x.top QsW y ∧ ∀ m, y.P m → x.P m)
     (fun i vs s2 ⟨h, e, _⟩ => by subst e; exact ⟨h, rfl, h1⟩) ?_ ?_ (i0 := 0) ⟨Nat.zero_le _, rfl, x, .refl _, fun _ h => h⟩
@@ -126,7 +126,7 @@ set_option maxHeartbeats 2000000 in
 /-- **Two arrays of terms, word by word.** -/
 theorem Kx.eqWs (x : Kx V G g0 s) {l : List W} (kn ka kb : Nat) {a b : W} {ds ts : List Expr} (ha : x.Ts a ds) (hb : x.Ts b ts) (he : ds.length = ts.length) (hl : ts.length < 2 ^ 32) (h1 : l.getD kn 0 = nw ts.length) (h2 : l.getD ka 0 = a) (h3 : l.getD kb 0 = b)
     {Q : SR → St σ → Prop} (hQ : ∀ s2 (y : Kx V G g0 s2), (∀ k, x.Le k NoW y) → y.top = x.top → ds = ts → Q (.norm (nw ts.length :: l)) s2) :
-    wp (PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD (kn + 1) 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD (ka + 1) 0 + x.getD 0 0 <<< (2 : Nat))) fun v => PM.ev (fun s => ld32 C s.mem (x.getD (kb + 1) 0 + x.getD 0 0 <<< (2 : Nat))) fun v_12 => if v ≠ v_12 then PM.throw (nm [69, 114, 114]) 18 else PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))) (0 :: l)) Q X s := by
+    wp (PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD (kn + 1) 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD (ka + 1) 0 + x.getD 0 0 <<< (2 : Nat))) fun v => PM.ev (fun s => ld32 C s.mem (x.getD (kb + 1) 0 + x.getD 0 0 <<< (2 : Nat))) fun v_12 => if v ≠ v_12 then PM.throw (nm [69, 114, 114]) 18 else PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))) (0 :: l)) Q X s := by
   have e1 : ∀ i, nw i + 1 = nw (i + 1) := fun i => by rw [← nwA]; rfl
   refine wp_count (a := 0) (b := kn + 1) (n := ts.length) hl (fun i vs s5 => i ≤ ts.length ∧ vs = nw i :: l ∧ ds.take i = ts.take i ∧ ∃ y : Kx V G g0 s5, (∀ k, x.Le k NoW y) ∧ y.top = x.top)
     (fun i vs s2 ⟨h, e, _⟩ => by subst e; exact ⟨h, rfl, h1⟩) ?_ ?_ (i0 := 0) ⟨Nat.zero_le _, rfl, rfl, x, fun _ => .refl _, rfl⟩
@@ -149,7 +149,7 @@ set_option maxHeartbeats 2000000 in
 /-- **The counts start at zero.** -/
 theorem Kx.zeroL (x : Kx V G g0 s) {l : List W} (kn kp : Nat) {p : W} {n : Nat} (hb : x.Buf p (n + 1)) (h8 : p.toNat % 8 = 0) (hn : n < 2 ^ 32) (h1 : l.getD kn 0 = nw n) (h2 : l.getD kp 0 = p)
     {Q : SR → St σ → Prop} (hQ : ∀ s2 (y : Kx V G g0 s2) f, x.Le p.toNat NoW y → y.top = x.top → y.Wa p (n + 1) f → (∀ i, i < n → f i = 0) → Q (.norm (nw n :: l)) s2) :
-    wp (PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD (kn + 1) 0 then 1 else 0)) (fun x => PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD (kp + 1) 0 + x.getD 0 0 <<< (2 : Nat)) 0) (PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1))))) (0 :: l)) Q X s := by
+    wp (PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD (kn + 1) 0 then 1 else 0)) (fun x => PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD (kp + 1) 0 + x.getD 0 0 <<< (2 : Nat)) 0) (PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1))))) (0 :: l)) Q X s := by
   have e1 : ∀ i, nw i + 1 = nw (i + 1) := fun i => by rw [← nwA]; rfl
   obtain ⟨f0, hf0⟩ := Kx.Wa.none hb
   refine wp_count (a := 0) (b := kn + 1) (n := n) hn (fun i vs s5 => i ≤ n ∧ vs = nw i :: l ∧ ∃ (y : Kx V G g0 s5) (f : Nat → W), x.Le p.toNat NoW y ∧ y.top = x.top ∧ y.Wa p (n + 1) f ∧ ∀ j, j < i → f j = 0)
@@ -169,7 +169,7 @@ set_option maxHeartbeats 2000000 in
 /-- **Every count is one.** -/
 theorem Kx.onesL (x : Kx V G g0 s) {l : List W} (kn kp : Nat) {p : W} {n : Nat} {f : Nat → W} (hw : x.Wa p (n + 1) f) (hn : n < 2 ^ 32) (h1 : l.getD kn 0 = nw n) (h2 : l.getD kp 0 = p)
     {Q : SR → St σ → Prop} (hQ : ∀ s2 (y : Kx V G g0 s2), (∀ k, x.Le k NoW y) → y.top = x.top → (∀ i, i < n → f i = 1) → Q (.norm (nw n :: l)) s2) :
-    wp (PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD (kn + 1) 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD (kp + 1) 0 + x.getD 0 0 <<< (2 : Nat))) fun v => if v ≠ 1 then PM.throw (nm [69, 114, 114]) 18 else PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))) (0 :: l)) Q X s := by
+    wp (PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD (kn + 1) 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD (kp + 1) 0 + x.getD 0 0 <<< (2 : Nat))) fun v => if v ≠ 1 then PM.throw (nm [69, 114, 114]) 18 else PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))) (0 :: l)) Q X s := by
   have e1 : ∀ i, nw i + 1 = nw (i + 1) := fun i => by rw [← nwA]; rfl
   refine wp_count (a := 0) (b := kn + 1) (n := n) hn (fun i vs s5 => i ≤ n ∧ vs = nw i :: l ∧ (∃ y : Kx V G g0 s5, (∀ k, x.Le k NoW y) ∧ y.top = x.top) ∧ ∀ j, j < i → f j = 1)
     (fun i vs s2 ⟨h, e, _⟩ => by subst e; exact ⟨h, rfl, h1⟩) ?_ ?_ (i0 := 0) ⟨Nat.zero_le _, rfl, ⟨x, fun _ => .refl _, rfl⟩, fun j h => absurd h (Nat.not_lt_zero _)⟩
@@ -188,7 +188,7 @@ set_option maxHeartbeats 2000000 in
 /-- **A row of 128 bytes, cleared.** -/
 theorem Kx.rowZ (x : Kx V G g0 s) {l : List W} (ka : Nat) {a : W} (h8 : a.toNat % 8 = 0) (hlo : 283467841536 ≤ a.toNat) (hhi : a.toNat + 128 ≤ x.top) (h2 : l.getD ka 0 = a)
     {Q : SR → St σ → Prop} (hQ : ∀ s2 (y : Kx V G g0 s2), x.Le a.toNat NoW y → y.top = x.top → (∀ q : W, q.toNat < a.toNat ∨ a.toNat + 128 ≤ q.toNat → s2.mem q = s.mem q) → Q (.norm (128 :: l)) s2) :
-    wp (PM.while (fun x1 x2 => some (if x1.getD 0 0 < 128 then 1 else 0)) (fun x => PM.upd (fun x_1 => ConPanqueque.Lift.st64 C x_1 (x.getD (ka + 1) 0 + x.getD 0 0) 0) (PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 8))))) (0 :: l)) Q X s := by
+    wp (PM.while (fun x1 _x2 => some (if x1.getD 0 0 < 128 then 1 else 0)) (fun x => PM.upd (fun x_1 => ConPanqueque.Lift.st64 C x_1 (x.getD (ka + 1) 0 + x.getD 0 0) 0) (PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 8))))) (0 :: l)) Q X s := by
   have hx := x.th
   refine wp_while (fun vs s5 => ∃ i, i ≤ 16 ∧ vs = nw (8 * i) :: l ∧ (∀ q : W, q.toNat < a.toNat ∨ a.toNat + 128 ≤ q.toNat → s5.mem q = s.mem q) ∧ ∃ y : Kx V G g0 s5, x.Le a.toNat NoW y ∧ y.top = x.top) ?_ ⟨0, by omega, rfl, fun _ _ => rfl, x, .refl _, rfl⟩
   rintro vs s5 ⟨i, hi, rfl, hm, y, y1, y2⟩

@@ -22,7 +22,7 @@ theorem stepFlush_run (s : AState) :
     (flushCaches >>= fun _ => (get : AM AState) >>= fun s' => set { s' with memos := Memos.empty }) s =
       .ok ((), flushedS true s) := by
   simp [flushCaches, flushedS, get, getThe, MonadStateOf.get, StateT.get, set, MonadStateOf.set, StateT.set, bind,
-    StateT.bind, Except.bind, pure, StateT.pure, Except.pure]
+    StateT.bind, Except.bind, pure, Except.pure]
 
 def stQ := ofString "st_q"
 def stT := ofString "st_t"
@@ -75,7 +75,7 @@ theorem stepKind_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C 
     (by simp +decide [sev, Env.get, ctxEnv]; exact cellA_add8 C o) ?_
   refine specR_envLoadI stA _ (C.PO + PIN_STRING) _ (by decide) rfl (Gen.name_cell hok PIN_STRING (by decide)) ?_
   refine Str.specR_boolI _ (n == C.pins.names[PIN_STRING]!) (Str.sev_eqB (v1 := Enc.idxW n)
-    (v2 := Enc.idxW C.pins.names[PIN_STRING]!) (by simp +decide [Env.get]) (by simp +decide [Env.get]; try rfl) (Str.idx_eqB _ _))
+    (v2 := Enc.idxW C.pins.names[PIN_STRING]!) (by simp +decide [Env.get]) (by simp +decide [Env.get]) (Str.idx_eqB _ _))
     (fun _ => specR_hangI) (fun hne => ?_)
   have hstr : n ≠ C.pins.names[PIN_STRING]! := by simpa using hne
   unfold checkDeclStep
@@ -102,7 +102,7 @@ theorem stepKind_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C 
         by simp +decide [Env.get], by simp +decide [Env.get], ?_⟩
       rcases hex with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · trivial
-      · exact ⟨by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ctxEnv], trivial⟩
+      · exact ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ctxEnv], trivial⟩
     subst eC
     exact specR_returnI _ w (by simp +decide [Env.get])
       (fun t ht => ⟨EH, envM, tblM, H, hpE, hpH, hokN, sr_of_eq ht.sr rfl rfl rfl rfl, hgt, hfl, hlp⟩)

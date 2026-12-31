@@ -290,10 +290,10 @@ theorem fillLs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
         rw [List.getElem?_set]
         by_cases hji : j = i
         · subst hji
-          rw [if_pos rfl]
+          rw [ite_eq_left rfl]
           simp only [List.getElem_append_right (show hs.length ≤ j by omega)]
           simp [hl, hlt]
-        · rw [if_neg (by omega)]
+        · rw [ite_eq_right (by omega)]
           have := hcell j (by omega)
           rw [this]; simp [List.getElem_append_left (show j < hs.length by omega)])
       hk1 (fun hs' s' Γ' H' e1 e2 e3 e4 e5 e6 => by
@@ -319,11 +319,11 @@ theorem genLs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     (by simp [internLevels, bind_assoc]) ?_
   refine specR_allocI (gv 'k' d) _ us.length (by omega) hgk (fun v => rfl) (fun H1 ws hp1 hws hroom => ?_)
   refine fillLs_spec ra C hok hf hA hc D hPn hKa d H1.length us.length H1 rfl us 0 [] (H1 ++ ws) _ ((gv 'k' d, cellA C H1.length) :: Γ) M s (k := fun hs => internLsNode hs >>= k) (R := R) hus hD rfl
-    (by simp) (List.prefix_append _ _) (by simp [hws]) (fun j hj => absurd hj (by omega)) (by rw [Env.get_cons, if_pos rfl])
+    (by simp) (List.prefix_append _ _) (by simp [hws]) (fun j hj => absurd hj (by omega)) (by rw [Env.get_cons, ite_eq_left rfl])
     (fun hs' s1 Γ1 H2 e1 e2 e3 e4 e5 e6 => ?_)
   simp only [List.nil_append] at e1 e2 ⊢
   have gk : Γ1.get (gv 'k' d) = some (cellA C H1.length) := by
-    rw [agreeL_keep e5, Env.get_cons, if_pos rfl]
+    rw [agreeL_keep e5, Env.get_cons, ite_eq_left rfl]
   refine specR_callNIA (C := ctxH C H2) (gv 's' d) fInternLs [pKey, lEc] [vv (gv 'k' d), .const (BitVec.ofNat 64 us.length)]
     internLsBody [cellA C H1.length, BitVec.ofNat 64 hs'.length] (by decide) rfl hgs hcIs
     ⟨by simp [sev, vv, gk], by rw [e1]; rfl, trivial⟩

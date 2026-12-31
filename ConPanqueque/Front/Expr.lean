@@ -82,7 +82,7 @@ theorem exBVar_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
         exact hTE) i hic h
     (by simp only [sev, vv, Env.get_cons, ite_eq_right (show fI ≠ fh by decide), ite_eq_right (show fI ≠ fx by decide)]
         exact hI)
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+    (by simp [sev, vv]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 /-- `sort u` at index `i` (the level from the level table). -/
@@ -113,14 +113,14 @@ theorem exSort_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
     simp [parseExprEntryD, StateD.freshExpr, StateD.level, IdTable.bound_eq, hg, hlu, internSortE]
   rw [hm]
   refine callEN fh fInternSort [lEu] [vv fy] sortBody [Enc.idxW lu] (by decide) rfl (hD fh (by simp)) hcS
-    ⟨by simp [sev, vv, Env.get_cons], trivial⟩ (sort_body_spec ra C hok s lu) (fun h s' _ => ?_)
+    ⟨by simp [sev, vv], trivial⟩ (sort_body_spec ra C hok s lu) (fun h s' _ => ?_)
   have g2 : ∀ y, y ≠ fh → y ≠ fy → y ≠ fx →
       Env.get ((fh, Enc.idxW h) :: (fy, Enc.idxW lu) :: (fy, Enc.idxW lu + 1) :: (fx, 0) :: Γ) y = Env.get Γ y :=
     fun y h1 h2 h3 => by simp only [Env.get_cons, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3]
   refine specR_tblSetI hok jE cap st.exprs hrel hcap (vv fTE) (vv fI) (vv fh)
     (by simp only [sev, vv]; rw [g2 _ (by decide) (by decide) (by decide)]; exact hTE) i hic h
     (by simp only [sev, vv]; rw [g2 _ (by decide) (by decide) (by decide)]; exact hI)
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+    (by simp [sev, vv]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 /-- A two-child expression (`app`, `lam`, `forallE`) at index `i`. -/
@@ -164,7 +164,7 @@ theorem exBin_spec (C : Ctx) (hok : CtxOK C) (f : MlS) (op : EIdx → EIdx → A
     (by simp only [sev, vv]; rw [g2 _ (by decide) (by decide)]; exact hV) (fun eb heb => ?_)
   rw [hred st i a b ea eb hg hea heb]
   refine hI2 s _ M D _ _ _ fh (vv fy) (vv fz) ea eb (hD fh (by simp))
-    (by simp [sev, vv, Env.get_cons, show fy ≠ fz from by decide]) (by simp [sev, vv, Env.get_cons])
+    (by simp [sev, vv, show fy ≠ fz from by decide]) (by simp [sev, vv])
     (fun h s' => ?_)
   have g3 : ∀ y, y ≠ fh → y ≠ fz → y ≠ fy → y ≠ fx →
       Env.get ((fh, Enc.idxW h) :: (fz, Enc.idxW eb) :: (fz, Enc.idxW eb + 1) :: (fy, Enc.idxW ea) ::
@@ -173,7 +173,7 @@ theorem exBin_spec (C : Ctx) (hok : CtxOK C) (f : MlS) (op : EIdx → EIdx → A
   refine specR_tblSetI hok jE cap st.exprs hrel hcap (vv fTE) (vv fI) (vv fh)
     (by simp only [sev, vv]; rw [g3 _ (by decide) (by decide) (by decide) (by decide)]; exact hTE) i hic h
     (by simp only [sev, vv]; rw [g3 _ (by decide) (by decide) (by decide) (by decide)]; exact hI)
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+    (by simp [sev, vv]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 theorem exApp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
@@ -268,8 +268,8 @@ theorem exLet_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     simp [parseExprEntryD, StateD.freshExpr, StateD.expr, IdTable.bound_eq, hg, hea, heb, hec, internLetEE]
   rw [hm]
   refine specR_internLetI ra hok hcL fh (vv fy) (vv fz) (vv fW3) ea eb ec (hD fh (by simp))
-    (by simp [sev, vv, Env.get_cons, show fy ≠ fz from by decide, show fy ≠ fW3 from by decide])
-    (by simp [sev, vv, Env.get_cons, show fz ≠ fW3 from by decide]) (by simp [sev, vv, Env.get_cons])
+    (by simp [sev, vv, show fy ≠ fz from by decide, show fy ≠ fW3 from by decide])
+    (by simp [sev, vv, show fz ≠ fW3 from by decide]) (by simp [sev, vv])
     (fun h s' => ?_)
   have g4 : ∀ y, y ≠ fh → y ≠ fW3 → y ≠ fz → y ≠ fy → y ≠ fx →
       Env.get ((fh, Enc.idxW h) :: (fW3, Enc.idxW ec) :: (fW3, Enc.idxW ec + 1) :: (fz, Enc.idxW eb) ::
@@ -278,7 +278,7 @@ theorem exLet_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
   refine specR_tblSetI hok jE cap st.exprs hrel hcap (vv fTE) (vv fI) (vv fh)
     (by simp only [sev, vv]; rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hTE) i hic h
     (by simp only [sev, vv]; rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hI)
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+    (by simp [sev, vv]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 /-- `proj tn ix s` at index `i`: the type name from the name table, the structure from the expression
@@ -295,7 +295,7 @@ theorem exProj_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [fx, fy, fz, fh], x ∈ D)
     (st : StateD) (jE jN cap : Nat) (hrel : TblRel C.H jE cap st.exprs) (hreln : TblRel C.H jN cap st.names)
     (hcap : 8 * cap < 2 ^ 64) (i tn ix e : Nat) (hi : i < 2 ^ 64) (htn : tn < 2 ^ 64) (hix : ix < 2 ^ 63)
-    (he : e < 2 ^ 64) (jNA : BitVec 64)
+    (he : e < 2 ^ 64) (_jNA : BitVec 64)
     (hTE : Γ.get fTE = some (cellA C jE)) (hTN : Γ.get fTN = some (cellA C jN))
     (hC : Γ.get fCap = some (BitVec.ofNat 64 cap))
     (hI : Γ.get fI = some (BitVec.ofNat 64 i)) (hU : Γ.get fU = some (BitVec.ofNat 64 tn))
@@ -324,7 +324,7 @@ theorem exProj_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
         (fx, 0) :: Γ) y = Env.get Γ y :=
     fun y h1 h2 h3 => by simp only [Env.get_cons, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3]
   refine specR_internProjI ra hok hcP fh (vv fy) (vv fz) (vv fV2) n ix ee hix (hD fh (by simp))
-    (by simp [sev, vv, Env.get_cons, show fy ≠ fz from by decide]) (by simp [sev, vv, Env.get_cons])
+    (by simp [sev, vv, show fy ≠ fz from by decide]) (by simp [sev, vv])
     (by simp only [sev, vv]; rw [g3 _ (by decide) (by decide) (by decide)]; exact hV)
     (fun h s' => ?_)
   have g4 : ∀ y, y ≠ fh → y ≠ fz → y ≠ fy → y ≠ fx →
@@ -334,7 +334,7 @@ theorem exProj_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
   refine specR_tblSetI hok jE cap st.exprs hrel hcap (vv fTE) (vv fI) (vv fh)
     (by simp only [sev, vv]; rw [g4 _ (by decide) (by decide) (by decide) (by decide)]; exact hTE) i hic h
     (by simp only [sev, vv]; rw [g4 _ (by decide) (by decide) (by decide) (by decide)]; exact hI)
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+    (by simp [sev, vv]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 end ConPanqueque.Front

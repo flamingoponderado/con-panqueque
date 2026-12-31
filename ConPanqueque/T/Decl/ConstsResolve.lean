@@ -62,7 +62,7 @@ theorem natLitStoredBy_pins {fe : IFEnv} {p : Pins} (hL : LitsPinned fe p) :
   unfold IFEnv.natLitStoredBy NAT_LIT_COUNT
   rw [IFEnv.litsStored_step fe (i := 0) (by decide) (by rw [hL]; rfl), IFEnv.litsStored_step fe (i := 0 + 1) (by decide) (by rw [hL]; rfl),
     IFEnv.litsStored_step fe (i := 0 + 1 + 1) (by decide) (by rw [hL]; rfl), Str.litsStored_nil]
-  simp [natPins, Bool.and_assoc]
+  simp [natPins]
 
 theorem strLitStoredBy_pins {fe : IFEnv} {p : Pins} (hL : LitsPinned fe p) :
     fe.strLitStoredBy = strPins.all (fun i => (fe.find? p.names[i]!).isSome) := by
@@ -148,9 +148,9 @@ theorem cr_leaf_spec (C : Ctx) (hok : CtxOK C)
   refine specR_prologue (postB_locals C) (cr_none C _) ?_
   obtain ⟨k, hk⟩ := crw_succ
   rw [hk, constsResolve]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lDh (vv crH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
-  refine specR_viewP h (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+  refine specR_viewP h (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv])
     (by decide) (fun v P hv htn _ => ?_)
   refine specR_congr (view_bind_eq h v _ s hv) ?_
   have hl := hleaf v hv
@@ -169,7 +169,7 @@ theorem cr_leaf_spec (C : Ctx) (hok : CtxOK C)
     refine specR_loadI' crX (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW c) (by decide) (by simp) (by simp)
       (by simpa [encEView, Enc.encConst] using wordsAt_mem0 P (Enc.idxW c) [Enc.idxW us] []) ?_
     refine specR_envFindI hok hcodeG hcodeP crY (vv crX) c (by decide) (by simp [sev, vv])
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+      (by simp +decide [Env.get, ctxEnv]) ?_
     have hrel := find_rel hok c
     revert hrel
     rcases hf : C.fe.find? c with _ | ci
@@ -201,7 +201,7 @@ theorem cr_leaf_spec (C : Ctx) (hok : CtxOK C)
       refine specR_congr (natLit_run hok hp) ?_
       refine specR_dropM ?_
       exact specR_crPinsI hok hcodeG hcodeP ⟨by decide, by decide⟩ natPins _ (by decide)
-        (by simp +decide [Env.get, ctxEnv] <;> rfl)
+        (by simp +decide [Env.get, ctxEnv])
     · refine specR_loadI' crX (vv lRp) P (P + BitVec.ofNat 64 0) 1 (by decide) (by simp) (by simp)
         (by simpa [encEView, Enc.encLit] using wordsAt_mem0 P 1 (Enc.strW str) []) ?_
       refine specR_ifI _ 0 (by simp [sev, vv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -209,7 +209,7 @@ theorem cr_leaf_spec (C : Ctx) (hok : CtxOK C)
       rw [strLitStoredBy_pins hL]
       refine specR_dropM ?_
       exact specR_crPinsI hok hcodeG hcodeP ⟨by decide, by decide⟩ strPins _ (by decide)
-        (by simp +decide [Env.get, ctxEnv] <;> rfl)
+        (by simp +decide [Env.get, ctxEnv])
     · refine specR_loadI' crX (vv lRp) P (P + BitVec.ofNat 64 0) 2 (by decide) (by simp) (by simp)
         (by simpa [encEView, Enc.encLit] using wordsAt_mem0 P 2 _ []) ?_
       refine specR_ifI _ 0 (by simp [sev, vv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -218,7 +218,7 @@ theorem cr_leaf_spec (C : Ctx) (hok : CtxOK C)
       rw [Str.byteLitStoredBy_pins hr]
       refine specR_dropM ?_
       exact specR_crPinsI hok hcodeG hcodeP ⟨by decide, by decide⟩ Str.bytePins _ (by decide)
-        (by simp +decide [Env.get, ctxEnv] <;> rfl)
+        (by simp +decide [Env.get, ctxEnv])
   · simp [ENodeView.tagN] at hl
 
 end

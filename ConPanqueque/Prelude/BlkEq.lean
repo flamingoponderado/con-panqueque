@@ -117,8 +117,8 @@ theorem declP_step {C : Ctx} {s : AState} {Γ : Env} {D : List MlS} (hD : ∀ x 
             · rintro ⟨i, hi, -, h⟩; exact ⟨i, hi, h⟩
             · rintro ⟨i, hi, h⟩; exact ⟨i, hi, by omega, h⟩
           by_cases hp : P os.length
-          · rw [if_pos hp, if_pos (e.mp hp)]
-          · rw [if_neg hp, if_neg (fun h => hp (e.mpr h))])
+          · rw [ite_eq_left hp, ite_eq_left (e.mp hp)]
+          · rw [ite_eq_right hp, ite_eq_right (fun h => hp (e.mpr h))])
       intro C' Γ' ⟨hC, i, hi, gQ, gF, gN, gB, hag⟩
       subst C'
       refine ⟨bw (i < os.length), sev_lowerV _ _ _ _ _ gQ gN (by omega) (by omega), fun h0 => ?_, fun h1 => ?_⟩
@@ -138,7 +138,7 @@ theorem declP_step {C : Ctx} {s : AState} {Γ : Env} {D : List MlS} (hD : ∀ x 
         have gF2 : Γ2.get ovFL = some (if P i then 1 else 0) := by
           simp (config := {decide := true}) only [Γ2, T.Env.get_cons, ite_false]; exact gF
         have branchT : block[i].name = key → (if P (i + 1) then (1 : BitVec 64) else 0) = 1 := fun en =>
-          if_pos ⟨i, by omega, by omega, en⟩
+          ite_eq_left ⟨i, by omega, by omega, en⟩
         have branchF : block[i].name ≠ key → (if P (i + 1) then (1 : BitVec 64) else 0) = (if P i then 1 else 0) := by
           intro ne
           have e : P (i + 1) ↔ P i := by
@@ -149,12 +149,12 @@ theorem declP_step {C : Ctx} {s : AState} {Γ : Env} {D : List MlS} (hD : ∀ x 
               · exact absurd h2 ne
             · rintro ⟨i', hi', h1, h2⟩; exact ⟨i', hi', by omega, h2⟩
           by_cases hp : P i
-          · rw [if_pos (e.mpr hp), if_pos hp]
-          · rw [if_neg (fun h => hp (e.mp h)), if_neg hp]
+          · rw [ite_eq_left (e.mpr hp), ite_eq_left hp]
+          · rw [ite_eq_right (fun h => hp (e.mp h)), ite_eq_right hp]
         refine step_seq (Q := fun t => ∃ Γ3, Γ3.get ovFL = some (if P (i + 1) then 1 else 0) ∧
             (∀ z, z ≠ ovFL → Γ3.get z = Γ2.get z) ∧ Inv C s Γ3 [] D t)
           (step_ifI _ _ (sev_eqv _ ovQX ovKey (Enc.idxW block[i].toConstantVal.name) (Enc.idxW key)
-            (by simp (config := {decide := true}) [Γ2, T.Env.get_cons]) gK2)
+            (by simp (config := {decide := true}) [T.Env.get_cons]) gK2)
             (fun he => fun t ht => (step_assignI ovFL (.const 1) 1 (hD _ (by simp [ovVars])) rfl t ht).imp id
               (fun ⟨hn, hq⟩ => ⟨hn, _, by
                 rw [branchT (by rw [name_cons_val]; exact Enc.idxW_inj (ite10_ne he))]
@@ -190,7 +190,7 @@ theorem declP_step {C : Ctx} {s : AState} {Γ : Env} {D : List MlS} (hD : ∀ x 
     · subst e; simp
     · have : (key == valName d) = false := beq_eq_false_iff_ne.mpr (fun h => e h.symm)
       rw [this]; simp only [Bool.false_eq_true, ite_false]
-      rw [if_neg (fun h => e (Enc.idxW_inj h))]
+      rw [ite_eq_right (fun h => e (Enc.idxW_inj h))]
 
 /-! ## Word and list comparisons in frame form -/
 

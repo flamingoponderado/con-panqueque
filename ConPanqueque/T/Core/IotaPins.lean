@@ -272,7 +272,7 @@ theorem ip_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ipParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => ?_) (fun h => absurd h (by decide))
     simp only [instSpinePins, pure_bind, List.append_nil]
-    exact specR_returnI _ (cellA C oa) (by simp +decide [Env.get, ipParams, ctxEnv] <;> rfl)
+    exact specR_returnI _ (cellA C oa) (by simp +decide [Env.get, ipParams, ctxEnv])
       (fun t ht => ⟨H, oa, List.prefix_refl _, rfl, hb, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | cons p pins ih =>
     intro qs H acc oa s hp hsub hsrc hb hko hbt hlen
@@ -295,7 +295,7 @@ theorem ip_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     refine specR_callNIH (C := ctxH C H) ipQ fInstLPF ilpParams
       [.const (BitVec.ofNat 64 coreWalkFuel), vv ipP, vv ipK, vv ipU] (ilpfBody C)
       [BitVec.ofNat 64 coreWalkFuel, Enc.idxW p, cellA C ok, Enc.idxW us] (by decide) rfl (by decide) hc.ilpf
-      ⟨rfl, by simp, by simp +decide [Env.get, ipParams, ctxEnv] <;> rfl, by simp +decide [Env.get, ipParams, ctxEnv],
+      ⟨rfl, by simp, by simp +decide [Env.get, ipParams, ctxEnv], by simp +decide [Env.get, ipParams, ctxEnv],
         trivial⟩
       (fun a w s' st => instLPFast coreWalkFuel lps us p s = .ok (a, s') ∧ PostILP (ctxH C H) a w s' st)
       (fun a w s' _ => instLPFast coreWalkFuel lps us p s = .ok (a, s') ∧ w = Enc.idxW a)
@@ -311,7 +311,7 @@ theorem ip_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       [.const (BitVec.ofNat 64 coreWalkFuel), vv ipT, .const 0, vv ipD, vv ipQ] ExIS.isBody
       [BitVec.ofNat 64 coreWalkFuel, cellA C ot, BitVec.ofNat 64 0, BitVec.ofNat 64 (rP - 1), Enc.idxW q]
       (by decide) rfl (by decide) hc.is
-      ⟨rfl, by simp +decide [Env.get, ipParams, ctxEnv] <;> rfl, rfl, by simp, by simp, trivial⟩
+      ⟨rfl, by simp +decide [Env.get, ipParams, ctxEnv], rfl, by simp, by simp, trivial⟩
       (fun a w s' st => instSpine coreWalkFuel ((args.take rP).drop 0) (rP - 1) q s1 = .ok (a, s') ∧
         PostE (ctxH C H1) a w s' st)
       (fun a w s' H' => instSpine coreWalkFuel ((args.take rP).drop 0) (rP - 1) q s1 = .ok (a, s') ∧
@@ -335,9 +335,9 @@ theorem ip_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         cellA C o3] (by decide) rfl (by decide) hc.self
       ⟨by simp +decide [sev, Env.get, ipParams, ctxEnv]; exact ecell_add8 C qs,
         by simp +decide [sev, Env.get, ipParams, ctxEnv]; exact Ex.ofNat_succ_sub_one _,
-        by simp +decide [Env.get, ipParams, ctxEnv] <;> rfl, by simp +decide [Env.get, ipParams, ctxEnv],
-        by simp +decide [Env.get, ipParams, ctxEnv] <;> rfl, by simp +decide [Env.get, ipParams, ctxEnv],
-        by simp <;> rfl, trivial⟩
+        by simp +decide [Env.get, ipParams, ctxEnv], by simp +decide [Env.get, ipParams, ctxEnv],
+        by simp +decide [Env.get, ipParams, ctxEnv], by simp +decide [Env.get, ipParams, ctxEnv],
+        by simp; rfl, trivial⟩
       (PostA (ctxH C H3)) (fun a w _ H4 => ∃ o4, w = cellA C o4 ∧ BlkAt H4 o4 (a.map Enc.idxW))
       (fun a w s' st ⟨H4, o4, hp4, hw, hb4, hsr⟩ => ⟨H4, hp4, ⟨o4, hw, hb4⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ipParams _ rfl hlk)

@@ -124,7 +124,7 @@ theorem inst_type_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ 
     (r56 : ld32 C m0 (292058824704 + nw i <<< (6 : Nat) + 56) = some (nw o)) (r60 : ld32 C m0 (292058824704 + nw i <<< (6 : Nat) + 60) = some (nw cs.length))
     (rfl' : ld64 C m0 (294003933184 + nw i <<< (4 : Nat) + 8) = some (capB' eta nz)) (rp : ld64 C m0 292057776192 = some p) (rn : ld64 C m0 292057776200 = some (nw xs.length)) (rnp : ld64 C m0 292057776168 = some (nw np))
     (hcs : ∀ (k : Nat) x, cs[k]? = some x → x < 2 ^ 27 ∧ ∃ j, j < 2 ^ 20 ∧ ld32 C m0 (292326211584 + nw o <<< (2 : Nat) + nw k <<< (2 : Nat)) = some (nw j) ∧ ld32 C m0 (292066164736 + nw j <<< (6 : Nat) + 0) = some (nw x))
-    (ho : o + cs.length < 2 ^ 28) (hcn : c < 2 ^ 27) (c0 : c ≠ 0) (hnew : (fs.ct c).kind = 0) (ht : tn < nn) (hni : np + ni < 2 ^ 32)
+    (ho : o + cs.length < 2 ^ 28) (hcn : c < 2 ^ 27) (_c0 : c ≠ 0) (hnew : (fs.ct c).kind = 0) (ht : tn < nn) (hni : np + ni < 2 ^ 32)
     (hp : ArgsAt C m0 p (xs.map nw)) (hxs : ∀ x ∈ xs, x < 2 ^ 28) (hlen : xs.length < 2 ^ 28) (p1 : 171798691840 ≤ p.toNat) (p2 : p.toNat + 4 * xs.length ≤ 335007449088) :
     wp (Nm.l_ind_inst_type C (nw i)) (fun _ s' => SameF φ s'.ffi ∧ ∃ S' Lp' Rl' a' pb' k n, PiEnd fs tn k n ∧
       InsM C S0 I nn fs m0 s'.mem S' Lp' Rl' a' (updN ct c (indE (xs.map a.name) xs.length tn k (sortOf fs n) np ni cs eta nz)) pb' rb) X s := by

@@ -46,7 +46,7 @@ theorem HzSt.drH {C0 : Ctx} {s : AState} {F r2 capD ℓ : Nat} {L : Array IDecla
 theorem HzSt.drK {C0 : Ctx} {s : AState} {F r2 capD ℓ : Nat} {L : Array IDeclaration} {P : Pins}
     (hz : HzSt C0 s F r2 capD ℓ L P) {a : Nat} {Tv : Nat → Nat} {H : List (BitVec 64)}
     (hh : HzHeap C0.H r2 ℓ a Tv H) : ∀ H', (ctxH C0 H).H <+: H' → DeclsRel (ctxH (ctxH C0 H) H') F r2 capD H' L :=
-  fun H' hp => hz.drH (hzHeap_prefix hh hp)
+  fun _H' hp => hz.drH (hzHeap_prefix hh hp)
 
 /-- Record `k`'s slot and encoding, at the pass's heap. -/
 theorem HzSt.recAt {C0 : Ctx} {s : AState} {F r2 capD ℓ : Nat} {L : Array IDeclaration} {P : Pins}
@@ -240,7 +240,7 @@ theorem expandP_step {C0 : Ctx} {s : AState} {F r2 capD ℓ : Nat} {L : Array ID
             (by simp only [sev, vv]; rw [g2 _ (by decide)]; exact hP1) t ht).imp id
             (fun ⟨hn, hh3, hq⟩ => ⟨hn, _, _, Γ2, hh3, ci_mark hci' hlt hT0 hRm,
               fun k' hk' hT m' hm' he' him hne' => ?_,
-              by show (if k = m then 2 * i + 1 else Tv' k) = 2 * i + 2; rw [if_neg (fun e => nmk e.symm)]; exact hTk',
+              by show (if k = m then 2 * i + 1 else Tv' k) = 2 * i + 2; rw [ite_eq_right (fun e => nmk e.symm)]; exact hTk',
               codeLe_upd hle' (by omega), monoT_trans hmo (monoT_upd hT0), gM2, gDk2, g2, hq⟩)
           have hcm := closed_mark hcl' hT0 k' hk' hT m' hm' he' him hne'
           rcases hcm with ⟨e1, e2⟩ | h

@@ -60,7 +60,7 @@ section
 variable {C : Ctx} {S0 S S' : SPar} {I : IdMap} {nn : Nat} {fs : State} {m0 m m' : W → W} {Lp : Nat → Nat} {Rl : Nat → W} {a a' : Atoms} {ct : CTab} {pb rb pb' rb' : Nat}
 
 /-- **One row more**, or a stored row written again: the constant `c` in the row `i`, with the entry `E`. -/
-theorem InsM.put (hD : DomL C) (h : InsM C S0 I nn fs m0 m S Lp Rl a ct pb rb) {c i pl : Nat} {r : W} {E : NM.L2.CEnt} (hc : c < 2 ^ 27) (hnew : (fs.ct c).kind = 0)
+theorem InsM.put (_hD : DomL C) (h : InsM C S0 I nn fs m0 m S Lp Rl a ct pb rb) {c i pl : Nat} {r : W} {E : NM.L2.CEnt} (hc : c < 2 ^ 27) (hnew : (fs.ct c).kind = 0)
     (hmo : MoreLs a a') (hrep : RepsN C S' m' a') (hSk : S'.keep = S.keep) (hSS : ∀ p ps, S p ps → S' p ps) (h0 : 0 < i) (hi : i < 2 ^ 25)
     (own : ld32 C m' (cxC c) = some (nw i))
     (oth : ∀ c', c' < 2 ^ 27 → c' ≠ c → ld32 C m' (cxC c') = ld32 C m (cxC c') ∧ ∀ j, j < 2 ^ 25 → ld32 C m (cxC c') = some (nw j) → j ≠ i)

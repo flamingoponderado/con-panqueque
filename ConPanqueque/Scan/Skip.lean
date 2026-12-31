@@ -43,7 +43,7 @@ section
 variable {σ : Type}
 
 theorem bytesAt_congr {t u : PanSemStateFiniteExact 64 σ} {a : BitVec 64} {bs : List UInt8}
-    (h : BytesAt t a bs) (hm : u.memory = t.memory) (hd : u.memaddrs = t.memaddrs) (hb : u.be = t.be) :
+    (h : BytesAt t a bs) (hm : u.memory = t.memory) (hd : u.memaddrs = t.memaddrs) (_hb : u.be = t.be) :
     BytesAt u a bs := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   exact ⟨h1, h2, h3, fun i hi => by rw [hm, hd]; exact h4 i hi⟩
@@ -166,7 +166,7 @@ theorem skFun_spec (p : Nat → Bool) (T : ExpHOL 64) (hT : TestOK p T) (t : Pan
     simp only at hn hres m0 d0 c0 g0 b0
     subst hn
     rw [seq_normal _ hu, evaluateHOLFiniteState_eq_evaluate_def r2 (.return _)]
-    simp [eval_vv r2 sI _ hres, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL,
+    simp [eval_vv r2 sI _ hres, shapeOfHOLExact,
       emptyLocalsHOLFinite, m0, d0, c0, g0, b0]
 
 end

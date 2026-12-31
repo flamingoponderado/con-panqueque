@@ -34,7 +34,7 @@ theorem NmNew.sm {s s' : St σ} {S : Sm} {r : NameRec} {q nn' e' : Nat} {c : Cmp
   rcases hc with ⟨a1, a2⟩ | ⟨a1, a2, a3, a4⟩
   · have hex : ∃ j, 1 ≤ j ∧ j < S.nn ∧ S.K j = (q, c) := ⟨j, n1, by omega, by rw [← a2]; exact n2⟩
     have hid : S.idOf (q, c) = j := by
-      unfold Sm.idOf; rw [dif_pos hex]
+      unfold Sm.idOf; rw [dite_eq_left hex]
       obtain ⟨b1, b2, b3⟩ := hex.choose_spec
       exact hd _ _ b1 b2 n1 (by omega) (b3.trans (by rw [← a2]; exact n2.symm))
     refine ⟨?_, ?_, ?_, rfl⟩
@@ -42,7 +42,7 @@ theorem NmNew.sm {s s' : St σ} {S : Sm} {r : NameRec} {q nn' e' : Nat} {c : Cmp
     · simp only [Sm.add, ite_eq_left hex]; exact a2
     · simp only [Sm.add, hid]; exact hj
   · have hex : ¬ ∃ j, 1 ≤ j ∧ j < S.nn ∧ S.K j = (q, c) := fun ⟨i, b1, b2, b3⟩ => a4 i b1 b2 b3
-    have hid : S.idOf (q, c) = j := by unfold Sm.idOf; rw [dif_neg hex, a2]
+    have hid : S.idOf (q, c) = j := by unfold Sm.idOf; rw [dite_eq_right hex, a2]
     refine ⟨?_, ?_, ?_, rfl⟩
     · simp only [Sm.add, ite_eq_right hex]; exact a1
     · simp only [Sm.add, ite_eq_right hex]; exact a3

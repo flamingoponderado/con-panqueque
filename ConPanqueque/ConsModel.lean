@@ -74,7 +74,7 @@ theorem probe_some (rows : List α) (slots : List Nat) (n : Nat) (a : α) :
 /-- Along a probe path with no empty slot before offset `d`, where row `i`'s slot is, the loop
 started at offset `k ≤ d` with enough fuel hits. -/
 theorem probe_hits (home : α → Nat) (rows : List α) (slots : List Nat) (n : Nat) (a : α) (i d : Nat)
-    (hpos : 0 < n) (hrow : rows[i]? = some a) (hd : slots[at_ n (home a) d]? = some (i + 1))
+    (_hpos : 0 < n) (hrow : rows[i]? = some a) (hd : slots[at_ n (home a) d]? = some (i + 1))
     (hne : ∀ d', d' < d → slots[at_ n (home a) d']? ≠ some 0)
     (hfull : ∀ d', d' ≤ d → (slots[at_ n (home a) d']?).isSome) :
     ∀ m k, k + m = d → ∀ fuel, m < fuel → (probe rows slots n a fuel (at_ n (home a) k)).isSome := by
@@ -150,6 +150,7 @@ theorem firstEmpty_spec (slots : List Nat) (n h : Nat) :
       · subst hk; exact h0
       · exact a4 d' (by omega) h2
 
+omit [DecidableEq α] in
 /-- Inserting a key that is not a row, at the first empty slot of its probe path, keeps `Inv`. -/
 theorem insert_inv (home : α → Nat) (rows : List α) (slots : List Nat) (n : Nat)
     (hinv : Inv (α := α) home rows slots n) (a : α) (ha : a ∉ rows) (d : Nat)
@@ -230,6 +231,7 @@ theorem insert_inv (home : α → Nat) (rows : List α) (slots : List Nat) (n : 
         · exact absurd (hinv.named _ _ hs) (by omega)
       · exact hinv.named _ k hk
 
+omit [DecidableEq α] in
 /-- **Undo the newest row**: its slot cleared, the table of the rows before it. -/
 theorem pop_inv (home : α → Nat) (rows : List α) (a : α) (slots : List Nat) (n : Nat)
     (hinv : Inv (α := α) home (rows ++ [a]) slots n) (j : Nat) (hj : slots[j]? = some (rows.length + 1)) :

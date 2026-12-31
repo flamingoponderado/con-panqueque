@@ -116,7 +116,7 @@ theorem MW.hole (h : MW C p mp ep sh m I s) (hwf : s.WF) {top top' i k : Nat} (h
 /-- **A list gets the mark**: its application is closed. -/
 theorem MW.flag (h : MW C p mp ep sh m I s) (hwf : s.WF) {top j n : Nat} {w c : W} (h1 : ld64 C m MTNc = some (nw top)) (h27 : top ≤ 2 ^ 27) (hj : j < 2 ^ 27) (hw : ld32 C m (tiA j) = some w) (h2 : 2 ≤ w.toNat)
     (hc : ld32 C m (tpA (w.toNat + 1)) = some c) (hN : I.N n = BitVec.ofNat 64 (2 ^ 31 + j)) (hinj : ∀ a, a < s.nodes.size → I.N a = I.N n → a = n) (hcl : ClosedN s n) (hm : ∀ q, ¬ TpR q → m' q = m q)
-    (ht : ∀ t, t < 2 ^ 27 → t ≠ w.toNat + 1 → ld32 C m' (tpA t) = ld32 C m (tpA t)) (hc' : ld32 C m' (tpA (w.toNat + 1)) = some (c ||| 1073741824)) (h32 : c.toNat < 2 ^ 32) : MW C p mp ep sh m' I s := by
+    (ht : ∀ t, t < 2 ^ 27 → t ≠ w.toNat + 1 → ld32 C m' (tpA t) = ld32 C m (tpA t)) (hc' : ld32 C m' (tpA (w.toNat + 1)) = some (c ||| 1073741824)) (_h32 : c.toNat < 2 ^ 32) : MW C p mp ep sh m' I s := by
   have ti : ∀ j, j < 2 ^ 27 → ld32 C m' (tiA j) = ld32 C m (tiA j) := fun j hj => mr32 (lo := 272193552384) (hi := 272730423296) (fun q a b => hm q fun c => by unfold TpR at c; omega) (by omega) (by omega) (by omega) (by omega) (by omega)
   have e30 : (c ||| 1073741824).toNat % 2 ^ 30 = c.toNat % 2 ^ 30 ∧ (2 ^ 31 ≤ (c ||| 1073741824).toNat → 2 ^ 31 ≤ c.toNat) := by
     have e : (c ||| 1073741824).toNat = c.toNat ||| 2 ^ 30 := by rw [BitVec.toNat_or]; rfl

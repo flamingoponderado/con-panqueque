@@ -51,7 +51,7 @@ theorem setaRuleS_eq {cv : CvS σ} {wh inf : Val → NM.M σ Val} {a b : Val} {c
         else wh tb >>= fun wtb => setaTailS env cv c us cvc as b wtb := by
   unfold setaRuleS
   rw [h1]
-  simp only [h2, if_pos h3]
+  simp only [h2, ite_eq_left h3]
   rfl
 
 theorem setaRuleS_head {cv : CvS σ} {wh inf : Val → NM.M σ Val} {a b : Val}
@@ -111,11 +111,11 @@ theorem setaHead_spec {s : State} (hI : Inv s) (hct : CtOK env s) {a : Nat} {X :
       obtain ⟨hnp, hnf, -⟩ := hct.ctor c cvc np nf ind hf
       by_cases hl : (headArgs2 s a).2.length = np + nf
       · refine .inl ⟨c, ls, _, cvc, np, nf, ind, ?_, eX, hf, hl, hls, has⟩
-        rw [if_pos ⟨by rw [hkind]; rfl, by rw [hnp, hnf]; exact hl⟩]
+        rw [ite_eq_left ⟨by rw [hkind]; rfl, by rw [hnp, hnf]; exact hl⟩]
       · refine .inr ⟨?_, fun cv wh inf Y => ?_⟩
-        · rw [if_neg fun h => hl (by rw [← hnp, ← hnf]; exact h.2)]
+        · rw [ite_eq_right fun h => hl (by rw [← hnp, ← hnf]; exact h.2)]
         · unfold setaRuleS; rw [eX]
-          simp only [hf, List.length_map, if_neg hl]
+          simp only [hf, List.length_map, ite_eq_right hl]
     | axiomInfo _ =>
       refine .inr ⟨by simp [hkind, kindOf], fun cv wh inf Y => ?_⟩
       unfold setaRuleS; rw [eX]; simp only [hf]
@@ -198,7 +198,7 @@ theorem setaTbl_spec {cmp : LvlCmp} (hcmp : cmp.OK) {s : State} (hI : Inv s) (hc
     intro q h4
     cases q with
     | none => rfl
-    | some x => obtain ⟨tc, np, nf, nl⟩ := x; exact if_neg fun h => h4 h.1
+    | some x => obtain ⟨tc, np, nf, nl⟩ := x; exact ite_eq_right fun h => h4 h.1
   cases hf : env.find? (s.atoms.name T) with
   | none =>
     rw [hf] at hkind
@@ -244,12 +244,12 @@ theorem setaTbl_spec {cmp : LvlCmp} (hcmp : cmp.OK) {s : State} (hI : Inv s) (hc
               (headArgs2 s w).2.length = t.numParams ∧
               (s.atoms.lvls ls').length = (s.ct T).nlps ∧ (s.ct c).lps = (s.ct T).lps ∧
               cmp.eqs s.atoms ls ls' = true
-          · refine .inl ⟨T, t.numParams, t.numFields, _, if_pos hc', htas, ?_⟩
+          · refine .inl ⟨T, t.numParams, t.numFields, _, ite_eq_left hc', htas, ?_⟩
             unfold setaTailS; rw [eW]
-            simp only [hf, hft, if_pos (hcond.mp hc')]
-          · refine .inr ⟨if_neg hc', ?_⟩
+            simp only [hf, hft, ite_eq_left (hcond.mp hc')]
+          · refine .inr ⟨ite_eq_right hc', ?_⟩
             unfold setaTailS; rw [eW]
-            simp only [hf, hft, if_neg (mt hcond.mpr hc')]
+            simp only [hf, hft, ite_eq_right (mt hcond.mpr hc')]
     | axiomInfo _ =>
       refine .inr ⟨hno (by rw [hkind]; simp [kindOf]), ?_⟩
       unfold setaTailS; rw [eW]; simp only [hf]
@@ -386,17 +386,17 @@ theorem sim_seta {cmp : LvlCmp} (hcmp : cmp.OK) {cv2 : Nat → Nat → Option Na
   rw [hq, setaRuleS_eq eX hf (by rw [List.length_map]; exact hlen), isLam_kind, VR.kind hI0 hb]
   dsimp only
   by_cases h5 : (rowD s0 b).kind = 5
-  · rw [if_pos h5, if_pos (by simpa using h5)]
+  · rw [ite_eq_left h5, ite_eq_left (by simpa using h5)]
     exact Sim.pure fun _ _ _ => rfl
-  rw [if_neg h5, if_neg (by simpa using h5)]
+  rw [ite_eq_right h5, ite_eq_right (by simpa using h5)]
   refine Sim.bindF ((hinf b Y).pre (by rintro s - rfl; exact hb)) fun tb TB s1 hI1 hle1 htb => ?_
   refine Sim.readL fun s1' _ hs => ?_
   subst hs
   rw [VR.neverPi hI1 htb]
   by_cases h6 : (rowD s1' tb).kind = 6
-  · rw [if_pos h6, if_pos (by simp [h6])]
+  · rw [ite_eq_left h6, ite_eq_left (by simp [h6])]
     exact Sim.pure fun _ _ _ => rfl
-  rw [if_neg h6, if_neg (by simp [h6])]
+  rw [ite_eq_right h6, ite_eq_right (by simp [h6])]
   refine Sim.bindF ((hwh tb TB).pre (by rintro s - rfl; exact htb)) fun wtb W s2 hI2 hle2 hw => ?_
   have hle := hle1.trans hle2
   have hAs : VRs s2 as (as.map (absV s0)) := VRs.mono hI0.wf hle ⟨has, rfl⟩

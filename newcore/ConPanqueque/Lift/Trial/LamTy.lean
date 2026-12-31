@@ -87,7 +87,7 @@ theorem EPre.lmRd (h : EPre L T nn ty b s I fs) {n f dn bn : Nat} (h0 : I.T n f 
     rw [ld32_eq C _ (by omega), b4, ite_eq_left hd, ite_eq_right (by omega), Option.some.inj a2, hi32_join la lb]
 
 /-- **A new λ-type row** for the engine. -/
-theorem lamty_wp (hV : EnvN L) (h : EPre L T nn ty b s I fs) {n f dn bn : Nat} {vd : W} (hn : nodeRow fs n = some (.lam dn bn)) (hnn : n < nn)
+theorem lamty_wp (hV : EnvN L) (h : EPre L T nn ty b s I fs) {n f dn bn : Nat} {_vd : W} (hn : nodeRow fs n = some (.lam dn bn)) (hnn : n < nn)
     (hf : f < fs.frames.size) :
     wp (Nm.l_intern C 10 (I.N n) (I.F f) 0) (fun y s' => ERes L T nn ty b s.mem s.ffi I fs
       (fun (_ : Nat) fs' I' => fs' = fs ∧ y = I'.T n f ∧ TyR I' fs (.lamTy n f)) s') X s := by

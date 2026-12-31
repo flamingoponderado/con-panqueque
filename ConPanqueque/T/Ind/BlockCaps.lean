@@ -49,7 +49,7 @@ theorem mv_none (C : Ctx) (vals : List (BitVec 64)) :
 
 /-- **A declared former's sort is never zero** (`memberNeverZero` at a member). -/
 theorem mv_spec (C : Ctx) (hc : MVCodes C) (cv : IConstantVal) (od : Nat) (H : List (BitVec 64))
-    (hp : C.H <+: H) (hcv : CVRep C H od cv) (s : AState) :
+    (_hp : C.H <+: H) (hcv : CVRep C H od cv) (s : AState) :
     SpecR (σ := σ) (Pre (ctxH C H) s (mvParams.zip [cellA C od])) mvBody s
       (formerZ cv >>= fun z => pure z.isNever) (PostB (ctxH C H)) := by
   refine specR_prologue (postB_locals _) (mv_none _ _) ?_
@@ -66,9 +66,9 @@ theorem mv_spec (C : Ctx) (hc : MVCodes C) (cv : IConstantVal) (od : Nat) (H : L
       (match r with
         | some s => readLevelM s >>= fun l => pure (ConLeche.Level.zeronessOf l)
         | none => pure (ConLeche.PropWhen.ifAllZero [])) >>= fun z => pure z.isNever)
-    (by simp only [formerZ, bind_assoc] <;> rfl) ?_
+    (by simp only [formerZ, bind_assoc]; rfl) ?_
   refine specR_callNIH (C := ctxH C H) mvR fFs [fsT] [vv mvT] fsBody [Enc.idxW cv.type] (by decide) rfl (by decide) hc.fs
-    ⟨by simp +decide [sev, Env.get], trivial⟩
+    ⟨by simp +decide [Env.get], trivial⟩
     (fun a w s' st => formerResSort cv.type s = .ok (a, s') ∧ PostOL (ctxH C H) s a w s' st)
     (fun a w s' _ => formerResSort cv.type s = .ok (a, s') ∧ s' = s ∧ w = optWG Enc.idxW a)
     (fun a w s' st ⟨hrun, h1, h2, H', hp', h3⟩ => ⟨H', hp', ⟨hrun, h1, h2⟩, by subst h1; exact h3⟩)

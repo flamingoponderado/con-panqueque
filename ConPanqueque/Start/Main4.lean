@@ -71,9 +71,7 @@ theorem eval_be (p : ProgHOL 64) (t : PState σ) : (evaluateHOLFiniteState t p).
   have hevalProps : PanPropsEvalStateFiniteExact.evaluateHOLFinitePair
       (PanPropsEvalStateFiniteExact.ofPanSemFinite t) p =
       ((evaluateHOLFiniteState t p).1, PanPropsEvalStateFiniteExact.ofPanSemFinite (evaluateHOLFiniteState t p).2) := by
-    simpa [PanPropsEvalStateFiniteExact.evaluateHOLFinitePair] using
-      congrArg (fun pair => (pair.1, PanPropsEvalStateFiniteExact.ofPanSemFinite pair.2))
-        (rfl : evaluateHOLFiniteState t p = evaluateHOLFiniteState t p)
+    simp [PanPropsEvalStateFiniteExact.evaluateHOLFinitePair]
   have hinv := evaluateInvariantsHOLFinite p (PanPropsEvalStateFiniteExact.ofPanSemFinite t) _ _ hevalProps
   exact hinv.2.2.1
 

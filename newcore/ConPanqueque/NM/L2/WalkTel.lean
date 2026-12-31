@@ -202,10 +202,10 @@ theorem sim_telArg {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat}
     refine Sim.bindLF (b := Av) (R := fun s v X => v < s.vals.size ∧ (absV s v = X ∨ (nmask (absN s0'.atoms s0'.nodes pb)).keep 0 = false)) ?_ fun va s5 hI5 hle5 hva => ?_
     · cases hbit : (nmask (absN s0'.atoms s0'.nodes pb)).keep 0 with
       | true =>
-        rw [if_pos rfl]
+        rw [ite_eq_left rfl]
         exact (hgv.pre (by rintro s - rfl; exact hPm _ _ hI0 hle04 hP0)).weaken (fun _ _ h => h) fun s v X hI h => ⟨h.1.2, .inl h.2⟩
       | false =>
-        rw [if_neg (by decide)]
+        rw [ite_eq_right (by decide)]
         refine (hgv0.pre (by rintro s - rfl; exact hPm _ _ hI0 hle04 hP0)).weaken (fun _ _ h => h) fun s v X hI h => ⟨?_, .inr rfl⟩
         rcases h with rfl | h
         · exact lt_of_get hI.wf.v0

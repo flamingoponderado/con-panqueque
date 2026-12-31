@@ -82,7 +82,7 @@ theorem litStr_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (
       (by rw [L2 _ (by decide) (by decide)]; exact ht.env _ _ (by simp +decide [ctxEnv, Env.get]))
       (lookup_setVar_same _ _ _)
       (by rw [L2 _ (by decide) (by decide)]; exact ht.env _ _ (by simp +decide [ctxEnv, Env.get]))
-      (by rw [L2 _ (by decide) (by decide)]; exact ht.env _ _ (by simp +decide [ctxEnv, Env.get]))
+      (by rw [L2 _ (by decide) (by decide)]; exact ht.env _ _ (by simp +decide [ctxEnv]))
       (by rw [L2 _ (by decide) (by decide)]; exact ht.env _ _ (by simp +decide [ctxEnv, Env.get])) hw with
     hs' | ⟨hr, hsr, hc, hg, hd, _, hm⟩
   · exact Or.inl hs'

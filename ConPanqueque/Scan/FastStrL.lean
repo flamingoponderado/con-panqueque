@@ -27,7 +27,7 @@ theorem lineLoop_inP {b : ByteArray} (hp : Plat b) (p le e : Nat) (pl : LinePayl
       · rw [show p + 1 + 1 = p + 2 by omega, h2]; rfl)
     (by rw [show p + 1 + 2 = p + 3 by omega]; exact h3) (by rw [show p + 2 + 2 = p + 4 by omega]; exact h4) hv (by omega)
   rw [scanLineLoop.eq_def b (USize.ofNat p)]
-  rw [dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -46,7 +46,7 @@ theorem lineLoop_inP {b : ByteArray} (hp : Plat b) (p le e : Nat) (pl : LinePayl
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 2 = p + 5 by omega, hE.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 2 = p + 5 by omega, hE.val]
   simp only [hne, show ((0 : UInt8) != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
-    ne_u hp (show p + 5 + le ≠ p + 3 + 2 by omega) (by omega) (by omega), dif_pos (lt_u hp (show p < p + 5 + le by omega) (by omega)),
+    ne_u hp (show p + 5 + le ≠ p + 3 + 2 by omega) (by omega) (by omega), dite_eq_left (lt_u hp (show p < p + 5 + le by omega) (by omega)),
     hrd]
 
 /-- The `"str"` member of a line at `p`, its payload (a `{`) at `p + 6` ending at `pE`. -/
@@ -69,7 +69,7 @@ theorem lineLoop_str {b : ByteArray} (hp : Plat b) (p pE : Nat) (ik : UInt8) (id
       · rw [show p + 1 + 2 = p + 3 by omega, h3]; rfl
       · omega)
     (by rw [show p + 1 + 3 = p + 4 by omega]; exact hq) (by rw [show p + 2 + 3 = p + 5 by omega]; exact hc) hv (by omega)
-  rw [scanLineLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanLineLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -77,16 +77,16 @@ theorem lineLoop_str {b : ByteArray} (hp : Plat b) (p pE : Nat) (ik : UInt8) (id
     ne_u hp (show p + 3 + 3 ≠ p by omega) (by omega) (by omega)]
   simp only [Bool.false_eq_true, ↓reduceIte]
   have hk : evalKL b.data.toList p 3 = .kStr := by
-    simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, show p + 1 + 1 = p + 2 by omega, show p + 1 + 2 = p + 3 by omega, show p + 1 + 3 = p + 4 by omega, show p + 2 + 1 = p + 3 by omega, show p + 2 + 2 = p + 4 by omega, show p + 2 + 3 = p + 5 by omega, show p + 3 + 1 = p + 4 by omega, show p + 3 + 2 = p + 5 by omega, show p + 3 + 3 = p + 6 by omega]
+    simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, show p + 1 + 1 = p + 2 by omega, show p + 1 + 2 = p + 3 by omega]
   rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk, show p + 3 + 3 = p + 6 by omega]
   simp only [LinePayload.isAbsent, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hr,
-    dif_pos (lt_u hp (show p < pE by omega) hlen)]
+    dite_eq_left (lt_u hp (show p < pE by omega) hlen)]
 
 /-- The closing `}` of a name line. -/
 theorem lineLoop_endN {b : ByteArray} (hp : Plat b) (p e : Nat) (r : NameRec) (h0 : byteL b.data.toList p = 125)
     (hlen : p < b.size) :
     scanLineLoop b (USize.ofNat p) false 1 e (.name r) = .ok (.name e r) (USize.ofNat (p + 1)) := by
-  rw [scanLineLoop, dif_pos (ult_u hp hlen), uget_u hp h0 hlen (ult_u hp hlen)]
+  rw [scanLineLoop, dite_eq_left (ult_u hp hlen), uget_u hp h0 hlen (ult_u hp hlen)]
   simp only [show isWs (125 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte, beq_self_eq_true,
     Bool.false_and, uadd1_u hp (show p + 1 ≤ b.size by omega)]
 
@@ -107,7 +107,7 @@ theorem strLoop_pre {b : ByteArray} (hp : Plat b) (p l x : Nat)
       · rw [show p + 1 + 1 = p + 2 by omega, h2]; rfl
       · rw [show p + 1 + 2 = p + 3 by omega, h3]; rfl)
     (by rw [show p + 1 + 3 = p + 4 by omega]; exact h4) (by rw [show p + 2 + 3 = p + 5 by omega]; exact h5) hv (by omega)
-  rw [scanStrNameLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanStrNameLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -126,12 +126,12 @@ theorem strLoop_pre {b : ByteArray} (hp : Plat b) (p l x : Nat)
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 3 = p + 6 by omega, hX.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 3 = p + 6 by omega, hX.val]
   simp only [hne, show ((0 : UInt32) &&& 1 != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
-    ne_u hp (show p + 6 + l ≠ p + 3 + 3 by omega) (by omega) (by omega), dif_pos (lt_u hp (show p < p + 6 + l by omega) (by omega)),
+    ne_u hp (show p + 6 + l ≠ p + 3 + 3 by omega) (by omega) (by omega), dite_eq_left (lt_u hp (show p < p + 6 + l by omega) (by omega)),
     hrd, show ((0 : UInt32) ||| 1) = 1 from rfl]
 
 theorem strLoop_comma {b : ByteArray} (hp : Plat b) (p x : Nat) (h0 : byteL b.data.toList p = 44) (hlen : p + 1 < b.size) :
     scanStrNameLoop b (USize.ofNat p) false 1 x "" = scanStrNameLoop b (USize.ofNat (p + 1)) true 1 x "" := by
-  rw [scanStrNameLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanStrNameLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (44 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((44 : UInt8) == 125) = false from rfl, beq_self_eq_true, uadd1_u hp (show p + 1 ≤ b.size by omega)]
 
@@ -152,7 +152,7 @@ theorem strLoop_str {b : ByteArray} (hp : Plat b) (p e x : Nat) (s : String)
       · rw [show p + 1 + 1 = p + 2 by omega, h2]; rfl
       · rw [show p + 1 + 2 = p + 3 by omega, h3]; rfl)
     (by rw [show p + 1 + 3 = p + 4 by omega]; exact h4) (by rw [show p + 2 + 3 = p + 5 by omega]; exact h5) hv (by omega)
-  rw [scanStrNameLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanStrNameLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -163,12 +163,12 @@ theorem strLoop_str {b : ByteArray} (hp : Plat b) (p e x : Nat) (s : String)
     simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, show p + 2 + 1 = p + 3 by omega]
   rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk, show p + 3 + 3 = p + 6 by omega]
   simp only [show ((1 : UInt32) &&& 2 != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte, hs,
-    dif_pos (lt_u hp (show p < e by omega) hlen), show ((1 : UInt32) ||| 2) = 3 from rfl]
+    dite_eq_left (lt_u hp (show p < e by omega) hlen), show ((1 : UInt32) ||| 2) = 3 from rfl]
 
 theorem strLoop_end {b : ByteArray} (hp : Plat b) (p x : Nat) (s : String) (h0 : byteL b.data.toList p = 125)
     (hlen : p < b.size) :
     scanStrNameLoop b (USize.ofNat p) false 3 x s = .ok (.str x s) (USize.ofNat (p + 1)) := by
-  rw [scanStrNameLoop, dif_pos (ult_u hp hlen), uget_u hp h0 hlen (ult_u hp hlen)]
+  rw [scanStrNameLoop, dite_eq_left (ult_u hp hlen), uget_u hp h0 hlen (ult_u hp hlen)]
   simp only [show isWs (125 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte, beq_self_eq_true,
     Bool.false_and, show ((3 : UInt32) &&& 3 != 3) = false from rfl, uadd1_u hp (show p + 1 ≤ b.size by omega)]
 

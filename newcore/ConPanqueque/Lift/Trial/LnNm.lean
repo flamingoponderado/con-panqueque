@@ -14,7 +14,7 @@ open ConLeche.Json
 
 variable {σ : Type}
 
-theorem fe_name_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z + 64 ≤ n) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0) (hc : ClsT C s.mem) (T0 : At (Bt s.mem p) [123, 34, 105, 110, 34, 58] 6)
+theorem fe_name_wp {C : Ctx} (_hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z + 64 ≤ n) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0) (hc : ClsT C s.mem) (T0 : At (Bt s.mem p) [123, 34, 105, 110, 34, 58] 6)
     (hslow : ∀ s' : St σ, s'.mem = s.mem → s'.ffi = s.ffi → wp (Fd C Nm.prog (nm [102, 101, 95, 110, 97, 109, 101, 95, 115, 108, 111, 119]) [p]) Q X s')
     (hadd : ∀ (s' : St σ) (l : List UInt8) (i a : Nat) (y : String) (ya : W) (d k : Nat), s'.mem = s.mem → s'.ffi = s.ffi → LnAt s.mem p l (.name i (.str a y)) → s.mem 68719483144 = nw i → i < 1000000000 → a < i →
       ld32 C s.mem (114890375168 + nw a <<< (2 : Nat)) = some ya → Utf (Bt s.mem p) d k y → k < 1073741824 → d + k ≤ z → wp (Fd C Nm.prog (nm [102, 101, 95, 110, 97, 109, 101, 95, 97, 100, 100]) [p + nw (l.length + 1), ya, p + nw d, nw k, nw i]) Q X s') :

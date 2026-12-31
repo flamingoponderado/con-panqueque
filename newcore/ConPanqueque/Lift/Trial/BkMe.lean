@@ -53,7 +53,7 @@ theorem ruleAgr_of {env env' : Env} {M : Name → List Nat → V} {lps : List Na
     obtain ⟨k1, -, k3⟩ := k σ' (fr σ').2.2
     exact ⟨k1, SetTheory.IsTy_of_mem_univ (by simpa only [Sem.eval] using k3)⟩
   unfold ruleAgree
-  simp only [h1, h2, h3, h4, r1, mkFEnv_env, k, Bool.not_false, Bool.and_true, Bool.and_self, bind, Except.bind, pure, Except.pure, if_true, ite_true]
+  simp only [h1, h2, h3, h4, r1, mkFEnv_env, k, Bool.not_false, Bool.and_self, bind, Except.bind, pure, Except.pure, ite_true]
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 1000000 in

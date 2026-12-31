@@ -1703,9 +1703,9 @@ theorem fm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   subst hwj'
   refine specR_prologue (postB_locals _) (fm_none _ _) ?_
   refine specR_assignI lDh (vv iU) (Enc.idxW us) (by decide) (by simp +decide [Env.get, fmParams, ctxEnv]) ?_
-  refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, fmParams, ctxEnv] <;> rfl) ?_
-  refine specR_lsviewPI (C := ctxH C H) us (by simp +decide) (by simp +decide <;> rfl)
-    (by simp +decide [Env.get, fmParams, ctxEnv] <;> rfl) ⟨by decide, by decide, by decide, by decide, by decide⟩
+  refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, fmParams, ctxEnv]; rfl) ?_
+  refine specR_lsviewPI (C := ctxH C H) us (by simp +decide) (by simp +decide; rfl)
+    (by simp +decide [Env.get, fmParams, ctxEnv]) ⟨by decide, by decide, by decide, by decide, by decide⟩
     (fun _ _ _ _ _ => ?_)
   refine specR_dropMem ?_
   unfold fmCore iotaFam
@@ -1728,7 +1728,7 @@ theorem fm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     [boolW isK, Enc.idxW ind, ecell C qr, ecell C oj] (iotaNoCert C.fe isK ind (recFireLevelCount rl cvj.levelParams))
     (by decide) rfl (by decide) hc.ncf
     ⟨by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get, fmParams, ctxEnv],
-      by simp +decide [Env.get] <;> rfl, trivial⟩
+      by simp +decide [Env.get]; rfl, trivial⟩
     (PostBS (ctxH C H) s) (fun b w s' H' => w = boolW b ∧ H' = H)
     (fun b w s' st ⟨h1, h2, h3⟩ => ⟨H, List.prefix_refl _, ⟨h2, rfl⟩, by subst h1; exact h3⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ncParams _ rfl hlk)
@@ -1738,10 +1738,10 @@ theorem fm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   cases hnc : iotaNoCert C.fe isK ind (recFireLevelCount rl cvj.levelParams)
   swap
   · simp only [↓reduceIte]
-    refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     exact specR_returnI _ 1 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   simp only [Bool.false_eq_true, ↓reduceIte]
-  refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+  refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
   refine specR_takeCopyI (C := C) hok fmAg iA iK oa (mI + 1) (sargs.map Enc.idxW)
     ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩ (by simp +decide [Env.get, fmParams, ctxEnv])
     (by simp +decide [Env.get, fmParams, ctxEnv]) (by simp; omega) (by simp; omega) (blkAt_mono hba hp)
@@ -1750,8 +1750,8 @@ theorem fm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   rw [← List.map_take] at hb1
   refine specR_callNIH (C := ctxH C H1) fmL fRf rfParams [vv ioRq, vv fmKs, vv iU, vv fmJs] (rfBody C)
     [ecell C qr, ecell C ok, Enc.idxW us, ecell C oj] (by decide) rfl (by decide) hc.rf
-    ⟨by simp +decide [Env.get, fmParams, ctxEnv] <;> rfl, by simp +decide [Env.get] <;> rfl,
-      by simp +decide [Env.get, fmParams, ctxEnv], by simp +decide [Env.get] <;> rfl, trivial⟩
+    ⟨by simp +decide [Env.get, fmParams, ctxEnv], by simp +decide [Env.get]; rfl,
+      by simp +decide [Env.get, fmParams, ctxEnv], by simp +decide [Env.get]; rfl, trivial⟩
     (fun a w s' st => recFireLevels rl cv.levelParams us cvj.levelParams s = .ok (a, s') ∧ PostLI (ctxH C H1) a w s' st)
     (fun a w s' _ => recFireLevels rl cv.levelParams us cvj.levelParams s = .ok (a, s') ∧ w = Enc.idxW a)
     (fun a w s' st ⟨hrun, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hrun, hw⟩, hsr⟩)
@@ -1808,8 +1808,8 @@ theorem fm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   refine specR_callNIH (C := ctxH C H4) fmA fFa faParams [vv ioRq, vv fmKs, vv iU, vv fmAg, vv fmRp, vv fmCn] (faBody C)
     [ecell C qr, ecell C ok, Enc.idxW us, cellA C oA, BitVec.ofNat 64 rP, BitVec.ofNat 64 cnP] (by decide) rfl
     (by decide) hc.fa
-    ⟨by simp +decide [Env.get, fmParams, ctxEnv] <;> rfl, by simp +decide [Env.get] <;> rfl,
-      by simp +decide [Env.get, fmParams, ctxEnv], by simp +decide [Env.get] <;> rfl, by simp +decide [Env.get],
+    ⟨by simp +decide [Env.get, fmParams, ctxEnv], by simp +decide [Env.get]; rfl,
+      by simp +decide [Env.get, fmParams, ctxEnv], by simp +decide [Env.get], by simp +decide [Env.get],
       by simp +decide [Env.get], trivial⟩
     (fun a w s' st => recFireArgs rl cnP cv.levelParams us (sargs.take (mI + 1)) rP s4 = .ok (a, s') ∧
       PostA (ctxH C H4) a w s' st)
@@ -1876,7 +1876,7 @@ theorem fm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     (by simpa [Nat.add_assoc] using hty : C.EH[qj + 3]? = _) ?_
   refine specR_callNIH (C := ctxH C H6) fmTc CT.fCT CV.cvParams [vv fmNm, vv fmJs, vv fmTy, vv ioUj] (CT.ctBody C)
     [Enc.idxW cvj.name, ecell C oj, Enc.idxW cvj.type, Enc.idxW usj] (by decide) rfl (by decide) hc.ct
-    ⟨by simp +decide [Env.get] <;> rfl, by simp +decide [Env.get] <;> rfl, by simp +decide [Env.get] <;> rfl,
+    ⟨by simp +decide [Env.get]; rfl, by simp +decide [Env.get]; rfl, by simp +decide [Env.get]; rfl,
       by simp +decide [Env.get, fmParams, ctxEnv], trivial⟩
     (fun a w s' st => constTyAt cvj usj s6 = .ok (a, s') ∧ PostK (ctxH C H6) a w s' st)
     (fun a w s' _ => constTyAt cvj usj s6 = .ok (a, s') ∧ w = Enc.idxW a)
@@ -1896,7 +1896,7 @@ theorem fm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.ic.self
     ⟨by simp +decide [Env.get, fmParams, ctxEnv], by simp +decide [Env.get, fmParams, ctxEnv], by simp +decide [Env.get],
       by simp +decide [sev, Env.get, fmParams, ctxEnv]; exact cellA_add8 C om, by simp +decide [Env.get],
-      by simp <;> rfl, rfl, trivial⟩
+      by simp, rfl, trivial⟩
     (PostB (ctxH C H8)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu icParams _ rfl hlk)
       (ic_spec ra mode n C hok hc.ic d hI hD margs (om + 1) hml (2 * (margs.length - 0) + 0) 0 [] tyC oZ H8 s7

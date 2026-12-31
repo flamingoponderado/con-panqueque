@@ -277,7 +277,7 @@ theorem adr6 (T i o : Nat) : nw T + nw i <<< (6 : Nat) + nw o = nw (T + 64 * i +
 theorem adr4 (T i o : Nat) : nw T + nw i <<< (4 : Nat) + nw o = nw (T + 16 * i + o) := (adr T i 4 o).trans (congrArg nw (by omega))
 
 /-- Words among the rules are written. -/
-theorem PbL.low (h : PbL hctx hA hX slot cmp B nnm env Lp Rl nn ty b I g l c f Ru base n all s0 P0 fs0 k s P fs) (b1 : 300647710720 ≤ base) (b2 : base + 268435456 ≤ 313532612608) (b8 : base % 8 = 0) (hk : k ≤ 98304) (hal : all.length ≤ k)
+theorem PbL.low (h : PbL hctx hA hX slot cmp B nnm env Lp Rl nn ty b I g l c f Ru base n all s0 P0 fs0 k s P fs) (b1 : 300647710720 ≤ base) (b2 : base + 268435456 ≤ 313532612608) (b8 : base % 8 = 0) (hk : k ≤ 98304) (_hal : all.length ≤ k)
     {m : W → W} (o : ∀ q : W, ¬ (base + 67108864 ≤ q.toNat ∧ q.toNat < base + 67108864 + 12582912) → m q = s.mem q) (κ : Nat) : PbL hctx hA hX slot cmp B nnm env Lp Rl nn ty b I g l c f Ru base n all s0 P0 fs0 k ⟨m, κ, s.ffi⟩ { P with fe := m } fs := by
   refine ⟨h.st.wr (s'' := ⟨m, κ, s.ffi⟩) b1 b2 (.refl _) fun q hq => o q (by omega), ?_, fun i hi hik => (h.row i hi hik).keep (fun _ _ x => x) (den_more (.refl _) fun q q1 q2 => o q (by omega)) (fun j j4 hj => ?_) fun _ _ _ x => x⟩
   · have e : (nw base).toNat = base := nw64 (by omega)

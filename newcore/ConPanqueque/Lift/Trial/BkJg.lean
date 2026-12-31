@@ -38,7 +38,7 @@ theorem major_of {g : ClassGen} {c d : Nat} {ty r : Expr} {ifs : List Expr} (h1 
   unfold ClassGen.major
   dsimp only
   rw [show instPisWith _ _ = _ from h1]
-  simp only [Option.bind_eq_bind, Option.bind_some, h2, Option.pure_def, mkN_app, mkN_one]
+  simp only [Option.bind_eq_bind, Option.bind_some, h2, Option.pure_def, mkN_app]
 
 theorem motTy_of {g : ClassGen} {c d : Nat} {ifs : List Expr} {maj : Expr} (h : g.major c d = some (ifs, maj)) :
     g.motiveTy c d = some (closeB .forallE d (ifs.map Expr.fvarTypeD) 0 (.forallE maj (.sort g.elim))) := by

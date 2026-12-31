@@ -77,8 +77,8 @@ theorem eval_isApp {σ : Type} (t : PanSemStateFiniteExact 64 σ) (x : MlS) (w :
       (eval_const t 31)) (eval_const t 4))]
   simp only [show (30 : BitVec 64).toNat = 30 from rfl, show (26 : BitVec 64).toNat = 26 from rfl]
   by_cases h : (w >>> (26 : Nat)) &&& 31 = 4
-  · simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-  · simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+  · simp [bw, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+  · simp [bw, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
 
 def getAppFnCore : ProgHOL 64 :=
   .ite (.cmp .equal (vv pFu) (.const 0)) hang
@@ -207,9 +207,9 @@ theorem getAppFn_spec (C : Ctx)
     intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl <;> simp +decide [Γ0, ctxEnv, Env.get]
   unfold getAppFnLoop
-  refine specR_assignI lDh (vv pH) (Enc.idxW h) (by decide) (by simp +decide [Γ0, ctxEnv, Env.get, Γp, sev, vv]) ?_
+  refine specR_assignI lDh (vv pH) (Enc.idxW h) (by decide) (by simp +decide [ctxEnv, Env.get, Γp, sev, vv]) ?_
   refine specR_assignI lGk (vv pFu) (BitVec.ofNat 64 fuel) (by decide)
-    (by simp +decide [Γ0, ctxEnv, Env.get, Γp, sev, vv]) ?_
+    (by simp +decide [ctxEnv, Env.get, Γp, sev, vv]) ?_
   let Γ1 : Env := (lGk, BitVec.ofNat 64 fuel) :: (lDh, Enc.idxW h) :: Γ0
   have hp0 : LP C s ⟨C, s, Γ1, getAppFn fuel h⟩ :=
     ⟨rfl, rfl, fuel, h, hf, rfl, by simp +decide [Γ1, Γ0, ctxEnv, Env.get], by simp +decide [Γ1, Γ0, ctxEnv, Env.get],
@@ -234,12 +234,12 @@ theorem getAppFn_spec (C : Ctx)
       simp only [narrowAppE, sev, vv, gdh, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
         show (26 : BitVec 64).toNat < 64 from by decide, ↓reduceIte, Option.map_some]
       by_cases e : (Enc.idxW h' >>> (26 : Nat)) &&& 31 = 4
-      · simp [e, bw, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-      · simp [e, bw, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+      · simp [bw, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+      · simp [bw, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
     refine specR_step (step_ifW _ _ hna (fun _ => step_hangW) (fun hz => step_mono' step_skipW
       (fun t ht => (⟨ht, hz⟩ : Inv C s pΓ [] DF t ∧ _)))) (specR_pure fun hz => ?_)
     have hn4 : ¬ ((Enc.idxW h' >>> (26 : Nat)) &&& 31 = 4) := by
-      intro e; unfold bw at hz; rw [if_pos e] at hz; exact absurd hz (by decide)
+      intro e; unfold bw at hz; rw [ite_eq_left e] at hz; exact absurd hz (by decide)
     have ht4 : h'.tag ≠ 4 := fun e => hn4 ((narrow_app_iff h').mpr ⟨hnw, e⟩)
     refine specR_congr (m' := pure h') (getAppFn_head k' h' s ht4) ?_
     exact specR_returnI (vv lDh) (Enc.idxW h') (by simp [sev, vv, gdh])
@@ -255,7 +255,7 @@ theorem getAppFn_spec (C : Ctx)
     rintro t ⟨f, a, P, hv, ht⟩
     let Γv : Env := (lRp, P) :: pΓ.kill awOut
     have gk : ∀ y, y ∉ awOut → y ≠ lRp → Γv.get y = pΓ.get y := by
-      intro y h1 h2; simp only [Γv, Env.get, if_neg h2]; exact Env.get_kill_of _ _ _ h1
+      intro y h1 h2; simp only [Γv, Env.get, ite_eq_right h2]; exact Env.get_kill_of _ _ _ h1
     let Γa : Env := (lDh, Enc.idxW f) :: Γv
     have s1 := step_loadI (C := C) (s := s) (Γ := Γv) (M := (P, Enc.idxW f) :: (P + 8, Enc.idxW a) :: [])
       (D := DF) (σ := σ) lDh (vv lRp) P (Enc.idxW f) (by decide) (by simp [sev, vv, Γv, Env.get]) (by simp)

@@ -101,7 +101,7 @@ theorem dig_char {c : UInt8} (h : IsDigit c) : 48 ≤ c.toNat ∧ c.toNat ≤ 57
 
 theorem ofNat_small {n : Nat} (h : n < 128) : (Char.ofNat n).toNat = n := by
   have hv : n.isValidChar := .inl (by omega)
-  unfold Char.ofNat; rw [dif_pos hv]; rfl
+  unfold Char.ofNat; rw [dite_eq_left hv]; rfl
 
 theorem dig_txt {D : List UInt8} (h : ∀ c ∈ D, IsDigit c) : StringText (34 :: D ++ [34]) (String.ofList (D.map fun c => Char.ofNat c.toNat)) := by
   have := quo_text (cs := D.map fun c => Char.ofNat c.toNat) (fun c hc => by
@@ -130,7 +130,7 @@ theorem natVal?_dig {D : List UInt8} (h0 : D ≠ []) (h : ∀ c ∈ D, IsDigit c
     unfold Char.isDigit
     simp only [ge_iff_le, Bool.and_eq_true, decide_eq_true_eq]
     exact ⟨UInt32.le_iff_toNat_le.mpr (by show 48 ≤ (Char.ofNat d.toNat).toNat; omega), UInt32.le_iff_toNat_le.mpr (by show (Char.ofNat d.toNat).toNat ≤ 57; omega)⟩
-  rw [if_pos ⟨by simpa using h0, h1⟩]
+  rw [ite_eq_left ⟨by simpa using h0, h1⟩]
   refine congrArg some ?_
   unfold digitsValue
   rw [List.foldl_map]

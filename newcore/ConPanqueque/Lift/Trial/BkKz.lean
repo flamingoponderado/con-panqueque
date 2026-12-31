@@ -109,7 +109,7 @@ theorem nsB_succ (B : BlE) (fl : Bool) (r : Nat) : nsB B fl (r + 1) = (nsB B fl 
   unfold nsB; rw [List.range_succ, List.any_append, Bool.or_assoc]; simp
 
 /-- **It is the reference's.** -/
-theorem nsB_eq {B : BlE} {ns : List Nat} {cv : List Expr} {s0 : Level} (h : cv.length = B.tys.length) (kinds : List (List (List NestFieldKind))) : blockNestedBit ((B.shc ns cv).withSort s0) kinds = nsB B (nestKindsFlat kinds) B.rcs.length := by
+theorem nsB_eq {B : BlE} {ns : List Nat} {cv : List Expr} {s0 : Level} (_h : cv.length = B.tys.length) (kinds : List (List (List NestFieldKind))) : blockNestedBit ((B.shc ns cv).withSort s0) kinds = nsB B (nestKindsFlat kinds) B.rcs.length := by
   have hk : ((B.shc ns cv).withSort s0).k = B.tys.length := by show ((List.range B.tys.length).map _).length = _; rw [List.length_map, List.length_range]
   have hr : ((B.shc ns cv).withSort s0).recs = B.rcs.map fun r => ⟨⟨r.nm, r.lps, r.ty⟩, r.rp, r.mi, B.tgt r, r.rules, r.k⟩ := rfl
   have he : B.rcs = (List.range B.rcs.length).map fun r => B.rcD r := by

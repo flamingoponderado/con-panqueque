@@ -95,11 +95,11 @@ theorem bf_spec (C : Ctx) (hok : CtxOK C)
       (fun _ => ?_) (fun h => absurd h (by decide))
     simp only [List.take_zero, bfLook, List.reverse_nil, List.find?_nil]
     refine specR_envFindI (C := ctxH C H) (ctxOK_H hok H) hcG hcP bfR (vv bfN) n (by decide)
-      (by simp +decide [sev, Env.get, bfParams, ctxEnv]) (by simp +decide [Env.get, bfParams, ctxEnv] <;> rfl) ?_
+      (by simp +decide [Env.get, bfParams, ctxEnv]) (by simp +decide [Env.get, bfParams, ctxEnv]) ?_
     have hfr := find_rel (ctxOK_H hok H) n
     have efe : (ctxH C H).fe = C.fe := rfl
     rw [efe] at hfr
-    refine specR_returnI _ (optWG id (ctxH C H).envM[n]?) (by simp [sev, Env.get_cons])
+    refine specR_returnI _ (optWG id (ctxH C H).envM[n]?) (by simp [Env.get_cons])
       (fun t ht => ⟨sr_of_eq ht.sr rfl rfl rfl rfl, ?_, ?_⟩)
     · intro e; rw [e] at hfr; simp only [hfr, optWG]
     · intro ci e; rw [e] at hfr
@@ -125,14 +125,14 @@ theorem bf_spec (C : Ctx) (hok : CtxOK C)
         apply BitVec.eq_of_toNat_eq; simp [cellA, BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
         omega) ?_
     by_cases hname : es[i].1 = n
-    · rw [if_pos hname]
+    · rw [ite_eq_left hname]
       refine specR_ifI _ 1 (by
-          simp +decide [sev, Env.get_cons, Env.get, bfParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hname])
+          simp +decide [sev, Env.get, bfParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hname])
         (fun _ => ?_) (fun h => absurd h (by decide))
       have hrc : (ctxH C H).H[ob + 2 + 2 * i]? = some (ecell C es[i].2.1) := hcie0
       refine UD.specR_heapLoadI' (C := ctxH C H) bfR _ (ob + 2 + 2 * i) _ hrc (by decide)
         (by
-          simp +decide [sev, Env.get_cons, Env.get, bfParams, ctxEnv]
+          simp +decide [sev, Env.get, bfParams, ctxEnv]
           show _ = cellA C (ob + 2 + 2 * i)
           apply BitVec.eq_of_toNat_eq; simp [cellA, BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
           omega) ?_
@@ -141,25 +141,25 @@ theorem bf_spec (C : Ctx) (hok : CtxOK C)
       simp only [Option.some.injEq] at e
       subst e
       exact ⟨es[i].2.1, rfl, hrec⟩
-    · rw [if_neg hname]
+    · rw [ite_eq_right hname]
       have hne : Enc.idxW es[i].1 ≠ Enc.idxW n := fun h => hname (Enc.idxW_inj h)
       refine specR_ifI _ 0 (by
-          simp +decide [sev, Env.get_cons, Env.get, bfParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne])
+          simp +decide [sev, Env.get, bfParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne])
         (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_congr (m' := (pure (bfLook (es.take i) C.fe n) : AM _) >>= fun r => pure r) (by simp) ?_
       refine specR_callNIM bfR fBFindGo bfParams [vv bfT, vv bfN, .op .sub [vv bfI, .const 1]] (bfBody C)
         [cellA C ob, Enc.idxW n, BitVec.ofNat 64 i] (by decide) rfl (by decide) hcode
-        ⟨by simp +decide [sev, Env.get_cons, Env.get, bfParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, bfParams, ctxEnv],
+        ⟨by simp +decide [Env.get, bfParams, ctxEnv],
+          by simp +decide [Env.get, bfParams, ctxEnv],
           by
             show sev _ _ = _
-            rw [sev_sub2 _ _ _ (BitVec.ofNat 64 (i + 1)) _ (by simp +decide [sev, Env.get_cons, Env.get, bfParams, ctxEnv])
+            rw [sev_sub2 _ _ _ (BitVec.ofNat 64 (i + 1)) _ (by simp +decide [Env.get, bfParams, ctxEnv])
               rfl]
             exact congrArg some (ofNat_succ_sub_one i), trivial⟩
         (PostBF (ctxH C H)) (fun a w s' st h => h.1)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu bfParams _ rfl hlk) (ih s (by omega)))
         (fun r w s' st ⟨hsr, h1, h2⟩ => ?_)
-      exact specR_returnI _ w (by simp [sev, Env.get_cons])
+      exact specR_returnI _ w (by simp [Env.get_cons])
         (fun t ht => ⟨sr_of_eq ht.sr rfl rfl rfl rfl, h1, h2⟩)
 
 theorem btabAt_mono {C : Ctx} {H H' : List (BitVec 64)} {ob : Nat} {es : List (NIdx × Nat × IConstantInfo)}
@@ -189,11 +189,11 @@ theorem specR_bfindI {β : Type} {C : Ctx} (hok : CtxOK C)
       SpecR (Inv (ctxH C H) s ((x, w) :: (k, BitVec.ofNat 64 es.length) :: Γ) [] D) rest s (k' (bfLook es C.fe n)) R) :
     SpecR (Inv (ctxH C H) s Γ M D) (bfindP x t k en rest) s (pure (bfLook es C.fe n) >>= k') R := by
   unfold bfindP
-  refine UD.specR_heapLoadI' (C := ctxH C H) k (vv t) ob _ hT.1 hk (by simp only [sev, sev_vv]; exact ht) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H) k (vv t) ob _ hT.1 hk (by simp only [sev_vv]; exact ht) ?_
   refine specR_congr (m' := (pure (bfLook (es.take es.length) C.fe n) : AM _) >>= k') (by rw [bfLook_full]) ?_
   refine specR_callNIM x fBFindGo bfParams [vv t, en, vv k] (bfBody C)
     [cellA C ob, Enc.idxW n, BitVec.ofNat 64 es.length] (by decide) rfl hx hcode
-    ⟨by simp only [sev, sev_vv, Env.get_cons, if_neg htk]; exact ht, hen _, by simp [sev, Env.get_cons], trivial⟩
+    ⟨by simp only [sev_vv, Env.get_cons, ite_eq_right htk]; exact ht, hen _, by simp [Env.get_cons], trivial⟩
     (fun a w s' st => (pure (bfLook (es.take es.length) C.fe n) : AM _) s = .ok (a, s') ∧ PostBF (ctxH C H) a w s' st)
     (fun a w s' st h => h.2.1)
     (fun u hu _ hlk => specR_run (fun w hw => by

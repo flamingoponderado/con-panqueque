@@ -89,8 +89,8 @@ theorem ct_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (by simp +decide [sev, Env.get]; exact word_add1_eq _) ?_
     refine specR_allocI cP (.panop .mul [vv lCn, .const 8]) (cv.levelParams.length + 1) (by omega) (by decide)
       (fun v => by simp +decide [sev, Env.get]; exact mul8_eq _) (fun H' wsN hpre hwl hcap => ?_)
-    refine specR_assignI lSrc (vv cLp) (ecell C o) (by decide) (by simp +decide [sev, Env.get, cvParams, ctxEnv]) ?_
-    refine specR_assignI lDst (vv cP) (cellA C H'.length) (by decide) (by simp +decide [sev, Env.get]) ?_
+    refine specR_assignI lSrc (vv cLp) (ecell C o) (by decide) (by simp +decide [Env.get, cvParams, ctxEnv]) ?_
+    refine specR_assignI lDst (vv cP) (cellA C H'.length) (by decide) (by simp +decide [Env.get]) ?_
     refine specR_assignI lCi (.const 0) 0 (by decide) rfl ?_
     have hws : (BitVec.ofNat 64 cv.levelParams.length :: cv.levelParams.map Enc.idxW).length = cv.levelParams.length + 1 := by simp
     refine specR_copyEI (C := C) hok (H' ++ wsN) (BitVec.ofNat 64 cv.levelParams.length :: cv.levelParams.map Enc.idxW) o H'.length
@@ -107,8 +107,8 @@ theorem ct_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     refine specR_callNIH cY fInstLPF ilpParams [.const (BitVec.ofNat 64 coreWalkFuel), vv cV, vv cP, vv cUs]
       (ilpfBody C) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW cv.type, cellA C H'.length, Enc.idxW us] (by decide) rfl
       (by decide) hcf
-      ⟨rfl, by simp +decide [sev, Env.get, cvParams, ctxEnv], by simp +decide [sev, Env.get],
-        by simp +decide [sev, Env.get, cvParams, ctxEnv], trivial⟩
+      ⟨rfl, by simp +decide [Env.get, cvParams, ctxEnv], by simp +decide [Env.get],
+        by simp +decide [Env.get, cvParams, ctxEnv], trivial⟩
       (ILP.PostILP (ctxH C _)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H'', hp, hw, hsr⟩ => ⟨H'', hp, hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ilpParams _ rfl hlk)
         (ilpf_spec ra C hok hc coreWalkFuel coreWalkFuel_lt H'.length cv.levelParams ks us vsL _ s cv.type hks hus hst hcn hcl
@@ -116,9 +116,9 @@ theorem ct_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (fun a w s' H'' hp hw => ?_)
     subst hw
     refine specR_fixSetI (C := ctxH C H'') (ctxOK_H hok H'') .ty hc.memoSet hc.memoIns cZ (vv cN) (vv cUs) (vv cY)
-      cv.name us a (by decide) (by simp +decide [sev, Env.get, cvParams, ctxEnv]) (by simp +decide [sev, Env.get, cvParams, ctxEnv])
-      (by simp +decide [sev, Env.get]) (by simp +decide [Env.get, cvParams, ctxEnv]; rfl) (fun w => ?_)
-    refine specR_returnI _ (Enc.idxW a) (by simp +decide [sev, Env.get]) (fun t ht => ?_)
+      cv.name us a (by decide) (by simp +decide [Env.get, cvParams, ctxEnv]) (by simp +decide [Env.get, cvParams, ctxEnv])
+      (by simp +decide [Env.get]) (by simp +decide [Env.get, cvParams, ctxEnv]; rfl) (fun w => ?_)
+    refine specR_returnI _ (Enc.idxW a) (by simp +decide [Env.get]) (fun t ht => ?_)
     refine ⟨H'', ?_, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
     have hp1 : C.H <+: fillI (H' ++ wsN) (BitVec.ofNat 64 cv.levelParams.length :: cv.levelParams.map Enc.idxW) H'.length
         (BitVec.ofNat 64 cv.levelParams.length :: cv.levelParams.map Enc.idxW).length :=

@@ -88,8 +88,8 @@ theorem cfh_spec (C : Ctx) (hok : CtxOK C) (hc : CFHCodes C)
     obtain ⟨oc, h1, hcv, -⟩ := hcr.2 i hil
     refine UD.specR_heapLoadI' (C := C) cfhX _ (oq + 1 + 2 * i) _ h1 (by decide)
       (by simp +decide [sev, Env.get, cfhParams, ctxEnv]; exact cellA_pair1 C oq i (by omega)) ?_
-    refine UD.specR_heapLoadI' (C := C) cfhNm (vv cfhX) oc _ hcv.1 (by decide) (by simp [sev, Env.get_cons]) ?_
-    refine specR_envFindI hok hc.g hc.p cfhY (vv cfhNm) cs[i].1.name (by decide) (by simp +decide [sev, Env.get_cons])
+    refine UD.specR_heapLoadI' (C := C) cfhNm (vv cfhX) oc _ hcv.1 (by decide) (by simp [Env.get_cons]) ?_
+    refine specR_envFindI hok hc.g hc.p cfhY (vv cfhNm) cs[i].1.name (by decide) (by simp +decide [Env.get_cons])
       (by simp +decide [Env.get_cons, Env.get, cfhParams, ctxEnv]) ?_
     have hrel := find_rel hok cs[i].1.name
     revert hrel
@@ -108,9 +108,9 @@ theorem cfh_spec (C : Ctx) (hok : CtxOK C) (hc : CFHCodes C)
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNIM cfhR fCfh cfhParams [vv cfhQ, .op .add [vv cfhI, .const 1], vv cfhN] (cfhBody C)
       [cellA C oq, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 cs.length] (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, cfhParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cfhParams, ctxEnv]; exact e_succ i,
-        by simp +decide [sev, Env.get_cons, Env.get, cfhParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, cfhParams, ctxEnv],
+        by simp +decide [sev, Env.get, cfhParams, ctxEnv]; exact e_succ i,
+        by simp +decide [Env.get, cfhParams, ctxEnv], trivial⟩
       (PostKF C s (∀ c ∈ cs.drop (i + 1), C.fe.find? c.1.name = none)) (fun _ _ _ _ h => h.2.2)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cfhParams _ rfl hlk) (ih (i + 1) s (by omega) (by omega)))
       (fun _ w s1 st ⟨hs1, hall, _⟩ => ?_)

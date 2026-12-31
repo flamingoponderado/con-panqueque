@@ -94,7 +94,7 @@ theorem sev_lt_c (Γ : Env) (x : MlS) (w c : BitVec 64) (hx : Γ.get x = some w)
   simp only [sev, vv, hx, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
   congr 1
   simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, bw]
-  by_cases h : w.toNat < c.toNat <;> simp [h, BitVec.lt_def, BitVec.le_def] <;> omega
+  by_cases h : w.toNat < c.toNat <;> simp [h, BitVec.lt_def] <;> omega
 
 theorem sev_ne_v (Γ : Env) (x y : MlS) (w v : BitVec 64) (hx : Γ.get x = some w) (hy : Γ.get y = some v) :
     sev Γ (.cmp .notEqual (vv x) (vv y)) = some (bw (w ≠ v)) := by
@@ -287,7 +287,7 @@ theorem specR_allocWrI {α : Type} (C : Ctx) (hok : CtxOK C) {s : AState} {Γ : 
     (fun H2 wsR hp2 hwl2 hcap2 => ?_)
   refine specR_dropMem ?_
   let r := H2.length
-  have hkx : Env.get ((x, cellA C r) :: Γ) x = some (cellA C r) := by simp [Env.get_cons]
+  have hkx : Env.get ((x, cellA C r) :: Γ) x = some (cellA C r) := by simp
   refine storesP_spec C hok s _ D x r hkx ws rest es 0 (H2 ++ wsR) (by omega) (by simp [hwl2, r])
     (by have : H2.length + ws.length ≤ C.HN := hcap2; omega)
     (fun i hi => by simpa using hes (cellA C r) i hi) ?_
@@ -367,7 +367,7 @@ theorem cvP_spec {α : Type} (C : Ctx) (hok : CtxOK C)
   have g2 : ∀ y, y ≠ fz → y ≠ fy → Env.get Γ2 y = Env.get Γ y := fun y h1 h2 => by
     simp only [Γ2, Env.get_cons, ite_eq_right h1]; exact g1 y h2
   refine T.Ind.specR_iptI C hcI ilT fz tyh B55 (by unfold B55; decide) (hD ilT (by simp [cvMods]))
-    (by simp [Γ2, Env.get_cons]) (fun n H1 hp1 hn hrun hden => ?_)
+    (by simp) (fun n H1 hp1 hn hrun hden => ?_)
   let Γ3 : Env := (ilT, BitVec.ofNat 64 n) :: Γ2
   have g3 : ∀ y, y ≠ ilT → y ≠ fz → y ≠ fy → Env.get Γ3 y = Env.get Γ y := fun y h0 h1 h2 => by
     simp only [Γ3, Env.get_cons, ite_eq_right h0]; exact g2 y h1 h2
@@ -392,7 +392,7 @@ theorem cvP_spec {α : Type} (C : Ctx) (hok : CtxOK C)
   rw [hlen] at hblk1
   refine specR_heapLoadV (C := ctxH (ctxH C H1) H') ilL (vv kKA0) o _ hblk1
     (hD ilL (by simp [cvMods])) (by simp only [sev, vv]; rw [hka0]; rfl) ?_
-  refine specR_ltGuardI ilL (BitVec.ofNat 64 cv.levelParams.length) _ (by simp [Env.get_cons]) (fun hl => ?_)
+  refine specR_ltGuardI ilL (BitVec.ofNat 64 cv.levelParams.length) _ (by simp) (fun hl => ?_)
   have hl' : cv.levelParams.length < B55 := by
     have : (BitVec.ofNat 64 cv.levelParams.length).toNat = cv.levelParams.length := by
       rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
@@ -402,11 +402,11 @@ theorem cvP_spec {α : Type} (C : Ctx) (hok : CtxOK C)
   refine hk H' o _ nmh tyh n hp2 (Nat.le_trans hp1.length_le ho) hblk hnm' hty' hall hl' hn hrun hden
     ?_ ?_ ?_ ?_ ?_
   · rw [Env.get_cons, ite_eq_right (by decide), hkeep fy (by decide)]
-    simp [Γ3, Γ2, Γ1, Env.get_cons, show fy ≠ ilT by decide, show fy ≠ fz by decide]
+    simp [Γ3, Γ2, Γ1, show fy ≠ ilT by decide, show fy ≠ fz by decide]
   · rw [Env.get_cons, ite_eq_right (by decide), hkeep fz (by decide)]
-    simp [Γ3, Γ2, Env.get_cons, show fz ≠ ilT by decide]
+    simp [Γ3, Γ2, show fz ≠ ilT by decide]
   · rw [Env.get_cons, ite_eq_right (by decide), hkeep ilT (by decide)]
-    simp [Γ3, Env.get_cons]
+    simp [Γ3]
   · rw [Env.get_cons, ite_eq_right (by decide)]; exact hka0
   · intro y hy
     simp only [cvMods, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or] at hy

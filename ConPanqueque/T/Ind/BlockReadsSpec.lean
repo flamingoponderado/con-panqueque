@@ -128,10 +128,10 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       have := (List.getElem?_eq_some_iff.mp h1).1; omega
     · omega
   refine UD.specR_heapLoadI' (C := C) brOm _ os _ hom (by decide) (by simp +decide [Env.get, brParams, ctxEnv]) ?_
-  refine UD.specR_heapLoadI' (C := C) brK _ om _ hpm.1 (by decide) (by simp +decide [Env.get] <;> rfl) ?_
+  refine UD.specR_heapLoadI' (C := C) brK _ om _ hpm.1 (by decide) (by simp +decide [Env.get]) ?_
   refine UD.specR_heapLoadI' (C := C) brOr _ (os + 1) _ hor (by decide)
     (by simp +decide [sev, Env.get, brParams, ctxEnv]; exact cellA_add8 C os) ?_
-  refine UD.specR_heapLoadI' (C := C) brNr _ orr _ hpr.1 (by decide) (by simp +decide [Env.get] <;> rfl) ?_
+  refine UD.specR_heapLoadI' (C := C) brNr _ orr _ hpr.1 (by decide) (by simp +decide [Env.get]) ?_
   refine UD.specR_heapLoadI' (C := C) brNp _ (os + 2) _ hnp (by decide)
     (by simp +decide [sev, Env.get, brParams, ctxEnv]; exact cellA_add_ofNat C os 2) ?_
   refine specR_guardI brK p.members.length 58 (by decide) (by simp +decide [Env.get]) (by omega) (fun hK58 => ?_)
@@ -140,7 +140,7 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   -- recursiveness
   refine specR_callNIH (C := C) brIr fBlockIsRec biParams [vv brOm, vv brK] (biBody C)
     [cellA C om, BitVec.ofNat 64 p.members.length] (by decide) rfl (by decide) hc.bix
-    ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get], trivial⟩
+    ⟨by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩
     (PostB (ctxH C C.H)) (fun r w _ _ => w = boolW r) (fun r w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu biParams _ rfl hlk)
       (bi_spec C hok hc.bi hc.nm p om hpm C.H (List.prefix_refl _) s))
@@ -157,7 +157,7 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   have hp2' : H1 <+: H2 := hp2
   have hq0 : H2.length < (ctxH (ctxH C H1) (H2 ++ ws)).H.length := by show H2.length < (H2 ++ ws).length; simp; omega
   refine specR_heapStoreI (ctxOK_H hok _) (vv brNz) (vv brK) H2.length hq0 (BitVec.ofNat 64 p.members.length)
-    (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get]) ?_
+    (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get]) ?_
   change SpecR (Inv (ctxH C ((H2 ++ ws).set H2.length (BitVec.ofNat 64 p.members.length))) _ _ _ _) _ _ _ _
   generalize hB : (H2 ++ ws).set H2.length (BitVec.ofNat 64 p.members.length) = B
   have hBlen : B.length = H2.length + (p.members.length + 1) := by rw [← hB]; simp [hws]
@@ -175,7 +175,7 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     fun nzs => _) (by rw [List.drop_zero]) ?_
   refine specR_callNIG (C := ctxH C B) brX2 fZfFill zfParams [vv brOm, vv brNz, .const 0, vv brK] zfBody
     [cellA C om, cellA C H2.length, BitVec.ofNat 64 0, BitVec.ofNat 64 p.members.length] (by decide) rfl (by decide) hc.zf
-    ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get] <;> rfl, rfl, by simp +decide [sev, Env.get], trivial⟩
+    ⟨by simp +decide [Env.get], by simp +decide [Env.get]; rfl, rfl, by simp +decide [Env.get], trivial⟩
     (fun nzs w s' st => ((p.members.drop 0).mapM fun ms => formerZ ms.declared >>= fun z => pure z.isNever) s1 =
       .ok (nzs, s') ∧ PostZF C Hc H2.length 0 nzs w s' st)
     (fun nzs w s' H' => ((p.members.drop 0).mapM fun ms => formerZ ms.declared >>= fun z => pure z.isNever) s1 =
@@ -195,7 +195,7 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   refine specR_callNIH (C := ctxH C H3) brF1 fFfFill ffParams [vv brOr, .const 0, vv brNr, vv brK] (ffBody C)
     [cellA C orr, BitVec.ofNat 64 0, BitVec.ofNat 64 p.recs.length, BitVec.ofNat 64 p.members.length] (by decide) rfl
     (by decide) hc.ff
-    ⟨by simp +decide [sev, Env.get], rfl, by simp +decide [sev, Env.get], by simp +decide [sev, Env.get], trivial⟩
+    ⟨by simp +decide [Env.get], rfl, by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩
     (fun fs w s' st => ((p.recs.drop 0).mapM (recFire p)) s2 = .ok (fs, s') ∧ PostFF (ctxH C H3) p.recs.length 0 fs w s' st)
     (fun fs w s' H' => ((p.recs.drop 0).mapM (recFire p)) s2 = .ok (fs, s') ∧ ∃ Hf od, H3 <+: Hf ∧ Hf <+: H' ∧
       Hf.length ≤ od ∧ w = cellA C od ∧ H'[od]? = some (BitVec.ofNat 64 p.recs.length) ∧ od + 1 + p.recs.length ≤ H'.length ∧
@@ -217,7 +217,7 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   refine specR_callNIH (C := ctxH C H4) brF2 fFfFill ffParams [vv brOr, .const 0, vv brNr, vv brK] (ffBody C)
     [cellA C orr, BitVec.ofNat 64 0, BitVec.ofNat 64 p.recs.length, BitVec.ofNat 64 p.members.length] (by decide) rfl
     (by decide) hc.ff
-    ⟨by simp +decide [sev, Env.get], rfl, by simp +decide [sev, Env.get], by simp +decide [sev, Env.get], trivial⟩
+    ⟨by simp +decide [Env.get], rfl, by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩
     (fun fs w s' st => ((p.recs.drop 0).mapM (recFire p)) s3 = .ok (fs, s') ∧ PostFF (ctxH C H4) p.recs.length 0 fs w s' st)
     (fun fs w s' H' => ((p.recs.drop 0).mapM (recFire p)) s3 = .ok (fs, s') ∧ ∃ Hf od, H4 <+: Hf ∧ Hf <+: H' ∧
       Hf.length ≤ od ∧ w = cellA C od ∧ H'[od]? = some (BitVec.ofNat 64 p.recs.length) ∧ od + 1 + p.recs.length ≤ H'.length ∧
@@ -236,7 +236,7 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   refine specR_pureBind () ?_
   refine specR_callNIH (C := ctxH C H5) brNc fCtorCount ccParams [vv brOm, .const 0, vv brK, .const 0] ccBody
     [cellA C om, BitVec.ofNat 64 0, BitVec.ofNat 64 p.members.length, BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.cc
-    ⟨by simp +decide [sev, Env.get], rfl, by simp +decide [sev, Env.get], rfl, trivial⟩
+    ⟨by simp +decide [Env.get], rfl, by simp +decide [Env.get], rfl, trivial⟩
     (fun _ w s' st => s' = s4 ∧ w = BitVec.ofNat 64 (0 + ((p.members.drop 0).map (·.ctors.length)).sum) ∧
       ∃ H', H5 <+: H' ∧ SR (ctxH C H') s4 st)
     (fun _ w s' H' => s' = s4 ∧ w = BitVec.ofNat 64 (0 + ((p.members.drop 0).map (·.ctors.length)).sum))
@@ -260,7 +260,7 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   have hp7' : H6 <+: H7 := hp7
   have hq7 : H7.length < (ctxH (ctxH C H6) (H7 ++ ws7)).H.length := by show H7.length < (H7 ++ ws7).length; simp; omega
   refine specR_heapStoreI (ctxOK_H hok _) (vv brNb) (vv brK) H7.length hq7 (BitVec.ofNat 64 p.members.length)
-    (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get]) ?_
+    (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get]) ?_
   change SpecR (Inv (ctxH C ((H7 ++ ws7).set H7.length (BitVec.ofNat 64 p.members.length))) _ _ _ _) _ _ _ _
   generalize hB7 : (H7 ++ ws7).set H7.length (BitVec.ofNat 64 p.members.length) = B7
   have hB7len : B7.length = H7.length + (p.members.length + 1) := by rw [← hB7]; simp [hws7]
@@ -277,7 +277,7 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   refine specR_pureBind () ?_
   refine specR_callNIG (C := ctxH C B7) brX1 fNmFill nmParams [vv brOm, vv brNb, .const 0, vv brK] nmBody
     [cellA C om, cellA C H7.length, BitVec.ofNat 64 0, BitVec.ofNat 64 p.members.length] (by decide) rfl (by decide) hc.nm
-    ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get] <;> rfl, rfl, by simp +decide [sev, Env.get], trivial⟩
+    ⟨by simp +decide [Env.get], by simp +decide [Env.get]; rfl, rfl, by simp +decide [Env.get], trivial⟩
     (fun a w s' st => (pure () : AM Unit) s4 = .ok (a, s') ∧ PostNM C Hc7 H7.length p.members 0 a w s' st)
     (fun a w s' H' => s' = s4 ∧ Hc7 <+: H' ∧
       ∀ j (hj : j < p.members.length), 0 ≤ j → H'[H7.length + 1 + j]? = some (Enc.idxW p.members[j].cvT.name))
@@ -297,7 +297,7 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     have := hc8 j (by omega) (Nat.zero_le _)
     simpa [nms, BlockShape.memberNames] using this
   refine specR_envBlkI (ctxOK_H hok H8) hc.cp brAll brNb brK brR1 H7.length nms hbn (by omega) (by decide) (by decide)
-    (by decide) (by decide) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, hnmsl])
+    (by decide) (by decide) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, hnmsl])
     (fun EH1 w9 hpe1 hebn => ?_)
   have hall : ENList C.EB EH1 (ecell C C.EH.length) p.memberNames := ⟨C.EH.length, rfl, hebn⟩
   -- the table
@@ -317,7 +317,7 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   change SpecR (Inv (ctxE (ctxH C (H9 ++ ws9)) EH1) _ _ _ _) _ _ _ _
   have hq9 : H9.length < (ctxE (ctxH C (H9 ++ ws9)) EH1).H.length := by show H9.length < (H9 ++ ws9).length; simp; omega
   refine specR_heapStoreI (ctxOK_E (ctxOK_H hok (H9 ++ ws9)) hpe1) (vv brT) (vv brN) H9.length hq9 (BitVec.ofNat 64 nT)
-    (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get]) ?_
+    (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get]) ?_
   change SpecR (Inv (ctxE (ctxH C ((H9 ++ ws9).set H9.length (BitVec.ofNat 64 nT))) EH1) _ _ _ _) _ _ _ _
   generalize hB9 : (H9 ++ ws9).set H9.length (BitVec.ofNat 64 nT) = B9
   have hB9len : B9.length = H9.length + (2 * nT + 1) := by rw [← hB9]; simp [hws9]
@@ -358,9 +358,9 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         _ 0 B9 Hc9 EH1 s4 rfl (Nat.zero_le _) (List.prefix_refl _) (by omega) (List.take_prefix _ _) (by omega)
         (List.prefix_refl _)) _ (pre_of_lookups hu tfParams _ rfl hlk)))
     (fun _ w10 s6 C10 ⟨hs6, H10, EH2, eC10, hp10, hpe2, hl10, hfm⟩ => ?_)
-  · exact ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get] <;> rfl, by simp +decide [sev, Env.get] <;> rfl,
-      rfl, rfl, by simp +decide [sev, Env.get], by simp +decide [sev, Env.get], by simp +decide [sev, Env.get] <;> rfl,
-      by simp +decide [sev, Env.get], by simp +decide [sev, Env.get, brParams, ctxEnv], trivial⟩
+  · exact ⟨by simp +decide [Env.get], by simp +decide [Env.get]; rfl, by simp +decide [Env.get]; rfl,
+      rfl, rfl, by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get]; rfl,
+      by simp +decide [Env.get], by simp +decide [Env.get, brParams, ctxEnv], trivial⟩
   subst eC10; subst s6
   have hfml : (formersOf p isRec p.members nzs).length = p.members.length := by simp [formersOf, hnzl]
   have hmcl : (membersCtors p.nP p.members).length = nC := by rw [membersCtors_length]
@@ -394,8 +394,8 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         (Nat.zero_le _) hHc910 (by simp [Hc10]) hpc10 (by simp only [List.drop_zero]; rw [hmcl]; omega)
         (hpe1.trans hpe2)) _ (pre_of_lookups hu tmParams _ rfl hlk)))
     (fun _ w11 s7 C11 ⟨hs7, H11, EH3, eC11, hp11, hpe3, hl11, hct⟩ => ?_)
-  · exact ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get] <;> rfl, by simp +decide [sev, Env.get],
-      rfl, by simp +decide [sev, Env.get], by simp +decide [sev, Env.get], trivial⟩
+  · exact ⟨by simp +decide [Env.get], by simp +decide [Env.get]; rfl, by simp +decide [Env.get],
+      rfl, by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩
   subst eC11; subst s7
   -- the recursors' entries (the first firing modes)
   let Hc11 := H11.take (H9.length + 1 + 2 * (p.members.length + nC))
@@ -429,8 +429,8 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         _ 0 H11 Hc11 EH3 s4 rfl (Nat.zero_le _) (hHc910.trans hHc1011) (by simp [Hc11]) hpc11 (by omega)
         ((hpe1.trans hpe2).trans hpe3)) _ (pre_of_lookups hu tqParams _ rfl hlk)))
     (fun _ w12 s8 C12 ⟨hs8, H12, EH4, eC12, hp12, hpe4, hl12, hrc⟩ => ?_)
-  · exact ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get] <;> rfl, by simp +decide [sev, Env.get] <;> rfl,
-      by simp +decide [sev, Env.get]; rw [BitVec.ofNat_add_ofNat], rfl, by simp +decide [sev, Env.get], trivial⟩
+  · exact ⟨by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get]; rfl,
+      by simp +decide [sev, Env.get]; rw [BitVec.ofNat_add_ofNat], rfl, by simp +decide [Env.get], trivial⟩
   subst eC12; subst s8
   -- the recursors' block (the second firing modes)
   refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN12 => ?_)
@@ -445,7 +445,7 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   have hq13 : H13.length < (ctxE (ctxH C (H13 ++ ws13)) EH4).H.length := by
     show H13.length < (H13 ++ ws13).length; simp; omega
   refine specR_heapStoreI (ctxOK_E (ctxOK_H hok (H13 ++ ws13)) hpeA4) (vv brD) (vv brNr) H13.length hq13
-    (BitVec.ofNat 64 p.recs.length) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get]) ?_
+    (BitVec.ofNat 64 p.recs.length) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get]) ?_
   change SpecR (Inv (ctxE (ctxH C ((H13 ++ ws13).set H13.length (BitVec.ofNat 64 p.recs.length))) EH4) _ _ _ _) _ _ _ _
   generalize hB13 : (H13 ++ ws13).set H13.length (BitVec.ofNat 64 p.recs.length) = B13
   have hB13len : B13.length = H13.length + (p.recs.length + 1) := by rw [← hB13]; simp [hws13]
@@ -469,8 +469,8 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     [vv brOr, vv brF2, vv brD, .const 0, vv brNr] txBody
     [cellA C orr, cellA C od2, cellA C H13.length, BitVec.ofNat 64 0, BitVec.ofNat 64 p.recs.length]
     (by decide) rfl (by decide) hc.tx
-    ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get] <;> rfl, by simp +decide [sev, Env.get] <;> rfl,
-      rfl, by simp +decide [sev, Env.get], trivial⟩
+    ⟨by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get]; rfl,
+      rfl, by simp +decide [Env.get], trivial⟩
     (fun a w s' st => (pure () : AM Unit) s4 = .ok (a, s') ∧
       PostTX C Hc13 EH4 B13.length H13.length (recsOf p.recs fs2) 0 a w s' st)
     (fun a w s' C' => s' = s4 ∧ ∃ H' EH', C' = ctxE (ctxH C H') EH' ∧ Hc13 <+: H' ∧ EH4 <+: EH' ∧
@@ -596,7 +596,7 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   refine specR_callNIH (C := ctxSt (ctxE (ctxH C H14) EH5) s4.store) brOk fRecsRead ksParams
     [vv brT, vv brD, .const 0] ksBody [cellA C H9.length, cellA C H13.length, BitVec.ofNat 64 0] (by decide) rfl
     (by decide) hc.hcs
-    ⟨by simp +decide [sev, Env.get] <;> rfl, by simp +decide [sev, Env.get] <;> rfl, rfl, trivial⟩
+    ⟨by simp +decide [Env.get]; rfl, by simp +decide [Env.get]; rfl, rfl, trivial⟩
     (PostB (ctxH C2 H14)) (fun r w _ _ => w = boolW r) (fun r w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ksParams _ rfl hlk)
       (ks_spec ra C2 hok2 hf2 (by ctx_tr hc.rd) hAn2 (by ctx_tr hc.ro) hc.hcr hc.hcl hc.hck hc.hcs es H9.length

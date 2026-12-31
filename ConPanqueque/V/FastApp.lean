@@ -65,7 +65,7 @@ theorem probeTwoA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bi
     (hcp : gp.cap < 2 ^ 30) (hcip : gp.cap ≤ icap) (hcs : gs.cap < 2 ^ 30) (hcis : gs.cap ≤ icap)
     (hP : TierRepV t enc dW gp P rp dp sp hup mkP) (hS : TierRepV t enc dW gs Sc rs ds ss hus mkS)
     (hdp : DescV t Gp gp bp) (hds : DescV t Gs gs bs)
-    (hK : Words t K (enc x)) (hKl : (enc x).length < 2 ^ 61) (d2 dfv dav : BitVec 64)
+    (hK : Words t K (enc x)) (_hKl : (enc x).length < 2 ^ 61) (d2 dfv dav : BitVec 64)
     (hin : InputsA t K (enc x).length d2 dfv dav)
     (hpg : t.locals.lookup lPg = some (.val (.word Gp))) (hsg : t.locals.lookup lSg = some (.val (.word Gs)))
     (hon : t.locals.lookup lOn = some (.val (.word (if on then 1 else 0))))
@@ -146,7 +146,7 @@ def kbMem (t : PanSemStateFiniteExact 64 σ) (KB : BitVec 64) (f a : EIdx) : Bit
 theorem fastApp_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout)
     (FLn FLl FLs FLe KB : BitVec 64) (st : EStore) (f a : EIdx)
     (hR : SRep t L FLn FLl FLs FLe st) (hS : SepK L FLn FLl FLs FLe KB 2 13)
-    (hkbd : t.memaddrs KB ∧ t.memaddrs (KB + 8)) (hkb8 : KB ≠ KB + 8)
+    (hkbd : t.memaddrs KB ∧ t.memaddrs (KB + 8)) (_hkb8 : KB ≠ KB + 8)
     (hb0 : L.base 13 0 = (0 : UInt32).toUInt64.toBitVec * 2147483648 + 1073741824)
     (hb1 : L.base 13 1 = (1 : UInt32).toUInt64.toBitVec * 2147483648 + 1073741824)
     (lkb : t.locals.lookup lKb = some (.val (.word KB)))
@@ -266,7 +266,7 @@ theorem fastApp_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout)
     have hj2 : j < 2 := by simpa [Enc.encApp] using hj
     rcases (by omega : j = 0 ∨ j = 1) with rfl | rfl
     · refine ⟨by rw [KB0]; exact hkbd.1, ?_⟩
-      rw [KB0]; show (if KB = KB + 8 then _ else if KB = KB then _ else _) = _; simp [hkb8, Enc.encApp]
+      rw [KB0]; show (if KB = KB + 8 then _ else if KB = KB then _ else _) = _; simp [Enc.encApp]
     · refine ⟨by rw [KB1]; exact hkbd.2, ?_⟩
       rw [KB1]; show (if KB + 8 = KB + 8 then _ else _) = _; simp [Enc.encApp]
   obtain ⟨vdv, hdv⟩ := W6 lDv (by decide)

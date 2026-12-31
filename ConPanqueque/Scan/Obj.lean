@@ -51,7 +51,7 @@ def lookupKey (k : Key) : List (Key × UInt32 × VAct) → Option (UInt32 × VAc
   | (k', bit, a) :: r => if k = k' then some (bit, a) else lookupKey k r
 
 /-- One value: its scan, and the slot update. -/
-def stepVal (b : ByteArray) (i v : USize) : VAct → ScanRes (Option (Nat × SVal))
+def stepVal (b : ByteArray) (_i v : USize) : VAct → ScanRes (Option (Nat × SVal))
   | .natSet sl => let e := numEnd b v
       if e == v then .err ⟨v.toNat, .expectedNat⟩ else .ok (some (sl, .n (readNatAt b v e))) e
   | .natDrop => let e := numEnd b v
@@ -207,7 +207,7 @@ theorem scanAppExprLoop_eq (b : ByteArray) :
         cases k <;> simp only [lookupKey, appSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         all_goals
           split
-          · rename_i hd; simp [hd, srMap]
+          · rename_i hd; simp [srMap]
           simp only [stepVal]
           generalize numEnd b v = e
           by_cases he : (e == v) = true

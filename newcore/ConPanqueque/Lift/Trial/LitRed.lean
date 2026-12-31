@@ -599,7 +599,7 @@ theorem litAtV_of (hV : EnvN (lvlSvc hctx hD hX slot S)) (hG : CfgIn C T) (hB : 
       exact wp_pure (yesE hst4 hr5 fun r fs' I' ⟨m1, m2, m3⟩ => ⟨runs_lit_some (((RB fs4).2 n hn run').2 n' r fs' hn' m1), m2, m3⟩)
 
 theorem litAt_of (hV : EnvN (lvlSvc hctx hD hX slot S)) (hG : CfgIn C T) (hB : DomB C) (hBl : DomBl C) (hS : Big.DomS C) (hMj : MjRd (lvlSvc hctx hD hX slot S) T nn)
-    (hK : CtRd (lvlSvc hctx hD hX slot S) T nn) {ops : NM.L2.AtomOps} {Sx : Nat → NM.L2.Steps} (hSx : ∀ i wh v, (Sx i).lit wh v = lit2 litOps wh v) {N : Nat}
+    (hK : CtRd (lvlSvc hctx hD hX slot S) T nn) {_ops : NM.L2.AtomOps} {Sx : Nat → NM.L2.Steps} (hSx : ∀ i wh v, (Sx i).lit wh v = lit2 litOps wh v) {N : Nat}
     (hWn : WnAt (lvlSvc hctx hD hX slot S) T Sx nn N) : LitAt (lvlSvc hctx hD hX slot S) T Sx nn N :=
   fun ty b s I fs v hN h hw => litAtV_of hV hG hB hBl hS hMj hK hSx hWn ty b s I fs v hN h hw.1
 

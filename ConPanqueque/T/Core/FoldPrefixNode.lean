@@ -138,7 +138,7 @@ theorem pn_spec (C : Ctx) (hc : C.code.lookup fPn = some (pnParams.map (fun p =>
         (wordsAt_mem1 _ _ _ _ _) ?_
       refine specR_assignI lDh (vv lA2) (Enc.idxW b) (by decide) (by simp) ?_
       dsimp only
-      refine specR_viewI b (by simp) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv]) (by decide)
+      refine specR_viewI b (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv]) (by decide)
         (fun v2 P2 _ hsh2 => ?_)
       have hrec : ∀ {Γ : Env} {M : Mem}, Γ.get pR = some (Enc.idxW r) → Γ.get pU = some (Enc.idxW us) →
           Γ.get pM = some (BitVec.ofNat 64 (m + 1)) → Γ.get pK = some (BitVec.ofNat 64 k) →

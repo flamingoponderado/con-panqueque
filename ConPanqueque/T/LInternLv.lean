@@ -72,9 +72,8 @@ theorem internLNode_run_eq {s s' : AState} {v : LNodeView} {h : LIdx} (hr : inte
         Except.pure, set, StateT.set, EStore.internLevel, LsStore.internLevel] at hr
       obtain ⟨rfl, rfl⟩ := hr
       exact ⟨rfl, rfl⟩
-    · simp [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, hf, hc, pure, StateT.pure, Except.bind,
-        Except.pure, fail, throw, throwThe, MonadExceptOf.throw, StateT.lift, liftM, monadLift,
-        MonadLift.monadLift] at hr
+    · simp [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, hf, hc, pure, Except.bind,
+        Except.pure, fail, throwThe, MonadExceptOf.throw, StateT.lift] at hr
 
 def fInternLv := ofString "internLv"
 def eqT (x : MlS) (k : Nat) : ExpHOL 64 := .cmp .equal (vv x) (.const (BitVec.ofNat 64 k))

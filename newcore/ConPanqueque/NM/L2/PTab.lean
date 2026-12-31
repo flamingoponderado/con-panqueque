@@ -584,7 +584,7 @@ theorem tabPut_cons {κ ν : Type} [DecidableEq κ] {home : κ → Nat}
     have : OA.get Prod.fst home (OA.put Prod.fst home slots (k, v)) k = some (k, v) :=
       (OA.get_some_iff hI').mpr ⟨(hmem (k, v)).mpr (Or.inl rfl), rfl⟩
     rw [this]; simp
-  · rw [if_neg hk, ← h.2 k']
+  · rw [ite_eq_right hk, ← h.2 k']
     congr 1
     cases hg : OA.get Prod.fst home slots k' with
     | none =>

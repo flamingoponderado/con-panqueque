@@ -37,7 +37,7 @@ theorem and7shl3 (j : Nat) (hj : j < 2 ^ 64) :
   have : j % 2 ^ 3 * 2 ^ 3 < 2 ^ 64 := by have := Nat.mod_lt j (by decide : 2 ^ 3 > 0); omega
   rw [Nat.mod_eq_of_lt this]; omega
 
-theorem byte_extract (w : BitVec 64) (k : Nat) (hk : k < 8) :
+theorem byte_extract (w : BitVec 64) (k : Nat) (_hk : k < 8) :
     (w >>> (8 * k)) &&& 255 = BitVec.ofNat 64 (byteW w k) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_and, BitVec.toNat_ushiftRight, byteW, BitVec.toNat_ofNat]

@@ -47,7 +47,7 @@ set_option maxRecDepth 20000 in
 set_option maxHeartbeats 8000000 in
 /-- **`ind_all_put`**: the names `cs` of the members of the block are recorded; `env'` is the environment with the block. -/
 theorem all_put_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hd : DropOk s.ffi relName) {f : Nat → Name} {env env' : Env} {cs : List Nat} (w0 : ld64 C s.mem 292057776128 = some (nw cs.length)) (hlen : cs.length ≤ 2 ^ 14)
-    (hpos : 0 < cs.length) (hr : ∀ i (h : i < cs.length), ld32 C s.mem (292058824704 + nw i <<< (6 : Nat) + 0) = some (nw cs[i])) (c27 : ∀ c ∈ cs, c < 2 ^ 27) (hinj : ∀ i j, f i = f j → i = j)
+    (hpos : 0 < cs.length) (hr : ∀ i (h : i < cs.length), ld32 C s.mem (292058824704 + nw i <<< (6 : Nat) + 0) = some (nw cs[i])) (c27 : ∀ c ∈ cs, c < 2 ^ 27) (_hinj : ∀ i j, f i = f j → i = j)
     (h : AlsR C s.mem f env) (hE : ∀ j cv caps, j < 2 ^ 27 → env'.find? (f j) = some (.indInfo cv caps) → (j ∉ cs ∧ env.find? (f j) = some (.indInfo cv caps)) ∨ (j ∈ cs ∧ caps.all = cs.map f))
     (hC : ∀ j ∈ cs, ∃ cv caps, env'.find? (f j) = some (.indInfo cv caps)) (hle : NM.L2.EnvLe env env') :
     wp (Nm.l_ind_all_put C) (fun _ s' => AlsR C s'.mem f env' ∧ SameF s.ffi s'.ffi ∧ ∀ q, ¬ IaW q → s'.mem q = s.mem q) X s := by
@@ -73,12 +73,12 @@ theorem all_put_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hd 
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hc
       exact h1 i hi (by omega)
     have tl : t < cs.length := Classical.byContradiction fun x => q (by rw [ite_eq_right fun y => x ((nw_ltI (by omega) (by omega)).1 y)])
-    refine wp_ev (a := nw cs[t]) (by show ld32 C s1.mem _ = _; rw [em]; exact hr t tl) (wp_ite (fun _ => wp_throw (hX _)) fun q0 => wp_pure (X := X) (show ∃ _, _ from ⟨t + 1, tl, by simp only [List.set_cons_zero, List.getD_cons_zero]; rw [nwPl1], em, ef, fun i hi hit => ?_⟩))
+    refine wp_ev (a := nw cs[t]) (by show ld32 C s1.mem _ = _; rw [em]; exact hr t tl) (wp_ite (fun _ => wp_throw (hX _)) fun q0 => wp_pure (X := X) (show ∃ _, _ from ⟨t + 1, tl, by simp only [List.set_cons_zero]; rw [nwPl1], em, ef, fun i hi hit => ?_⟩))
     by_cases e : i = t
     · subst e; exact fun z => q0 (by rw [z]; rfl)
     · exact h1 i hi (by omega)
   rintro _ s1 ⟨rfl, em, ef, c0⟩
-  simp only [List.getD_cons_zero, List.getD_cons_succ]
+  simp only [List.getD_cons_zero]
   refine wp_seqI (fun vs s' => vs = [nw cs.length] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ 2 ≤ cs.length) (wp_ite (fun q => ?_) fun q => wp_pure ⟨rfl, em, ef, Classical.byContradiction fun x => q ((nw_ltI (j := 2) (by omega) (by decide)).2 (by omega))⟩) ?_
   · -- a single family: no list
     have l1 : cs.length = 1 := by have := (nw_ltI (j := 2) (by omega) (by decide)).1 q; omega

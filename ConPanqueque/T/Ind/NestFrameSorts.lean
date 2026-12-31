@@ -105,10 +105,10 @@ theorem nfs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     subst hjl
     refine specR_prologue (Decl.postU_locals _) (nfs_none _ _) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) nfsL (vv nfsCs) ol _ (get_prefix hcs.1 hp) (by decide)
-      (by simp +decide [sev, Env.get, nfsParams, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, nfsParams, ctxEnv]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) nfsLo (vv nfsOs) oos _ (get_prefix hosb.1 hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, nfsParams, ctxEnv]; rfl) ?_
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, nfsParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (by simp +decide [Env.get, nfsParams, ctxEnv]; rfl) ?_
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, nfsParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd rfl h) (fun _ => ?_)
     rw [List.drop_length]
     unfold nestFrameSorts
@@ -119,9 +119,9 @@ theorem nfs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     have hjl : j < cs.length := by omega
     refine specR_prologue (Decl.postU_locals _) (nfs_none _ _) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) nfsL (vv nfsCs) ol _ (get_prefix hcs.1 hp) (by decide)
-      (by simp +decide [sev, Env.get, nfsParams, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, nfsParams, ctxEnv]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) nfsLo (vv nfsOs) oos _ (get_prefix hosb.1 hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, nfsParams, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, nfsParams, ctxEnv]; rfl) ?_
     have hlw := ConPanqueque.T.Decl.nd_lt_iff j cs.length (by omega) (by omega)
     refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, nfsParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hjl]) (fun _ => ?_) (fun h => absurd h (by decide))
@@ -145,9 +145,9 @@ theorem nfs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     unfold nestFrameSorts
     try simp only
     refine UD.specR_heapLoadI' (C := ctxH C H) nfsNF _ (ol + 2 + 2 * j) _ (get_prefix hnfe.1 hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, nfsParams, ctxEnv]; exact cellA_ctor_nf C ol j (by omega)) ?_
+      (by simp +decide [sev, Env.get, nfsParams, ctxEnv]; exact cellA_ctor_nf C ol j (by omega)) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) nfsOp _ (oos + 1 + j) _ (get_prefix hop hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, nfsParams, ctxEnv]; show _ = cellA C (oos + 1 + j)
+      (by simp +decide [sev, Env.get, nfsParams, ctxEnv]; show _ = cellA C (oos + 1 + j)
           rw [← cellA_shl C (oos + 1) j (by omega), ← cellA_add8]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) nfsTy _ (oss[j] + 1) _ (get_prefix hty hp) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C oss[j]) ?_
@@ -155,7 +155,7 @@ theorem nfs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       (fun hnfj => ?_)
     refine specR_callNIH (C := ctxH C H) nfsX fOpenFvars ofParams [vv nfsNF, vv nfsTy, vv nfsHi] (ofBody C)
       [BitVec.ofNat 64 cs[j].2, Enc.idxW os[j].2, BitVec.ofNat 64 hi] (by decide) rfl (by decide) hc.ofc
-      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], (by simp +decide [sev, Env.get_cons, Env.get, nfsParams, ctxEnv]), trivial⟩
+      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], (by simp +decide [Env.get, nfsParams, ctxEnv]), trivial⟩
       (PostOF (ctxH C H)) (fun o w _ H' => (o = none → w = 0) ∧ ∀ fvs e', o = some (fvs, e') → ∃ ob oa,
         w = cellA C ob ∧ H'[ob]? = some (cellA C oa) ∧ H'[ob + 1]? = some (Enc.idxW e') ∧ BlkAt H' oa (fvs.map Enc.idxW))
       (fun o w s' st ⟨H', hp', hsr, h1, h2⟩ => ⟨H', hp', ⟨h1, h2⟩, hsr⟩)
@@ -175,9 +175,9 @@ theorem nfs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     have hne : cellA C ob ≠ 0 := cellA_ne0 C hok ob (by omega)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [unwrapOr, pure_bind]
-    refine UD.specR_heapLoadI' (C := ctxH C H2) nfsFv (vv nfsX) ob _ hob (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H2) nfsFv (vv nfsX) ob _ hob (by decide) (by simp [Env.get_cons]; rfl) ?_
     refine specR_alloc1I (ctxOK_H hok H2) nfsE0 (.const 0) 0 (by decide) (fun _ => rfl) (fun H3 ws3 hp3 hws3 => ?_)
-    have g3 : ((H3 ++ ws3).set H3.length 0)[H3.length]? = some 0 := by simp [List.getElem?_set, hws3]
+    have g3 : ((H3 ++ ws3).set H3.length 0)[H3.length]? = some 0 := by simp [hws3]
     have hp3' : H2 <+: _ := (hp3 : H2 <+: H3).trans (img1_prefix H3 ws3 0 hws3)
     have he0 : BlkAt ((H3 ++ ws3).set H3.length 0) H3.length (([] : List EIdx).map Enc.idxW) :=
       ⟨by simpa using g3, fun i hi => by simp at hi⟩
@@ -186,8 +186,8 @@ theorem nfs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       [vv nfsFv, vv nfsE0, .const 0, vv nfsSr, vv nfsHi, .const 0, .const 0, vv nfsNF] (fsBody C)
       [cellA C oa, cellA C H3.length, BitVec.ofNat 64 0, Enc.idxW ctx.sort, BitVec.ofNat 64 hi, boolW false,
         boolW false, BitVec.ofNat 64 cs[j].2] (by decide) rfl (by decide) hc.fs.self
-      ⟨by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons] <;> rfl, rfl, (by simp +decide [sev, Env.get_cons, Env.get, nfsParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nfsParams, ctxEnv]), rfl,
-        rfl, by simp +decide [sev, Env.get_cons], trivial⟩
+      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons]; rfl, rfl, (by simp +decide [Env.get, nfsParams, ctxEnv]), (by simp +decide [Env.get, nfsParams, ctxEnv]), rfl,
+        rfl, by simp +decide [Env.get_cons], trivial⟩
       (Decl.PostU (ctxH C _)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu fsParams _ rfl hlk)
         (fs_spec mode ra C hok hs hk hac hc.fs heqS false false ctx.sort lsr hSd hi fvs [] 0 (by simp) oa H3.length
@@ -200,8 +200,8 @@ theorem nfs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       [vv nfsCs, vv nfsOs, .op .add [vv nfsJ, .const 1], vv nfsHi, vv nfsSr] (nfsBody C)
       [cellA C ol, cellA C oos, BitVec.ofNat 64 (j + 1),
         BitVec.ofNat 64 hi, Enc.idxW ctx.sort] (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, nfsParams, ctxEnv] <;> rfl, by simp +decide [sev, Env.get_cons, Env.get, nfsParams, ctxEnv] <;> rfl, by simp +decide [sev, Env.get_cons, Env.get, nfsParams, ctxEnv]; exact e_succ j, (by simp +decide [sev, Env.get_cons, Env.get, nfsParams, ctxEnv]),
-        (by simp +decide [sev, Env.get_cons, Env.get, nfsParams, ctxEnv]), trivial⟩
+      ⟨by simp +decide [Env.get, nfsParams, ctxEnv], by simp +decide [Env.get, nfsParams, ctxEnv], by simp +decide [sev, Env.get, nfsParams, ctxEnv]; exact e_succ j, (by simp +decide [Env.get, nfsParams, ctxEnv]),
+        (by simp +decide [Env.get, nfsParams, ctxEnv]), trivial⟩
       (Decl.PostU (ctxH C H4)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nfsParams _ rfl hlk)
         (ih (j + 1) H4 s4 (by omega) (by omega) (hpC3.trans hp4')))

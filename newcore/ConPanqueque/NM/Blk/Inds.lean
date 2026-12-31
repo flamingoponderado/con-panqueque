@@ -57,14 +57,14 @@ theorem domsAt_ok {off : Nat} {ds doms : List Expr} : ∀ {n : Nat}, (∀ j, j <
   | n + 1, h => by
     obtain ⟨a, b, h1, h2, h3⟩ := h n (Nat.lt_succ_self n)
     unfold checkBlockDomsAt
-    simp only [h1, h2, h3, unwrapOr, bind, Except.bind, pure, Except.pure, if_true, ite_true]
+    simp only [h1, h2, h3, unwrapOr, bind, Except.bind, pure, Except.pure, ite_true]
     exact domsAt_ok fun j hj => h j (Nat.lt_succ_of_lt hj)
 
 /-- **One member.** -/
 theorem blockTele_ok {nP : Nat} {ms : MemberShape} {s : Level} {ds : List Expr} (h1 : checkConstantVal ops env ms.cvT = .ok ()) (h2 : ms.cvT.type.stripPis (nP + ms.nIdx) = some (ds, .sort s)) :
     checkBlockTele ops env nP ms = .ok (ms.cvT, s) := by
   unfold checkBlockTele checkSumTele
-  simp only [h1, h2, unwrapOr, bind, Except.bind, pure, Except.pure, beq_self_eq_true, if_true, ite_true]
+  simp only [h1, h2, unwrapOr, bind, Except.bind, pure, Except.pure, beq_self_eq_true, ite_true]
 
 theorem blockTeles_ok {nP : Nat} : ∀ {l : List MemberShape} {S : List Level}, l.length = S.length → (∀ i (h : i < l.length) (h' : i < S.length), checkConstantVal ops env l[i].cvT = .ok () ∧ ∃ ds, l[i].cvT.type.stripPis (nP + l[i].nIdx) = some (ds, .sort S[i])) →
     checkBlockTeles ops env nP l = .ok ((l.map (·.cvT)).zip S)
@@ -87,7 +87,7 @@ theorem blockAgree_ok {nP : Nat} {cv0 : ConstantVal} {s0 : Level} {tv : List Exp
     have h1 : Expr.instPisAt tv cv.type = some (ds, r) := h1
     have h3 : Level.isEquiv s s0 = true := h3
     unfold checkBlockAgree
-    simp only [h0, h1, h2, h3, unwrapOr, bind, Except.bind, pure, Except.pure, if_true, ite_true]
+    simp only [h0, h1, h2, h3, unwrapOr, bind, Except.bind, pure, Except.pure, ite_true]
     exact blockAgree_ok h0 fun q hq => h q (List.mem_cons_of_mem _ hq)
 
 /-- **Stage 1.** -/

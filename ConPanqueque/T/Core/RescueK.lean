@@ -1016,8 +1016,8 @@ theorem rk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   rw [ite_eq_left (show (hh.tag == ETag.const) = true by simp [htg, ETag.const])]
   refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lDh (vv kqHh) (Enc.idxW hh) (by decide) (by simp) ?_
-  refine ILP.specR_viewIv (C := ctxH C H2) hh (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl)
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+  refine ILP.specR_viewIv (C := ctxH C H2) hh (by simp) (by simp +decide [Env.get]; rfl)
+    (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun v P hv htn _ => ?_)
   have h3 : v.tagN = 3 := by rw [htn, htg]; rfl
   obtain ⟨T', ust, rfl⟩ := UD.tagN_const h3
   dsimp only
@@ -1028,8 +1028,8 @@ theorem rk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   refine specR_dropM ?_
   refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lDh (vv kqUs) (Enc.idxW ust) (by decide) (by simp) ?_
-  refine specR_lsviewPI (C := ctxH C H2) ust (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl)
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vl Pl hvl _ hvll => ?_)
+  refine specR_lsviewPI (C := ctxH C H2) ust (by simp) (by simp +decide [Env.get]; rfl)
+    (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun vl Pl hvl _ hvll => ?_)
   refine specR_runBind (viewLs_run ust s2 vl hvl) ?_
   have hcij' := hcij
   obtain ⟨⟨_, ⟨wl, hwl, hlps⟩, _⟩, _, hnp, _, hind⟩ := hcij'
@@ -1137,10 +1137,10 @@ theorem rk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   refine specR_ifI _ 0 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
   simp only [ite_true]
   cases hv : mode.verifiedChecks
-  · simp only [rkCert, Bool.false_eq_true, ite_false, Bool.not_false, ite_true, pure_bind]
+  · simp only [rkCert, Bool.false_eq_true, ite_false, ite_true, pure_bind]
     exact specR_returnI _ (Enc.idxW fab) (by simp)
       (fun t ht => ⟨H6, hp16, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  · simp only [rkCert, ite_true, Bool.not_true, Bool.false_eq_true, ite_false]
+  · simp only [rkCert, ite_true]
     refine specR_callNIH (C := ctxH C H6) kqIr fPi piParams [vv kFu, vv kD, vv kqFab, vv rkM] (piBody C)
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW fab, Enc.idxW m] (by decide) rfl (by decide) hc.pi
       ⟨by simp +decide [Env.get, rkParams, ctxEnv], by simp +decide [Env.get, rkParams, ctxEnv], by simp,

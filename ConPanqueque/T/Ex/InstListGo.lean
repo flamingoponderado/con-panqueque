@@ -91,7 +91,7 @@ theorem instLSet_run (k : EIdx × Nat) (r : EIdx) (s : AState) :
     instLSet k r s = .ok ((), { s with memos := memoUpd .instL s.memos (instLCacheIns (memoSel .instL s.memos) k r) }) := rfl
 theorem instLClear_run (s : AState) : instLClear s = .ok ((), { s with memos := memoUpd .instL s.memos ∅ }) := rfl
 
-structure CodesQ (C : Ctx) extends CodesP C : Prop where
+structure CodesQ (C : Ctx) : Prop extends CodesP C where
   ilg : C.code.lookup fIlg = some (ilpParams.map (fun p => (p, ShapeHOL.one)), ilgBody C, .one)
   memoGet : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one)
   memoProbe : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one)
@@ -126,9 +126,9 @@ theorem callQ_spec {β : Type} (C : Ctx)
     (fun u hu _ hl w hw => by subst hw; exact ih kk h d s hkk hd _ (pre_of_lookups hu _ _ rfl hl))
     (fun a w s' st hp => by obtain ⟨rfl, _⟩ := hp; exact hk a s')
 
-theorem probedQ_spec {C : Ctx} (hok : CtxOK C) (hc : CodesQ C) {s : AState} {Γ : Env} {M : Mem}
+theorem probedQ_spec {C : Ctx} (_hok : CtxOK C) (_hc : CodesQ C) {s : AState} {Γ : Env} {M : Mem}
     (h : EIdx) (d : Nat) (hd : d < 2 ^ 63) (miss : ProgHOL 64) (m : AM EIdx)
-    (hh : Γ.get pH = some (Enc.idxW h)) (hdd : Γ.get pD = some (BitVec.ofNat 64 d)) (hkb : Γ.get lKb = some C.KB)
+    (hh : Γ.get pH = some (Enc.idxW h)) (hdd : Γ.get pD = some (BitVec.ofNat 64 d)) (_hkb : Γ.get lKb = some C.KB)
     (hmiss : SpecR (Inv (σ := σ) C s ((lX, 0) :: Γ) [] DI) miss s m (PostE C)) :
     SpecR (Inv (σ := σ) C s Γ M DI) (probedI (C.mg (.e .instL)) miss) s
       (do match ← instLGet (h, d) with | some r => pure r | none => m) (PostE C) := by
@@ -143,9 +143,9 @@ theorem probedQ_spec {C : Ctx} (hok : CtxOK C) (hc : CodesQ C) {s : AState} {Γ 
   | none =>
     exact specR_ifI (vv lX) 0 (by simp [optW, optWG]) (fun hw => absurd rfl hw) (fun _ => hmiss)
 
-theorem setRetQ_spec {C : Ctx} (hok : CtxOK C) (hc : CodesQ C) {s : AState} {Γ : Env} {M : Mem}
+theorem setRetQ_spec {C : Ctx} (hok : CtxOK C) (_hc : CodesQ C) {s : AState} {Γ : Env} {M : Mem}
     (h : EIdx) (d : Nat) (hd : d < 2 ^ 63) (r : EIdx)
-    (hh : Γ.get pH = some (Enc.idxW h)) (hdd : Γ.get pD = some (BitVec.ofNat 64 d)) (hkb : Γ.get lKb = some C.KB)
+    (hh : Γ.get pH = some (Enc.idxW h)) (hdd : Γ.get pD = some (BitVec.ofNat 64 d)) (_hkb : Γ.get lKb = some C.KB)
     (hw : Γ.get lW = some (Enc.idxW r)) :
     SpecR (Inv (σ := σ) C s Γ M DI) (setRetI (C.mg (.e .instL))) s
       (do instLSet (h, d) r; pure r) (PostE C) := by
@@ -388,7 +388,7 @@ theorem ilg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     intro _ k h d s _ _
     refine specR_prologue (postE_locals C) (params_noneP _ C) ?_
     refine specR_ifI _ _ (by simp +decide [sev, ctxEnv, ilpParams]; rfl) (fun _ => specR_hangI) (fun hw => ?_)
-    simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL] at hw
+    simp at hw
   | succ n' ih =>
     intro hf k h d s hk63 hd
     have ih' := ih (by omega)

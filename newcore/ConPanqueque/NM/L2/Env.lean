@@ -153,7 +153,7 @@ variable {env : Env} {tr : Nat → Option Snap}
 theorem Sim.readT {α β : Type} {pre : State → Prop} {f : State → α} {b : β}
     {R : State → α → β → Prop} (h : ∀ s, Inv s → CtOK env s → pre s → R s (f s) b) :
     Sim env tr pre (K.read f) (Pure.pure b : NM.M St β) R :=
-  fun hh s t hI hp hT _ => ⟨hI, .refl _, b, t, rfl, hT, rfl, h s hI hT.ct hp⟩
+  fun _hh s t hI hp hT _ => ⟨hI, .refl _, b, t, rfl, hT, rfl, h s hI hT.ct hp⟩
 
 theorem kindOf_eq_two {o : Option ConstantInfo} :
     kindOf o = 2 ↔ ∃ cv value hint, o = some (.defnInfo cv value hint) := by

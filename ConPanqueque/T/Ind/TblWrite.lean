@@ -78,21 +78,21 @@ theorem tw_spec (C : Ctx) (hok : CtxOK C)
     SpecR (σ := σ) (Pre C s (twParams.zip [cellA C o])) (twBody C) s (pure ()) (PostTW C t s) := by
   refine specR_prologue (postTW_locals C t s) (tw_none C _) ?_
   obtain ⟨h0, ⟨ol, h1, hlb⟩, h2, h3, h4, ⟨ob, h5, hbb⟩⟩ := htv
-  refine UD.specR_heapLoadI' (C := C) twNm _ o _ h0 (by decide) (by simp +decide [sev, Env.get, twParams, ctxEnv]) ?_
+  refine UD.specR_heapLoadI' (C := C) twNm _ o _ h0 (by decide) (by simp +decide [Env.get, twParams, ctxEnv]) ?_
   refine UD.specR_heapLoadI' (C := C) twLp _ (o + 1) _ h1 (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, twParams, ctxEnv]; exact cellA_add8 C o) ?_
+    (by simp +decide [sev, Env.get, twParams, ctxEnv]; exact cellA_add8 C o) ?_
   have hll0 : C.H[ol]? = some (BitVec.ofNat 64 (t.levelParams.map Enc.idxW).length) := hlb.1
-  refine UD.specR_heapLoadI' (C := C) twLn (vv twLp) ol _ hll0 (by decide) (by simp [sev, Env.get_cons]) ?_
+  refine UD.specR_heapLoadI' (C := C) twLn (vv twLp) ol _ hll0 (by decide) (by simp [Env.get_cons]) ?_
   refine UD.specR_heapLoadI' (C := C) twNp _ (o + 2) _ h2 (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, twParams, ctxEnv]; exact cellA_add_ofNat C o 2) ?_
+    (by simp +decide [sev, Env.get, twParams, ctxEnv]; exact cellA_add_ofNat C o 2) ?_
   refine UD.specR_heapLoadI' (C := C) twCt _ (o + 3) _ h3 (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, twParams, ctxEnv]; exact cellA_add_ofNat C o 3) ?_
+    (by simp +decide [sev, Env.get, twParams, ctxEnv]; exact cellA_add_ofNat C o 3) ?_
   refine UD.specR_heapLoadI' (C := C) twNf _ (o + 4) _ h4 (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, twParams, ctxEnv]; exact cellA_add_ofNat C o 4) ?_
+    (by simp +decide [sev, Env.get, twParams, ctxEnv]; exact cellA_add_ofNat C o 4) ?_
   refine UD.specR_heapLoadI' (C := C) twBp _ (o + 5) _ h5 (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, twParams, ctxEnv]; exact cellA_add_ofNat C o 5) ?_
+    (by simp +decide [sev, Env.get, twParams, ctxEnv]; exact cellA_add_ofNat C o 5) ?_
   have hbn0 : C.H[ob]? = some (BitVec.ofNat 64 (t.bodies.toList.map Enc.idxW).length) := hbb.1
-  refine UD.specR_heapLoadI' (C := C) twBn (vv twBp) ob _ hbn0 (by decide) (by simp [sev, Env.get_cons]) ?_
+  refine UD.specR_heapLoadI' (C := C) twBn (vv twBp) ob _ hbn0 (by decide) (by simp [Env.get_cons]) ?_
   refine specR_envBlkI hok hcp twLb twLp twLn twR1 ol _ hlb (by simpa using hll) (by decide) (by decide)
     (by decide) (by decide) (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons])
     (fun EH1 w1 hp1 heb1 => ?_)
@@ -106,7 +106,7 @@ theorem tw_spec (C : Ctx) (hok : CtxOK C)
       BitVec.ofNat 64 t.numFields, ecell C EH1.length] (by decide) rfl (by decide)
     (fun w j hj hj' => by
       rcases j with _ | _ | _ | _ | _ | _ | j <;>
-        first | (simp +decide [sev, Env.get_cons]; done) | (simp +decide [sev, Env.get_cons]; rfl) | (simp at hj; omega))
+        first | (simp +decide [Env.get_cons]; done) | (simp +decide [Env.get_cons]; rfl) | (simp at hj; omega))
     (fun EH3 hp3 hl3 hv3 => ?_)
   have hpE : C.EH <+: EH3 := hp1.trans (hp2.trans hp3)
   have g : ∀ j (hj : j < 6), EH3[EH2.length + j]? = some ([Enc.idxW t.structName, ecell C C.EH.length,
@@ -121,7 +121,7 @@ theorem tw_spec (C : Ctx) (hok : CtxOK C)
   have hden3 : NewTblDen t s.store := ⟨fun n hn => denoteN_isSome_ext ht3.sr.floor (hden.1 n hn),
     fun b hb => denoteE_isSome_ext ht3.sr.floor (hden.2.1 b hb), hden.2.2⟩
   refine specR_tbInsI (C := C) hok hcS hcI t hs EH3 EH2.length hpE hden3 (vv twNm) (vv twX) twRi (by decide)
-    (by simp +decide [sev, Env.get_cons]) (by simp +decide [sev, Env.get_cons]; rfl)
+    (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]; rfl)
     (by simp +decide [Env.get_cons, Env.get, twParams, ctxEnv]) (fun wr => ?_)
   have hokT := ctxOK_tb hok hpE htbE (find?_pushTable C.fe t) (findTable?_pushTable C.fe t hs)
   exact specR_returnI _ 0 rfl (fun t4 ht4 => ⟨rfl, EH3, _, hpE, hokT, sr_of_eq ht4.sr rfl rfl rfl rfl⟩)

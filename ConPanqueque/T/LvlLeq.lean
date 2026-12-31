@@ -89,7 +89,7 @@ theorem substBoth_spec {α : Type} (C : Ctx) (hok : CtxOK C)
   refine specR_congr (m' := pure (ConLeche.Level.subst [pn] [vl] r) >>= fun _ => m) (by simp) ?_
   refine callLv_spec (C := ctxH C H2) lZ fSubst substParams [vv pLb, vv pSp, vv v] (substBody C) [wr, Enc.idxW nh, wv]
     (by decide) rfl (by decide) hcS
-    ⟨by simp +decide [hb], by simp +decide [hs], by simp [Env.get, hv.1, hv.2, hw], trivial⟩ _
+    ⟨by simp +decide [hb], by simp +decide [hs], by simp [Env.get, hv.1, hw], trivial⟩ _
     (subst_spec C hok hcS hcN r H2 wr nh f pn vl wv s (lrep_mono (hp1.trans hp2) r wr hr) hn
       (lrep_mono (hp1.trans hp2) vl wv hvl)) (fun H3 c2' hp3 hc2' => ?_)
   refine specR_congr (m' := pure (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [vl] r)) >>= fun _ => m)
@@ -181,7 +181,7 @@ theorem bcG_spec (C : Ctx) (hok : CtxOK C)
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one))
     (g : MlS) (F : ConLeche.Level → ConLeche.Level → Int → Option Bool)
     (B : ProgHOL 64) (hcL : C.code.lookup g = some (leqParams.map (fun p => (p, ShapeHOL.one)), B, .one))
-    (n : Nat) (hn : n < 2 ^ 64) (ih : RecLeqG (σ := σ) C B n F) :
+    (n : Nat) (_hn : n < 2 ^ 64) (ih : RecLeqG (σ := σ) C B n F) :
     ∀ (H : List (BitVec 64)) (nh : NIdx) (f : Nat) (pn : ConLeche.Name) (l r : ConLeche.Level)
       (wl wr : BitVec 64) (d : Int) (s : AState),
       denoteNAux s.store.ns f nh = some pn → LRep C.HB H s.store.ls wl l → LRep C.HB H s.store.ls wr r →

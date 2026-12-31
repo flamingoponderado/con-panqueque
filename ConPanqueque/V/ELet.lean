@@ -89,7 +89,7 @@ theorem eInternLet_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (t : PanSemS
     (L : Layout) (FLn FLl FLs FLe KB : BitVec 64) (st : EStore) (ty v b : EIdx)
     (hR : SRep t L FLn FLl FLs FLe st) (hS : SepK L FLn FLl FLs FLe KB 3 16)
     (hkbd : t.memaddrs KB ∧ t.memaddrs (KB + 8) ∧ t.memaddrs (KB + 16))
-    (hkbn : KB ≠ KB + 8 ∧ KB ≠ KB + 16 ∧ KB + 8 ≠ KB + 16)
+    (_hkbn : KB ≠ KB + 8 ∧ KB ≠ KB + 16 ∧ KB + 8 ≠ KB + 16)
     (hb0 : L.base 16 0 = (0 : UInt32).toUInt64.toBitVec * 2147483648 + ETag.letE.toUInt64.toBitVec * 67108864)
     (hb1 : L.base 16 1 = (1 : UInt32).toUInt64.toBitVec * 2147483648 + ETag.letE.toUInt64.toBitVec * 67108864)
     (lkb : t.locals.lookup lKb = some (.val (.word KB)))
@@ -338,10 +338,10 @@ theorem eInternLet_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (t : PanSemS
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl
     · refine ⟨by rw [md17, KB0]; exact hkbd.1, ?_⟩
       rw [mem17, KB0]; show (if KB = KB + 16 then _ else if KB = KB + 8 then _ else if KB = KB then _ else _) = _
-      simp [hkbn.2.1, hkbn.1, Enc.encLet]
+      simp [Enc.encLet]
     · refine ⟨by rw [md17, KB1]; exact hkbd.2.1, ?_⟩
       rw [mem17, KB1]; show (if KB + 8 = KB + 16 then _ else if KB + 8 = KB + 8 then _ else _) = _
-      simp [hkbn.2.2, Enc.encLet]
+      simp [Enc.encLet]
     · refine ⟨by rw [md17, KB2]; exact hkbd.2.2, ?_⟩
       rw [mem17, KB2]; show (if KB + 16 = KB + 16 then _ else _) = _; simp [Enc.encLet]
   · intro c hc

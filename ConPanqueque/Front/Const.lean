@@ -130,7 +130,7 @@ theorem fill_step (C : Ctx) (hok : CtxOK C) (hnc : ∀ t : PState σ, t.code = C
   refine step_tblGetI (C := ctxH C (kcH H1 o ws i)) kY (hD kY (by simp)) jL cap st.levels
     (tblRel_prefix hrel hpi) hcap (vv fTL) (vv fCap) (vv kX)
     (by simp only [sev, vv]; rw [g1 _ (by decide)]; exact hTL) (by simp only [sev, vv]; rw [g1 _ (by decide)]; exact hC)
-    (min us[i] natCap) (by simp [natCap]; omega) (by simp [sev, vv, Env.get_cons, hnr]) (fun h hh => ?_)
+    (min us[i] natCap) (by simp [natCap]; omega) (by simp [sev, vv, hnr]) (fun h hh => ?_)
   have hlt : us[i] < natCap := by
     by_cases hl : us[i] < natCap
     · exact hl
@@ -149,7 +149,7 @@ theorem fill_step (C : Ctx) (hok : CtxOK C) (hnc : ∀ t : PState σ, t.code = C
       simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.map_some,
         show (3 : BitVec 64).toNat = 3 from rfl, show (3 : Nat) < 64 by decide, ite_true]
       rw [shl3 i (by have := hi; have := hk62; omega), ← cellA_add]; rfl)
-    (by simp [sev, vv, Env.get_cons])) ?_
+    (by simp [sev, vv])) ?_
   intro t ht
   rcases step_assignI (C := ctxH C (kcH H1 o ws (i + 1))) kK (.op .add [vv kK, .const 1]) (BitVec.ofNat 64 (i + 1))
     (hD kK (by simp)) (by
@@ -162,7 +162,7 @@ theorem fill_step (C : Ctx) (hok : CtxOK C) (hnc : ∀ t : PState σ, t.code = C
     rw [hh]; exact hq
 
 /-- The environment facts the tail keeps. -/
-def TailEnv (C : Ctx) (Γ0 Γ : Env) : Prop :=
+def TailEnv (_C : Ctx) (Γ0 Γ : Env) : Prop :=
   ∀ y ∈ [fTE, fTL, fCap, fI, fy, fV2, kBA, kBN, kKA0, kN], Env.get Γ y = Env.get Γ0 y
 
 theorem tailEnv_cons {C : Ctx} {Γ0 Γ : Env} (h : TailEnv C Γ0 Γ) (x : MlS) (v : BitVec 64)
@@ -182,7 +182,7 @@ theorem exConstTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (
     (bufJ : Nat) (b : ByteArray) (hbuf : BufOK C bufJ b) (us : List Nat) (hus : us.length < 2 ^ 60) (wpos : BitVec 64)
     (hlist : us = [] ∨ ∃ (pos : USize) (e0 : USize), wpos = BitVec.ofNat 64 pos.toNat ∧ pos.toNat ≤ b.size ∧
       scanNatList b pos = .ok us e0)
-    (i : Nat) (hi : i < 2 ^ 64) (hic : i < cap) (nm : NIdx)
+    (i : Nat) (_hi : i < 2 ^ 64) (hic : i < cap) (nm : NIdx)
     (hTE : Γ.get fTE = some (cellA C jE)) (hTL : Γ.get fTL = some (cellA C jL))
     (hC : Γ.get fCap = some (BitVec.ofNat 64 cap)) (hI : Γ.get fI = some (BitVec.ofNat 64 i))
     (hy : Γ.get fy = some (Enc.idxW nm)) (hK : Γ.get kK = some (BitVec.ofNat 64 us.length))
@@ -218,11 +218,11 @@ theorem exConstTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (
     p.C = ctxH C (kcH H1 o ws i') ∧ (∀ j (hj : j < us.length), j < i' → (st.levels.get? us[j]).isSome) ∧
     p.Γ.get kK = some (BitVec.ofNat 64 i') ∧ TailEnv C Γ2 p.Γ
   have hp0 : P ⟨ctxH C (kcH H1 o ws 0), s, Γ2, m0⟩ :=
-    ⟨rfl, rfl, 0, by omega, rfl, fun j _ h => absurd h (by omega), by simp [Γ2, Env.get_cons], fun _ _ => rfl⟩
+    ⟨rfl, rfl, 0, by omega, rfl, fun j _ h => absurd h (by omega), by simp [Γ2], fun _ _ => rfl⟩
   refine (specR_whileT (σ := σ) (D := D) P ⟨ctxH C (kcH H1 o ws 0), s, Γ2, m0⟩ hp0 ?_ : _)
   intro p ⟨hps, hpm, i', hi', hpC, hall, hpk, hte⟩ _
   have hkN : p.Γ.get kN = some (BitVec.ofNat 64 L) := by
-    rw [hte kN (by simp)]; simp [Γ2, Env.get_cons, show kN ≠ kK from by decide]
+    rw [hte kN (by simp)]; simp [Γ2, show kN ≠ kK from by decide]
   refine ⟨_, sev_lower _ (vv kK) (vv kN) i' L (by simpa [sev, vv] using hpk) (by simpa [sev, vv] using hkN)
     (by omega) (by omega), fun hw => ?_, fun hw => ?_⟩
   · -- the loop is done: every level was found
@@ -253,7 +253,7 @@ theorem exConstTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (
     have look : ∀ y ∈ [fTE, fTL, fCap, fI, fy, fV2, kBA, kBN, kKA0, kN], y ≠ kK → y ≠ kN → y ≠ kKA0 →
         p.Γ.get y = Γ.get y := fun y hy h1 h2 h3 => by rw [hte y hy, gΓ2 y h1 h2 h3]
     have hKA0 : p.Γ.get kKA0 = some (cellA C o) := by
-      rw [hte kKA0 (by simp)]; simp [Γ2, Env.get_cons, show kKA0 ≠ kK from by decide, show kKA0 ≠ kN from by decide]
+      rw [hte kKA0 (by simp)]; simp [Γ2, show kKA0 ≠ kK from by decide, show kKA0 ≠ kN from by decide]
     refine specR_callNIA kLs fInternLs [pKey, lEc] [vv kKA0, vv kN] internLsBody
       [cellA C o, BitVec.ofNat 64 hs.length] (by decide) rfl (hD kLs (by simp)) hcLs
       ⟨by simp only [sev, vv]; exact hKA0, by simp only [sev, vv]; rw [hkN]; simp [hs, L], trivial⟩
@@ -273,7 +273,7 @@ theorem exConstTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (
     refine callEN fh fInternConst [lEn, lEus] [vv fy, vv kLs] constBody [Enc.idxW nm, Enc.idxW lsh] (by decide) rfl
       (hD fh (by simp)) hcC
       ⟨by simp only [sev, vv]; rw [gL _ (by decide), look fy (by simp) (by decide) (by decide) (by decide)]; exact hy,
-       by simp [sev, vv, Env.get_cons], trivial⟩ (const_body_spec ra C hok s2 nm lsh) (fun h s3 _ => ?_)
+       by simp [sev, vv], trivial⟩ (const_body_spec ra C hok s2 nm lsh) (fun h s3 _ => ?_)
     have gF : ∀ y, y ≠ fh → y ≠ kLs → y ∈ [fTE, fTL, fCap, fI, fy, fV2, kBA, kBN, kKA0, kN] → y ≠ kK → y ≠ kN →
         y ≠ kKA0 → Env.get ((fh, Enc.idxW h) :: (kLs, Enc.idxW lsh) :: p.Γ) y = Γ.get y :=
       fun y h1 h2 hy h3 h4 h5 => by
@@ -282,7 +282,7 @@ theorem exConstTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (
       (by simp only [sev, vv]; rw [gF _ (by decide) (by decide) (by simp) (by decide) (by decide) (by decide)]; exact hTE)
       i hic h
       (by simp only [sev, vv]; rw [gF _ (by decide) (by decide) (by simp) (by decide) (by decide) (by decide)]; exact hI)
-      (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+      (by simp [sev, vv]) (fun hrel' => ?_)
     exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
   · -- one more level
     have hiL : i' < L := by
@@ -305,10 +305,10 @@ theorem exConstTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (
       (by rw [look fV2 (by simp) (by decide) (by decide) (by decide), hV, hwp])
       hpk (by rw [look fTL (by simp) (by decide) (by decide) (by decide)]; exact hTL)
       (by rw [look fCap (by simp) (by decide) (by decide) (by decide)]; exact hC)
-      (by rw [hte kKA0 (by simp)]; simp [Γ2, Env.get_cons, show kKA0 ≠ kK from by decide,
+      (by rw [hte kKA0 (by simp)]; simp [Γ2, show kKA0 ≠ kK from by decide,
             show kKA0 ≠ kN from by decide]))
       (fun t ht => ht) (fun t ⟨hsome, hinv⟩ => ⟨⟨ctxH C (kcH H1 o ws (i' + 1)), s, _, m0⟩,
-        ⟨rfl, rfl, i' + 1, by omega, rfl, fun j hj hji => ?_, by simp [Env.get_cons],
+        ⟨rfl, rfl, i' + 1, by omega, rfl, fun j hj hji => ?_, by simp,
           tailEnv_cons (tailEnv_cons (tailEnv_cons (tailEnv_cons hte _ _ (by decide)) _ _ (by decide)) _ _
             (by decide)) _ _ (by decide)⟩, by show m0 s = p.m s; rw [hpm], hinv⟩)
     by_cases hj' : j < i'
@@ -416,7 +416,7 @@ theorem exConst_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
       (by rw [g3 _ (by decide) (by decide) (by decide)]; exact hTL)
       (by rw [g3 _ (by decide) (by decide) (by decide)]; exact hC)
       (by rw [g3 _ (by decide) (by decide) (by decide)]; exact hI)
-      (by simp [Γ3, Env.get_cons, show fy ≠ kK from by decide]) (by simp [Γ3, Env.get_cons])
+      (by simp [Γ3, show fy ≠ kK from by decide]) (by simp [Γ3])
       (by rw [g3 _ (by decide) (by decide) (by decide)]; exact hBA)
       (by rw [g3 _ (by decide) (by decide) (by decide)]; exact hBN)
       (by rw [g3 _ (by decide) (by decide) (by decide)]; exact hV)
@@ -435,8 +435,8 @@ theorem exConst_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
       p.Γ.get kK = some (BitVec.ofNat 64 c) ∧
       (p.Γ.get kG2 = some 1 ∨ (p.Γ.get kG2 = some 0 ∧ c = L)) ∧ (∀ y ∈ cntL, p.Γ.get y = Γ4.get y)
     have hp0 : P ⟨C, s, Γ4, m'⟩ :=
-      ⟨rfl, rfl, rfl, 0, by omega, by simp [Γ4, Γ3, Env.get_cons, show kK ≠ kG2 from by decide],
-        Or.inl (by simp [Γ4, Env.get_cons]), fun _ _ => rfl⟩
+      ⟨rfl, rfl, rfl, 0, by omega, by simp [Γ4, Γ3, show kK ≠ kG2 from by decide],
+        Or.inl (by simp [Γ4]), fun _ _ => rfl⟩
     have g4 : ∀ y ∈ cntL, y ≠ kK → y ≠ fy → y ≠ fx → y ≠ kG2 → Γ4.get y = Γ.get y := fun y _ h1 h2 h3 h4 => by
       simp only [Γ4, Env.get_cons, ite_eq_right h4]; exact g3 y h1 h2 h3
     refine (specR_whileT (σ := σ) (D := D) P ⟨C, s, Γ4, m'⟩ hp0 ?_ : _)
@@ -457,7 +457,7 @@ theorem exConst_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
           b hplat (bytesAt_congr (t := t) (bufOK_bytes (H := C.H) hok hbuf (by rw [ctxH_self]; exact ht) hbuf.pk (Nat.le_refl _))
             rfl rfl rfl)
           (hnc _ (by show t.code = C.code; exact ht.sr.code)) pos hpos c (by omega) us e0 hsl h1 h2 h3 h4))) ?_
-      refine step_ifI _ _ (sev_eq_c' _ kX (nnRes us c) (BitVec.ofNat 64 nnSent) (by simp [Env.get_cons]))
+      refine step_ifI _ _ (sev_eq_c' _ kX (nnRes us c) (BitVec.ofNat 64 nnSent) (by simp))
         (fun hw2 => ?_) (fun hw2 => ?_)
       · -- the sentinel: the count is done
         have hcl : c = L := by
@@ -475,8 +475,8 @@ theorem exConst_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
         rcases step_assignI (C := C) (Γ := (kX, nnRes us c) :: p.Γ) kG2 (.const 0) 0 (hD kG2 (by simp)) rfl t ht with
           hs' | ⟨hn', hq⟩
         · exact Or.inl hs'
-        · refine Or.inr ⟨hn', ⟨C, s, _, m'⟩, ⟨rfl, rfl, rfl, c, hcL, by simp [Env.get_cons, show kK ≠ kG2 from by decide,
-            show kK ≠ kX from by decide, hpk], Or.inr ⟨by simp [Env.get_cons], hcl⟩, fun y hy => ?_⟩,
+        · refine Or.inr ⟨hn', ⟨C, s, _, m'⟩, ⟨rfl, rfl, rfl, c, hcL, by simp [show kK ≠ kG2 from by decide,
+            show kK ≠ kX from by decide, hpk], Or.inr ⟨by simp, hcl⟩, fun y hy => ?_⟩,
             by show m' s = p.m s; rw [hpm], hq⟩
           have h1 : y ≠ kG2 := by intro e; subst e; exact absurd hy (by simp only [cntL]; decide)
           have h2 : y ≠ kX := by intro e; subst e; exact absurd hy (by simp only [cntL]; decide)
@@ -495,8 +495,8 @@ theorem exConst_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
               Option.bind_eq_bind, Option.bind_some, Option.pure_def]
             congr 1; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]) t ht with hs' | ⟨hn', hq⟩
         · exact Or.inl hs'
-        · refine Or.inr ⟨hn', ⟨C, s, _, m'⟩, ⟨rfl, rfl, rfl, c + 1, by omega, by simp [Env.get_cons],
-            Or.inl (by simp [Env.get_cons, show kG2 ≠ kK from by decide, show kG2 ≠ kX from by decide, hg1]),
+        · refine Or.inr ⟨hn', ⟨C, s, _, m'⟩, ⟨rfl, rfl, rfl, c + 1, by omega, by simp,
+            Or.inl (by simp [show kG2 ≠ kK from by decide, show kG2 ≠ kX from by decide, hg1]),
             fun y hy => ?_⟩, by show m' s = p.m s; rw [hpm], hq⟩
           have h1 : y ≠ kK := by intro e; subst e; exact absurd hy (by simp only [cntL]; decide)
           have h2 : y ≠ kX := by intro e; subst e; exact absurd hy (by simp only [cntL]; decide)
@@ -513,7 +513,7 @@ theorem exConst_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
         (by rw [look fTL (by simp [cntL]) (by decide) (by decide) (by decide) (by decide)]; exact hTL)
         (by rw [look fCap (by simp [cntL]) (by decide) (by decide) (by decide) (by decide)]; exact hC)
         (by rw [look fI (by simp [cntL]) (by decide) (by decide) (by decide) (by decide)]; exact hI)
-        (by rw [hte fy (by simp [cntL])]; simp [Γ4, Γ3, Env.get_cons, show fy ≠ kG2 from by decide, show fy ≠ kK from by decide])
+        (by rw [hte fy (by simp [cntL])]; simp [Γ4, Γ3, show fy ≠ kG2 from by decide, show fy ≠ kK from by decide])
         hpk
         (by rw [look kBA (by simp [cntL]) (by decide) (by decide) (by decide) (by decide)]; exact hBA)
         (by rw [look kBN (by simp [cntL]) (by decide) (by decide) (by decide) (by decide)]; exact hBN)

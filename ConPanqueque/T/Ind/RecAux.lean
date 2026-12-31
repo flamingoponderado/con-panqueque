@@ -138,20 +138,20 @@ theorem ran_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     fun j hj => h2 j hj
   by_cases ht0 : t = 0
   · subst ht0
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, ranParams, ctxEnv,
+    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ranParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_heapStoreI (C := ctxH C H3) (ctxOK_H hok _) _ _ (o + 5) (by show o + 5 < H3.length; omega)
       (BitVec.ofNat 64 (u + 48)) (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C o 5)
-      (by simp +decide [sev, Env.get_cons, Env.get, ranParams, ctxEnv]; exact w48 u) ?_
+      (by simp +decide [sev, Env.get, ranParams, ctxEnv]; exact w48 u) ?_
     have hsl : (strBytes s!"rec_{10 * 0 + u}").length = 5 := by rw [hb]; simp [recDig, hu]
     refine ran_tail ra C hok hf hcN p _ 5 hsl (by decide) s _ _ (by decide) o _ (hpre3 _) (by omega)
-      (by simp only [ctxH, List.length_set]; omega) (hkeyOf _ _ (fun j hj => ?_)) _ _ (by simp [sev])
+      (by simp only [List.length_set]; omega) (hkeyOf _ _ (fun j hj => ?_)) _ _ (by simp [sev])
       (by simp [sev]) (by simp [Env.get_cons]; rfl) (by simp +decide [Env.get_cons, Env.get, ranParams, ctxEnv])
     have e : Enc.encStr ⟨p, s!"rec_{10 * 0 + u}"⟩ = [Enc.idxW p, BitVec.ofNat 64 114, BitVec.ofNat 64 101,
         BitVec.ofNat 64 99, BitVec.ofNat 64 95, BitVec.ofNat 64 (u + 48)] := by
       show Enc.idxW p :: (strBytes _).map _ = _
-      rw [hb, recDig, if_pos (by omega)]
-      simp [UInt8.toNat_ofNat, Nat.mod_eq_of_lt (show 48 + u < 256 by omega), Nat.add_comm 48 u,
+      rw [hb, recDig, ite_eq_left (by omega)]
+      simp [UInt8.toNat_ofNat, Nat.add_comm 48 u,
         Nat.mod_eq_of_lt (show u + 48 < 256 by omega)]
     rw [e] at hj ⊢
     simp only [List.length_cons, List.length_nil] at hj
@@ -164,26 +164,26 @@ theorem ran_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     · rw [List.getElem?_set_self (by omega)]; rfl
   · have ht1 : BitVec.ofNat 64 t ≠ 0 := fun h => ht0 (by
       have := congrArg BitVec.toNat h; simp at this; omega)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, ranParams, ctxEnv,
-        Flapjack.Compiler.Encoders.Asm.wordCmpHOL, ht1]; exact ht1) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ranParams, ctxEnv,
+        Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact ht1) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_heapStoreI (C := ctxH C H3) (ctxOK_H hok _) _ _ (o + 5) (by show o + 5 < H3.length; omega)
       (BitVec.ofNat 64 (t + 48)) (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C o 5)
-      (by simp +decide [sev, Env.get_cons, Env.get, ranParams, ctxEnv]; exact w48 t) ?_
+      (by simp +decide [sev, Env.get, ranParams, ctxEnv]; exact w48 t) ?_
     refine specR_heapStoreI (C := ctxH C (H3.set (o + 5) (BitVec.ofNat 64 (t + 48)))) (ctxOK_H hok _) _ _ (o + 6)
       (by show o + 6 < (H3.set _ _).length; simp; omega)
       (BitVec.ofNat 64 (u + 48)) (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C o 6)
-      (by simp +decide [sev, Env.get_cons, Env.get, ranParams, ctxEnv]; exact w48 u) ?_
+      (by simp +decide [sev, Env.get, ranParams, ctxEnv]; exact w48 u) ?_
     have hsl : (strBytes s!"rec_{10 * t + u}").length = 6 := by
-      rw [hb, recDig, if_neg (by omega)]; simp
+      rw [hb, recDig, ite_eq_right (by omega)]; simp
     refine ran_tail ra C hok hf hcN p _ 6 hsl (by decide) s _ _ (by decide) o _ (hpre3' _ _) (by omega)
-      (by simp only [ctxH, List.length_set]; omega) (hkeyOf _ _ (fun j hj => ?_)) _ _ (by simp [sev])
+      (by simp only [List.length_set]; omega) (hkeyOf _ _ (fun j hj => ?_)) _ _ (by simp [sev])
       (by simp [sev]) (by simp [Env.get_cons]; rfl) (by simp +decide [Env.get_cons, Env.get, ranParams, ctxEnv])
     have e : Enc.encStr ⟨p, s!"rec_{10 * t + u}"⟩ = [Enc.idxW p, BitVec.ofNat 64 114, BitVec.ofNat 64 101,
         BitVec.ofNat 64 99, BitVec.ofNat 64 95, BitVec.ofNat 64 (t + 48), BitVec.ofNat 64 (u + 48)] := by
       show Enc.idxW p :: (strBytes _).map _ = _
-      rw [hb, recDig, if_neg (by omega), show (10 * t + u) / 10 = t by omega, show (10 * t + u) % 10 = u by omega]
-      simp [UInt8.toNat_ofNat, Nat.mod_eq_of_lt (show 48 + u < 256 by omega),
-        Nat.mod_eq_of_lt (show 48 + t < 256 by omega), Nat.add_comm 48 u, Nat.add_comm 48 t,
+      rw [hb, recDig, ite_eq_right (by omega), show (10 * t + u) / 10 = t by omega, show (10 * t + u) % 10 = u by omega]
+      simp [UInt8.toNat_ofNat,
+        Nat.add_comm 48 u, Nat.add_comm 48 t,
         Nat.mod_eq_of_lt (show u + 48 < 256 by omega), Nat.mod_eq_of_lt (show t + 48 < 256 by omega)]
     rw [e] at hj ⊢
     simp only [List.length_cons, List.length_nil] at hj
@@ -289,10 +289,10 @@ theorem tra_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     by_cases ht10 : t < 10
     swap
     · exact specR_ifI _ 0 (by simp +decide [sev, Env.get, traParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-          <;> (try rw [Nat.mod_eq_of_lt (by omega)]) <;> omega)
+          <;> (rw [Nat.mod_eq_of_lt (by omega)]); omega)
         (fun h => absurd rfl h) (fun _ => specR_hangI)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, traParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-        <;> (try rw [Nat.mod_eq_of_lt (by omega)]) <;> omega)
+        <;> (rw [Nat.mod_eq_of_lt (by omega)]); omega)
       (fun _ => ?_) (fun h => absurd h (by decide))
     have h0H := h0.trans hp
     rw [List.drop_eq_getElem_cons (by simpa using hil), List.mapM_cons, List.getElem_range]
@@ -300,8 +300,8 @@ theorem tra_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     rw [hname]
     refine specR_callNIA traX fRan ranParams [vv traP, vv traT, vv traU] (ranBody C)
       [Enc.idxW n0, BitVec.ofNat 64 t, BitVec.ofNat 64 u] (by decide) rfl (by decide) hcr
-      ⟨by simp +decide [sev, Env.get, traParams, ctxEnv], by simp +decide [sev, Env.get, traParams, ctxEnv],
-        by simp +decide [sev, Env.get, traParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, traParams, ctxEnv], by simp +decide [Env.get, traParams, ctxEnv],
+        by simp +decide [Env.get, traParams, ctxEnv], trivial⟩
       (PostNm (ctxH C H)) (fun a w s' H' => H' = H ∧ w = Enc.idxW a)
       (fun a w s' st ⟨hw, hsr⟩ => ⟨H, ⟨rfl, hw⟩, hsr⟩)
       (fun u' hu' _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu' ranParams _ rfl hlk)
@@ -311,8 +311,8 @@ theorem tra_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     rw [ctxH_ctxH]
     have hj : o + 1 + i < (ctxH C H).H.length := by show o + 1 + i < H.length; omega
     refine specR_heapStoreI (ctxOK_H hok H) _ (vv traX) (o + 1 + i) hj (Enc.idxW v)
-      (by simp +decide [sev, Env.get_cons, Env.get, traParams, ctxEnv]; exact cellA_mulIdx C o i (by omega))
-      (by simp [sev, Env.get_cons]) ?_
+      (by simp +decide [sev, Env.get, traParams, ctxEnv]; exact cellA_mulIdx C o i (by omega))
+      (by simp [Env.get_cons]) ?_
     change SpecR (Inv (ctxH C (H.set (o + 1 + i) (Enc.idxW v))) _ _ _ _) _ _ _ _
     generalize hB : H.set (o + 1 + i) (Enc.idxW v) = B
     have hBl : B.length = H.length := by rw [← hB]; simp
@@ -343,10 +343,10 @@ theorem tra_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
         [vv traP, vv traD, .op .add [vv traI, .const 1], vv traM, et, eu] traBody
         [Enc.idxW n0, cellA C o, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 m, BitVec.ofNat 64 t',
           BitVec.ofNat 64 u'] (by decide) rfl (by decide) hc
-        ⟨by simp +decide [sev, Env.get_cons, Env.get, traParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, traParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, traParams, ctxEnv]; exact word_add1_eq i,
-          by simp +decide [sev, Env.get_cons, Env.get, traParams, ctxEnv], het, heu, trivial⟩
+        ⟨by simp +decide [Env.get, traParams, ctxEnv],
+          by simp +decide [Env.get, traParams, ctxEnv],
+          by simp +decide [sev, Env.get, traParams, ctxEnv]; exact word_add1_eq i,
+          by simp +decide [Env.get, traParams, ctxEnv], het, heu, trivial⟩
         (PostTRA C Hc' o (i + 1) m)
         (fun r w s' H' => Hc' <+: H' ∧ r.length + (i + 1) = m ∧
           ∀ j (hj : j < r.length), H'[o + 1 + (i + 1) + j]? = some (Enc.idxW r[j]))
@@ -366,18 +366,18 @@ theorem tra_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
             rw [show o + 1 + i + (j + 1) = o + 1 + (i + 1) + j by omega]; exact this⟩)
     by_cases hu9 : u = 9
     · subst hu9
-      refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, traParams, ctxEnv,
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get, traParams, ctxEnv,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
       exact hnext (t + 1) 0 _ _ (by omega) (by omega) (by omega)
-        (by simp +decide [sev, Env.get_cons, Env.get, traParams, ctxEnv]; exact word_add1_eq t)
+        (by simp +decide [sev, Env.get, traParams, ctxEnv]; exact word_add1_eq t)
         (by simp +decide [sev])
     · have hu9' : BitVec.ofNat 64 u ≠ 9#64 := fun h => hu9 (by
         have := congrArg BitVec.toNat h; simp at this; omega)
-      refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, traParams, ctxEnv,
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, traParams, ctxEnv,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hu9']) (fun h => absurd rfl h) (fun _ => ?_)
       exact hnext t (u + 1) _ _ (by omega) (by omega) (by omega)
-        (by simp +decide [sev, Env.get_cons, Env.get, traParams, ctxEnv])
-        (by simp +decide [sev, Env.get_cons, Env.get, traParams, ctxEnv]; exact word_add1_eq u)
+        (by simp +decide [Env.get, traParams, ctxEnv])
+        (by simp +decide [sev, Env.get, traParams, ctxEnv]; exact word_add1_eq u)
 
 /-! ## The records' names, split by target -/
 
@@ -461,7 +461,7 @@ theorem trf_spec (C : Ctx) (hok : CtxOK C)
         simp +decide [sev, Env.get, trfParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
       (fun h => absurd rfl h) (fun _ => ?_)
     rw [List.drop_length, List.filter_nil]
-    exact specR_returnI _ (BitVec.ofNat 64 j) (by simp +decide [sev, Env.get, trfParams, ctxEnv])
+    exact specR_returnI _ (BitVec.ofNat 64 j) (by simp +decide [Env.get, trfParams, ctxEnv])
       (fun t ht => ⟨H, hp, le_refl _, sr_of_eq ht.sr rfl rfl rfl rfl, by simp, fun q hq => by simp at hq⟩)
   | succ n ih =>
     intro i j H Hc s hn hi hj h0 hHc hp hl
@@ -487,13 +487,13 @@ theorem trf_spec (C : Ctx) (hok : CtxOK C)
       intro hsel
       unfold trfStore
       refine UD.specR_heapLoadI' (C := ctxH C H) trfOc (vv trfMi) mi _ (get_prefix hoc h0H)
-        (by decide) (by simp +decide [sev, Env.get_cons]; rfl) ?_
+        (by decide) (by simp +decide [Env.get_cons]; rfl) ?_
       refine UD.specR_heapLoadI' (C := ctxH C H) trfY (vv trfOc) oc _ (get_prefix hcv.1 h0H)
-        (by decide) (by simp +decide [sev, Env.get_cons]; rfl) ?_
+        (by decide) (by simp +decide [Env.get_cons]; rfl) ?_
       have hjl : o + 1 + j < (ctxH C H).H.length := by show o + 1 + j < H.length; omega
       refine specR_heapStoreI (ctxOK_H hok H) _ (vv trfY) (o + 1 + j) hjl (Enc.idxW rs[i].cvR.name)
-        (by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv]; exact cellA_mulIdx C o j (by omega))
-        (by simp [sev, Env.get_cons]) ?_
+        (by simp +decide [sev, Env.get, trfParams, ctxEnv]; exact cellA_mulIdx C o j (by omega))
+        (by simp [Env.get_cons]) ?_
       change SpecR (Inv (ctxH C (H.set (o + 1 + j) (Enc.idxW rs[i].cvR.name))) _ _ _ _) _ _ _ _
       generalize hB : H.set (o + 1 + j) (Enc.idxW rs[i].cvR.name) = B
       have hBl : B.length = H.length := by rw [← hB]; simp
@@ -514,13 +514,13 @@ theorem trf_spec (C : Ctx) (hok : CtxOK C)
         [vv trfOr, vv trfO, .op .add [vv trfI, .const 1], vv trfN, vv trfK, vv trfF, .op .add [vv trfJ, .const 1]]
         trfBody [cellA C orr, cellA C o, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 rs.length, BitVec.ofNat 64 k,
           boolW f, BitVec.ofNat 64 (j + 1)] (by decide) rfl (by decide) hcode
-        ⟨by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv]; exact word_add1_eq i,
-          by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv]; exact word_add1_eq j, trivial⟩
+        ⟨by simp +decide [Env.get, trfParams, ctxEnv],
+          by simp +decide [Env.get, trfParams, ctxEnv],
+          by simp +decide [sev, Env.get, trfParams, ctxEnv]; exact word_add1_eq i,
+          by simp +decide [Env.get, trfParams, ctxEnv],
+          by simp +decide [Env.get, trfParams, ctxEnv],
+          by simp +decide [Env.get, trfParams, ctxEnv],
+          by simp +decide [sev, Env.get, trfParams, ctxEnv]; exact word_add1_eq j, trivial⟩
         (fun a w s' st => (pure () : AM Unit) s = .ok (a, s') ∧
           PostTRF C Hc' o ((rs.drop (i + 1)).filter (recSel k f)) (j + 1) B.length a w s' st)
         (fun a w s' H' => s' = s ∧ Hc' <+: H' ∧ H.length ≤ H'.length ∧
@@ -537,7 +537,7 @@ theorem trf_spec (C : Ctx) (hok : CtxOK C)
             hpc' (by omega) _ (pre_of_lookups hu trfParams _ rfl hlk)))
         (fun a w s' H' ⟨hs', hp', hl', hw', hc'⟩ => ?_)
       subst hs'
-      exact specR_returnI _ w (by simp [sev, Env.get_cons]) (fun t ht => ⟨H', hHcc.trans hp', hl',
+      exact specR_returnI _ w (by simp [Env.get_cons]) (fun t ht => ⟨H', hHcc.trans hp', hl',
         sr_of_eq ht.sr rfl rfl rfl rfl, by rw [hw']; simp only [List.length_cons]; congr 1; omega, fun q hq => by
           rcases q with _ | q
           · have := get_prefix (show Hc'[o + 1 + j]? = some (Enc.idxW rs[i].cvR.name) by
@@ -558,13 +558,13 @@ theorem trf_spec (C : Ctx) (hok : CtxOK C)
         [vv trfOr, vv trfO, .op .add [vv trfI, .const 1], vv trfN, vv trfK, vv trfF, vv trfJ]
         trfBody [cellA C orr, cellA C o, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 rs.length, BitVec.ofNat 64 k,
           boolW f, BitVec.ofNat 64 j] (by decide) rfl (by decide) hcode
-        ⟨by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv]; exact word_add1_eq i,
-          by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv], trivial⟩
+        ⟨by simp +decide [Env.get, trfParams, ctxEnv],
+          by simp +decide [Env.get, trfParams, ctxEnv],
+          by simp +decide [sev, Env.get, trfParams, ctxEnv]; exact word_add1_eq i,
+          by simp +decide [Env.get, trfParams, ctxEnv],
+          by simp +decide [Env.get, trfParams, ctxEnv],
+          by simp +decide [Env.get, trfParams, ctxEnv],
+          by simp +decide [Env.get, trfParams, ctxEnv], trivial⟩
         (fun a w s' st => (pure () : AM Unit) s = .ok (a, s') ∧
           PostTRF C Hc o ((rs.drop (i + 1)).filter (recSel k f)) j H.length a w s' st)
         (fun a w s' H' => s' = s ∧ Hc <+: H' ∧ H.length ≤ H'.length ∧
@@ -581,27 +581,27 @@ theorem trf_spec (C : Ctx) (hok : CtxOK C)
             (pre_of_lookups hu trfParams _ rfl hlk)))
         (fun a w s' H' ⟨hs', hp', hl', hw', hc'⟩ => ?_)
       subst hs'
-      exact specR_returnI _ w (by simp [sev, Env.get_cons]) (fun t ht => ⟨H', hp', hl',
+      exact specR_returnI _ w (by simp [Env.get_cons]) (fun t ht => ⟨H', hp', hl',
         sr_of_eq ht.sr rfl rfl rfl rfl, hw', hc'⟩)
     have hlt := nd_lt_iff rs[i].tgt k (by omega) (by omega)
     by_cases htk : rs[i].tgt < k
-    · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv,
-          Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> (try rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]) <;> omega)
+    · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, trfParams, ctxEnv,
+          Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> (rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]); omega)
         (fun _ => ?_) (fun h => absurd h (by decide))
       cases f
-      · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv, boolW,
+      · exact specR_ifI _ 1 (by simp +decide [sev, Env.get, trfParams, ctxEnv, boolW,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => hskip (by simp [recSel, htk]))
           (fun h => absurd h (by decide))
-      · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv, boolW,
+      · exact specR_ifI _ 0 (by simp +decide [sev, Env.get, trfParams, ctxEnv, boolW,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => hstore (by simp [recSel, htk]))
-    · refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv,
-          Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> (try rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]) <;> omega)
+    · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, trfParams, ctxEnv,
+          Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> (rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]); omega)
         (fun h => absurd rfl h) (fun _ => ?_)
       cases f
-      · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv, boolW,
+      · exact specR_ifI _ 1 (by simp +decide [sev, Env.get, trfParams, ctxEnv, boolW,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => hstore (by simp [recSel, htk]))
           (fun h => absurd h (by decide))
-      · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, trfParams, ctxEnv, boolW,
+      · exact specR_ifI _ 0 (by simp +decide [sev, Env.get, trfParams, ctxEnv, boolW,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => hskip (by simp [recSel, htk]))
 
 end

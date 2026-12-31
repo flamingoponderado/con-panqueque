@@ -33,7 +33,7 @@ theorem leqCore_succ (n : Nat) (l r : ConLeche.Level) (d : Int) :
       else ConPanqueque.LvlAlg.rest n l r d := by
   conv => lhs; unfold ConPanqueque.LvlAlg.leqCore
 
-theorem fuel_pred (n : Nat) (h : n + 1 < 2 ^ 64) : BitVec.ofNat 64 (n + 1) - 1 = BitVec.ofNat 64 n := by
+theorem fuel_pred (n : Nat) (_h : n + 1 < 2 ^ 64) : BitVec.ofNat 64 (n + 1) - 1 = BitVec.ofNat 64 n := by
   apply BitVec.eq_of_toNat_eq; simp; omega
 
 section

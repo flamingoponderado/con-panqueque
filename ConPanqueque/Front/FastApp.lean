@@ -106,7 +106,7 @@ theorem genLit_frame (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : Li
       rw [lo']; simp only [litsL, e, hc, decide_true, Bool.true_and, bw]
     · simp only [bw, hc, ↓reduceIte, ne_eq, not_true_eq_false]
       rw [ConsLoop.assign_local u1 sOk (.const 0) 0 _ (by simp [evalHOLExact]) lo1]
-      refine ⟨_, rfl, kf_set t u1 A bs j kl hu1 sOk _ (Or.inr (Or.inr rfl)), by lk; simp [litsL, e, hc, bw], fun x h1 h2 => by lk [u1]⟩
+      refine ⟨_, rfl, kf_set t u1 A bs j kl hu1 sOk _ (Or.inr (Or.inr rfl)), by lk; simp [litsL, e, hc], fun x h1 h2 => by lk [u1]⟩
 
 
 /-- `litW` in `genLit_frame`'s form. -/
@@ -209,7 +209,7 @@ theorem retZ_spec {KB : BitVec 64} {u : PanSemStateFiniteExact 64 σ} {P : BitVe
   obtain ⟨r1, r2, r3, r4, r5, r6⟩ := kb3_ret u KB (.const 0) (.const 0) (.const 0) (.const 0) 0 0 0 0 hKB hdom hc hc hc
     (fun v _ => by
       rw [evaluateHOLFiniteState_eq_evaluate_def v (.return _)]
-      simp [evalHOLExact, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite])
+      simp [evalHOLExact, shapeOfHOLExact, emptyLocalsHOLFinite])
   exact Or.inr ⟨0, 0, 0, 0, r1, hP, r2, r3, r4, r5, r6⟩
 
 theorem FAI.kb {t u : PanSemStateFiniteExact 64 σ} {A KB : BitVec 64} {bs : List UInt8} {j : Nat}
@@ -401,7 +401,7 @@ theorem numSeg_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : 
       by obtain ⟨w, l⟩ := ho; exact ⟨w, by rw [L4 _ (by decide) (by decide) (hxne _ (by simp)) (by decide)]; exact l⟩⟩
   have hdl : digL bs j = some (readL bs j q 0, q) := by
     unfold digL; simp only [skipDigitsL, hq]
-    rw [if_pos ⟨hc1.1, by omega, fun h48 => by
+    rw [ite_eq_left ⟨hc1.1, by omega, fun h48 => by
       have : (byteL bs j).toNat = 48 := by rw [h48]; rfl
       have : ¬ j + 1 < q := fun h' => hc2 ⟨this, h'⟩
       omega⟩]
@@ -413,7 +413,7 @@ theorem numSeg_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : 
 
 
 theorem advSeg_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : List UInt8) (j k : Nat)
-    (hjk : j + k < 2 ^ 64) (rest : ProgHOL 64) (P : BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Prop)
+    (_hjk : j + k < 2 ^ 64) (rest : ProgHOL 64) (P : BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Prop)
     (u : PanSemStateFiniteExact 64 σ) (hu : FAI t A KB bs j u)
     (hk : ∀ u', FAI t A KB bs (j + k) u' → (∀ y, y ≠ sJ → u'.locals.lookup y = u.locals.lookup y) → RetK KB u' rest P) :
     RetK KB u (advSeg k rest) P := by
@@ -449,7 +449,7 @@ theorem digL_le {bs : List UInt8} {p v e : Nat} (hp : p ≤ bs.length) (h : digL
     rw [← h.2]; exact skipL_le_length isDigitN bs _ p rfl hp
   · simp at h
 
-theorem return_addc (u : PanSemStateFiniteExact 64 σ) (x : MlS) (n k : Nat) (hn : n + k < 2 ^ 64)
+theorem return_addc (u : PanSemStateFiniteExact 64 σ) (x : MlS) (n k : Nat) (_hn : n + k < 2 ^ 64)
     (h : u.locals.lookup x = some (.val (.word (BitVec.ofNat 64 n)))) :
     (evaluateHOLFiniteState u (.return (.op .add [vv x, .const (BitVec.ofNat 64 k)]))).1 =
         some (.returned (.val (.word (BitVec.ofNat 64 (n + k))))) ∧
@@ -567,7 +567,7 @@ theorem fastFun_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs :
   simp only [show fL4.length = 2 from rfl] at e4
   refine Or.inr ⟨_, _, _, _, r1, Or.inr ⟨a, f, e, pe + 2, ?_, ha, hf, he, e4, rfl, rfl, rfl, rfl⟩, r2, r3, r4, r5, r6⟩
   unfold fastAppL
-  simp only [hl1, if_true, hda, hl2, hdf, hl3, hde, hl4]
+  simp only [hl1, ite_true, hda, hl2, hdf, hl3, hde, hl4]
 
 /-! ## The forallE and lam scanners -/
 
@@ -589,7 +589,7 @@ def tryLit (cs : List UInt8) (n : Nat) : ProgHOL 64 :=
     .skip
 
 theorem tryLit_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : List UInt8) (j : Nat)
-    (hb : BytesAt t A bs) (cs : List UInt8) (n v : Nat) (hn : n < 2 ^ 64) (hv : v < 2 ^ 64)
+    (hb : BytesAt t A bs) (cs : List UInt8) (n v : Nat) (_hn : n < 2 ^ 64) (hv : v < 2 ^ 64)
     (hroom : j + cs.length < 2 ^ 64)
     (u : PanSemStateFiniteExact 64 σ) (hu : FAI t A KB bs j u)
     (lq : u.locals.lookup sQf = some (.val (.word (BitVec.ofNat 64 v)))) :
@@ -602,7 +602,7 @@ theorem tryLit_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : 
   rw [ite_word u _ _ _ _ (ev_eq u sQf v 0 hv (by decide) lq)]
   by_cases hv0 : v = 0
   · subst hv0
-    simp only [bw, ne_eq, decide_true, ↓reduceIte, show ¬ ((1 : BitVec 64) = 0) from by decide, not_false_eq_true]
+    simp only [bw, ne_eq, ↓reduceIte, show ¬ ((1 : BitVec 64) = 0) from by decide, not_false_eq_true]
     obtain ⟨m, d, c, g, b, lb, ln, lj, ll, hx, hy, ⟨wo, lo⟩⟩ := id hkf
     rw [seq_normal _ (ConsLoop.assign_local u sOk (.const 1) 1 wo (by simp [evalHOLExact]) lo)]
     let u1 := setVarHOLFinite sOk (.val (.word 1)) u
@@ -617,12 +617,12 @@ theorem tryLit_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : 
         ∃ w, u2.locals.lookup z = some (.val (.word w)) := fun z ⟨w, l⟩ h1 h2 => ⟨w, by rw [fr z h1 h2]; exact l⟩
     rw [ite_word u2 _ _ _ _ (eval_vv u2 sOk _ lo2)]
     cases hl : litsL bs j cs 0
-    · simp only [Bool.true_and, hl, bw, decide_false, ne_eq, not_true_eq_false, ↓reduceIte, skip_eval,
+    · simp only [Bool.true_and, bw, ne_eq, not_true_eq_false, ↓reduceIte, skip_eval,
         Bool.false_eq_true, and_false]
       refine ⟨u2, rfl, ⟨hkf2, keep _ hq (by decide) (by decide), keep _ ha (by decide) (by decide),
         keep _ hf (by decide) (by decide), keep _ he (by decide) (by decide), hKB, hdom⟩, lq2,
         fun x h1 h2 _ => fr x h1 h2⟩
-    · simp only [Bool.true_and, hl, bw, decide_true, ne_eq, show ¬ ((1 : BitVec 64) = 0) from by decide,
+    · simp only [Bool.true_and, bw, ne_eq, show ¬ ((1 : BitVec 64) = 0) from by decide,
         not_false_eq_true, ↓reduceIte, and_self]
       rw [ConsLoop.assign_local u2 sQf (kc n) (BitVec.ofNat 64 n) _ (by simp [kc, evalHOLExact]) lq2]
       have L3 : ∀ z, z ≠ sQf → (setVarHOLFinite sQf (.val (.word (BitVec.ofNat 64 n))) u2).locals.lookup z =
@@ -632,7 +632,7 @@ theorem tryLit_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : 
       · obtain ⟨w, l⟩ := keep _ ha (by decide) (by decide); exact ⟨w, by rw [L3 _ (by decide)]; exact l⟩
       · obtain ⟨w, l⟩ := keep _ hf (by decide) (by decide); exact ⟨w, by rw [L3 _ (by decide)]; exact l⟩
       · obtain ⟨w, l⟩ := keep _ he (by decide) (by decide); exact ⟨w, by rw [L3 _ (by decide)]; exact l⟩
-  · simp only [bw, hv0, decide_false, ne_eq, not_true_eq_false, ↓reduceIte, skip_eval, false_and]
+  · simp only [bw, hv0, ne_eq, not_true_eq_false, ↓reduceIte, skip_eval, false_and]
     exact ⟨u, rfl, ⟨hkf, hq, ha, hf, he, hKB, hdom⟩, lq, fun _ _ _ _ => rfl⟩
 
 

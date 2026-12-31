@@ -54,7 +54,7 @@ theorem narrow_lt {t : Expr} {M : W} (h : ow M = NM.nmask t) (h31 : M.toNat < 2 
   omega
 
 /-- A narrow mask below the range is not cut. -/
-theorem clip_id {M : W} {r : Nat} (h31 : M.toNat < 2 ^ 31) (h : r ≤ 63 → M.toNat < 2 ^ r) : ow M = (ow M).clip r := by
+theorem clip_id {M : W} {r : Nat} (_h31 : M.toNat < 2 ^ 31) (h : r ≤ 63 → M.toNat < 2 ^ r) : ow M = (ow M).clip r := by
   by_cases hr : r ≤ 63
   · rw [← ow_clip1 hr]
     have p0 : 0 < 2 ^ r := Nat.two_pow_pos _
@@ -98,7 +98,7 @@ theorem clip_bind {t b : Expr} {Mt Mb : W} (ht : ow Mt = NM.nmask t) (hb : ow Mb
     omega
 
 /-- The bits of the flags in the second word. -/
-theorem bit_if (x : W) (j : Nat) (hj : j < 64) : x &&& ((1 : W) <<< j) = if x.getLsbD j then (1 : W) <<< j else 0 := by
+theorem bit_if (x : W) (j : Nat) (_hj : j < 64) : x &&& ((1 : W) <<< j) = if x.getLsbD j then (1 : W) <<< j else 0 := by
   have := BitVec.and_twoPow x j
   rw [BitVec.twoPow_eq] at this
   exact this
@@ -109,7 +109,7 @@ theorem flw_b1 (p o v : Bool) : (flw p o v).getLsbD 1 = o := by revert p o v; de
 /-- The flags of a word. -/
 theorem fl_bits {x fl : W} (h : x >>> (40 : Nat) &&& 255 = fl) : x.getLsbD 40 = fl.getLsbD 0 ∧ x.getLsbD 41 = fl.getLsbD 1 := by
   subst h
-  constructor <;> simp [BitVec.getLsbD_and, BitVec.getLsbD_ushiftRight]
+  constructor <;> simp
 
 /-- **The flags of a node with two parts**, from the second words of the parts. -/
 theorem flags2 {x y : W} {p o p' o' : Bool} (hx : x >>> (40 : Nat) &&& 255 = flw p o false) (hy : y >>> (40 : Nat) &&& 255 = flw p' o' false) :

@@ -11,7 +11,7 @@ open ConLeche
 
 theorem Mask.fit_low {m : Mask} {r : Nat} (h : m.clip r = m) (hr : r ≤ 63) : m.low < 2 ^ r ∧ m.ovf = false := by
   unfold Mask.clip at h
-  rw [if_pos hr] at h
+  rw [ite_eq_left hr] at h
   have h1 := congrArg Mask.low h; have h2 := congrArg Mask.ovf h
   refine ⟨?_, h2.symm⟩
   have h1 : m.low &&& (2 ^ r - 1) = m.low := h1
@@ -22,8 +22,8 @@ theorem Mask.fit_of {m : Mask} {r : Nat} (h : r ≤ 63 → m.low < 2 ^ r ∧ m.o
   unfold Mask.clip
   by_cases hr : r ≤ 63
   · obtain ⟨h1, h2⟩ := h hr
-    rw [if_pos hr, Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt h1, ← h2]
-  · rw [if_neg hr]
+    rw [ite_eq_left hr, Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt h1, ← h2]
+  · rw [ite_eq_right hr]
 
 /-- Two masks that fit. -/
 theorem Mask.fit_or {m1 m2 : Mask} {r1 r2 : Nat} (h1 : m1.clip r1 = m1) (h2 : m2.clip r2 = m2) : (m1.or m2).clip (max r1 r2) = m1.or m2 := by

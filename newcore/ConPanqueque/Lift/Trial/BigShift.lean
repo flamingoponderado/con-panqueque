@@ -178,7 +178,7 @@ theorem bg_shl_raw_wp {s : St σ} {pa pr : W} {N sh : Nat} {a : List Nat} (hS : 
       rw [es, take_set lk, val_snoc, List.length_take, Nat.min_eq_left (Nat.le_of_lt lk), BitVec.toNat_ushiftRight, nwT hxl, Nat.shiftRight_eq_div_pow, ← t2, t1, val_take_succ hx, two_pow32]
       exact shl_step h3 rfl
   rintro vs s2 ⟨c, rfl, e1, hc, O, h1, h2, h3⟩
-  simp only [T, List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
+  simp only [T, List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
   have hcl : c.toNat < 2 ^ 32 := Nat.lt_of_lt_of_le hc (Nat.pow_le_pow_right (by decide) (by omega))
   have lD : (O.drop w).length = a.length + 1 := by rw [List.length_drop]; omega
   obtain ⟨m', g1, g2⟩ := h2.set hS (by omega) (j := w + a.length) (by omega) c

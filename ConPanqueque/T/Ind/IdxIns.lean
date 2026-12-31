@@ -30,7 +30,7 @@ theorem specR_idxInsI {α : Type} {C : Ctx} (hok : CtxOK C)
     (EH : List (BitVec 64)) (ox : Nat) (hpE : C.EH <+: EH) {s : AState} (hden : NewDen ci s.store)
     {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64} {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop}
     (eN eX : ExpHOL 64) (r : MlS) (hr : r ∈ D) (heN : sev Γ eN = some (Enc.idxW ci.name))
-    (heX : ∀ v, sev Γ eX = some v → v = ecell C ox) (heX' : sev Γ eX = some (ecell C ox))
+    (_heX : ∀ v, sev Γ eX = some v → v = ecell C ox) (heX' : sev Γ eX = some (ecell C ox))
     (hkb : Γ.get lKb = some C.KB)
     (hk : ∀ w, SpecR (Inv (ctxIns C ((C.fe.push ci).setFlags C.fe.natLit C.fe.strLit) EH
       (C.envM.insert ci.name (ecell C ox))) s ((r, w) :: Γ) [] D) rest s m R) :

@@ -265,7 +265,7 @@ theorem edgeP_step {C : Ctx} (hok : CtxOK C) (hc : WC.MxCodes C) {s : AState} (h
     have hname := name_of_val hrm hv
     obtain ⟨nmv, hnmv⟩ := hnames (valName L[m]) (by rw [hLm, names_val hv]; simp)
     refine step_seq (step_assignI hzPa (vv hzDm) (cellA C om) (hDz _ (by simp [hzVars]))
-      (by simp (config := {decide := true}) [sev, vv, Γ1, T.Env.get_cons])) ?_
+      (by simp (config := {decide := true}) [sev, vv, T.Env.get_cons])) ?_
     have hag' : ∀ z, z ∉ edgeMods → T.Env.get ((hzPa, cellA C om) :: Γ1) z = Γ.get z := fun z hz => by
       rw [get_cons_ne _ _ _ _ (fun e => hz (by simp [e, edgeMods]))]; exact g1 z hz
     refine fun t ht => (nameStep_step (e0 := false) hok hc hst hD hℓ hcap hdrK (hzFix_frame hfix hag' edgeMods_fix)

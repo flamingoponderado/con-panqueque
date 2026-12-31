@@ -48,7 +48,7 @@ theorem block_get {σ : Type} (s : PanSemStateFiniteExact 64 σ) :
 /-- A string in an immutable arena `h`: `[len, byte₀, …]`, one byte per word. -/
 def StrAt (h : Heap) (v : BitVec 64) (s : String) : Prop :=
   s.toUTF8.size < 2 ^ 64 ∧
-  ∀ i (hi : i < s.toUTF8.size + 1),
+  ∀ i (_hi : i < s.toUTF8.size + 1),
     h (v + BitVec.ofNat 64 (8 * i)) =
       some (.word (if i = 0 then BitVec.ofNat 64 s.toUTF8.size
                    else BitVec.ofNat 64 (s.toUTF8.get! (i - 1)).toNat))
@@ -115,11 +115,11 @@ theorem nameHashBody_spec {σ : Type} (s : PanSemStateFiniteExact 64 σ) (p : Bi
       | str hp => exact absurd rfl hp
       | num hp => exact absurd rfl hp
     subst this
-    simp [evalHOLFinite, evalHOLExact, hn, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+    simp [evalHOLExact, hn, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
     simp [shapeOfHOLExact, ConLeche.Name.hashData]
   · obtain ⟨hd, hv⟩ := nameAt_hash hm hs hp
-    simp [evalHOLFinite, evalHOLExact, hn, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hp,
-      evalListHOLExact, wordOpHOL, wordOp, valueIsWord, valueWord, memLoadHOLExact, hd, hv, shapeOfHOLExact]
+    simp [evalHOLExact, hn, Flapjack.Compiler.Encoders.Asm.wordCmpHOL,
+      evalListHOLExact, wordOpHOL, wordOp, valueIsWord, valueWord, memLoadHOLExact, shapeOfHOLExact]
     split
     · rename_i h0; exact absurd h0 hp
     · split
@@ -202,7 +202,7 @@ theorem sep_assoc_rev (P Q R : Assn) (h : Heap) : (P ∗ (Q ∗ R)) h → ((P �
 
 /-- Frame rule for a store into word `j` of a block. -/
 theorem block_set {σ : Type} :
-    ∀ (ws : List (HolWordLab 64)) (p : BitVec 64) (R : Assn) (j : Nat) (hj : j < ws.length)
+    ∀ (ws : List (HolWordLab 64)) (p : BitVec 64) (R : Assn) (j : Nat) (_hj : j < ws.length)
       (s : PanSemStateFiniteExact 64 σ) (w : HolWordLab 64),
       Sat s (block p ws ∗ R) →
       Sat { s with memory := fun c => if c = p + BitVec.ofNat 64 (8 * j) then w else s.memory c }

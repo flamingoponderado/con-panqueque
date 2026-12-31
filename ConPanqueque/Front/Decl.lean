@@ -188,7 +188,7 @@ theorem regPush_spec (C : Ctx) (hok : CtxOK C) (s : AState) (Γ : Env) (D : List
   simp only [ctxH, hHrb]
   have g1 : ∀ y, y ≠ kCnt → Env.get ((kCnt, BitVec.ofNat 64 st.decls.size) :: Γ) y = Env.get Γ y := fun y h => by
     rw [Env.get_cons, ite_eq_right h]
-  refine specR_ifI _ _ (sev_lower _ (vv kCnt) (vv kCapD) st.decls.size capD (by simp [sev, vv, Env.get_cons])
+  refine specR_ifI _ _ (sev_lower _ (vv kCnt) (vv kCapD) st.decls.size capD (by simp [sev, vv])
     (by simp only [sev, vv]; rw [g1 _ (by decide)]; exact hCD) (by omega) (by omega)) (fun hw => ?_)
     (fun _ => specR_hangI)
   have hk : st.decls.size < capD := by
@@ -206,7 +206,7 @@ theorem regPush_spec (C : Ctx) (hok : CtxOK C) (s : AState) (Γ : Env) (D : List
   let H1 := H.set (rb + 1 + k) (cellA C r)
   refine specR_heapStoreI (C := ctxH C H1) (ctxOK_H hok _) (vv kRB) _ rb (by simp only [ctxH, H1]; simp; omega)
     (BitVec.ofNat 64 (k + 1)) (by simp only [sev, vv]; rw [g1 _ (by decide), hRB]; rfl)
-    (by simp only [sev, vv, Env.get_cons, ite_true, ↓reduceIte, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
+    (by simp only [sev, vv, Env.get_cons, ↓reduceIte, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         congr 1; apply BitVec.eq_of_toNat_eq; simp only [k, BitVec.toNat_add, BitVec.toNat_ofNat]
         rw [show (1 : BitVec 64).toNat = 1 from rfl]; omega) ?_
   refine specR_returnI (.const 0) 0 rfl (fun t ht => ⟨rfl, H1.set rb (BitVec.ofNat 64 (k + 1)),
@@ -214,7 +214,7 @@ theorem regPush_spec (C : Ctx) (hok : CtxOK C) (s : AState) (Γ : Env) (D : List
   · show ((H.set (rb + 1 + k) (cellA C r)).set rb (BitVec.ofNat 64 (k + 1)))[c]? = _
     rw [List.getElem?_set, ite_eq_right (by omega), List.getElem?_set, ite_eq_right (by omega)]
     exact hag c hc hcr
-  · refine ⟨by simp [H1, List.getElem?_set, hrbl]; rfl, by simp; omega, h3, by simp [H1]; omega, fun k' hk' => ?_⟩
+  · refine ⟨by simp [H1, hrbl]; rfl, by simp; omega, h3, by simp [H1]; omega, fun k' hk' => ?_⟩
     simp only [Array.size_push] at hk'
     by_cases e : k' = k
     · subst e
@@ -357,7 +357,7 @@ structure FrontLay (F rb capD jN jL jE cap bufJ : Nat) (b : ByteArray) : Prop wh
   buf : rb + 1 + capD ≤ bufJ
   bufF : bufJ + b.size / 8 + 1 ≤ F
 
-theorem dfP_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
+theorem dfP_spec (_ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hnc : ∀ t : PState σ, t.code = C.code → NnCodes t)
     (hcN : C.code.lookup fNth = some ([(sB, .one), (sN, .one), (sI, .one), (sL, .one)], nnFun, .one))
     (hcS : C.code.lookup fSafe = some ([(sB, .one), (sN, .one), (sI, .one)], sfFun, .one))
@@ -365,7 +365,7 @@ theorem dfP_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (hhc : ∀ t : PState σ, t.code = C.code → HvCodes t)
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS)
     (hD : ∀ x ∈ [fy, fz, kVh, kT, kHv, kR, kCnt] ++ lbMods, x ∈ D)
-    (st : StateD) (F rb capD jN jL jE cap bufJ : Nat) (b : ByteArray) (hlay : FrontLay F rb capD jN jL jE cap bufJ b)
+    (st : StateD) (F rb capD jN jL jE cap bufJ : Nat) (b : ByteArray) (_hlay : FrontLay F rb capD jN jL jE cap bufJ b)
     (hreln : TblRel C.H jN cap st.names) (hrele : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
     (hcapN : cap ≤ natCap) (hbuf : BufOK C bufJ b) (hdr : DeclsRel C F rb capD C.H st.decls)
     (hcapD : 8 * (rb + 1 + capD) < 2 ^ 64)
@@ -513,24 +513,24 @@ theorem dfP_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   let ws : List (BitVec 64) := [1, Enc.idxW nmh, cellA C o, Enc.idxW tyh, Enc.idxW vlh,
     BitVec.ofNat 64 (Scan.hintN hints)]
   have hlR : (H2 ++ wsR).length = H2.length + 6 := by simp [hwl2]
-  have hkR : Env.get ((kR, cellA (ctxH C H') r) :: Γ') kR = some (cellA C r) := by simp [Env.get_cons]; rfl
+  have hkR : Env.get ((kR, cellA (ctxH C H') r) :: Γ') kR = some (cellA C r) := by simp; rfl
   have gR : ∀ y, y ≠ kR → Env.get ((kR, cellA (ctxH C H') r) :: Γ') y = Γ'.get y := fun y h => by
     rw [Env.get_cons, ite_eq_right h]
   have hlay2 := hok.heapLay
   have hcap2' : H2.length + 6 ≤ C.HN := hcap2
   have lfy : Γ'.get fy = some (Enc.idxW nmh) := by
     rw [hkeep fy (by decide)]
-    simp [Γ5, Γ4, Γ3, Γ2, Env.get_cons, show fy ≠ kHv from by decide, show fy ≠ kT from by decide,
+    simp [Γ5, Γ4, Γ3, Γ2, show fy ≠ kHv from by decide, show fy ≠ kT from by decide,
       show fy ≠ kVh from by decide, show fy ≠ fz from by decide]
   have lfz : Γ'.get fz = some (Enc.idxW tyh) := by
     rw [hkeep fz (by decide)]
-    simp [Γ5, Γ4, Γ3, Γ2, Env.get_cons, show fz ≠ kHv from by decide, show fz ≠ kT from by decide,
+    simp [Γ5, Γ4, Γ3, Γ2, show fz ≠ kHv from by decide, show fz ≠ kT from by decide,
       show fz ≠ kVh from by decide]
   have lvh : Γ'.get kVh = some (Enc.idxW vlh) := by
     rw [hkeep kVh (by decide)]
-    simp [Γ5, Γ4, Γ3, Env.get_cons, show kVh ≠ kHv from by decide, show kVh ≠ kT from by decide]
+    simp [Γ5, Γ4, Γ3, show kVh ≠ kHv from by decide, show kVh ≠ kT from by decide]
   have lhv : Γ'.get kHv = some (BitVec.ofNat 64 (Scan.hintN hints)) := by
-    rw [hkeep kHv (by decide)]; simp [Γ5, Env.get_cons]
+    rw [hkeep kHv (by decide)]; simp [Γ5]
   refine storesP_spec C hok s _ D kR r hkR ws regPushP [.const 1, vv fy, vv kKA0, vv fz, vv kVh, vv kHv] 0
     (H2 ++ wsR) (by simp [ws]) (by simp [ws]; omega) (by simp [ws]; omega) (fun i hi => ?_) ?_
   · simp only [List.length_cons, List.length_nil] at hi
@@ -600,7 +600,7 @@ theorem vdTail_spec (C : Ctx) (hok : CtxOK C)
     (hnc : ∀ t : PState σ, t.code = C.code → NnCodes t)
     (hcN : C.code.lookup fNth = some ([(sB, .one), (sN, .one), (sI, .one), (sL, .one)], nnFun, .one))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [kR, kCnt] ++ lbMods, x ∈ D)
-    (st : StateD) (F rb capD jN jL jE cap bufJ : Nat) (b : ByteArray) (hlay : FrontLay F rb capD jN jL jE cap bufJ b)
+    (st : StateD) (F rb capD jN jL jE cap bufJ : Nat) (b : ByteArray) (_hlay : FrontLay F rb capD jN jL jE cap bufJ b)
     (hreln : TblRel C.H jN cap st.names) (hcap : 8 * cap < 2 ^ 64)
     (hcapN : cap ≤ natCap) (hbuf : BufOK C bufJ b) (hdr : DeclsRel C F rb capD C.H st.decls)
     (hcapD : 8 * (rb + 1 + capD) < 2 ^ 64)
@@ -649,7 +649,7 @@ theorem vdTail_spec (C : Ctx) (hok : CtxOK C)
   have hH'2 : H'.length ≤ H2.length := hp2.length_le
   let r := H2.length
   let ws : List (BitVec 64) := [BitVec.ofNat 64 kd, wy, cellA C o, wz, wv]
-  have hkR : Env.get ((kR, cellA (ctxH C H') r) :: Γ') kR = some (cellA C r) := by simp [Env.get_cons]; rfl
+  have hkR : Env.get ((kR, cellA (ctxH C H') r) :: Γ') kR = some (cellA C r) := by simp; rfl
   have gR : ∀ y, y ≠ kR → Env.get ((kR, cellA (ctxH C H') r) :: Γ') y = Γ'.get y := fun y h => by
     rw [Env.get_cons, ite_eq_right h]
   have hlay2 := hok.heapLay

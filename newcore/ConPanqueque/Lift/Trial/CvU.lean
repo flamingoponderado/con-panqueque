@@ -30,18 +30,18 @@ theorem runs_and_t {R M : Nat × Nat → K Bool} {r : Bool} (h : Runs R fs true 
 
 theorem runs_cu_val {r : Bool} {t : Nat} (hne : u ≠ v) (h1 : Runs (fun k => dropP2 (InP k) u) fs (.val t) fs1) (h2 : Runs (fun k => dropP2 (InP k) v) fs1 Tb fs2)
     (h : Runs (fun k => andThen2 (idChk2 (Ck k) Tb t) (Cv k u v (some t))) fs2 r fs') : Runs (fun k => convUStep2 ops k.1 (Cv k) (Cu k) (InP k) (Ck k) u v) fs r fs' := by
-  unfold convUStep2; simp only [if_neg hne]
+  unfold convUStep2; simp only [ite_eq_right hne]
   exact h1.bind (h2.bind (runs_rd (by simp only [tyQ]; exact h)))
 
 theorem runs_cu_lamval {r : Bool} {t : Nat} (hne : u ≠ v) (h1 : Runs (fun k => dropP2 (InP k) u) fs (.lamTy n1 f1) fs1) (h2 : Runs (fun k => dropP2 (InP k) v) fs1 (.val t) fs2)
     (hn : nodeRow fs2 n1 = some (.lam d1 b1)) (h : Runs (fun k => andThen2 (Ck k (.lamTy n1 f1) t) (Cv k u v (some t))) fs2 r fs') : Runs (fun k => convUStep2 ops k.1 (Cv k) (Cu k) (InP k) (Ck k) u v) fs r fs' := by
-  unfold convUStep2; simp only [if_neg hne]
+  unfold convUStep2; simp only [ite_eq_right hne]
   exact h1.bind (h2.bind (runs_rd (by simp only [tyQ, hn]; exact h)))
 
 theorem runs_cu_lam {r : Bool} (hne : u ≠ v) (h1 : Runs (fun k => dropP2 (InP k) u) fs (.lamTy n1 f1) fs1) (h2 : Runs (fun k => dropP2 (InP k) v) fs1 (.lamTy n2 f2) fs2)
     (hn : nodeRow fs2 n1 = some (.lam d1 b1)) (hn' : nodeRow fs2 n2 = some (.lam d2 b2)) (h : Runs (fun k => lamsRule2 ops k.1 (Cv k) (Cu k) d1 b1 f1 d2 b2 f2) fs2 r fs') :
     Runs (fun k => convUStep2 ops k.1 (Cv k) (Cu k) (InP k) (Ck k) u v) fs r fs' := by
-  unfold convUStep2; simp only [if_neg hne]
+  unfold convUStep2; simp only [ite_eq_right hne]
   exact h1.bind (h2.bind (runs_rd (by simp only [tyQ, hn, hn']; exact h)))
 
 theorem runs_lams_f (h1 : Evals ops false d1 f1 fs da fs1) (h2 : Evals ops false d2 f2 fs1 db fs2) (h3 : Runs (fun k => Cv k da db none) fs2 false fs') : Runs (fun k => lamsRule2 ops k.1 (Cv k) (Cu k) d1 b1 f1 d2 b2 f2) fs false fs' := by
@@ -88,7 +88,7 @@ theorem infer_full_wp (hG : ∀ {g m φ I fs}, T.J g m φ I fs → ld64 C m 6871
   exact wp_upd (m := s1.mem) (by exact st64_keep (hG st1.pre.tab.1)) (wp_pure ⟨q.1, fs1, I1, ty1, ⟨runs_drop a1, a2, rfl⟩, st1⟩)
 
 /-- What is read of a λ-type in a later state. -/
-theorem EStep.lm {L : LvlSvc σ C (lvlOps slot) X} {T : RestSvc σ L.A} (h : EPre L T nn ty b s I fs) {ty' : Gh} {s' : St σ} {I' : IdMap} {fs' : State} (st : EStep L T nn ty b s.mem s.ffi I fs ty' s' I' fs')
+theorem EStep.lm {L : LvlSvc σ C (lvlOps slot) X} {T : RestSvc σ L.A} (_h : EPre L T nn ty b s I fs) {ty' : Gh} {s' : St σ} {I' : IdMap} {fs' : State} (st : EStep L T nn ty b s.mem s.ffi I fs ty' s' I' fs')
     {n f dn bn : Nat} (h0 : I.T n f ≠ 0) (hn : nodeRow fs n = some (.lam dn bn)) :
     ld32 C s'.mem (I.T n f <<< (5 : Nat)) = some (I.N n) ∧ ld32 C s'.mem (I.T n f <<< (5 : Nat) + 4) = some (I'.F f) ∧ ld32 C s'.mem (I.N n <<< (4 : Nat)) = some (I'.N dn) ∧ ld32 C s'.mem (I.N n <<< (4 : Nat) + 4) = some (I'.N bn) ∧
       ld32 C s'.mem (I.T n f <<< (5 : Nat) + 12) = some (nw (fvdOf fs' f)) ∧ fvdOf fs' f < fs'.vals.size ∧ dn < nn ∧ bn < nn ∧ ∃ fr, fs'.frames[f]? = some fr := by

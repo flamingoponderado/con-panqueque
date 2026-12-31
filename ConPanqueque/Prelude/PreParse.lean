@@ -63,7 +63,7 @@ theorem initP2_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState →
   have hKg : ∀ c, K[c]? = if jN ≤ c ∧ c < jN + 3 * cap ∧ c < C.H.length then some 0 else C.H[c]? := by
     intro c; simp only [K]; rw [kcH_get]
     split
-    · rename_i h; simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, show c - jN < 3 * cap by omega]
+    · rename_i h; simp [List.getD_eq_getElem?_getD, show c - jN < 3 * cap by omega]
     · rfl
   have g : ∀ y, y ≠ kZ → Γ'.get y = Γ.get y := hag
   refine specR_heapStoreI (C := ctxH C K) (ctxOK_ctxH hok) (vv fTN) (.const 1) jN
@@ -79,13 +79,13 @@ theorem initP2_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState →
     intro c
     simp only [K2, K1, List.getElem?_set, List.length_set, hKl]
     by_cases h2 : jN + cap = c <;> by_cases h3 : jN = c <;>
-      simp [h2, h3, eq_comm] <;> (try omega) <;> simp [show cap ≠ 0 by omega]
+      simp [h2, h3, eq_comm] <;> (try omega); simp [show cap ≠ 0 by omega]
   show SpecR (Inv (ctxH C K2) s Γ' [] D) rest s m R
   refine hk Γ' K2 g ⟨⟨hfl, by omega, by omega, hcapN, hcap8, hcapD8⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · refine ⟨fun i hi => ?_, fun i hi => ?_⟩
     · rw [hK2, singleton_get]
       by_cases h0 : i = 0
-      · subst h0; simp [show jN + 0 ≠ jN + cap by omega, show jN < C.H.length by omega,
+      · subst h0; simp [show jN < C.H.length by omega,
           show cap ≠ 0 by omega, tblW, idxW_default]
       · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right h0, hKg,
           ite_eq_left ⟨by omega, by omega, by omega⟩]
@@ -212,7 +212,7 @@ theorem bufOK_pre (C : Ctx) (H K ws : List (BitVec 64)) (bufJ : Nat) (hws : ws =
 
 theorem kcH_agree' (H : List (BitVec 64)) (r : Nat) (ws : List (BitVec 64)) (n : Nat) :
     H.length = (kcH H r ws n).length ∧ ∀ c, (c < r ∨ r + n ≤ c) → (kcH H r ws n)[c]? = H[c]? :=
-  ⟨(kcH_length _ _ _ _).symm, fun c hc => by rw [kcH_get]; rw [if_neg (by omega)]⟩
+  ⟨(kcH_length _ _ _ _).symm, fun c hc => by rw [kcH_get]; rw [ite_eq_right (by omega)]⟩
 
 /-- The stores, for any word list `ws` that packs the prelude (kept abstract, see `bufOK_pre`). -/
 theorem preStore_gen {β : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {D : List MlS}

@@ -67,28 +67,28 @@ theorem cbb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   refine specR_prologue (Decl.postU_locals _) (cbb_none _ _) ?_
   refine specR_callBdpI hok hc.bdp C.H cbbB (vv cbbS) p osh hsh hne
     (fun ms hm => by have := (hmo ms (List.mem_of_getElem? hm)).1; omega) (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, cbbParams, ctxEnv]) ?_
+    (by simp +decide [Env.get, cbbParams, ctxEnv]) ?_
   unfold checkBlockBound
-  refine specR_ifB (b := p.boundedProp) (by simp +decide [sev, Env.get_cons]) (fun hb => ?_) (fun hb => ?_)
+  refine specR_ifB (b := p.boundedProp) (by simp +decide [Env.get_cons]) (fun hb => ?_) (fun hb => ?_)
   swap
-  · simp only [hb, Bool.false_eq_true, if_false]
+  · simp only [hb, Bool.false_eq_true, ite_false]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨C.H, List.prefix_refl _, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  simp only [hb, if_true]
+  simp only [hb, ite_true]
   have hlg : p.large = false := by
     revert hb; unfold BlockShape.boundedProp
     cases p.isProp <;> cases p.large <;> simp
   refine UD.specR_heapLoadI' (C := ctxH C C.H) cbbK _ om _ hM.1 (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, cbbParams, ctxEnv]; rfl) ?_
+    (by simp +decide [Env.get, cbbParams, ctxEnv]; rfl) ?_
   refine specR_congr (m' := checkBlockCtors mode C.fe C.fe { p with isProp := false } p.members >>= fun r => pure r)
     (by rw [bind_pure]) ?_
   refine specR_callNIH (C := ctxH C C.H) cbbX fSca scaParams
     [vv cbbM, .const 0, vv cbbK, vv cbbL, vv cbbP, vv cbbR, .const 0, .const 0] scaBody
     [cellA C om, BitVec.ofNat 64 0, BitVec.ofNat 64 p.members.length, cellA C ol, BitVec.ofNat 64 p.nP,
       Enc.idxW p.resSort, boolW false, boolW p.large] (by decide) rfl (by decide) hc.sca.self
-    ⟨by simp +decide [sev, Env.get_cons, Env.get, cbbParams, ctxEnv], rfl, by simp +decide [sev, Env.get_cons],
-      by simp +decide [sev, Env.get_cons, Env.get, cbbParams, ctxEnv],
-      by simp +decide [sev, Env.get_cons, Env.get, cbbParams, ctxEnv],
-      by simp +decide [sev, Env.get_cons, Env.get, cbbParams, ctxEnv], rfl, by rw [hlg]; rfl, trivial⟩
+    ⟨by simp +decide [Env.get, cbbParams, ctxEnv], rfl, by simp +decide [Env.get_cons],
+      by simp +decide [Env.get, cbbParams, ctxEnv],
+      by simp +decide [Env.get, cbbParams, ctxEnv],
+      by simp +decide [Env.get, cbbParams, ctxEnv], rfl, by rw [hlg]; rfl, trivial⟩
     (Decl.PostU C) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu scaParams _ rfl hlk)
       (by

@@ -50,7 +50,7 @@ theorem prRep_start (hP : Region.Post C m0 m) (hF : Fresh fs) (hd : C.dom PDN = 
     · cases neg
       · exact empty_tab hP Region.tPOS (by decide)
       · exact empty_tab hP Region.tNEG (by decide)
-    · rw [ld64, if_pos hd]; exact congrArg some hP.ctr.pdn
+    · rw [ld64, ite_eq_left hd]; exact congrArg some hP.ctr.pdn
     · rw [hF.c]; cases neg <;> simp [hitW, hitWL, prL, wordsOf]
 
 theorem fyRep_start (hP : Region.Post C m0 m) (hF : Fresh fs) (h1 : C.dom LSRN = true) (h2 : C.dom LSQN = true) (hN : ∀ n, n < fs.nodes.size → (I.N n).toNat < 2 ^ 31 + 2 ^ 27) : FyRep C gh0 m I fs [] where
@@ -62,8 +62,8 @@ theorem fyRep_start (hP : Region.Post C m0 m) (hF : Fresh fs) (h1 : C.dom LSRN =
   node n f _ h := by rw [hF.frames] at h; exact nomatch h
   org := by
     refine ⟨_, 1, 0, empty_tab hP Region.tTYO (by decide), ?_, ?_, by decide, by decide, by decide, fun _ h => absurd rfl h, by rw [hF.c]; intro k p h; exact nomatch h⟩
-    · rw [ld64, if_pos h1]; exact congrArg some hP.ctr.lsrn
-    · rw [ld64, if_pos h2]; exact congrArg some hP.ctr.lsqn
+    · rw [ld64, ite_eq_left h1]; exact congrArg some hP.ctr.lsrn
+    · rw [ld64, ite_eq_left h2]; exact congrArg some hP.ctr.lsqn
   nhi := hN
 
 theorem chRep_start (hP : Region.Post C m0 m) (hF : Fresh fs) : ChRep C m I fs where

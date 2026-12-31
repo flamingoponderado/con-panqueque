@@ -190,7 +190,7 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
   refine specR_runBind (strBefore_run hok hta.sr.pins rfl hns mode pins C.fe) ?_
   refine specR_runBind (pinAt_run hok hta.sr.pins _ (by decide)) ?_
   have hq' : ¬ ((cv.name == C.pins.names[PIN_QUOT_SOUND]!) = true) := by simp [hqs', hq]
-  rw [ite_bindM, if_neg hq']
+  rw [ite_bindM, ite_eq_right hq']
   simp only [bind_assoc]
   -- the front door
   refine specR_callNIH (C := C) kdX fCcv ccvParams [vv kdQ, .const 0, .const 0, .const 1] (ccvBody C)
@@ -232,7 +232,7 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     refine specR_callNC (C := ctxH C H1) (D := ctxLocals ++ kdLocals) kdX Quot.fKq kdParams
       [vv kdQ, .const (BitVec.ofNat 64 (k + 6)), .const 0]
       (Quot.kqBody C) [cellA C q, BitVec.ofNat 64 (k + 6), 0] (by decide) rfl (by decide) hkq
-      ⟨by simp only [sev, sev_vv, Env.get_cons, ite_eq_right_iff.mpr (fun (e : kdQ = kdL) => absurd e (by decide))];
+      ⟨by simp only [sev_vv, Env.get_cons, ite_eq_right_iff.mpr (fun (e : kdQ = kdL) => absurd e (by decide))];
           exact hQ, rfl, rfl, trivial⟩ (PostStep C)
       (fun a w s' C' => ∃ EH envM tblM H, C' = ctxNewT C a EH envM tblM H ∧ C.EH <+: EH ∧ C.H <+: H ∧ CtxOK C' ∧
         TblGate a ∧ FlagsOK a ∧ LitsPinned a C.pins)
@@ -330,9 +330,9 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     have hq' : (cv.name == C.pins.names[PIN_QUOT_SOUND]) = false := by simpa using hq
     have hu := basisUnres_run hok1 hp4 cv.name
     simp only [basisNamesOk, pinQuotSound, pinAt]
-    simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, Except.bind, pure, StateT.pure, Except.pure]
+    simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, Except.bind, pure, Except.pure]
     simp only [hp4, hqs, dite_true, StateT.pure, pure, Except.pure]
-    simp only [hq', Bool.false_eq_true, if_false]
+    simp only [hq', Bool.false_eq_true, ite_false]
     exact hu
   refine specR_runBind hb4 ?_
   obtain ⟨wR, hwR, oR, hwoR, hblkR⟩ := hok1.pinsRel.2.2.2.2.2.2

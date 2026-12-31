@@ -115,7 +115,7 @@ theorem qtVd_spec (C : Ctx) (hok : CtxOK C)
   let Γ3 : Env := (kT, wt) :: Γ2
   have g3 : ∀ y, y ≠ kT → y ≠ fz → y ≠ fy → Env.get Γ3 y = Env.get Γ y := fun y h0 h1 h2 => by
     simp only [Γ3, Env.get_cons, ite_eq_right h0]; exact g2 y h1 h2
-  have e1 : Γ3.get kT = some wt := by simp [Γ3, Env.get_cons]
+  have e1 : Γ3.get kT = some wt := by simp [Γ3]
   have e2 : Γ3.get kSf = some wsf := by rw [g3 _ (by decide) (by decide) (by decide)]; exact hSf
   refine specR_assignI kVh (.op .sub [vv kT, vv kSf]) (BitVec.ofNat 64 k) (hD kVh (by simp)) (by
     have hs : sev Γ3 (.op .sub [vv kT, vv kSf]) = some (wt - wsf) := by

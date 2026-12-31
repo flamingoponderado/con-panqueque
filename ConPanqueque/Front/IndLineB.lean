@@ -118,7 +118,7 @@ theorem distP_spec {α : Type} (C : Ctx) (s : AState) (Γ : Env) (M : Mem) (D : 
   let Kp : Env → Nat → Prop := fun G i => i ≤ ws.length ∧ G.get ilA = some (BitVec.ofNat 64 i) ∧
     (∀ y, y ∉ distMods → G.get y = Γ.get y) ∧ (∀ a b (ha : a < i) (hb : b < a) (hal : a < ws.length), ws[a] ≠ ws[b]'(by omega))
   let P : LoopPt α → Prop := fun p => p.C = C ∧ p.s = s ∧ p.m = m ∧ ∃ i, Kp p.Γ i
-  have hp0 : P ⟨C, s, (ilA, 0) :: Γ, m⟩ := ⟨rfl, rfl, rfl, 0, Nat.zero_le _, by simp [Env.get_cons],
+  have hp0 : P ⟨C, s, (ilA, 0) :: Γ, m⟩ := ⟨rfl, rfl, rfl, 0, Nat.zero_le _, by simp,
     fun y hy => by
       rw [Env.get_cons, ite_eq_right (fun e => hy (by rw [e]; simp [distMods]))],
     fun a b ha => absurd ha (by omega)⟩
@@ -149,7 +149,7 @@ theorem distP_spec {α : Type} (C : Ctx) (s : AState) (Γ : Env) (M : Mem) (D : 
     let I : Env → Prop := fun G => ∃ j, j ≤ i ∧ G.get ilB = some (BitVec.ofNat 64 j) ∧
       G.get ilX = some ws[i] ∧ G.get ilA = some (BitVec.ofNat 64 i) ∧
       (∀ y, y ∉ distMods → G.get y = Γ.get y) ∧ (∀ b (hb : b < j) (hbl : b < ws.length), ws[i] ≠ ws[b])
-    have hI0 : I G2 := ⟨0, Nat.zero_le _, by simp [G2, G1, Env.get_cons, show ilB ≠ ilX by decide], by simp [G2, Env.get_cons],
+    have hI0 : I G2 := ⟨0, Nat.zero_le _, by simp [G2, G1, show ilB ≠ ilX by decide], by simp [G2],
       by rw [Env.get_cons, ite_eq_right (by decide)]; exact g1A,
       fun y hy => by
         simp only [distMods, List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
@@ -174,7 +174,7 @@ theorem distP_spec {α : Type} (C : Ctx) (s : AState) (Γ : Env) (M : Mem) (D : 
         have h3X : G3.get ilX = some ws[i] := by rw [Env.get_cons, ite_eq_right (by decide)]; exact hgX
         have h3B : G3.get ilB = some (BitVec.ofNat 64 j) := by rw [Env.get_cons, ite_eq_right (by decide)]; exact hgB
         refine step_seq (step_ifI (.cmp .equal (vv ilX) (vv ilY)) (bw (ws[i] = ws[j])) (by
-            have h3Y : G3.get ilY = some ws[j] := by simp [G3, Env.get_cons]
+            have h3Y : G3.get ilY = some ws[j] := by simp [G3]
             simp only [sev, vv]; rw [h3X, h3Y]
             simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
             congr 1; simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, bw]
@@ -185,7 +185,7 @@ theorem distP_spec {α : Type} (C : Ctx) (s : AState) (Γ : Env) (M : Mem) (D : 
         rcases step_assignI (C := C) (Γ := G3) ilB (.op .add [vv ilB, .const 1]) (BitVec.ofNat 64 (j + 1))
           (hD ilB (by simp [distMods])) (sev_succ G3 ilB j h3B) t ht with hs | ⟨hn', hq⟩
         · exact Or.inl hs
-        · refine Or.inr ⟨hn', _, ⟨j + 1, by omega, by simp [Env.get_cons],
+        · refine Or.inr ⟨hn', _, ⟨j + 1, by omega, by simp,
             by rw [Env.get_cons, ite_eq_right (by decide)]; exact h3X,
             by rw [Env.get_cons, ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]; exact hgA,
             fun y hy => ?_, fun b hb => ?_⟩, hq⟩
@@ -203,7 +203,7 @@ theorem distP_spec {α : Type} (C : Ctx) (s : AState) (Γ : Env) (M : Mem) (D : 
       rcases step_assignI (C := C) (Γ := G) ilA (.op .add [vv ilA, .const 1]) (BitVec.ofNat 64 (j + 1))
         (hD ilA (by simp [distMods])) (sev_succ G ilA j hgA) t ht with hs | ⟨hn', hq⟩
       · exact Or.inl hs
-      · refine Or.inr ⟨hn', ⟨C, s, _, m⟩, ⟨rfl, rfl, rfl, j + 1, by omega, by simp [Env.get_cons],
+      · refine Or.inr ⟨hn', ⟨C, s, _, m⟩, ⟨rfl, rfl, rfl, j + 1, by omega, by simp,
           fun y hy => ?_, fun a b ha hb hal => ?_⟩, by show m s = p.m s; rw [hpm], hq⟩
         · rw [Env.get_cons, ite_eq_right (fun e => hy (by rw [e]; simp [distMods]))]; exact hgk y hy
         · by_cases e : a = j

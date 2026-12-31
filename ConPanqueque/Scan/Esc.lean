@@ -348,7 +348,7 @@ theorem he_true (hp : Plat b) (k e : Nat) (hk : k < e) (he : e ≤ b.size)
     intro j hd hj
     obtain rfl : j = k := by omega
     rw [hasEscape, dite_eq_left (uN_lt hp (by omega))]
-    rw [if_pos (by rw [USize.lt_iff_toNat_lt, uN_toNat hp (by omega), uN_toNat hp (by omega)]; omega)]
+    rw [ite_eq_left (by rw [USize.lt_iff_toNat_lt, uN_toNat hp (by omega), uN_toNat hp (by omega)]; omega)]
     rw [uget_eq b _ (by rw [uN_toNat hp (by omega)]; omega) (uN_lt hp (by omega))]
     simp only [uN_toNat hp (show j < 2 ^ 64 by omega)]
     have e : b.data.toList[j]'(by simp; omega) = 92 := UInt8.toNat_inj.mp (by rw [h92]; rfl)
@@ -356,7 +356,7 @@ theorem he_true (hp : Plat b) (k e : Nat) (hk : k < e) (he : e ≤ b.size)
   | succ d ih =>
     intro j hd hj
     rw [hasEscape, dite_eq_left (uN_lt hp (by omega))]
-    rw [if_pos (by rw [USize.lt_iff_toNat_lt, uN_toNat hp (by omega), uN_toNat hp (by omega)]; omega)]
+    rw [ite_eq_left (by rw [USize.lt_iff_toNat_lt, uN_toNat hp (by omega), uN_toNat hp (by omega)]; omega)]
     split
     · rfl
     · rw [uN_succ]; exact ih (j + 1) (by omega) (by omega)
@@ -370,12 +370,12 @@ theorem encN_char (v : Nat) (h1 : v < 65536) (h2 : v < 55296 ∨ 57344 ≤ v) :
     String.utf8EncodeChar (Char.ofNat v) = encN v := by
   simp only [String.utf8EncodeChar, toNat_charOfNat v (by omega), encN]
   by_cases a1 : v < 128
-  · rw [if_pos (by omega), if_pos a1]
-  · rw [if_neg (by omega), if_neg a1]
+  · rw [ite_eq_left (by omega), ite_eq_left a1]
+  · rw [ite_eq_right (by omega), ite_eq_right a1]
     by_cases a2 : v < 2048
-    · rw [if_pos (by omega), if_pos a2]
+    · rw [ite_eq_left (by omega), ite_eq_left a2]
       congr 2; omega
-    · rw [if_neg (by omega), if_neg a2, if_pos (by omega)]
+    · rw [ite_eq_right (by omega), ite_eq_right a2, ite_eq_left (by omega)]
       congr 2; omega
 
 /-- The bytes of a string with one more character. -/
@@ -383,19 +383,19 @@ theorem push_bytes (acc : String) (v : Nat) (h1 : v < 65536) (h2 : v < 55296 ∨
     (acc.push (Char.ofNat v)).toUTF8.data.toList = acc.toUTF8.data.toList ++ encN v := by
   simp only [String.toUTF8, String.toByteArray_push, List.utf8Encode, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, encN_char v h1 h2]
-  simp [ByteArray.data_append, List.data_toByteArray]
+  simp [ByteArray.data_append]
 
 theorem enc4N_char (v : Nat) (h1 : 65536 ≤ v) (h2 : v < 1114112) :
     String.utf8EncodeChar (Char.ofNat v) = enc4N v := by
   simp only [String.utf8EncodeChar, toNat_charOfNat v (by omega), enc4N]
-  rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
   congr 2; omega
 
 theorem push_bytes4 (acc : String) (v : Nat) (h1 : 65536 ≤ v) (h2 : v < 1114112) :
     (acc.push (Char.ofNat v)).toUTF8.data.toList = acc.toUTF8.data.toList ++ enc4N v := by
   simp only [String.toUTF8, String.toByteArray_push, List.utf8Encode, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, enc4N_char v h1 h2]
-  simp [ByteArray.data_append, List.data_toByteArray]
+  simp [ByteArray.data_append]
 
 set_option maxRecDepth 10000 in
 theorem hexVal_eq' : ∀ n, n < 256 → hexN n < 16 → hexVal (UInt8.ofNat n) = some (hexN n) := by
@@ -729,15 +729,15 @@ theorem stepN_le4 (a b c d : Nat) : stepN a b c d ≤ 4 := by
   · have n2 : ¬ P2 a b := by omega
     have n3 : ¬ P3 a b c := by omega
     have n4 : ¬ P4 a b c d := by omega
-    rw [if_pos h1, if_neg n2, if_neg n3, if_neg n4]; omega
+    rw [ite_eq_left h1, ite_eq_right n2, ite_eq_right n3, ite_eq_right n4]; omega
   by_cases h2 : P2 a b
   · have n3 : ¬ P3 a b c := by omega
     have n4 : ¬ P4 a b c d := by omega
-    rw [if_neg h1, if_pos h2, if_neg n3, if_neg n4]; omega
+    rw [ite_eq_right h1, ite_eq_left h2, ite_eq_right n3, ite_eq_right n4]; omega
   by_cases h3 : P3 a b c
   · have n4 : ¬ P4 a b c d := by omega
-    rw [if_neg h1, if_neg h2, if_pos h3, if_neg n4]; omega
-  rw [if_neg h1, if_neg h2, if_neg h3]; split <;> omega
+    rw [ite_eq_right h1, ite_eq_right h2, ite_eq_left h3, ite_eq_right n4]; omega
+  rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3]; split <;> omega
 
 theorem stepN_92 (b c d : Nat) : stepN 92 b c d = 0 := by
   unfold stepN; simp
@@ -791,56 +791,56 @@ theorem tokN_dw (c u1 u2 u3 u4 u5 : Nat) (h0 : c < 256) (h1 : u1 < 256) (h2 : u2
   have hb : c + u1 * 256 + u2 * 65536 + u3 * 16777216 < 2 ^ 32 := by omega
   unfold tokN
   by_cases c92 : c = 92
-  · rw [if_pos c92]
+  · rw [ite_eq_left c92]
     by_cases hs : simpN u1 ≠ 0
-    · rw [if_pos hs]; have := simpN_ne hs; simp only; omega
-    rw [if_neg hs]
+    · rw [ite_eq_left hs]; have := simpN_ne hs; simp only; omega
+    rw [ite_eq_right hs]
     by_cases hu : u1 = 117 ∧ hexN u2 < 16 ∧ hexN u3 < 16 ∧ hexN u4 < 16 ∧ hexN u5 < 16
-    · rw [if_pos hu]
+    · rw [ite_eq_left hu]
       split
       · simp only; exact encDw_lt _ (by omega)
       · exact hb
-    · rw [if_neg hu]; exact hb
-  · rw [if_neg c92]; exact hb
+    · rw [ite_eq_right hu]; exact hb
+  · rw [ite_eq_right c92]; exact hb
 
 theorem tokN_dl (c u1 u2 u3 u4 u5 : Nat) : (tokN c u1 u2 u3 u4 u5).2.1 ≤ 4 := by
   have := stepN_le4 c u1 u2 u3
   unfold tokN encDl
   by_cases c92 : c = 92
-  · rw [if_pos c92]
+  · rw [ite_eq_left c92]
     by_cases hs : simpN u1 ≠ 0
-    · rw [if_pos hs]; simp only; omega
-    rw [if_neg hs]
+    · rw [ite_eq_left hs]; simp only; omega
+    rw [ite_eq_right hs]
     by_cases hu : u1 = 117 ∧ hexN u2 < 16 ∧ hexN u3 < 16 ∧ hexN u4 < 16 ∧ hexN u5 < 16
-    · rw [if_pos hu]
+    · rw [ite_eq_left hu]
       split
       · simp only; split; omega; split <;> omega
       · exact this
-    · rw [if_neg hu]; exact this
-  · rw [if_neg c92]; exact this
+    · rw [ite_eq_right hu]; exact this
+  · rw [ite_eq_right c92]; exact this
 
 theorem tokN_uk (c u1 u2 u3 u4 u5 : Nat) : (tokN c u1 u2 u3 u4 u5).1 ≤ 6 := by
   have := stepN_le4 c u1 u2 u3
   unfold tokN
   by_cases c92 : c = 92
-  · rw [if_pos c92]
+  · rw [ite_eq_left c92]
     by_cases hs : simpN u1 ≠ 0
-    · rw [if_pos hs]; simp only; omega
-    rw [if_neg hs]
+    · rw [ite_eq_left hs]; simp only; omega
+    rw [ite_eq_right hs]
     by_cases hu : u1 = 117 ∧ hexN u2 < 16 ∧ hexN u3 < 16 ∧ hexN u4 < 16 ∧ hexN u5 < 16
-    · rw [if_pos hu]
+    · rw [ite_eq_left hu]
       split
       · simp only; omega
       · simp only; omega
-    · rw [if_neg hu]; simp only; omega
-  · rw [if_neg c92]; simp only; omega
+    · rw [ite_eq_right hu]; simp only; omega
+  · rw [ite_eq_right c92]; simp only; omega
 
 theorem tokL_pair {bs : List UInt8} {j : Nat} (h : Pair bs j) : tokL bs j = (12, 4, enc4Dw (pairL bs j)) := by
-  unfold tokL; rw [if_pos h]
+  unfold tokL; rw [ite_eq_left h]
 
 theorem tokL_six {bs : List UInt8} {j : Nat} (h : ¬ Pair bs j) : tokL bs j =
     tokN (bAtL bs j) (bAtL bs (j + 1)) (bAtL bs (j + 2)) (bAtL bs (j + 3)) (bAtL bs (j + 4)) (bAtL bs (j + 5)) := by
-  unfold tokL; rw [if_neg h]
+  unfold tokL; rw [ite_eq_right h]
 
 theorem enc4Dw_lt {v : Nat} (hv : v < 1114112) : enc4Dw v < 2 ^ 32 := by unfold enc4Dw; omega
 
@@ -897,29 +897,29 @@ theorem tokL_ok (bs : List UInt8) (j : Nat) (h : (tokL bs j).1 ≠ 0) :
     all_goals simp
   unfold tokN at h ⊢
   by_cases c92 : bAtL bs j = 92
-  · rw [if_pos c92] at h ⊢
+  · rw [ite_eq_left c92] at h ⊢
     by_cases hs : simpN (bAtL bs (j + 1)) ≠ 0
-    · rw [if_pos hs]
+    · rw [ite_eq_left hs]
       have := simpN_ne hs
       refine ⟨_, Tok.esc c92 hs, rfl, fun m hm => ?_⟩
       simp at hm; subst hm; simp [UInt8.toNat_ofNat']; try omega
-    rw [if_neg hs] at h ⊢
+    rw [ite_eq_right hs] at h ⊢
     by_cases hu : bAtL bs (j + 1) = 117 ∧ hexN (bAtL bs (j + 2)) < 16 ∧ hexN (bAtL bs (j + 3)) < 16 ∧
         hexN (bAtL bs (j + 4)) < 16 ∧ hexN (bAtL bs (j + 5)) < 16
-    · rw [if_pos hu] at h ⊢
+    · rw [ite_eq_left hu] at h ⊢
       have hx : Hex4 bs (j + 2) := ⟨hu.2.1, hu.2.2.1, hu.2.2.2.1, hu.2.2.2.2⟩
       have hv : hex4N bs (j + 2) = hexN (bAtL bs (j + 2)) * 4096 + hexN (bAtL bs (j + 3)) * 256 +
           hexN (bAtL bs (j + 4)) * 16 + hexN (bAtL bs (j + 5)) := rfl
       by_cases hn : hexN (bAtL bs (j + 2)) * 4096 + hexN (bAtL bs (j + 3)) * 256 + hexN (bAtL bs (j + 4)) * 16 +
           hexN (bAtL bs (j + 5)) < 55296 ∨ 57344 ≤ hexN (bAtL bs (j + 2)) * 4096 + hexN (bAtL bs (j + 3)) * 256 +
           hexN (bAtL bs (j + 4)) * 16 + hexN (bAtL bs (j + 5))
-      · rw [if_pos hn]
+      · rw [ite_eq_left hn]
         have hl := hex4N_lt hx
         rw [← hv] at hn ⊢
         obtain ⟨E1, E2⟩ := encN_bytes _ hl
         exact ⟨_, Tok.uni c92 hu.1 hx hn, E1, E2⟩
-      · rw [if_neg hn] at h ⊢; exact hch h
-    · rw [if_neg hu] at h ⊢; exact hch h
-  · rw [if_neg c92] at h ⊢; exact hch h
+      · rw [ite_eq_right hn] at h ⊢; exact hch h
+    · rw [ite_eq_right hu] at h ⊢; exact hch h
+  · rw [ite_eq_right c92] at h ⊢; exact hch h
 
 end ConPanqueque.Scan

@@ -13,8 +13,8 @@ cells too. A literal interned straight from a value-heap block needs it: the key
 
 namespace ConPanqueque.V
 
-def ERes2 {σ : Type} (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs FLe KB : BitVec 64) (w : Nat)
-    (st : EStore) (res : EStore × EIdx) (r : Option (PanSemResultExact 64) × PanSemStateFiniteExact 64 σ) : Prop :=
+def ERes2 {σ : Type} (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs FLe _KB : BitVec 64) (_w : Nat)
+    (_st : EStore) (res : EStore × EIdx) (r : Option (PanSemResultExact 64) × PanSemStateFiniteExact 64 σ) : Prop :=
   Stop r.1 ∨ (r.1 = some (.returned (.val (.word (Enc.idxW res.2)))) ∧
     SRep r.2 L FLn FLl FLs FLe res.1 ∧ r.2.code = t.code ∧ r.2.globals = t.globals ∧
     r.2.memaddrs = t.memaddrs ∧ r.2.topAddr = t.topAddr ∧

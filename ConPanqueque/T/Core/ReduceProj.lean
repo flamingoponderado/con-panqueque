@@ -987,7 +987,7 @@ theorem rpc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     rw [ite_eq_left (show (hh.tag == ETag.const) = true by simp [htg, ETag.const])]
     refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv rqHh) (Enc.idxW hh) (by decide) (by simp) ?_
-    refine ILP.specR_viewIv hh (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+    refine ILP.specR_viewIv hh (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]; rfl) (by decide)
       (fun v P hv htn _ => ?_)
     have h3 : v.tagN = 3 := by rw [htn, htg]; rfl
     obtain ⟨k, us, rfl⟩ := UD.tagN_const h3
@@ -1009,7 +1009,7 @@ theorem rpc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     have hok2 := ctxOK_H hok H2
     refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv rqU) (Enc.idxW us) (by decide) (by simp) ?_
-    refine specR_lsviewPI us (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+    refine specR_lsviewPI us (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]; rfl) (by decide)
       (fun vl Pl hvl _ hvll => ?_)
     refine specR_runBind (viewLsLen_run us s2 vl hvl) ?_
     dsimp only

@@ -45,7 +45,7 @@ theorem trimGoI_getD (m : Mask) : ∀ (xs : List Nat) (k i : Nat),
     rw [trimGoI]
     dsimp only
     by_cases hc : ((trimGoI m (k + 1) xs).isEmpty && (if m.keep k = true then x else 0) == 0) = true
-    · rw [if_pos hc]
+    · rw [ite_eq_left hc]
       simp only [Bool.and_eq_true, List.isEmpty_iff, beq_iff_eq] at hc
       cases i with
       | zero =>
@@ -58,7 +58,7 @@ theorem trimGoI_getD (m : Mask) : ∀ (xs : List Nat) (k i : Nat),
         simp only [List.getD_nil, List.getD_cons_succ] at h ⊢
         rw [show k + (i + 1) = k + 1 + i by omega]
         exact h
-    · rw [if_neg hc]
+    · rw [ite_eq_right hc]
       cases i with
       | zero => simp
       | succ i =>
@@ -77,14 +77,14 @@ theorem trimGoI_self {m : Mask} {xs : List Nat} (hn : NoTrail xs)
   ext_getD _ _ (trimGoI_noTrail m xs 0) hn fun i => by
     rw [trimGoI_getD, Nat.zero_add]
     by_cases hk : m.keep i = true
-    · rw [if_pos hk]
-    · rw [if_neg hk]
+    · rw [ite_eq_left hk]
+    · rw [ite_eq_right hk]
       by_cases hx : xs.getD i 0 = 0
       · exact hx.symm
       · exact absurd (h i hx) hk
 
 theorem NoTrail.drop : ∀ {xs : List Nat} (n : Nat), NoTrail xs → NoTrail (xs.drop n)
-  | xs, 0, h => h
+  | _xs, 0, h => h
   | [], _ + 1, _ => NoTrail.nil
   | _ :: xs, n + 1, h => NoTrail.drop (xs := xs) n h.tail
 
@@ -143,7 +143,7 @@ theorem selE_even {w sm tk : Nat} {es : List Nat} (h : sm % 2 ≠ 1) :
     selE (w + 1) sm tk es = selE w (sm / 2) (tk / 2) es := by
   cases es with
   | nil => rw [selE_nil, selE_nil]
-  | cons e es => rw [selE, if_neg h]
+  | cons e es => rw [selE, ite_eq_right h]
 
 theorem selE_zero : ∀ (w tk : Nat) (es : List Nat), selE w 0 tk es = []
   | 0, _, _ => rfl
@@ -165,9 +165,9 @@ theorem selE_eq : ∀ (zs : List Nat) (w tk : Nat), zs.length ≤ w →
       rw [selE_even h2, h1]
       simpa using ih
     · have h2 : ((if z = 0 then 0 else 1) + 2 * maskLow zs) % 2 = 1 := by
-        rw [if_neg hz]; omega
+        rw [ite_eq_right hz]; omega
       have hf : (z :: zs).filter (· ≠ 0) = z :: zs.filter (· ≠ 0) := by simp [hz]
-      rw [hf, selE, if_pos h2, h1, ih]
+      rw [hf, selE, ite_eq_left h2, h1, ih]
       by_cases ht : tk % 2 = 1 <;> simp [ht, hz]
 
 /-! ## The packing of a trimmed list -/
@@ -194,7 +194,7 @@ theorem fPack_trim (m : Mask) {xs : List Nat} (hn : NoTrail xs) :
       · exact NoTrail.nil
     · rw [drop_getD, trimGoI_getD, Nat.zero_add]
       have hk : m.keep (63 + i) = m.ovf := by
-        unfold Mask.keep; rw [if_neg (by omega)]
+        unfold Mask.keep; rw [ite_eq_right (by omega)]
       rw [hk]
       cases m.ovf
       · simp
@@ -308,11 +308,11 @@ theorem trim_own {fr : FRec} (hn : NoTrail fr.slots) :
   unfold Mask.keep Mask.ofWord
   dsimp only
   by_cases h63 : i < 63
-  · rw [if_pos h63, FPk.word_low hlt]
+  · rw [ite_eq_left h63, FPk.word_low hlt]
     show (maskLow (fr.slots.take 63)).testBit i = true
-    rw [testBit_maskLow, take_getD, if_pos h63]
+    rw [testBit_maskLow, take_getD, ite_eq_left h63]
     simpa using hi
-  · rw [if_neg h63]
+  · rw [ite_eq_right h63]
     have : (fPack fr.slots).ovf = true := by
       show (!(fr.slots.drop 63).isEmpty) = true
       cases hd : fr.slots.drop 63 with
@@ -372,7 +372,7 @@ theorem frForP_ok {home : Nat → FW → Nat} {homeF : Nat → Nat × Nat → Na
         rw [hnm, hrep.2.1]; exact trim_own hcan
       have e2 : (if e.lp = true then fr.inst else 0) = fr.inst := by
         rcases hinst with hl | h0
-        · rw [if_pos hl]
+        · rw [ite_eq_left hl]
         · split
           · rfl
           · rw [← hrep.1, h0]

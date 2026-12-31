@@ -1413,11 +1413,11 @@ theorem di_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
       (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   simp only [Bool.and_true, ↓reduceIte]
   cases lam
-  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, diParams, ctxEnv, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+  · refine specR_ifI _ 0 (by simp +decide [Env.get, diParams, ctxEnv, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [Bool.false_eq_true, ↓reduceIte]
     exact specR_returnI _ (boolW true) (by simp [boolW]; rfl)
       (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  refine specR_ifI _ 1 (by simp +decide [sev, Env.get, diParams, ctxEnv, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+  refine specR_ifI _ 1 (by simp +decide [Env.get, diParams, ctxEnv, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
   simp only [↓reduceIte]
   refine Big.specR_callKC (C := ctxH C H1) diT1 fI kParams [vv kFu, vv diD1, vv diB1] (inferE C fIB)
     [BitVec.ofNat 64 n, BitVec.ofNat 64 (d + 1), Enc.idxW b1] (by decide) rfl (by decide) hci
@@ -1477,13 +1477,13 @@ theorem db_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     simp only [List.length_map] at hsm
     obtain ⟨hlo, hlv0⟩ := blkAt_get0 hbv
     refine UD.specR_heapLoadI' (C := ctxH C H) dbVl (vv dbV) ofv (BitVec.ofNat 64 fvs.length)
-      (by show H[ofv]? = _; rw [List.getElem?_eq_getElem hlo, hlv0]; simp) (by decide) (by simp +decide [Env.get, dbParams, ctxEnv] <;> rfl) ?_
-    simp only [instantiateListFast, List.size_toArray, bind_assoc]
+      (by show H[ofv]? = _; rw [List.getElem?_eq_getElem hlo, hlv0]; simp) (by decide) (by simp +decide [Env.get, dbParams, ctxEnv]; rfl) ?_
+    simp only [instantiateListFast, List.size_toArray]
     refine ILP.callE_spec (C := ctxH C H) dbD2 ExQ.fIrr ExQ.irrParams
       [vv dbV, .const 0, vv dbVl, .const (BitVec.ofNat 64 coreWalkFuel), vv dbT2, .const 0] (ExQ.irrBody C)
       [cellA C ofv, BitVec.ofNat 64 0, BitVec.ofNat 64 fvs.length, BitVec.ofNat 64 coreWalkFuel, Enc.idxW ty2,
         BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.irr
-      ⟨by simp +decide [Env.get, dbParams, ctxEnv] <;> rfl, rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, trivial⟩
+      ⟨by simp +decide [Env.get, dbParams, ctxEnv], rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, trivial⟩
       (ExQ.irr_spec ra (ctxH C H) (ctxOK_H hok H) (codesQ_H hc.q H) fvs.toArray ofv
         (show BlkAt H ofv (fvs.toArray.toList.map Enc.idxW) by simpa using hbv) (by simp; omega) s
         coreWalkFuel 0 fvs.length 0 ty2 CV.coreWalkFuel_lt (by decide) (by omega) (by decide)) (fun dom2 s1 => ?_)
@@ -1555,13 +1555,13 @@ theorem db_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       exact hinner H2 s2 _ (List.prefix_refl _) (by simp; rfl) (by simp [hFu]) (by simp [hDv]) (by simp [hL]) (by simp [hB1])
         (by simp [hB2])
     unfold defeqDomain
-    simp only [instantiateListFast, List.size_toArray, bind_assoc]
+    simp only [instantiateListFast, List.size_toArray]
     by_cases hty : ty1 = ty2
     · subst hty
       refine specR_ifI _ 1 (by simp +decide [sev, Env.get, dbParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
         (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [beq_self_eq_true, ↓reduceIte, pure_bind, Bool.not_true, Bool.false_eq_true]
-      exact hcont H s1 _ (List.prefix_refl _) (by simp) (by simp +decide [Env.get, dbParams, ctxEnv] <;> rfl) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv])
+      exact hcont H s1 _ (List.prefix_refl _) (by simp) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv])
         (by simp +decide [Env.get, dbParams, ctxEnv])
     have hne : Enc.idxW ty1 ≠ Enc.idxW ty2 := fun e => hty (Enc.idxW_inj e)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, dbParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne])
@@ -1571,7 +1571,7 @@ theorem db_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       [vv dbV, .const 0, vv dbVl, .const (BitVec.ofNat 64 coreWalkFuel), vv dbT1, .const 0] (ExQ.irrBody C)
       [cellA C ofv, BitVec.ofNat 64 0, BitVec.ofNat 64 fvs.length, BitVec.ofNat 64 coreWalkFuel, Enc.idxW ty1,
         BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.irr
-      ⟨by simp +decide [Env.get, dbParams, ctxEnv] <;> rfl, rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, trivial⟩
+      ⟨by simp +decide [Env.get, dbParams, ctxEnv], rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, trivial⟩
       (ExQ.irr_spec ra (ctxH C H) (ctxOK_H hok H) (codesQ_H hc.q H) fvs.toArray ofv
         (show BlkAt H ofv (fvs.toArray.toList.map Enc.idxW) by simpa using hbv) (by simp; omega) s1
         coreWalkFuel 0 fvs.length 0 ty1 CV.coreWalkFuel_lt (by decide) (by omega) (by decide)) (fun dom1 s2 => ?_)
@@ -1591,7 +1591,7 @@ theorem db_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     refine specR_ifI _ 0 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
       (fun _ => ?_)
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    exact hcont H3 s3 _ hp3 (by simp) (by simp +decide [Env.get, dbParams, ctxEnv] <;> rfl) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv])
+    exact hcont H3 s3 _ hp3 (by simp) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv])
   | succ fuel ih =>
     intro d fvs ofv c ty1 b1 ty2 b2 HL H s hCL hLH hcap hdf
     have hp : C.H <+: H := hCL.trans hLH
@@ -1603,13 +1603,13 @@ theorem db_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     simp only [List.length_map] at hsm
     obtain ⟨hlo, hlv0⟩ := blkAt_get0 hbv
     refine UD.specR_heapLoadI' (C := ctxH C H) dbVl (vv dbV) ofv (BitVec.ofNat 64 fvs.length)
-      (by show H[ofv]? = _; rw [List.getElem?_eq_getElem hlo, hlv0]; simp) (by decide) (by simp +decide [Env.get, dbParams, ctxEnv] <;> rfl) ?_
-    simp only [instantiateListFast, List.size_toArray, bind_assoc]
+      (by show H[ofv]? = _; rw [List.getElem?_eq_getElem hlo, hlv0]; simp) (by decide) (by simp +decide [Env.get, dbParams, ctxEnv]; rfl) ?_
+    simp only [instantiateListFast, List.size_toArray]
     refine ILP.callE_spec (C := ctxH C H) dbD2 ExQ.fIrr ExQ.irrParams
       [vv dbV, .const 0, vv dbVl, .const (BitVec.ofNat 64 coreWalkFuel), vv dbT2, .const 0] (ExQ.irrBody C)
       [cellA C ofv, BitVec.ofNat 64 0, BitVec.ofNat 64 fvs.length, BitVec.ofNat 64 coreWalkFuel, Enc.idxW ty2,
         BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.irr
-      ⟨by simp +decide [Env.get, dbParams, ctxEnv] <;> rfl, rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, trivial⟩
+      ⟨by simp +decide [Env.get, dbParams, ctxEnv], rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, trivial⟩
       (ExQ.irr_spec ra (ctxH C H) (ctxOK_H hok H) (codesQ_H hc.q H) fvs.toArray ofv
         (show BlkAt H ofv (fvs.toArray.toList.map Enc.idxW) by simpa using hbv) (by simp; omega) s
         coreWalkFuel 0 fvs.length 0 ty2 CV.coreWalkFuel_lt (by decide) (by omega) (by decide)) (fun dom2 s1 => ?_)
@@ -1699,7 +1699,7 @@ theorem db_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
           (fun h => absurd h (by decide))
         dsimp only
         rw [show fvs.toArray.push fv = (fvs ++ [fv]).toArray by simp]
-        refine hinner H3 s3 _ hp3 ?_ ?_ ?_ ?_ ?_ ?_ <;> (try simp [hFu, hDv, hL, hB1, hB2]) <;> rfl
+        refine hinner H3 s3 _ hp3 ?_ ?_ ?_ ?_ ?_ ?_ <;> (simp [hFu, hDv, hL, hB1, hB2]); rfl
       obtain ⟨ob, hw, hbq⟩ := h2 _ rfl
       subst hw
       refine specR_atEntry fun t4 ht4 => ?_
@@ -1732,7 +1732,7 @@ theorem db_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
         [vv kFu, vv dbD3, vv dbL, .op .sub [vv dbF, .const 1], vv dbV2, vv dbU1, vv dbC1, vv dbU2, vv dbC2] dbBody
         [BitVec.ofNat 64 n, BitVec.ofNat 64 (d + 1), boolW lam, BitVec.ofNat 64 fuel, cellA C o2, Enc.idxW ty1',
           Enc.idxW body1', Enc.idxW ty2', Enc.idxW body2'] (by decide) rfl (by decide) hc.self
-        ⟨by simp [hFu], by simp, by simp [hL], by simp [sev, hF]; exact Ex.ofNat_succ_sub_one _, by simp <;> rfl,
+        ⟨by simp [hFu], by simp, by simp [hL], by simp [sev, hF]; exact Ex.ofNat_succ_sub_one _, by simp; rfl,
           by simp, by simp, by simp, by simp, trivial⟩
         (PostB (ctxH C HL)) (fun b w _ H' => HL <+: H' ∧ w = boolW b)
         (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', ⟨hp', hw⟩, hsr⟩)
@@ -1744,13 +1744,13 @@ theorem db_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       exact specR_returnI _ (boolW r) (by simp)
         (fun t ht => ⟨H5, hp5, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     unfold defeqDomain
-    simp only [instantiateListFast, List.size_toArray, bind_assoc]
+    simp only [instantiateListFast, List.size_toArray]
     by_cases hty : ty1 = ty2
     · subst hty
       refine specR_ifI _ 1 (by simp +decide [sev, Env.get, dbParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
         (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [beq_self_eq_true, ↓reduceIte, pure_bind, Bool.not_true, Bool.false_eq_true]
-      exact hcont H s1 _ (List.prefix_refl _) (by simp) (by simp +decide [Env.get, dbParams, ctxEnv] <;> rfl) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv])
+      exact hcont H s1 _ (List.prefix_refl _) (by simp) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv])
         (by simp +decide [Env.get, dbParams, ctxEnv])
     have hne : Enc.idxW ty1 ≠ Enc.idxW ty2 := fun e => hty (Enc.idxW_inj e)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, dbParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne])
@@ -1760,7 +1760,7 @@ theorem db_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       [vv dbV, .const 0, vv dbVl, .const (BitVec.ofNat 64 coreWalkFuel), vv dbT1, .const 0] (ExQ.irrBody C)
       [cellA C ofv, BitVec.ofNat 64 0, BitVec.ofNat 64 fvs.length, BitVec.ofNat 64 coreWalkFuel, Enc.idxW ty1,
         BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.irr
-      ⟨by simp +decide [Env.get, dbParams, ctxEnv] <;> rfl, rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, trivial⟩
+      ⟨by simp +decide [Env.get, dbParams, ctxEnv], rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, by simp +decide [Env.get, dbParams, ctxEnv], rfl, trivial⟩
       (ExQ.irr_spec ra (ctxH C H) (ctxOK_H hok H) (codesQ_H hc.q H) fvs.toArray ofv
         (show BlkAt H ofv (fvs.toArray.toList.map Enc.idxW) by simpa using hbv) (by simp; omega) s1
         coreWalkFuel 0 fvs.length 0 ty1 CV.coreWalkFuel_lt (by decide) (by omega) (by decide)) (fun dom1 s2 => ?_)
@@ -1780,7 +1780,7 @@ theorem db_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     refine specR_ifI _ 0 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
       (fun _ => ?_)
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    exact hcont H3 s3 _ hp3 (by simp) (by simp +decide [Env.get, dbParams, ctxEnv] <;> rfl) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv])
+    exact hcont H3 s3 _ hp3 (by simp) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv])
 
 
 /-- `db_specC` from a fresh accumulator of length `≤ 1`. -/

@@ -262,7 +262,7 @@ theorem num_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hctx h
         · exact absurd (hk0.mpr c) kn
         · exact fun env he => c fs3 (.refl _) env he R _ (hfR env he) hRn
   · -- no literal
-    simp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD, List.set]
+    simp only [List.getD, Option.getD, List.set]
     refine wp_seqS (wp_ite (fun q2 => ?_) fun q2 => wp_pure ?_)
     all_goals simp only [List.getElem?_cons_zero, List.getElem?_cons_succ] at q2 ⊢
     · -- a value

@@ -173,7 +173,7 @@ theorem step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → BitVec 64 × BitV
   have hsaddr : @evalHOLExact 64 σ _ v.toExact (fun a => Classical.propDecidable (v.memaddrs a))
       (.op .add [vv lS, .shift .lsl (vv lJ) (.const 3)]) = some (.val (.word (S + BitVec.ofNat 64 (8 * j)))) := by
     simp [vv, evalHOLExact, evalListHOLExact, vloc, hlS, hlJ, wordOpHOL, wordOp, valueIsWord, valueWord, wordShiftHOL]
-    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
   have hload : @evalHOLExact 64 σ _ v.toExact (fun a => Classical.propDecidable (v.memaddrs a))
       (.load .one (.op .add [vv lS, .shift .lsl (vv lJ) (.const 3)])) = some (.val (.word (BitVec.ofNat 64 vs))) := by
     rw [eval_load_word v _ _ hsaddr (by rw [vmd, d0]; exact hsd)]
@@ -235,7 +235,7 @@ theorem step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → BitVec 64 × BitV
       some (.val (.word (R + BitVec.ofNat 64 (16 * i)))) := by
     simp [rowAddr, vv, evalHOLExact, evalListHOLExact, hv1V, set1 lR (by decide), hlR, wordOpHOL, wordOp, valueIsWord,
       valueWord, wordShiftHOL]
-    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add, BitVec.toNat_shiftLeft, BitVec.toNat_sub, Nat.shiftLeft_eq]; omega
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_shiftLeft, BitVec.toNat_sub, Nat.shiftLeft_eq]; omega
   have hl1 : @evalHOLExact 64 σ _ v1.toExact (fun a => Classical.propDecidable (v1.memaddrs a)) (.load .one rowAddr) =
       some (.val (.word (enc rows[i]).1)) := by
     rw [eval_load_word v1 _ _ hraddr (by show u.memaddrs _; rw [d0]; exact rd1)]

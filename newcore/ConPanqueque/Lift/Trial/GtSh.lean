@@ -106,6 +106,7 @@ theorem pn_sort1_wp (h : Blt V Z R Q0 P L s') : wp (Fd C Nm.prog (nm [112, 110, 
   rw [Fd_ndmk G.hctx]
   exact callT (h.dec.sort (u := .succ .zero)) fun w s2 h => wp_pure (h.re fun _ _ q => q.1.1)
 
+omit hK in
 /-- A pinned name's cell. -/
 theorem Blt.cell [hc : Has R CelR] (h : Blt V Z R Q0 P L s') {n : Name} (hx : (a, n) ∈ pinCells) : ∃ i, i < 2 ^ 27 ∧ ld64 C s'.mem a = some (nw i) ∧ Q0.fs.atoms.name i = n := by
   obtain ⟨_, _, Q, -, h1, hr, -⟩ := h
@@ -179,12 +180,16 @@ section
 variable [hB : Kept BuW R] [hC : Has R CelR] (hz : ∀ q, BuW q → Z q) (h : Blt V Z R Q0 P L s') (p : Nat)
 include hz h
 set_option maxRecDepth 8000
+omit hz in
 theorem shp1 : ShP (X := X) V Z R Q0 P L s' 1 1 p := by
   shp; bd (pn_sort1_wp h.dec); fin
+omit hz in
 theorem shp2 : ShP (X := X) V Z R Q0 P L s' 2 2 p := by
   shp; fin
+omit hz in
 theorem shp3 : ShP (X := X) V Z R Q0 P L s' 3 3 p := by
   shp; bd (pn_pi_wp h.dec (by mm) (by mm)); fin
+omit hz in
 theorem shp4 : ShP (X := X) V Z R Q0 P L s' 4 4 p := by
   shp
   refine wp_seqS ?_
@@ -204,12 +209,14 @@ theorem shp8 : ShP (X := X) V Z R Q0 P L s' 8 8 p := by
   bd (pn_app_wp h.dec (by mm) (by mm))
   bd (pn_cc_wp (n := byteArrayName) (by decide) h.dec)
   bd (pn_pi_wp h.dec (by mm) (by mm)); finl q.1
+omit hz in
 theorem shp10 : ShP (X := X) V Z R Q0 P L s' 10 10 p := by
   shp
   refine wp_seqS ?_
   bd (pn_cc_wp (n := uint8Name) (by decide) h.dec)
   bd (pn_pi_wp h.dec (by mm) (by mm))
   fin
+omit hz in
 theorem shp11 : ShP (X := X) V Z R Q0 P L s' 11 11 p := by
   shp
   refine wp_seqS ?_
@@ -218,6 +225,7 @@ theorem shp11 : ShP (X := X) V Z R Q0 P L s' 11 11 p := by
   bd (pn_sort_wp (u := .zero) h.dec)
   bd (pn_pi_wp h.dec (by mm) (by mm))
   finl q.1
+omit hz in
 theorem shp12 : ShP (X := X) V Z R Q0 P L s' 12 12 p := by
   shp
   refine wp_seqS ?_
@@ -234,16 +242,19 @@ theorem shp13 : ShP (X := X) V Z R Q0 P L s' 13 13 p := by
   bd (pn_cc_wp (n := stringName) (by decide) h.dec)
   bd (pn_pi_wp h.dec (by mm) (by mm))
   finl q.1
+omit hz in
 theorem shp14 : ShP (X := X) V Z R Q0 P L s' 14 14 p := by
   shp
   bd (pn_cc_wp (n := boolName) (by decide) h.dec)
   fin
+omit hz in
 theorem shp15 : ShP (X := X) V Z R Q0 P L s' 15 15 p := by
   shp
   refine wp_seqS ?_
   bd (pn_pi_wp h.dec (by mm) (by mm))
   bd (pn_pi_wp h.dec (by mm) (by mm))
   fin
+omit hz in
 theorem shp16 : ShP (X := X) V Z R Q0 P L s' 16 16 p := by
   shp
   refine wp_seqS ?_
@@ -251,12 +262,14 @@ theorem shp16 : ShP (X := X) V Z R Q0 P L s' 16 16 p := by
   bd (pn_pi_wp h.dec (by mm) (by mm))
   bd (pn_pi_wp h.dec (by mm) (by mm))
   fin
+omit hz in
 theorem shp17 : ShP (X := X) V Z R Q0 P L s' 17 17 p := by
   shp
   refine wp_seqS ?_
   bd (pn_cc_wp (n := byteArrayName) (by decide) h.dec)
   bd (pn_pi_wp h.dec (by mm) (by mm))
   fin
+omit hz in
 theorem shp18 : ShP (X := X) V Z R Q0 P L s' 18 18 p := by
   shp
   refine wp_seqS ?_
@@ -264,6 +277,7 @@ theorem shp18 : ShP (X := X) V Z R Q0 P L s' 18 18 p := by
   bd (pn_pi_wp h.dec (by mm) (by mm))
   bd (pn_pi_wp h.dec (by mm) (by mm))
   fin
+omit hz in
 theorem shp5 (hp : p < 2 ^ 28) : ShP (X := X) V Z R Q0 P L s' 5 5 p := by
   shp
   bd (h.dec.lvparam hp)

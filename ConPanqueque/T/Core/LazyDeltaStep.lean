@@ -869,11 +869,11 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
   cases ua <;> cases ub
   · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H2, hpa2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
+    dsimp only
     refine specR_callNIH (C := ctxH C H2) ldW fSoe soeParams [(vv ldA), (vv ldB)] Bsoe
       [Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.soe
       ⟨by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -887,7 +887,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
     rcases oe with _ | oev
     swap
     · refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne oev) (fun h => absurd rfl h) (fun _ => ?_)
-      try dsimp only
+      dsimp only
       refine specR_congr (m' := deltaQuick mode (knot mode C n) d oev b >>= fun r => pure r) (by simp) ?_
       refine specR_callNIH (C := ctxH C HE) ldR fDq dqParams [vv kFu, vv kD, .op .sub [vv ldW, .const 1], vv ldB] (dqBody C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW oev, Enc.idxW b] (by decide) rfl (by decide) hc.dq
@@ -897,7 +897,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
         (fun r7 w7 s7 H7 hp7 hw7 => ?_)
       exact specR_returnI _ w7 (by simp) (fun t ht => ⟨H7, hpaE.trans hp7, hw7, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
+    dsimp only
     refine specR_callNIH (C := ctxH C HE) ldZ fTu tuParams [(vv kFu), (vv kD), (vv ldA)] tuBody
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a] (by decide) rfl (by decide) hc.tu
       ⟨by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -910,7 +910,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
     subst hw3
     rcases oz with _ | ozv
     · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-      try dsimp only
+      dsimp only
       refine specR_callNIH (C := ctxH C H3) ldX UD.fUnfold [UD.uE] [(vv ldB)] (UD.ufBody C)
         [Enc.idxW b] (by decide) rfl (by decide) hc.uf
         ⟨by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -923,11 +923,11 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
       subst hw4
       rcases ou with _ | ouv
       · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-        try dsimp only
+        dsimp only
         exact specR_returnI _ 0 rfl (fun t ht => ⟨H4, hpa4, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne ouv) (fun h => absurd rfl h) (fun _ => ?_)
-      try dsimp only
+      dsimp only
       refine specR_callNIH (C := ctxH C H4) ldY fWC wcParams [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX), (.const 1)])] wcE
         [BitVec.ofNat 64 n, boolW true, BitVec.ofNat 64 d, Enc.idxW ouv] (by decide) rfl (by decide) hc.wc
         ⟨by simp +decide [Env.get, ldParams, ctxEnv], rfl, by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [sev, Env.get, ldParams, ctxEnv, optWG]; exact BitVec.add_sub_cancel _ _, trivial⟩
@@ -948,7 +948,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
       exact specR_returnI _ w6 (by simp) (fun t ht => ⟨H6, hpa5.trans hp6, hw6, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
     refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne ozv) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     refine specR_congr (m' := deltaQuick mode (knot mode C n) d ozv b >>= fun r => pure r) (by simp) ?_
     refine specR_callNIH (C := ctxH C H3) ldR fDq dqParams [vv kFu, vv kD, .op .sub [vv ldZ, .const 1], vv ldB] (dqBody C)
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW ozv, Enc.idxW b] (by decide) rfl (by decide) hc.dq
@@ -960,7 +960,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
 
   · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     refine specR_callNIH (C := ctxH C H2) ldW fSoe soeParams [(vv ldB), (vv ldA)] Bsoe
       [Enc.idxW b, Enc.idxW a] (by decide) rfl (by decide) hc.soe
       ⟨by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -974,7 +974,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
     rcases oe with _ | oev
     swap
     · refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne oev) (fun h => absurd rfl h) (fun _ => ?_)
-      try dsimp only
+      dsimp only
       refine specR_congr (m' := deltaQuick mode (knot mode C n) d a oev >>= fun r => pure r) (by simp) ?_
       refine specR_callNIH (C := ctxH C HE) ldR fDq dqParams [vv kFu, vv kD, vv ldA, .op .sub [vv ldW, .const 1]] (dqBody C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW oev] (by decide) rfl (by decide) hc.dq
@@ -984,7 +984,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
         (fun r7 w7 s7 H7 hp7 hw7 => ?_)
       exact specR_returnI _ w7 (by simp) (fun t ht => ⟨H7, hpaE.trans hp7, hw7, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
+    dsimp only
     refine specR_callNIH (C := ctxH C HE) ldZ fTu tuParams [(vv kFu), (vv kD), (vv ldB)] tuBody
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b] (by decide) rfl (by decide) hc.tu
       ⟨by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -997,7 +997,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
     subst hw8
     rcases oz with _ | ozv
     · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-      try dsimp only
+      dsimp only
       refine specR_callNIH (C := ctxH C H8) ldX UD.fUnfold [UD.uE] [(vv ldA)] (UD.ufBody C)
         [Enc.idxW a] (by decide) rfl (by decide) hc.uf
         ⟨by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -1010,11 +1010,11 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
       subst hw9
       rcases ou with _ | ouv
       · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-        try dsimp only
+        dsimp only
         exact specR_returnI _ 0 rfl (fun t ht => ⟨H9, hpa9, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne ouv) (fun h => absurd rfl h) (fun _ => ?_)
-      try dsimp only
+      dsimp only
       refine specR_callNIH (C := ctxH C H9) ldY fWC wcParams [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX), (.const 1)])] wcE
         [BitVec.ofNat 64 n, boolW true, BitVec.ofNat 64 d, Enc.idxW ouv] (by decide) rfl (by decide) hc.wc
         ⟨by simp +decide [Env.get, ldParams, ctxEnv], rfl, by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [sev, Env.get, ldParams, ctxEnv, optWG]; exact BitVec.add_sub_cancel _ _, trivial⟩
@@ -1035,7 +1035,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
       exact specR_returnI _ w11 (by simp) (fun t ht => ⟨H11, hpa10.trans hp11, hw11, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
     refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne ozv) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     refine specR_congr (m' := deltaQuick mode (knot mode C n) d a ozv >>= fun r => pure r) (by simp) ?_
     refine specR_callNIH (C := ctxH C H8) ldR fDq dqParams [vv kFu, vv kD, vv ldA, .op .sub [vv ldZ, .const 1]] (dqBody C)
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW ozv] (by decide) rfl (by decide) hc.dq
@@ -1047,7 +1047,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
 
   refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
   refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
-  try dsimp only
+  dsimp only
   refine specR_callNIH (C := ctxH C H2) ldHa fHn [hnE] [(vv ldA)] (hnBody C)
     [Enc.idxW a] (by decide) rfl (by decide) hc.hn
     ⟨by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -1070,10 +1070,10 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
   subst hw14
   cases hbc : ConLeche.ReducibilityHint.lt hb ha
   · refine specR_ifI _ 0 (by rw [sev_hltE _ _ _ hb ha (by simp +decide [Env.get, ldParams, ctxEnv]) (by simp +decide [Env.get, ldParams, ctxEnv]) hl14 hl13]; rw [hbc]; rfl) (fun h => absurd rfl h) (fun _ => ?_)
-    simp only [hbc, Bool.false_eq_true, ↓reduceIte]
+    simp only [Bool.false_eq_true, ↓reduceIte]
     cases hbc2 : ConLeche.ReducibilityHint.lt ha hb
     · refine specR_ifI _ 0 (by rw [sev_hltE _ _ _ ha hb (by simp +decide [Env.get, ldParams, ctxEnv]) (by simp +decide [Env.get, ldParams, ctxEnv]) hl13 hl14]; rw [hbc2]; rfl) (fun h => absurd rfl h) (fun _ => ?_)
-      simp only [hbc2, Bool.false_eq_true, ↓reduceIte]
+      simp only [Bool.false_eq_true, ↓reduceIte]
       refine specR_callNIH (C := ctxH C H14) ldS fSq sqParams [(vv ldA), (vv ldB)] sqBody
         [Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.sq
         ⟨by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -1086,7 +1086,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
       subst hw15
       cases hbc2 : (ConLeche.ReducibilityHint.sameRegular ha hb && sch)
       · refine specR_ifI _ _ (sev_and_hsr _ _ _ _ ha hb sch (by simp +decide [Env.get, ldParams, ctxEnv]) (by simp +decide [Env.get, ldParams, ctxEnv]) (by simp +decide [Env.get, ldParams, ctxEnv]) hl13 hl14) (fun h => absurd (by rw [hbc2]; rfl) h) (fun _ => ?_)
-        simp only [hbc2, Bool.false_eq_true, ↓reduceIte, pure_bind]
+        simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
         refine specR_callNIH (C := ctxH C H15) ldX2 UD.fUnfold [UD.uE] [(vv ldA)] (UD.ufBody C)
           [Enc.idxW a] (by decide) rfl (by decide) hc.uf
           ⟨by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -1109,18 +1109,18 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
         subst hw23
         rcases oa with _ | a2 <;> rcases ob with _ | b2
         · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-          try dsimp only
+          dsimp only
           exact specR_returnI _ 0 rfl (fun t ht => ⟨H23, hpa23, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
         · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-          try dsimp only
+          dsimp only
           exact specR_returnI _ 0 rfl (fun t ht => ⟨H23, hpa23, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
         · refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne a2) (fun h => absurd rfl h) (fun _ => ?_)
           refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-          try dsimp only
+          dsimp only
           exact specR_returnI _ 0 rfl (fun t ht => ⟨H23, hpa23, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
         · refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne a2) (fun h => absurd rfl h) (fun _ => ?_)
           refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne b2) (fun h => absurd rfl h) (fun _ => ?_)
-          try dsimp only
+          dsimp only
           refine specR_callNIH (C := ctxH C H23) ldZ fWC wcParams [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX2), (.const 1)])] wcE
             [BitVec.ofNat 64 n, boolW true, BitVec.ofNat 64 d, Enc.idxW a2] (by decide) rfl (by decide) hc.wc
             ⟨by simp +decide [Env.get, ldParams, ctxEnv], rfl, by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [sev, Env.get, ldParams, ctxEnv, optWG]; exact BitVec.add_sub_cancel _ _, trivial⟩
@@ -1152,7 +1152,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
 
 
       refine specR_ifI _ _ (sev_and_hsr _ _ _ _ ha hb sch (by simp +decide [Env.get, ldParams, ctxEnv]) (by simp +decide [Env.get, ldParams, ctxEnv]) (by simp +decide [Env.get, ldParams, ctxEnv]) hl13 hl14) (fun _ => ?_) (fun h => absurd h (by rw [hbc2]; decide))
-      simp only [hbc2, ↓reduceIte]
+      simp only [↓reduceIte]
       refine specR_callNIH (C := ctxH C H15) ldP fDsp dsParams [(vv kFu), (vv kD), (vv ldA), (vv ldB)] dsBody
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.ds
         ⟨by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -1188,18 +1188,18 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
         subst hw18
         rcases oa with _ | a2 <;> rcases ob with _ | b2
         · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-          try dsimp only
+          dsimp only
           exact specR_returnI _ 0 rfl (fun t ht => ⟨H18, hpa18, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
         · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-          try dsimp only
+          dsimp only
           exact specR_returnI _ 0 rfl (fun t ht => ⟨H18, hpa18, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
         · refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne a2) (fun h => absurd rfl h) (fun _ => ?_)
           refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-          try dsimp only
+          dsimp only
           exact specR_returnI _ 0 rfl (fun t ht => ⟨H18, hpa18, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
         · refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne a2) (fun h => absurd rfl h) (fun _ => ?_)
           refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne b2) (fun h => absurd rfl h) (fun _ => ?_)
-          try dsimp only
+          dsimp only
           refine specR_callNIH (C := ctxH C H18) ldZ fWC wcParams [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX2), (.const 1)])] wcE
             [BitVec.ofNat 64 n, boolW true, BitVec.ofNat 64 d, Enc.idxW a2] (by decide) rfl (by decide) hc.wc
             ⟨by simp +decide [Env.get, ldParams, ctxEnv], rfl, by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [sev, Env.get, ldParams, ctxEnv, optWG]; exact BitVec.add_sub_cancel _ _, trivial⟩
@@ -1235,7 +1235,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
       exact specR_returnI _ 1 rfl (fun t ht => ⟨H16, hpa16, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
     refine specR_ifI _ 1 (by rw [sev_hltE _ _ _ ha hb (by simp +decide [Env.get, ldParams, ctxEnv]) (by simp +decide [Env.get, ldParams, ctxEnv]) hl13 hl14]; rw [hbc2]; rfl) (fun _ => ?_) (fun h => absurd h (by decide))
-    simp only [hbc2, ↓reduceIte]
+    simp only [↓reduceIte]
     refine specR_callNIH (C := ctxH C H14) ldX UD.fUnfold [UD.uE] [(vv ldB)] (UD.ufBody C)
       [Enc.idxW b] (by decide) rfl (by decide) hc.uf
       ⟨by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -1248,11 +1248,11 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
     subst hw27
     rcases ou with _ | ouv
     · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-      try dsimp only
+      dsimp only
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H27, hpa27, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
     refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne ouv) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     refine specR_callNIH (C := ctxH C H27) ldY fWC wcParams [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX), (.const 1)])] wcE
       [BitVec.ofNat 64 n, boolW true, BitVec.ofNat 64 d, Enc.idxW ouv] (by decide) rfl (by decide) hc.wc
       ⟨by simp +decide [Env.get, ldParams, ctxEnv], rfl, by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [sev, Env.get, ldParams, ctxEnv, optWG]; exact BitVec.add_sub_cancel _ _, trivial⟩
@@ -1273,7 +1273,7 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
     exact specR_returnI _ w29 (by simp) (fun t ht => ⟨H29, hpa28.trans hp29, hw29, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
   refine specR_ifI _ 1 (by rw [sev_hltE _ _ _ hb ha (by simp +decide [Env.get, ldParams, ctxEnv]) (by simp +decide [Env.get, ldParams, ctxEnv]) hl14 hl13]; rw [hbc]; rfl) (fun _ => ?_) (fun h => absurd h (by decide))
-  simp only [hbc, ↓reduceIte]
+  simp only [↓reduceIte]
   refine specR_callNIH (C := ctxH C H14) ldX UD.fUnfold [UD.uE] [(vv ldA)] (UD.ufBody C)
     [Enc.idxW a] (by decide) rfl (by decide) hc.uf
     ⟨by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -1286,11 +1286,11 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL
   subst hw30
   rcases ou with _ | ouv
   · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
+    dsimp only
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H30, hpa30, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
   refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne ouv) (fun h => absurd rfl h) (fun _ => ?_)
-  try dsimp only
+  dsimp only
   refine specR_callNIH (C := ctxH C H30) ldY fWC wcParams [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX), (.const 1)])] wcE
     [BitVec.ofNat 64 n, boolW true, BitVec.ofNat 64 d, Enc.idxW ouv] (by decide) rfl (by decide) hc.wc
     ⟨by simp +decide [Env.get, ldParams, ctxEnv], rfl, by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [sev, Env.get, ldParams, ctxEnv, optWG]; exact BitVec.add_sub_cancel _ _, trivial⟩

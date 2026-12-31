@@ -60,7 +60,7 @@ theorem sfFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
     have hpl5 : p.toNat + 5 < b.size := by
       have := lt_of_byteL (c := 34) (by rw [b5]; rfl) (by decide); simpa using this
     have hEU : (USize.ofNat (p.toNat + 5)).toNat = p.toNat + 5 := by
-      rw [USize.toNat_ofNat']; simp only [USize.size_eq_two_pow, hp.bits]; exact Nat.mod_eq_of_lt (by omega)
+      rw [USize.toNat_ofNat']; simp only [hp.bits]; exact Nat.mod_eq_of_lt (by omega)
     have gb : ∀ m, m < 6 → b.data.toList[p.toNat + m]? = some ([34, 115, 97, 102, 101, 34] : List UInt8)[m]! := by
       intro m hm
       have := g m hm
@@ -105,7 +105,7 @@ theorem sfFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
     · rw [ite_eq_left hm, show p.toNat + 1 + m = p.toNat + (m + 1) by omega, gb (m + 1) (by omega)]
       rcases (show m = 0 ∨ m = 1 ∨ m = 2 ∨ m = 3 by omega) with rfl | rfl | rfl | rfl <;> rfl
     · rw [ite_eq_right hm]
-      simp [List.getElem?_eq_none (by simp; omega : [115, 97, 102, 101].length ≤ m)]; omega
+      simp; omega
   · simp at hc
 
 end

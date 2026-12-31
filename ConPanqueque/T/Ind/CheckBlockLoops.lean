@@ -157,9 +157,9 @@ theorem cfb_spec (C : Ctx) (hok : CtxOK C)
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNIH (C := C) cfbR fCfb cfbParams [vv cfbC, .op .add [vv cfbJ, .const 1], vv cfbN] cfbBody
       [cellA C oc, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 cs.length] (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, cfbParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cfbParams, ctxEnv]; exact word_add1_eq j,
-        by simp +decide [sev, Env.get_cons, Env.get, cfbParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, cfbParams, ctxEnv],
+        by simp +decide [sev, Env.get, cfbParams, ctxEnv]; exact word_add1_eq j,
+        by simp +decide [Env.get, cfbParams, ctxEnv], trivial⟩
       (PostKF C s (∀ c ∈ cs.drop (j + 1), c.2 < 2 ^ 56))
       (fun _ _ s' H' => s' = s ∧ H' = C.H ∧ ∀ c ∈ cs.drop (j + 1), c.2 < 2 ^ 56)
       (fun a w s' st ⟨h1, h2, h3⟩ => ⟨C.H, List.prefix_refl _, ⟨h1, rfl, h2⟩, h3⟩)
@@ -222,17 +222,17 @@ theorem ccm_spec (C : Ctx) (hok : CtxOK C)
     refine UD.specR_heapLoadI' (C := C) ccmOd _ (oa + 2) _ hod (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oa 2) ?_
     have hnd : C.H[od]? = some (BitVec.ofNat 64 ms[i].ds.length) := by simpa using hdb.1
-    refine UD.specR_heapLoadI' (C := C) ccmNd (vv ccmOd) od _ hnd (by decide) (by simp [sev, Env.get_cons]) ?_
+    refine UD.specR_heapLoadI' (C := C) ccmNd (vv ccmOd) od _ hnd (by decide) (by simp [Env.get_cons]) ?_
     have hbd := blkAt_len hok hHN hdb
     simp only [List.length_map] at hbd
     refine specR_guardI ccmNd ms[i].ds.length 58 (by decide) (by simp [Env.get_cons]) (by omega) (fun hd58 => ?_)
     refine UD.specR_heapLoadI' (C := C) ccmOc _ (op + 1) _ hoc (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C op) ?_
-    refine UD.specR_heapLoadI' (C := C) ccmNc (vv ccmOc) oc _ hcr.1 (by decide) (by simp [sev, Env.get_cons]) ?_
+    refine UD.specR_heapLoadI' (C := C) ccmNc (vv ccmOc) oc _ hcr.1 (by decide) (by simp [Env.get_cons]) ?_
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNIH (C := C) ccmR fCfb cfbParams [vv ccmOc, .const 0, vv ccmNc] cfbBody
       [cellA C oc, BitVec.ofNat 64 0, BitVec.ofNat 64 ms[i].ctors.length] (by decide) rfl (by decide) hcf
-      ⟨by simp +decide [sev, Env.get_cons], rfl, by simp +decide [sev, Env.get_cons], trivial⟩
+      ⟨by simp +decide [Env.get_cons], rfl, by simp +decide [Env.get_cons], trivial⟩
       (PostKF C s (∀ c ∈ ms[i].ctors.drop 0, c.2 < 2 ^ 56))
       (fun _ _ s' H' => s = s' ∧ C.H = H' ∧ ∀ c ∈ ms[i].ctors, c.2 < 2 ^ 56)
       (fun a w s' st ⟨h1, h2, h3⟩ => ⟨C.H, List.prefix_refl _, ⟨h1.symm, rfl, by simpa using h2⟩, h3⟩)
@@ -242,9 +242,9 @@ theorem ccm_spec (C : Ctx) (hok : CtxOK C)
     subst e1 e2
     refine specR_callNIH (C := C) ccmR fCcm ccmParams [vv ccmOms, .op .add [vv ccmI, .const 1], vv ccmN] ccmBody
       [cellA C oms, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 ms.length] (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, ccmParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, ccmParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, ccmParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, ccmParams, ctxEnv],
+        by simp +decide [sev, Env.get, ccmParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, ccmParams, ctxEnv], trivial⟩
       (PostKF C s (∀ m ∈ ms.drop (i + 1), m.ds.length < 2 ^ 58 ∧ ∀ c ∈ m.ctors, c.2 < 2 ^ 56))
       (fun _ _ s' H' => s' = s ∧ H' = C.H ∧ ∀ m ∈ ms.drop (i + 1), m.ds.length < 2 ^ 58 ∧ ∀ c ∈ m.ctors, c.2 < 2 ^ 56)
       (fun a w s' st ⟨h1, h2, h3⟩ => ⟨C.H, List.prefix_refl _, ⟨h1, rfl, h2⟩, h3⟩)
@@ -308,27 +308,27 @@ theorem rtk_spec (C : Ctx) (hok : CtxOK C)
     have htgb := htgE.2
     by_cases htk : rcs[i].tgt < k
     swap
-    · refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, rtkParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> (try rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]) <;> omega)
+    · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, rtkParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> (rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]); omega)
         (fun h => absurd rfl h) (fun _ => ?_)
       exact specR_returnI _ 1 rfl (fun t ht => ⟨rfl, ⟨true, rfl, by
         simp only [true_iff]; exact ⟨rcs[i], by rw [List.drop_eq_getElem_cons hil]; exact List.mem_cons_self, by omega⟩⟩,
         sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, rtkParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> (try rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]) <;> omega)
+    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, rtkParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> (rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]); omega)
       (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNIH (C := C) rtkR fRtk rtkParams [vv rtkOr, .op .add [vv rtkI, .const 1], vv rtkN, vv rtkK] rtkBody
       [cellA C orr, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 rcs.length, BitVec.ofNat 64 k] (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, rtkParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, rtkParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, rtkParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, rtkParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, rtkParams, ctxEnv],
+        by simp +decide [sev, Env.get, rtkParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, rtkParams, ctxEnv],
+        by simp +decide [Env.get, rtkParams, ctxEnv], trivial⟩
       (PostKB C s (∃ rc ∈ rcs.drop (i + 1), k ≤ rc.tgt))
       (fun _ w s' H' => s' = s ∧ H' = C.H ∧ ∃ b : Bool, w = boolW b ∧ (b = true ↔ ∃ rc ∈ rcs.drop (i + 1), k ≤ rc.tgt))
       (fun a w s' st ⟨h1, h2, h3⟩ => ⟨C.H, List.prefix_refl _, ⟨h1, rfl, h2⟩, h3⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rtkParams _ rfl hlk) (ih (i + 1) s (by omega) (by omega)))
       (fun _ w s2 H2 _ ⟨e1, e2, b, hwb, hb⟩ => ?_)
     subst e1 e2 hwb
-    exact specR_returnI _ (boolW b) (by simp [sev, Env.get_cons]) (fun st ht => ⟨rfl, ⟨b, rfl, by
+    exact specR_returnI _ (boolW b) (by simp [Env.get_cons]) (fun st ht => ⟨rfl, ⟨b, rfl, by
       rw [hb, List.drop_eq_getElem_cons hil]
       constructor
       · rintro ⟨rc, hm, hk'⟩; exact ⟨rc, List.mem_cons_of_mem _ hm, hk'⟩

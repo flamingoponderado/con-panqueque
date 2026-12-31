@@ -68,6 +68,7 @@ theorem closeOk_of {body : Expr} : ∀ {bs : List Expr} {i : Nat}, ScT i bs → 
     have ih := close_sco (body := body) h.2 hb'
     exact ⟨ih.2, ih.1, closeOk_of h.2 hb'⟩
 
+omit [SetTheory V] in
 /-- A valuation that already holds the value. -/
 theorem setF_id (σ : Nat → V) (i : Nat) : setF σ i (σ i) = σ := by
   funext l

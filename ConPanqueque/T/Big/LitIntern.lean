@@ -203,7 +203,7 @@ theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
   -- the copy and the hashes, in `litHash`
   refine specR_congr (m' := (pure n : AM Nat) >>= fun _ => internE (.lit (.natVal n))) rfl ?_
   refine VKeyIn.specR_callNIHM LitHash.lhR LitHash.fLitHash [LitHash.lhX] [vv iLx] (LitHash.lhBody C) [cellA C o]
-    (by decide) rfl (by decide) hlh ⟨by simp +decide [sev, Env.get, ctxEnv], trivial⟩
+    (by decide) rfl (by decide) hlh ⟨by simp +decide [Env.get, ctxEnv], trivial⟩
     (fun tt w s' st => (pure n : AM Nat) s = .ok (tt, s') ∧ LitHash.PostLH C s tt w s' st)
     (fun tt w s' H2 Mx => tt = n ∧ s' = s ∧ ∃ H1 hu, C.H <+: H1 ∧ H1 <+: H2 ∧ w = cellA C H1.length ∧
       (∀ k, k < 3 → H2[H1.length + k]? =
@@ -220,7 +220,7 @@ theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
   have hb0 := hblk 0 (by omega)
   have hb2 := hblk 2 (by omega)
   simp only [LitHash.lhBlk, Nat.add_zero, List.getElem?_cons_zero, List.getElem?_cons_succ] at hb0 hb2
-  refine UD.specR_heapLoadI' lHv (vv LitHash.lhR) H1.length _ hb0 (by decide) (by simp +decide [sev, Env.get]; rfl) ?_
+  refine UD.specR_heapLoadI' lHv (vv LitHash.lhR) H1.length _ hb0 (by decide) (by simp +decide [Env.get]; rfl) ?_
   refine UD.specR_heapLoadI' lKb _ (H1.length + 2) _ hb2 (by decide)
     (by simp +decide [sev, Env.get]; exact LitHash.cellA_addK C _ 2) ?_
   have hfin : finW (foldW (natWords n)).toBitVec = khLit ⟨.natVal n⟩ := rfl
@@ -265,8 +265,8 @@ theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
   rcases eLitTail_spec2H ra t2 C.L C.FLn C.FLl C.FLs C.FLe K s.store (.natVal n) hR2
       (VKeyIn.sepK_zero hok.sepLit) hK
       (Or.inr ⟨htop, by rw [hkey, hKn']; simp only [List.length_cons]; omega⟩)
-      (by rw [hkey]; simp only [List.length_cons]; omega) hok.b0Lit hok.b1Lit (ht.env _ _ (by simp +decide [Env.get, ctxEnv, K]))
-      (ht.env _ _ (by simp +decide [Env.get, ctxEnv, hkey, hL])) (by rw [← hh]; exact ht.env _ _ (by simp +decide [Env.get]))
+      (by rw [hkey]; simp only [List.length_cons]; omega) hok.b0Lit hok.b1Lit (ht.env _ _ (by simp +decide [Env.get, K]))
+      (ht.env _ _ (by simp +decide [Env.get, hkey, hL])) (by rw [← hh]; exact ht.env _ _ (by simp +decide [Env.get]))
       (ht.env _ _ (by simp +decide [Env.get, ctxEnv])) (ht.env _ _ (by simp +decide [Env.get, ctxEnv])) hw true
       ⟨fun _ => ht.env _ _ (by simp +decide [Env.get]), fun h => absurd h (by decide)⟩ with
     hs | ⟨hr, hsr, hc, hg, hd, _, hm⟩

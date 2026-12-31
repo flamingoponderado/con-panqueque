@@ -57,7 +57,7 @@ theorem lsModel_eq (ra : RuntimeAssumptions) (st : LsStore) :
 def bit (b : Bool) : BitVec 64 := if b then 1 else 0
 
 /-- The fold loop's invariant: `j` handles still to fold. -/
-def LsI (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL A : BitVec 64) (st : LStore) (us : List LIdx)
+def LsI (t : PanSemStateFiniteExact 64 σ) (_L : Layout) (_FL _A : BitVec 64) (st : LStore) (us : List LIdx)
     (u : PanSemStateFiniteExact 64 σ) : Prop :=
   u.memory = t.memory ∧ u.memaddrs = t.memaddrs ∧ u.code = t.code ∧ u.globals = t.globals ∧ u.topAddr = t.topAddr ∧
   (∀ y, y ≠ lLn → y ≠ lLr → y ≠ lLp → y ≠ lDh → y ≠ lDt → y ≠ lDg → y ≠ lDi → y ≠ lDo1 → y ≠ lDo2 →

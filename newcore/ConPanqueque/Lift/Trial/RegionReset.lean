@@ -420,7 +420,7 @@ theorem region_reset_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ}
       rw [BitVec.le_def, BitVec.toNat_sub, k0, show (2129920 : W).toNat = 2129920 from rfl] at hn; omega
     have hl : (vn - (134217728 + 2097152)).toNat = vn.toNat - 136314880 := by
       rw [BitVec.toNat_sub, k1]; omega
-    simp only [List.getD_cons_zero, List.getD_cons_succ]
+    simp only [List.getD_cons_zero]
     have sh : ∀ (x : W) (k : Nat), x.toNat * 2 ^ k < 2 ^ 64 → (x <<< k).toNat = x.toNat * 2 ^ k := fun x k hx => by
       rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.mod_eq_of_lt hx]
     have s5 := sh _ 5 (by rw [hl]; omega)
@@ -437,7 +437,7 @@ theorem region_reset_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ}
     have g5 := g4.trans g5
     refine wp_rows (s := ⟨m5, c3, f5⟩) hC (hr g5) (.inr ⟨(by decide : 312995741696 + 2 ^ 29 ≤ (313541001216 : Nat)), by
       show (313541001216 : Nat) + _ ≤ _
-      simp only [List.getD_cons_zero, List.getD_cons_succ]; omega⟩) fun m6 f6 g6 q6 => wp_pure ⟨rfl, g5.trans g6,
+      simp only [List.getD_cons_zero]; omega⟩) fun m6 f6 g6 q6 => wp_pure ⟨rfl, g5.trans g6,
         fun a a1 a2 => (q6 a a2).trans ((q5 a a2).trans ((q4 a a2).trans (o3 a a1)))⟩
   rintro _ ⟨m4, c4, f4⟩ ⟨rfl, hf4, o4⟩
   -- the counters

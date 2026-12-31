@@ -222,10 +222,10 @@ def tagIsE (x : MlS) (k : Nat) : ExpHOL 64 :=
 theorem sev_tagIs (Γ : Env) (x : MlS) (h : EIdx) (hx : Γ.get x = some (Enc.idxW h)) (k : Nat) (hk : k < 16)
     (hk4 : k ≠ 4) : ∃ w, sev Γ (tagIsE x k) = some w ∧ (w ≠ 0 ↔ h.tag = UInt32.ofNat k) := by
   refine ⟨_, by simp only [tagIsE, sev, sev_vv, hx]; rfl, ?_⟩
-  simp only [show (26 : BitVec 64).toNat = 26 from rfl, show (64 : Nat) > 26 from by decide, ite_true]
+  simp only [show (26 : BitVec 64).toNat = 26 from rfl]
   rw [← tag_bits_iff h k hk hk4]
   by_cases e : (Enc.idxW h >>> (26 : Nat)) &&& 31 = BitVec.ofNat 64 k
-  · simp [e, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-  · simp [e, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+  · simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+  · simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
 
 end ConPanqueque.T

@@ -37,7 +37,7 @@ theorem LcP.miss {n m : Name} {k z i : Nat} (h0 : LcP n z i) (h : litPr[i]? = so
 
 set_option maxRecDepth 8000 in
 /-- **`pn_lit_code`**: the number of the shape. -/
-theorem litcode_at (hA : DomAll C) {A : Atoms} {s : St σ} {c : Nat} (h : CellK C s.mem A c) :
+theorem litcode_at (_hA : DomAll C) {A : Atoms} {s : St σ} {c : Nat} (h : CellK C s.mem A c) :
     wp (Nm.l_pn_lit_code C (nw c)) (fun w s' => s' = s ∧ ∃ k, w = nw k ∧ LcP (A.name c) k 14) X s := by
   dsimp only [Nm.l_pn_lit_code, Nm.s_pn_lit_code]
   obtain ⟨v, u, e⟩ := h 68719477248 natName (by simp [pinCells])
@@ -135,7 +135,7 @@ theorem litShape_at {cv : ConstantVal} {k : Nat} (h : (cv.name, k) ∈ litPr) (h
   all_goals first
     | (obtain rfl := l0 rfl; decide +kernel)
     | (obtain ⟨p, rfl⟩ := l1 rfl
-       simp [litShapeOk, ConstantInfo.name, ConstantInfo.toConstantVal, shE, listTyOk, listNilTyOk, listConsTyOk, arrayTyOk, arrayMkTyOk, natName, natZeroName, natSuccName, stringName, stringOfByteArrayName, listName, listNilName, listConsName, byteArrayName, byteArrayMkName, arrayName, arrayMkName, uint8Name, uint8OfNatName])
+       simp [litShapeOk, ConstantInfo.name, ConstantInfo.toConstantVal, shE, listTyOk, listNilTyOk, listConsTyOk, arrayTyOk, arrayMkTyOk, natName, natZeroName, natSuccName, stringName, stringOfByteArrayName, listName, listNilName, listConsName, byteArrayName, byteArrayMkName, arrayName, arrayMkName])
 
 section
 universe w
@@ -177,7 +177,7 @@ def Kx.Wc (x : Kx V G g0 s) : Prop := CelR x.g s x.Q
 theorem Kx.Le.wc {k : Nat} {Z : W → Prop} {x : Kx V G g0 s} {y : Kx V G g0 s'} (h : x.Le k Z y) (hc : x.Wc) : y.Wc := (CelR.keptB fun _ => pinA_vol).keep _ _ h.q hc
 
 /-- **Back from a step of the gates that may use the store of the shapes.** -/
-theorem Kx.backB (x : Kx V G g0 s) {R : ∀ (g : State) (s : St σ), Bst G g s → Prop} {P : ConLeche.Model.EnvModel V G.env → Prop} {L : List (W × Expr)} (h : Blt V BuW R x.Q P L s') (hR : ∀ g s Q, R g s Q → XoT g s Q) :
+theorem Kx.backB (x : Kx V G g0 s) {R : ∀ (g : State) (s : St σ), Bst G g s → Prop} {P : ConLeche.Model.EnvModel V G.env → Prop} {L : List (W × Expr)} (h : Blt V BuW R x.Q P L s') (_hR : ∀ g s Q, R g s Q → XoT g s Q) :
     ∃ y : Kx V G g0 s', (∀ k, x.Le k NoW y) ∧ (∀ p ∈ L, y.D p.1 p.2) ∧ (∀ m, y.P m → P m) ∧ y.top = x.top ∧ R y.g s' y.Q := by
   obtain ⟨g', sg, Q', hq, h1, h2, h3⟩ := h
   have hm : ∀ q, BvW q → s'.mem q = s.mem q := fun q q1 => h1.mem q q1.nqu (fun x => by unfold BvW at q1; unfold BuW at x; omega) q1.g

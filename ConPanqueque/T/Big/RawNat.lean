@@ -313,7 +313,7 @@ theorem rn_spec (C : Ctx) (hok : CtxOK C) (hc : BigCodes C) (s : AState) (h : EI
       refine specR_dropM ?_
       show SpecR _ _ s (pure (some n)) _
       refine specR_callPH (k := fun r => pure (some r)) qX fLitH [cH] [vv qH] (litBody C) [Enc.idxW h] n
-        (by decide) rfl (by decide) hc.lit ⟨by simp +decide [sev, Env.get, ctxEnv], trivial⟩ (lit_spec C hok s h n hv)
+        (by decide) rfl (by decide) hc.lit ⟨by simp +decide [Env.get, ctxEnv], trivial⟩ (lit_spec C hok s h n hv)
         (fun H o hp hb => ?_)
       refine specR_returnI _ (cellA C o) (by simp) (fun t ht => ?_)
       exact ⟨rfl, H, hp, sr_of_eq ht.sr rfl rfl rfl rfl, o, rfl, hb⟩
@@ -385,7 +385,7 @@ theorem rn_spec (C : Ctx) (hok : CtxOK C) (hc : BigCodes C) (s : AState) (h : EI
     intro e; have := congrArg BitVec.toNat e; simp at this; omega
   refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, h3w]) (fun h => absurd rfl h)
     (fun _ => ?_)
-  cases v <;> (try simp [ENodeView.tagN] at h8 h3) <;>
+  cases v <;> (simp [ENodeView.tagN] at h8 h3) <;>
     exact specR_returnI _ 0 rfl (fun t ht => ⟨rfl, C.H, List.prefix_refl _, sr_of_eq ht.sr rfl rfl rfl rfl, rfl⟩)
 
 end

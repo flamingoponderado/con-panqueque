@@ -44,17 +44,17 @@ variable {same2 : Nat × Nat → Nat → Nat → K Bool}
 theorem runs_cv_eq : Runs (fun k => cvShell (Sm k) (Pf k) (Wc k) (Lz k) u u A) fs true fs := (Runs.pure true fs).eq fun k => by unfold cvShell; rw [ite_eq_left rfl]
 
 theorem runs_cv_pos (hne : u ≠ v) (h : posHit2 (assoc2All u v fs.c.t.pos) A = true) : Runs (fun k => cvShell (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs true fs := by
-  unfold cvShell; simp only [if_neg hne]
+  unfold cvShell; simp only [ite_eq_right hne]
   unfold getPos2; refine runs_rd ?_; rw [h]; exact Runs.pure _ _
 
 theorem runs_cv_neg (hne : u ≠ v) (h : posHit2 (assoc2All u v fs.c.t.pos) A = false) (h' : negHit2 (assoc2All u v fs.c.t.neg) A = true) : Runs (fun k => cvShell (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs false fs := by
-  unfold cvShell; simp only [if_neg hne]
+  unfold cvShell; simp only [ite_eq_right hne]
   unfold getPos2; refine runs_rd ?_; rw [h]; unfold getNeg2; refine runs_rd ?_; rw [h']; exact Runs.pure _ _
 
 /-- The verdict is stored. -/
 theorem runs_cv_main (hne : u ≠ v) (h : posHit2 (assoc2All u v fs.c.t.pos) A = false) (h' : negHit2 (assoc2All u v fs.c.t.neg) A = false) {r : Bool} (hm : Runs (fun k => cvMain2 (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs r fs1) :
     Runs (fun k => cvShell (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs r (setT (setPr (!r) (((u, v), A) :: prL (!r) fs1.c.t)) fs1) := by
-  unfold cvShell; simp only [if_neg hne]
+  unfold cvShell; simp only [ite_eq_right hne]
   unfold getPos2; refine runs_rd ?_; rw [h]; unfold getNeg2; refine runs_rd ?_; rw [h']
   refine Runs.bind (a := r) (fs1 := fs1) hm (Runs.bind (a := ()) (fs1 := setT (setPr (!r) (((u, v), A) :: prL (!r) fs1.c.t)) fs1) ?_ (Runs.pure _ _))
   cases r with
@@ -69,7 +69,7 @@ theorem runs_cv_main (hne : u ≠ v) (h : posHit2 (assoc2All u v fs.c.t.pos) A =
 
 /-- A "no" of an attempt that has used up its budget. -/
 theorem runs_cv_spent (hne : u ≠ v) (h : posHit2 (assoc2All u v fs.c.t.pos) A = false) (h' : negHit2 (assoc2All u v fs.c.t.neg) A = false) (hm : Runs (fun k => cvMain2 (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs false fs1) : Runs (fun k => cvShell (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs false fs1 := by
-  unfold cvShell; simp only [if_neg hne]
+  unfold cvShell; simp only [ite_eq_right hne]
   unfold getPos2; refine runs_rd ?_; rw [h]; unfold getNeg2; refine runs_rd ?_; rw [h']
   refine Runs.bind (a := false) (fs1 := fs1) hm (Runs.bind (a := ()) (fs1 := fs1) ?_ (Runs.pure _ _))
   exact runs_picked (f := fun _ z => if (decide (z ≠ 0) || (A.isNone && !(assoc2All u v fs.c.t.neg).isEmpty)) = true then pure () else putNeg2 u v A) 1 (Runs.pure _ _)

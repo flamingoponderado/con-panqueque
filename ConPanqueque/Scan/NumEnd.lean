@@ -49,7 +49,7 @@ theorem return_vv (u : PanSemStateFiniteExact 64 σ) (x : MlS) (w : BitVec 64)
     (evaluateHOLFiniteState u (.return (vv x))).2.code = u.code ∧
     (evaluateHOLFiniteState u (.return (vv x))).2.be = u.be := by
   rw [evaluateHOLFiniteState_eq_evaluate_def u (.return _)]
-  simp [eval_vv u x _ h, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL,
+  simp [eval_vv u x _ h, shapeOfHOLExact,
     emptyLocalsHOLFinite]
 
 theorem neFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i0 : Nat) (v : BitVec 64)

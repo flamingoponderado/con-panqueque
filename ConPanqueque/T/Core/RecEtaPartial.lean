@@ -116,7 +116,7 @@ theorem rep_spec (C : Ctx) (hok : CtxOK C) (hc : RepCodes C) (s : AState) (e : E
   refine specR_loadI' repC (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW c) (by decide) (by simp) (by simp)
     (by simpa [encEView, Enc.encConst] using wordsAt_mem0 P (Enc.idxW c) [Enc.idxW us] []) ?_
   refine specR_dropM ?_
-  refine specR_envFindI hok hc.mg hc.mp repP (vv repC) c (by decide) (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_envFindI hok hc.mg hc.mp repP (vv repC) c (by decide) (by simp) (by simp +decide [Env.get, ctxEnv]) ?_
   have hrel := find_rel hok c
   revert hrel
   rcases hfind : C.fe.find? c with _ | ci
@@ -173,10 +173,10 @@ theorem rep_spec (C : Ctx) (hok : CtxOK C) (hc : RepCodes C) (s : AState) (e : E
     refine rmf_loadI repX repQ q 6 _ (by decide) (by simp +decide [Env.get]) hisk ?_
     cases isK
     swap
-    · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       rw [ite_eq_left rfl]
       exact hsome hr0 (by simp +decide [Env.get]) (by simp +decide [Env.get])
-    refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     rw [ite_eq_right (by decide)]
     refine rmf_loadI repR repQ q 7 _ (by decide) (by simp +decide [Env.get]) hrw ?_
     refine specR_callPure (C := C) repX fRme rmfParams [vv repR] (rmeBody C) [rw_] (recMajorEta C.fe rules)
@@ -186,10 +186,10 @@ theorem rep_spec (C : Ctx) (hok : CtxOK C) (hc : RepCodes C) (s : AState) (e : E
         (rmf_spec true C hok hc.mg hc.mp s rw_ rules hrules)) (fun w1 H1 hp1 hw1 => ?_)
     subst hw1
     cases recMajorEta C.fe rules
-    · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
       rw [ite_eq_right (by decide)]
       exact hnone hp1
-    · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       rw [ite_eq_left rfl]
       exact hsome hp1 (by simp +decide [Env.get]) (by simp +decide [Env.get])
   all_goals

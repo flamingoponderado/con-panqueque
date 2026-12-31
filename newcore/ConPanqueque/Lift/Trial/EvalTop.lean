@@ -35,7 +35,7 @@ open NM.L2 (fPack fLookupW popLoop popBelow lowClr popLoop_eq popBelow_lowClr po
 theorem wp_near {s : St σ} (h : Mach C s.mem I S F cells nn fs ty) {f : Nat} {fr : FRec} (hf : fs.frames[f]? = some fr) {i : Nat} (hi : i < 63)
     {M : W} (hM : ld64 C s.mem (I.F f <<< (3 : Nat) + 8) = some M) (hb : (M >>> i) &&& 1 ≠ 0) {r : List W} {Q : SR → St σ → Prop}
     (hQ : frLookup fs f i ≠ 0 → ∀ c, Q (.retv (I.V (frLookup fs f i))) ⟨s.mem, c, s.ffi⟩) :
-    wp ((PM.while (fun x1 x2 => some (x1.getD 1 0))
+    wp ((PM.while (fun x1 _x2 => some (x1.getD 1 0))
           (fun x => PM.pure (SR.norm ((x.set 1 (x.getD 1 0 &&& x.getD 1 0 - 1)).set 0 (x.getD 0 0 + 4))))
           ((I.F f <<< (3 : Nat) + 36) :: (M &&& (1 : W) <<< i - 1) :: r)).seqS
         fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0)) fun w => PM.pure (SR.retv w)) Q X s := by

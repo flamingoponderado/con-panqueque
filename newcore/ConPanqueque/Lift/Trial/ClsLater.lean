@@ -86,6 +86,7 @@ theorem Clsd.domAt : ∀ k n, n < s.nodes.size → domAt t k n = domAt s k n ∧
     | pi a b => exact Clsd.domAt k b (hc b (by simp [NRec.kids]))
     | _ => exact ⟨rfl, fun _ h => nomatch h⟩
 
+omit G in
 theorem Clsd.stripPi : ∀ k n d, n < s.nodes.size → (stripPi s k n d).1 < s.nodes.size
   | 0, _, _, hn => hn
   | k + 1, n, d, hn => by
@@ -95,6 +96,7 @@ theorem Clsd.stripPi : ∀ k n d, n < s.nodes.size → (stripPi s k n d).1 < s.n
     | pi a b => exact Clsd.stripPi k b _ (hc b (by simp [NRec.kids]))
     | _ => exact hn
 
+omit G in
 theorem Clsd.stripApp : ∀ k n d, n < s.nodes.size → (stripApp s k n d).1 < s.nodes.size
   | 0, _, _, hn => hn
   | k + 1, n, d, hn => by
@@ -194,7 +196,7 @@ theorem ToT.atom {α : Type} (G : Gro s t) {f : NM.L2.Atoms → Except Err (Nat 
   rw [G.atoms, e3]
   exact q
 
-theorem zcl2_tr (G : Gro s t) {u i : Nat} : ToT (zcl2 ops cmp u i) s t := .atom G fun l a r s' e => ToT.ret (G.setAtoms a) _ r s' e
+theorem zcl2_tr (G : Gro s t) {u i : Nat} : ToT (zcl2 ops cmp u i) s t := .atom G fun _l a r s' e => ToT.ret (G.setAtoms a) _ r s' e
 
 theorem headTC2_tr (G : Gro s t) (hk : Clsd s) {c ls n : Nat} (h0 : (s.ct c).kind ≠ 0) (h1 : (s.ct c).ty < s.nodes.size) : ToT (headTC2 ops io cmp c ls n) s t := fun r s' e => by
   have ec := G.ct c (.inl h0)

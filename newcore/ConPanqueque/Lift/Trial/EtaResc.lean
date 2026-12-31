@@ -16,7 +16,7 @@ variable {σ : Type}
 
 /-- The loop over the fields. -/
 noncomputable def etaLoop (C : Ctx) : List W → PM σ SR :=
-  PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD 3 0 then 1 else 0)) (fun x => (Nm.l_intern C 12 (x.getD 8 0) (x.getD 12 0) (x.getD 0 0)).call (fun w => PM.popS
+  PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD 3 0 then 1 else 0)) (fun x => (Nm.l_intern C 12 (x.getD 8 0) (x.getD 12 0) (x.getD 0 0)).call (fun w => PM.popS
   List.tail (((Nm.l_mk_app1 C (x.getD 1 0) w).call (fun w_3 => PM.pure (SR.norm (w :: x.set 1 w_3))) PM.throw).seqS fun x => PM.pure (SR.norm (x.set 1 (x.getD 1 0 + 1)))))
   PM.throw)
 

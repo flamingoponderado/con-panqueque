@@ -164,17 +164,17 @@ theorem sim_ensurePiW {O : OracleS St} {n : Nat} {wh2 : Nat → K Nat}
   unfold ensurePi2
   refine Sim.readL fun s0 hI0 hp0 => ?_
   by_cases hk : (rowD s0 t).kind = 6
-  · rw [if_pos hk]
+  · rw [ite_eq_left hk]
     refine Sim.stepS (mS' := Pure.pure T) (fun s t' _ _ _ => whnfS_fix (.inl ?_)) ?_
     · rw [whnfTag_kind, VR.kind hI0 hp0, hk]; rfl
     · exact Sim.pure (by rintro s hI rfl; exact ⟨hp0, hk⟩)
-  · rw [if_neg hk]
+  · rw [ite_eq_right hk]
     refine Sim.eqS (M.bind_pure' _).symm ?_
     refine Sim.bind ((hwh t T).pre (by rintro s hI rfl; exact hp0)) fun w W => ?_
     refine Sim.readL fun s1 hI1 ⟨hw, _⟩ => ?_
     by_cases hk1 : (rowD s1 w).kind = 6
-    · rw [if_pos hk1]; exact Sim.pure (by rintro s hI rfl; exact ⟨hw, hk1⟩)
-    · rw [if_neg hk1]; exact Sim.fail
+    · rw [ite_eq_left hk1]; exact Sim.pure (by rintro s hI rfl; exact ⟨hw, hk1⟩)
+    · rw [ite_eq_right hk1]; exact Sim.fail
 
 /-- **`substm` under `K`**, against L1's `substVs`. -/
 theorem sim_substm {σ : List (Nat × Nat)} {k t : Nat} {Sg : List (Nat × Val)} {T : Val} :
@@ -417,7 +417,7 @@ theorem sim_walkPi {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj)
     rw [hu]
     cases hbit : (nmask b').keep 0 with
     | true =>
-      rw [if_pos rfl]
+      rw [ite_eq_left rfl]
       refine Sim.bindLF (b := Av) (R := VR) (hgv.pre (by
         rintro s - rfl; exact hPm _ _ hI0 hle05 hP0))
         fun va s6 hI6 hle6 hva => ?_
@@ -428,7 +428,7 @@ theorem sim_walkPi {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj)
         fun f2 s7 hI7 hle7 hf2 => ?_
       exact tail s7 f2 hI7 ((hle05.trans hle6).trans hle7) ((hle15.trans hle6).trans hle7) hf2
     | false =>
-      rw [if_neg (by decide)]
+      rw [ite_eq_right (by decide)]
       refine Sim.bindLF (b := Av) (R := fun s v X => v = 0 ∨ VR s v X) (hgv0.pre (by
         rintro s - rfl; exact hPm _ _ hI0 hle05 hP0))
         fun va s6 hI6 hle6 hva => ?_

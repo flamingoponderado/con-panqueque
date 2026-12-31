@@ -94,7 +94,7 @@ theorem le_spec (C : Ctx) (s : AState) (a b : EIdx) (l1 l2 : ConLeche.Literal)
   rw [← NEq.flagW_zero (encEView (.lit l1)) (encEView (.lit l2))]
   refine NEq.cmpLoop_spec (encEView (.lit l1)) (encEView (.lit l2)) P1 P2 hl hpos1 (by omega)
     (fun i hi => List.mem_append_right _ (wordsAt_get P1 (encEView (.lit l1)) i hi []))
-    (fun i hi => wordsAt_get P2 (encEView (.lit l2)) i hi _) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv, hl]) (by simp +decide [Env.get, ctxEnv])
+    (fun i hi => wordsAt_get P2 (encEView (.lit l2)) i hi _) (by simp +decide [Env.get]) (by simp +decide [Env.get]) (by simp +decide [Env.get, hl]) (by simp +decide [Env.get, ctxEnv])
     (by simp +decide [Env.get, ctxEnv]) ?_
   have hf := NEq.flagW_full (encEView (.lit l1)) (encEView (.lit l2)) hl hpos1
   by_cases ht : (encEView (.lit l1)).tail = (encEView (.lit l2)).tail
@@ -119,7 +119,7 @@ theorem le_spec (C : Ctx) (s : AState) (a b : EIdx) (l1 l2 : ConLeche.Literal)
     · intro e; subst e; rfl
   refine specR_returnI _ (boolW (l1 == l2)) ?_ (fun t ht => ⟨rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   by_cases e : l1 = l2
-  · simp +decide [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hiff.mpr e, e, boolW]
+  · simp +decide [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e, boolW]
   · have : (encEView (.lit l1))[0] ≠ (encEView (.lit l2))[0] := fun x => e (hiff.mp x)
     simp +decide [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this, e, boolW]
 

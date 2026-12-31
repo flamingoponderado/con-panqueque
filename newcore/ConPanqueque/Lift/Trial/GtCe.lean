@@ -144,10 +144,10 @@ theorem Crt.cert {c : Name} {v : Expr} {st : List Expr × Expr} (h : Crt env M (
 
 theorem certRuns_of {P : (List Expr × Expr) → Expr → Prop} {p : Expr} : ∀ {sts : List (List Expr × Expr)}, (∀ st ∈ sts, P st p) → ∃ prs, CertRuns P sts prs
   | [], _ => ⟨_, .nil⟩
-  | st :: sts, h => let ⟨_, r⟩ := certRuns_of fun s hs => h s (.tail _ hs); ⟨_, .cons (h st (.head _)) r⟩
+  | st :: _sts, h => let ⟨_, r⟩ := certRuns_of fun s hs => h s (.tail _ hs); ⟨_, .cons (h st (.head _)) r⟩
 theorem teleRuns_of {P : (List Expr × Expr) → Expr → Prop} {p : Expr} : ∀ {sts : List (List Expr × Expr)}, (∀ st ∈ sts, P st p) → ∃ prs, TeleCertRuns P sts prs
   | [], _ => ⟨_, .nil⟩
-  | st :: sts, h => let ⟨_, r⟩ := teleRuns_of fun s hs => h s (.tail _ hs); ⟨_, .cons (h st (.head _)) r⟩
+  | st :: _sts, h => let ⟨_, r⟩ := teleRuns_of fun s hs => h s (.tail _ hs); ⟨_, .cons (h st (.head _)) r⟩
 
 /-! ### Division and the bit operations -/
 

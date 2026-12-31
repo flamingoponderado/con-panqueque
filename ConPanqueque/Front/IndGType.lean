@@ -218,11 +218,11 @@ theorem catF_spec (C : Ctx) (hok : CtxOK C) (hc : T.Ind.CatCodes C) (ys : List (
     refine specR_prologue (fun a w s' st L ⟨H', o, h1, h2, h3, h4, h5, hsr⟩ => ⟨H', o, h1, h2, h3, h4, h5,
       sr_of_eq hsr rfl rfl rfl rfl⟩) (T.Ind.cat_none _ _) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) T.Ind.catL (vv T.Ind.catB) ob _ hb.1 (by decide)
-      (by simp +decide [sev, Env.get, T.Ind.catParams, ctxEnv]; rfl) ?_
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, T.Ind.catParams, ctxEnv,
+      (by simp +decide [Env.get, T.Ind.catParams, ctxEnv]; rfl) ?_
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, T.Ind.catParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     rw [List.drop_length, List.append_nil]
-    exact specR_returnI _ (cellA C oa) (by simp +decide [sev, Env.get_cons, Env.get, T.Ind.catParams, ctxEnv])
+    exact specR_returnI _ (cellA C oa) (by simp +decide [Env.get, T.Ind.catParams, ctxEnv])
       (fun t ht => ⟨H, oa, List.prefix_refl _, rfl, rfl, ha, Or.inl rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ f _ =>
     intro j xs oa H s hf hj ha hb
@@ -230,7 +230,7 @@ theorem catF_spec (C : Ctx) (hok : CtxOK C) (hc : T.Ind.CatCodes C) (ys : List (
     refine specR_prologue (fun a w s' st L ⟨H', o, h1, h2, h3, h4, h5, hsr⟩ => ⟨H', o, h1, h2, h3, h4, h5,
       sr_of_eq hsr rfl rfl rfl rfl⟩) (T.Ind.cat_none _ _) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) T.Ind.catL (vv T.Ind.catB) ob _ hb.1 (by decide)
-      (by simp +decide [sev, Env.get, T.Ind.catParams, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, T.Ind.catParams, ctxEnv]; rfl) ?_
     have hlw := ConPanqueque.T.Decl.nd_lt_iff j ys.length (by omega) (by omega)
     refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, T.Ind.catParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hjl]) (fun _ => ?_) (fun h => absurd h (by decide))
@@ -239,9 +239,9 @@ theorem catF_spec (C : Ctx) (hok : CtxOK C) (hc : T.Ind.CatCodes C) (ys : List (
     refine specR_callNIH (C := ctxH C H) T.Ind.catR T.ExPre.fBlkCat T.ExPre.bcParams
       [vv T.Ind.catA, vv T.Ind.catB, vv T.Ind.catJ] (T.ExPre.bcBody C)
       [cellA C oa, cellA C ob, BitVec.ofNat 64 j] (by decide) rfl (by decide) hc.bc
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, T.Ind.catParams, ctxEnv] <;> rfl,
-        by simp +decide [sev, Env.get_cons, Env.get, T.Ind.catParams, ctxEnv] <;> rfl,
-        by simp +decide [sev, Env.get_cons, Env.get, T.Ind.catParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, T.Ind.catParams, ctxEnv],
+        by simp +decide [Env.get, T.Ind.catParams, ctxEnv],
+        by simp +decide [Env.get, T.Ind.catParams, ctxEnv], trivial⟩
       (T.ExPre.PostBC (ctxH C H) s)
       (fun r w s' H' => s' = s ∧ ∃ o, w = cellA C o ∧ H.length ≤ o ∧ BlkAt H' o r)
       (fun r w s' st ⟨H', o, hp', hs', hw, ho, hb', hsr⟩ => ⟨H', hp', ⟨hs', o, hw, ho, hb'⟩, hsr⟩)
@@ -249,7 +249,7 @@ theorem catF_spec (C : Ctx) (hok : CtxOK C) (hc : T.Ind.CatCodes C) (ys : List (
         (T.ExPre.bc_spec C hok xs ys oa ob j H s hj hyl ha hb))
       (fun r w s1 H3 hp3 ⟨hs1, o3, hw3, ho3, hb3⟩ => ?_)
     subst hs1; subst hw3
-    exact specR_returnI _ (cellA C o3) (by simp [sev, Env.get_cons])
+    exact specR_returnI _ (cellA C o3) (by simp)
       (fun t ht => ⟨H3, o3, hp3, rfl, rfl, hb3, Or.inr ho3, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 theorem tyCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
@@ -520,7 +520,7 @@ theorem tyCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     refine ConPanqueque.T.WC.specR_callPure (C := ctxH C0 H4) ilF2 ConPanqueque.T.Ind.fCat ConPanqueque.T.Ind.catParams [vv ilFB, vv ilCB, .const 0]
       ConPanqueque.T.Ind.catBody [cellA C0 ofb, cellA C0 cb, BitVec.ofNat 64 0] (fbW ++ (tWords st.names tys[I].ctors).drop 0)
       (by decide) rfl (by decide) hcat.self
-      ⟨by simp only [sev, vv]; rw [k17 _ (by decide)]; exact gFB, by simp only [sev, vv, Γ4]; envg, rfl, trivial⟩
+      ⟨by simp only [sev, vv]; rw [k17 _ (by decide)]; exact gFB, by simp only [sev, vv]; envg, rfl, trivial⟩
       (fun r w s' st => ∃ H' o, H4 <+: H' ∧ s' = s ∧ w = cellA C0 o ∧ BlkAt H' o r ∧ (o = ofb ∨ H4.length ≤ o) ∧
         SR (ctxH C0 H') s' st)
       (fun r w s' H' => ∃ o, w = cellA C0 o ∧ BlkAt H' o r ∧ (o = ofb ∨ H4.length ≤ o))

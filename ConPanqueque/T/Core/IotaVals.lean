@@ -397,7 +397,7 @@ theorem iva_spec (C : Ctx) (hok : CtxOK C) (pn : EIdx) (args margs : List EIdx) 
   refine specR_assignI ivK _ (BitVec.ofNat 64 (margs.length - q)) (by decide)
     (by simp +decide [sev, Env.get, ivaParams, ctxEnv]; exact w_sub _ _ hq (by omega)) ?_
   refine specR_assignI ivL _ (BitVec.ofNat 64 (p + (margs.length - q) + 1)) (by decide)
-    (by simp +decide [sev, Env.get, ivaParams, ctxEnv, BitVec.ofNat_add_ofNat, word_add1_eq]) ?_
+    (by simp +decide [sev, Env.get, ivaParams, ctxEnv, BitVec.ofNat_add_ofNat]) ?_
   set L := p + (margs.length - q) + 1 with hL
   refine specR_allocI ivO (.panop .mul [.op .add [vv ivL, .const 1], .const 8]) (L + 1) (by omega)
     (by decide) (fun v => by simp [sev, Env.get]; rw [word_add1_eq]; exact CV.mul8_eq _) (fun H3 ws hpre hwl hcap => ?_)

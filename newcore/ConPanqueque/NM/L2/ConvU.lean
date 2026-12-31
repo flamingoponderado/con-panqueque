@@ -243,9 +243,9 @@ theorem sim_convUStep {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : N
   have hab : X = Y ↔ a = b := by
     rw [← ha.2, ← hb.2]; exact absV_eq_iff hI0.wf hI0.inj ha.1.2 hb.1.2
   by_cases h : a = b
-  · rw [if_pos h, if_pos (hab.mpr h)]
+  · rw [ite_eq_left h, ite_eq_left (hab.mpr h)]
     exact Sim.pure fun _ _ _ => rfl
-  rw [if_neg h, if_neg (mt hab.mp h)]
+  rw [ite_eq_right h, ite_eq_right (mt hab.mp h)]
   refine Sim.bindF ((hinf.dropP a X).pre (by rintro s - rfl; exact ha))
     fun Ta TXa s1 hI1 hle1 hTa => ?_
   refine Sim.bindF ((hinf.dropP b Y).pre (by rintro s - rfl; exact hb.mono hI0.wf hle1))

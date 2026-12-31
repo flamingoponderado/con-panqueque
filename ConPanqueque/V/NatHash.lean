@@ -51,7 +51,7 @@ theorem leanNatHash_foldW (n : Nat) : leanNatHash n = foldW (natWords n) := by
 section
 variable {σ : Type}
 
-def NI (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (ws : List UInt64) (u : PanSemStateFiniteExact 64 σ) : Prop :=
+def NI (t : PanSemStateFiniteExact 64 σ) (_A : BitVec 64) (ws : List UInt64) (u : PanSemStateFiniteExact 64 σ) : Prop :=
   u.memory = t.memory ∧ u.memaddrs = t.memaddrs ∧ u.code = t.code ∧ u.globals = t.globals ∧ u.topAddr = t.topAddr ∧
   (∀ y, y ≠ lNh → y ≠ lNi → u.locals.lookup y = t.locals.lookup y) ∧
   ∃ i, 1 ≤ i ∧ i ≤ ws.length ∧ u.locals.lookup lNi = some (.val (.word (BitVec.ofNat 64 i))) ∧

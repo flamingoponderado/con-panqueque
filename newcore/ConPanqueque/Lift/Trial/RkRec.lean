@@ -73,7 +73,7 @@ theorem RdI.record (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hne : l ≠
 /-- **The first reading of an input.**  `out` is con-leche's result; if the process was not told to stop, nothing is left. -/
 theorem rd_all {out : Option StateD} (hI : IndOk R) (hend : ∀ S l st p s n, n ≠ 0 → parseLines st l n = out → (s.mem 68719484776 = 0 → l = []) → RdE R S l st p s → Q 0 s) {S : Sm} {l : List UInt8} {st : StateD} {p : W} {s : St σ} {n : Nat} (hn : n ≠ 0) (hp : p ≠ 69793218560)
     (ho : parseLines st l n = out) (h : RdE R S l st p s) : wp (goLine C p) Q X s :=
-  rd_loop (fun S st p s n hn e h => hend S [] st p s n hn e (fun _ => rfl) h) (fun _ _ _ _ _ _ hn hne hp ho hN ⟨_, _, _, _, _, _, _, _, _, h⟩ => h.record hne hn hN (fun S' l' st' p' s' n' q1 q2 q3 q4 => hend S' l' st' p' s' n' q1 (q2.trans ho) (fun c => absurd c q3) q4) hI) l.length S l st p s n (Nat.le_refl _) hn hp ho h
+  rd_loop (fun S st p s n hn e h => hend S [] st p s n hn e (fun _ => rfl) h) (fun _ _ _ _ _ _ hn hne _hp ho hN ⟨_, _, _, _, _, _, _, _, _, h⟩ => h.record hne hn hN (fun S' l' st' p' s' n' q1 q2 q3 q4 => hend S' l' st' p' s' n' q1 (q2.trans ho) (fun c => absurd c q3) q4) hI) l.length S l st p s n (Nat.le_refl _) hn hp ho h
 end
 end ConPanqueque.Lift.Front
 

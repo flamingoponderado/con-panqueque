@@ -99,7 +99,7 @@ theorem find_rg {α : Type} {p : α → Bool} {f : Nat → α} {j : Nat} (h1 : p
       rw [List.find?_cons_of_pos h1]
 
 /-- The hypotheses of the recursive fields, as `minor_of` and `genRule_of` ask for them. -/
-theorem GnR.minor (h : GnR g tv tbl Ms sl fts el Y) {c d : Nat} (hc : c < Ms.length) {x : ClassCtor} {E : Expr} (hE : MinT Ms (motPos sl) tv.length ((motPos sl).getD c 0) (Ms.getD c default) x d E) : g.minorTy c x d = some E := by
+theorem GnR.minor (h : GnR g tv tbl Ms sl fts el Y) {c d : Nat} (_hc : c < Ms.length) {x : ClassCtor} {E : Expr} (hE : MinT Ms (motPos sl) tv.length ((motPos sl).getD c 0) (Ms.getD c default) x d E) : g.minorTy c x d = some E := by
   obtain ⟨fvs, R, ws, ihs, o1, o2, ⟨o3, o4⟩, rfl⟩ := hE
   rw [minor_of o1 o2 o3 fun l hl hl' => ?_]
   · obtain ⟨e1, e2, e3, e4, e5⟩ := h.clsG c
@@ -115,7 +115,7 @@ theorem GnR.major (h : GnR g tv tbl Ms sl fts el Y) {c d : Nat} (hc : c < Ms.len
   rw [major_of (h.ft hc e) (by rw [e4]; exact o), e1, e2, e3]; rfl
 
 /-- **The prefix.** -/
-theorem GnR.prefix (h : GnR g tv tbl Ms sl fts el Y) (hml : (motPos sl).length = Ms.length) (hB : IhB Ms.length sl) (hty : ∀ c (h : c < Ms.length), instPisWith Ms[c].ds (fts c) = some (ty c)) {bs : List Expr} (hbl : bs.length = sl.length)
+theorem GnR.prefix (h : GnR g tv tbl Ms sl fts el Y) (hml : (motPos sl).length = Ms.length) (_hB : IhB Ms.length sl) (hty : ∀ c (h : c < Ms.length), instPisWith Ms[c].ds (fts c) = some (ty c)) {bs : List Expr} (hbl : bs.length = sl.length)
     (hbs : ∀ i, i < sl.length → SlE Ms (motPos sl) ty tv.length el Y sl i (tv.length + i) (bs.getD i default)) : g.prefixBinders = some (tv.map Expr.fvarTypeD ++ bs) := by
   obtain ⟨f, hs⟩ := h.slots
   rw [← h.params]

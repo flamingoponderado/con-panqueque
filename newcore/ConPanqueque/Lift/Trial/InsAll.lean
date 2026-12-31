@@ -56,7 +56,7 @@ theorem InsU.far {D : List (Nat × ConstantInfo)} {T : Nat → Option ProjTable}
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 8000000 in
 /-- **`ind_install`**, up to the end: every constant of the block is stored, with the tables; what comes then is left to `κ`. -/
-theorem install_wp (hA : DomAll C) (h : InsQ C S0 I nn fs m0 φ [] s) {nt nr : Nat} (hnt : nt ≤ 2 ^ 14) (hnr : nr ≤ 2 ^ 14) (w0 : ld64 C m0 292057776128 = some (nw nt)) (w1 : ld64 C m0 292057776144 = some (nw nr))
+theorem install_wp (_hA : DomAll C) (h : InsQ C S0 I nn fs m0 φ [] s) {nt nr : Nat} (hnt : nt ≤ 2 ^ 14) (hnr : nr ≤ 2 ^ 14) (w0 : ld64 C m0 292057776128 = some (nw nt)) (w1 : ld64 C m0 292057776144 = some (nw nr))
     {cT cR : Nat → Nat} {iT iR : Nat → ConstantInfo} {Dc : List (Nat × ConstantInfo)} {tb : Nat → Option ProjTable} (hinj : ∀ i j, i < nt → j < nt → cT i = cT j → i = j)
     (hT : ∀ i, i < nt → ∀ s, InsQ C S0 I nn fs m0 φ (seqL cT iT i) s → wp (Nm.l_ind_inst_type C (nw i)) (fun _ s' => InsQ C S0 I nn fs m0 φ (seqL cT iT i ++ [(cT i, iT i)]) s') X s)
     (hC : ∀ s, InsQ C S0 I nn fs m0 φ (seqL cT iT nt) s → wp (Nm.l_ind_inst_ctors C) (fun _ s' => InsQ C S0 I nn fs m0 φ (seqL cT iT nt ++ Dc) s') X s)

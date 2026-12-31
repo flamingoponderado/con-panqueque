@@ -101,10 +101,10 @@ theorem tab_new_words {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {
   refine ⟨rfl, ?_, ⟨?_, fun a a1 a2 a3 => ?_⟩, out⟩
   · show Words M d p ib cap sh
     subst hM
-    constructor <;> simp only [up, e8, e16, e24, e32, e40, e48, e56, o8, o16, o24, o32, o40, o48, o56, eT] <;> simp [t0, t1, t2, t3, t4, t5]
+    constructor <;> simp only [up, e8, e16, e24, e32, e40, e48, e56, o8, o16, o24, o32, o40, o48, o56, eT] <;> simp [t0, t5]
   · have : M TABP = p + BitVec.ofNat 64 (2 * 2 ^ (cap + sh)) := by
       subst hM
-      simp only [up, e8, e16, e24, e32, e40, e48, e56, o8, o16, o24, o32, o40, o48, o56, eT]; simp [tT, t0']
+      simp only [up, o8, o16, o24, o32, o40, o48, o56, eT]; simp [tT]
     show tabP M = _
     rw [tabP, this, ite_eq_right fun e => ?_]
     have := congrArg BitVec.toNat e

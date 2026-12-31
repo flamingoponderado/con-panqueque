@@ -108,21 +108,21 @@ theorem lView_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitVec 
     right
     refine ⟨.zero, ?_, ?_, hr⟩
     · rw [hview]; simp [LTables.get, Tbl.node?, hmt, LTag.zero, Array.getElem?_eq_getElem hlt]
-    · simp [LNodeView.tagN, hmt]
+    · simp [LNodeView.tagN]
   · rcases rowAt_spec t u L 3 1 i.tier.toNat i.idxNat Enc.encSucc dWL lt.succs _ (tabAt_eq hT1 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right
     refine ⟨.succ (lt.succs.nodes[i.idxNat]'hlt).u, ?_, ?_, hr⟩
     · rw [hview]; simp [LTables.get, Tbl.node?, hmt, LTag.zero, LTag.succ, Array.getElem?_eq_getElem hlt]
-    · simp [LNodeView.tagN, hmt]
+    · simp [LNodeView.tagN]
   · rcases rowAt_spec t u L 3 2 i.tier.toNat i.idxNat Enc.encBinL dWL lt.maxs _ (tabAt_eq hT2 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right
     refine ⟨.max (lt.maxs.nodes[i.idxNat]'hlt).u (lt.maxs.nodes[i.idxNat]'hlt).v, ?_, ?_, hr⟩
     · rw [hview]; simp [LTables.get, Tbl.node?, hmt, LTag.zero, LTag.succ, LTag.max, Array.getElem?_eq_getElem hlt]
-    · simp [LNodeView.tagN, hmt]
+    · simp [LNodeView.tagN]
   · rcases rowAt_spec t u L 3 3 i.tier.toNat i.idxNat Enc.encBinL dWL lt.imaxs _ (tabAt_eq hT3 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
@@ -130,7 +130,7 @@ theorem lView_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitVec 
     refine ⟨.imax (lt.imaxs.nodes[i.idxNat]'hlt).u (lt.imaxs.nodes[i.idxNat]'hlt).v, ?_, ?_, hr⟩
     · rw [hview]; simp [LTables.get, Tbl.node?, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax,
         Array.getElem?_eq_getElem hlt]
-    · simp [LNodeView.tagN, hmt]
+    · simp [LNodeView.tagN]
   · rcases rowAt_spec t u L 3 4 i.tier.toNat i.idxNat Enc.encParam dWL lt.params _ (tabAt_eq hT4 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
@@ -138,7 +138,7 @@ theorem lView_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitVec 
     refine ⟨.param (lt.params.nodes[i.idxNat]'hlt).n, ?_, ?_, hr⟩
     · rw [hview]; simp [LTables.get, Tbl.node?, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax, LTag.param, hnw,
         Array.getElem?_eq_getElem hlt]
-    · simp [LNodeView.tagN, hmt]
+    · simp [LNodeView.tagN]
 
 end
 

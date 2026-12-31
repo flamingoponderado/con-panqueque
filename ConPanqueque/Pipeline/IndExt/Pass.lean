@@ -19,7 +19,7 @@ variable {X₁ X₂ : Env}
 
 theorem res_prepend {X : Env} (R : List ConstantInfo) (ts : List ProjTable) {e : Expr} (h : Res X e) :
     Res ⟨R ++ X.consts, ts⟩ e :=
-  Expr.constsResolve_of_find (fun n hn => find?_prepend_isSome (ts := X.tables) hn) h
+  Expr.constsResolve_of_find (fun _n hn => find?_prepend_isSome (ts := X.tables) hn) h
 
 theorem checkBlockTele_resIn {nP : Nat} {env : Env} {ms : MemberShape} {q : ConstantVal × Level}
     (h : checkBlockTele (m := CheckM) (pureOps .verified) env nP ms = .ok q) : Res env ms.cvT.type := by
@@ -231,12 +231,12 @@ theorem checkBlockPass_ext (hx : EnvExt X₁ X₂) (ht2 : TablesStored X₂) (hc
     rw [hp1m] at hms
     exact hfrC ms hms c hc
   rw [checkBlockCtors_ext hxA p₁ _ hfrC2 (fun ms hm => by rw [hp1m] at hm; exact hT ms hm) h2]
-  simp only [bind, Except.bind] at h ⊢
+  simp only at h ⊢
   -- the walk's context
   obtain ⟨⟨ctx, holes⟩, h3, h⟩ := exceptBind_ok h
   obtain ⟨h3', hf, hfm, ⟨cvTa0, rest, hfs, b, hop⟩, hn⟩ := blockNestCtx_atF p₁ (consBlockInds p₁ isRec cvs 0 X₂).find? h3
   rw [h3']
-  simp only [bind, Except.bind] at h ⊢
+  simp only at h ⊢
   have hfm' : ∀ cv ∈ ctx.formers, Res A₁ cv.type := by
     intro cv hcv; rw [hfm] at hcv
     simp only [BlockShape.formers, hp1m] at hcv
@@ -249,14 +249,14 @@ theorem checkBlockPass_ext (hx : EnvExt X₁ X₂) (ht2 : TablesStored X₂) (hc
   obtain ⟨⟨rd, Ms⟩, h4, h⟩ := exceptBind_ok h
   obtain ⟨h4', hMs, -, -⟩ := checkBlockClasses_ext hcA hxA hpar (by omega) h4
   rw [show (atF ctx (consBlockInds p₁ isRec cvs 0 X₂).find?).params = ctx.params from rfl, h4']
-  simp only [bind, Except.bind] at h ⊢
+  simp only at h ⊢
   -- positivity
   obtain ⟨⟨outs, pos⟩, h5, h⟩ := exceptBind_ok h
   rw [checkBlockPositivity_ext hcA hxA p₁ (fun ms hm => by rw [hp1m] at hm; exact hT ms hm)
     (fun cs hcs c hc => by
       simp only [BlockShape.memberCtors] at hcs
       exact hCres cs hcs c hc) h5]
-  simp only [bind, Except.bind] at h ⊢
+  simp only at h ⊢
   -- the seeds
   obtain ⟨st, h6, h⟩ := exceptBind_ok h
   have e7 : classSeeds (atF ctx (consBlockInds p₁ isRec cvs 0 X₂).find?) holes Ms = classSeeds ctx holes Ms := rfl

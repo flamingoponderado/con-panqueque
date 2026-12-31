@@ -115,8 +115,8 @@ theorem foldCall_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.Runtime
     [cellA C' rb, BitVec.ofNat 64 0, BitVec.ofNat 64 rs.length, wPS] (by decide) rfl (hD _ (by simp))
     (foldCodes_St hc s.store).fold ?_ PostFold (fun u hu hlk t ht => ?_)
   · refine ⟨?_, rfl, ?_, hePS _, trivial⟩
-    · simp only [sev, vv, Env.get_cons, ite_eq_right (show kRB ≠ kN0 by decide)]; rw [hRB] <;> rfl
-    · simp only [sev, vv, Env.get_cons, ite_eq_left, hcnt] <;> rfl
+    · simp only [sev, vv, Env.get_cons, ite_eq_right (show kRB ≠ kN0 by decide)]; rw [hRB]; rfl
+    · simp only [sev, vv, Env.get_cons, ite_eq_left, hcnt]
   · subst ht
     exact checkDeclsPure_spec .verified pins ra rs rb (by omega) C' s (ctxOK_St hok _) (foldCodes_St hc s.store)
       (by ctx_tr hfr) ⟨hsl.sep, hsl.fld, hsl.flm⟩ hA hs hpl hfe hu.pins rfl hb hrec' rfl ⟨hu.twf⟩ hpo hpp pinsP hpins

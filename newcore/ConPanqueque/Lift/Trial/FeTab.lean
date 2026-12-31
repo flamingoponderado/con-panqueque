@@ -248,8 +248,8 @@ theorem peelN_le {s : State} : ∀ {k t n j}, peelN s k t = some n → j ≤ k �
 
 /-- One entry more. -/
 def updN {α : Type} (f : Nat → α) (c : Nat) (x : α) : Nat → α := fun k => if k = c then x else f k
-theorem updN_self {α : Type} (f : Nat → α) (c : Nat) (x : α) : updN f c x c = x := if_pos rfl
-theorem updN_ne {α : Type} (f : Nat → α) {c k : Nat} (x : α) (h : k ≠ c) : updN f c x k = f k := if_neg h
+theorem updN_self {α : Type} (f : Nat → α) (c : Nat) (x : α) : updN f c x c = x := ite_eq_left rfl
+theorem updN_ne {α : Type} (f : Nat → α) {c k : Nat} (x : α) (h : k ≠ c) : updN f c x k = f k := ite_eq_right h
 
 section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Nat} {S : SPar} {nn : Nat} {hctx : CtxOK C Nm.prog Nm.exns}
@@ -265,7 +265,7 @@ theorem EPre.installedG (hV : EnvN (lvlSvc hctx hD hX slot S)) {l : List (Nat ×
     (hc : c < 2 ^ 27) (c0 : c ≠ 0) (hq : InstQ C S fs I s.mem c kw fl vw tn xs i pl k n a' m1)
     (hm : ∀ q : W, ¬ (94489280512 + 128 * i ≤ q.toNat ∧ q.toNat < 94489280512 + 128 * i + 128) → ¬ (68719476792 ≤ q.toNat ∧ q.toNat < 68719476816) → s'.mem q = m1 q)
     (hcl : ld8 C s'.mem (rowA i + 2) = some 0) (hw : CtW C (S.add pl (xs.map fs.atoms.name) s'.mem) s'.mem I nn a' pl r (nw i) E)
-    (hk0 : E.kind ≠ 0) (hE1 : E.lps = xs.map fs.atoms.name) (hE2 : E.arity = k) (hE3 : E.ty = tn) (hE4 : E.tbl = none)
+    (_hk0 : E.kind ≠ 0) (_hE1 : E.lps = xs.map fs.atoms.name) (hE2 : E.arity = k) (hE3 : E.ty = tn) (hE4 : E.tbl = none)
     (hE5 : E.kind = 5 → ∀ T np nf nl, (fs.ct T).tbl ≠ some (c, np, nf, nl)) (hcfg' : CfgTab C s'.mem s'.ffi a' cfg' (updN fs.ct c E)) (hnl : fs.cfg.natLit = true → cfg'.natLit = true) :
     (fs.ct c).kind = 0 ∧ EPre (lvlSvc hctx hD hX slot (S.add pl (xs.map fs.atoms.name) s'.mem))
       (((tb C hD (S.add pl (xs.map fs.atoms.name) s'.mem) (updN Lp c pl) (updN Rl c r) nn slot cmp ch e).withSip l).withLsp cl) nn ty b s' I

@@ -46,7 +46,7 @@ theorem specR_cmpEI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {D : List MlS}
   refine specR_fact (fun t ht => ht.sr.env.1.len) (fun hlen => ?_)
   refine specR_fact (fun t ht => ht.sr.env.1.lay) (fun hlay => ?_)
   refine specR_envLoadI kdN _ (o + 1) _ hD.1 (sev_ecell (sev_vvG hg) 8 1 rfl) hn ?_
-  refine specR_guardNe kdN qN _ _ (get_head _ _ _) (by rw [Env.get_cons, if_neg (by decide)]; exact hpN) (fun e1 => ?_)
+  refine specR_guardNe kdN qN _ _ (get_head _ _ _) (by rw [Env.get_cons, ite_eq_right (by decide)]; exact hpN) (fun e1 => ?_)
   refine specR_envLoadI kqA _ (o + 1 + 1) w hD.2.1 (sev_ecell (sev_ecell (sev_vvG (by simp [Env.get_cons]; exact hg)) 8 1 rfl) 8 1 rfl) hw ?_
   refine specR_envLoadI kqLn (vv kqA) o' _ hD.2.2.1 (by simp [sev_vv, hwo]; rfl) hblk.1 ?_
   have hlb : (v.levelParams.map Enc.idxW).length < 2 ^ 61 := by
@@ -76,10 +76,10 @@ theorem specR_cmpEI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {D : List MlS}
       refine specR_envLoadI kqT2 _ (o + 1 + 2) _ hD.2.2.2.2
         (sev_ecell (sev_ecell (sev_vvG (by rw [g2 kqG (by decide) (by decide) (by decide) (by decide)]; exact hg)) 8 1 rfl) 16 2 rfl) ht ?_
       refine specR_guardNe kqT2 qT _ _ (get_head _ _ _)
-        (by simp only [Env.get_cons]; rw [if_neg (by decide), g2 qT (by decide) (by decide) (by decide) (by decide)];
+        (by simp only [Env.get_cons]; rw [ite_eq_right (by decide), g2 qT (by decide) (by decide) (by decide) (by decide)];
             exact hpT) (fun e3 => ?_)
       refine hk _ (cv_eq_of en el (Enc.idxW_inj e3)) (fun y h1 h2 h3 h4 h5 => ?_)
-      rw [Env.get_cons, if_neg h5]; exact g2 y h1 h2 h3 h4
+      rw [Env.get_cons, ite_eq_right h5]; exact g2 y h1 h2 h3 h4
     rcases Nat.lt_or_ge L 1 with hL0 | hL1
     · have hL0' : L = 0 := by omega
       subst hL0'
@@ -99,13 +99,13 @@ theorem specR_cmpEI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {D : List MlS}
       simp only [ha, List.map_cons, List.map_nil, List.getElem_cons_zero, Nat.add_zero] at hA0
       refine specR_envLoadI kqB _ (o' + 1) _ hD.2.2.2.1 (sev_ecell (sev_vvG (by rw [hA1, hwo]; rfl)) 8 1 rfl) hA0 ?_
       refine specR_guardNe kqB qX _ _ (get_head _ _ _)
-        (by simp only [Env.get_cons]; rw [if_neg (by decide), g1 qX (by decide) (by decide) (by decide)]; exact hpX)
+        (by simp only [Env.get_cons]; rw [ite_eq_right (by decide), g1 qX (by decide) (by decide) (by decide)]; exact hpX)
         (fun e4 => ?_)
       refine hfin _ (fun y h1 h2 h3 h4 => ?_) (by rw [ha, hb, Enc.idxW_inj e4])
-      rw [Env.get_cons, if_neg h4]; exact g1 y h1 h2 h3
+      rw [Env.get_cons, ite_eq_right h4]; exact g1 y h1 h2 h3
   refine hlps _ (fun y h1 h2 h3 => ?_) ?_
-  · rw [Env.get_cons, if_neg h3, Env.get_cons, if_neg h2, Env.get_cons, if_neg h1]
-  · rw [Env.get_cons, if_neg (by decide), Env.get_cons, if_pos rfl]
+  · rw [Env.get_cons, ite_eq_right h3, Env.get_cons, ite_eq_right h2, Env.get_cons, ite_eq_right h1]
+  · rw [Env.get_cons, ite_eq_right (by decide), Env.get_cons, ite_eq_left rfl]
 
 /-- **The record is the pin** (`matchesPin`), else a hang. -/
 theorem specR_cmpRI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {D : List MlS} {rest : ProgHOL 64}
@@ -120,7 +120,7 @@ theorem specR_cmpRI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {D : List MlS}
   obtain ⟨hpN, hpL, hpT⟩ := hp
   unfold cmpRP cmpP
   refine UD.specR_heapLoadI' kdN _ q _ hn hD.1 (sev_vvG hq) ?_
-  refine specR_guardNe kdN qN _ _ (get_head _ _ _) (by rw [Env.get_cons, if_neg (by decide)]; exact hpN) (fun e1 => ?_)
+  refine specR_guardNe kdN qN _ _ (get_head _ _ _) (by rw [Env.get_cons, ite_eq_right (by decide)]; exact hpN) (fun e1 => ?_)
   refine UD.specR_heapLoadI' kqA _ (q + 1) _ hl hD.2.1 (sev_cellA (sev_vvG (by simp [Env.get_cons]; exact hq)) 8 1 rfl) ?_
   refine UD.specR_heapLoadI' kqLn (vv kqA) ol _ hblk.1 hD.2.2.1 (sev_vvG (get_head _ _ _)) ?_
   refine specR_guardNeC kqLn _ L (get_head _ _ _) (fun e2 => ?_)
@@ -143,10 +143,10 @@ theorem specR_cmpRI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {D : List MlS}
       refine UD.specR_heapLoadI' kqT2 _ (q + 2) _ ht hD.2.2.2.2
         (sev_cellA (sev_vvG (by rw [g2 kdQ (by decide) (by decide) (by decide) (by decide)]; exact hq)) 16 2 rfl) ?_
       refine specR_guardNe kqT2 qT _ _ (get_head _ _ _)
-        (by simp only [Env.get_cons]; rw [if_neg (by decide), g2 qT (by decide) (by decide) (by decide) (by decide)];
+        (by simp only [Env.get_cons]; rw [ite_eq_right (by decide), g2 qT (by decide) (by decide) (by decide) (by decide)];
             exact hpT) (fun e3 => ?_)
       refine hk _ (cv_eq_of en el (Enc.idxW_inj e3)) (fun y h1 h2 h3 h4 h5 => ?_)
-      rw [Env.get_cons, if_neg h5]; exact g2 y h1 h2 h3 h4
+      rw [Env.get_cons, ite_eq_right h5]; exact g2 y h1 h2 h3 h4
     rcases Nat.lt_or_ge L 1 with hL0 | hL1
     · have hL0' : L = 0 := by omega
       subst hL0'
@@ -166,13 +166,13 @@ theorem specR_cmpRI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {D : List MlS}
       simp only [ha, List.map_cons, List.map_nil, List.getElem_cons_zero, Nat.add_zero] at hA0
       refine UD.specR_heapLoadI' kqB _ (ol + 1) _ hA0 hD.2.2.2.1 (sev_cellA (sev_vvG hA1) 8 1 rfl) ?_
       refine specR_guardNe kqB qX _ _ (get_head _ _ _)
-        (by simp only [Env.get_cons]; rw [if_neg (by decide), g1 qX (by decide) (by decide) (by decide)]; exact hpX)
+        (by simp only [Env.get_cons]; rw [ite_eq_right (by decide), g1 qX (by decide) (by decide) (by decide)]; exact hpX)
         (fun e4 => ?_)
       refine hfin _ (fun y h1 h2 h3 h4 => ?_) (by rw [ha, hb, Enc.idxW_inj e4])
-      rw [Env.get_cons, if_neg h4]; exact g1 y h1 h2 h3
+      rw [Env.get_cons, ite_eq_right h4]; exact g1 y h1 h2 h3
   refine hlps _ (fun y h1 h2 h3 => ?_) ?_
-  · rw [Env.get_cons, if_neg h3, Env.get_cons, if_neg h2, Env.get_cons, if_neg h1]
-  · rw [Env.get_cons, if_neg (by decide), Env.get_cons, if_pos rfl]
+  · rw [Env.get_cons, ite_eq_right h3, Env.get_cons, ite_eq_right h2, Env.get_cons, ite_eq_right h1]
+  · rw [Env.get_cons, ite_eq_right (by decide), Env.get_cons, ite_eq_left rfl]
 
 /-! ## The pins -/
 
@@ -188,10 +188,10 @@ theorem keep_q {Γ Γ' : Env} (ha : AgreeQ ((ocD, 0) :: (ocC, 0) :: (ocB, 0) :: 
     (by rcases hy with rfl | rfl | rfl <;> decide) (by rcases hy with rfl | rfl | rfl <;> decide)
     (by rcases hy with rfl | rfl | rfl <;> decide) (by rcases hy with rfl | rfl | rfl <;> decide)
     (by rcases hy with rfl | rfl | rfl <;> decide) (by rcases hy with rfl | rfl | rfl <;> decide)]
-  rw [Env.get_cons, if_neg (by rcases hy with rfl | rfl | rfl <;> decide), Env.get_cons,
-    if_neg (by rcases hy with rfl | rfl | rfl <;> decide), Env.get_cons,
-    if_neg (by rcases hy with rfl | rfl | rfl <;> decide), Env.get_cons,
-    if_neg (by rcases hy with rfl | rfl | rfl <;> decide)]
+  rw [Env.get_cons, ite_eq_right (by rcases hy with rfl | rfl | rfl <;> decide), Env.get_cons,
+    ite_eq_right (by rcases hy with rfl | rfl | rfl <;> decide), Env.get_cons,
+    ite_eq_right (by rcases hy with rfl | rfl | rfl <;> decide), Env.get_cons,
+    ite_eq_right (by rcases hy with rfl | rfl | rfl <;> decide)]
 
 theorem internCV_of_plain {cv : ConLeche.ConstantVal} {s s' : AState} {r : IConstantVal}
     (ho : InternRerun.Off s.store) (h : plainCV cv s = .ok (r, s')) : ConRon.Arena.internCV cv s = .ok (r, s') := by
@@ -292,9 +292,9 @@ theorem basisNamesOk_ax {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.
     rw [this] at hnq; simpa using hnq
   have hu := basisUnres_run hok hp cv.name
   simp only [basisNamesOk, pinQuotSound, pinAt]
-  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, Except.bind, pure, StateT.pure, Except.pure]
+  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, Except.bind, pure, Except.pure]
   simp only [hp, hqs, dite_true, StateT.pure, pure, Except.pure]
-  simp only [hq', Bool.false_eq_true, if_false]
+  simp only [hq', Bool.false_eq_true, ite_false]
   exact hu
 
 set_option maxHeartbeats 4000000 in
@@ -520,7 +520,7 @@ theorem stdTrust_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLec
   have hB4 : Base C q Γ4 := base_of hB3 (g4 _ (by decide) (by decide) (by decide)) (g4 _ (by decide) (by decide) (by decide))
   obtain ⟨hcv2, -, hnp, hnf, -⟩ := hcie2
   refine specR_fieldI 4 0 o2 _ SD.f.2.2 hG4 hnp.1 (fun e4 => ?_)
-  refine specR_fieldI 5 0 o2 _ SD.f.2.2 (by rw [Env.get_cons, if_neg (by decide)]; exact hG4) hnf.1 (fun e5 => ?_)
+  refine specR_fieldI 5 0 o2 _ SD.f.2.2 (by rw [Env.get_cons, ite_eq_right (by decide)]; exact hG4) hnf.1 (fun e5 => ?_)
   have h4 := natE_eq hnp _ hnp.1 (by decide) e4
   have h5 := natE_eq hnf _ hnf.1 (by decide) e5
   subst h4 h5
@@ -529,16 +529,16 @@ theorem stdTrust_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLec
   refine specR_pinI ra G SD.q SD.o _ lit_trueIntroCvA (by decide) H1 _ _ [] s1
     (fun r2 s2 Γ5 H2 hp2 k5 hr2 hP2 hl2 => ?_)
   refine specR_cmpEI (C := ctxH C H2) 0 (by decide) o2 v2 r2 SD.c
-    (by rw [k5 kqG (by simp), Env.get_cons, if_neg (by decide), Env.get_cons, if_neg (by decide)]; exact hG4)
+    (by rw [k5 kqG (by simp), Env.get_cons, ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]; exact hG4)
     hcv2 hP2 (by rw [hl2]; rfl) (fun Γ6 e g6 => ?_)
   subst e
   simp only [matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte, bind_assoc]
   have hB6 : Base C q Γ6 := by
     refine base_of hB4 ?_ ?_
     · rw [g6 _ (by decide) (by decide) (by decide) (by decide) (by decide), k5 _ (by simp), Env.get_cons,
-        if_neg (by decide), Env.get_cons, if_neg (by decide)]
+        ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]
     · rw [g6 _ (by decide) (by decide) (by decide) (by decide) (by decide), k5 _ (by simp), Env.get_cons,
-        if_neg (by decide), Env.get_cons, if_neg (by decide)]
+        ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]
   have hp02 : C.H <+: H2 := hp01.trans hp2
   refine specR_pinI ra G SD.q SD.o _ lit_trustCompilerA (by decide) H2 _ _ [] s2
     (fun r3 s3 Γ7 H3 hp3 k7 hr3 hP3 hl3 => ?_)
@@ -584,8 +584,8 @@ theorem stdPropext_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConL
   have heq' : (C.fe.find? C.pins.names[PIN_EQ]!).isSome = true := heq
   simp only [heq', pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte, bind_assoc]
   have hB0 : Base C q ((kqF, w) :: (kqF, w') :: Γ) :=
-    base_of hB (by simp only [Env.get_cons]; rw [if_neg (by decide), if_neg (by decide)])
-      (by simp only [Env.get_cons]; rw [if_neg (by decide), if_neg (by decide)])
+    base_of hB (by simp only [Env.get_cons]; rw [ite_eq_right (by decide), ite_eq_right (by decide)])
+      (by simp only [Env.get_cons]; rw [ite_eq_right (by decide), ite_eq_right (by decide)])
   -- `Iff`
   refine specR_runBind (pinAt_run hok ht0.sr.pins PIN_IFF (by decide)) ?_
   refine specR_findTagI (C := ctxH C H0) (ctxOK_H hok H0) hc.d.k.g hc.d.k.p PIN_IFF 3 (by decide) SD.f hB0.2
@@ -617,7 +617,7 @@ theorem stdPropext_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConL
     base_of hB3 (g4 _ (by decide) (by decide) (by decide)) (g4 _ (by decide) (by decide) (by decide))
   obtain ⟨hcv2, -, hnp, hnf, -⟩ := hcie2
   refine specR_fieldI 4 2 o2 _ SD.f.2.2 hG4 hnp.1 (fun e4 => ?_)
-  refine specR_fieldI 5 2 o2 _ SD.f.2.2 (by rw [Env.get_cons, if_neg (by decide)]; exact hG4) hnf.1 (fun e5 => ?_)
+  refine specR_fieldI 5 2 o2 _ SD.f.2.2 (by rw [Env.get_cons, ite_eq_right (by decide)]; exact hG4) hnf.1 (fun e5 => ?_)
   have h4 := natE_eq hnp _ hnp.1 (by decide) e4
   have h5 := natE_eq hnf _ hnf.1 (by decide) e5
   subst h4 h5
@@ -626,17 +626,17 @@ theorem stdPropext_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConL
   refine specR_pinCtorI ra G SD.q SD.o _ ConLeche.iffIntroA.toConstantVal 2 2 ConLeche.iffName rfl lit_iffIntroA
     lit_iffName (by decide) H1 _ _ [] s1 (fun r2 t2 s2 Γ5 H2 hp2 k5 hP2 hl2 => ?_)
   refine specR_cmpEI (C := ctxH C H2) 0 (by decide) o2 v2 r2 SD.c
-    (by rw [k5 kqG (by simp), Env.get_cons, if_neg (by decide), Env.get_cons, if_neg (by decide)]; exact hG4)
+    (by rw [k5 kqG (by simp), Env.get_cons, ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]; exact hG4)
     hcv2 hP2 (by rw [hl2]; rfl) (fun Γ6 e g6 => ?_)
   subst e
-  simp only [IConstantInfo.toConstantVal, matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+  simp only [matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
     bind_assoc]
   have hB6 : Base C q Γ6 := by
     refine base_of hB4 ?_ ?_
     · rw [g6 _ (by decide) (by decide) (by decide) (by decide) (by decide), k5 _ (by simp), Env.get_cons,
-        if_neg (by decide), Env.get_cons, if_neg (by decide)]
+        ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]
     · rw [g6 _ (by decide) (by decide) (by decide) (by decide) (by decide), k5 _ (by simp), Env.get_cons,
-        if_neg (by decide), Env.get_cons, if_neg (by decide)]
+        ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]
   have hp02 : C.H <+: H2 := hp01.trans hp2
   -- `Iff.rec`
   refine specR_atEntry fun t2 ht2 => ?_
@@ -649,7 +649,7 @@ theorem stdPropext_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConL
     base_of hB6 (g7 _ (by decide) (by decide) (by decide)) (g7 _ (by decide) (by decide) (by decide))
   obtain ⟨hcv3, -, hmi, hrp, -⟩ := hcie3
   refine specR_fieldI 4 4 o3 _ SD.f.2.2 hG7 hmi.1 (fun e6 => ?_)
-  refine specR_fieldI 5 4 o3 _ SD.f.2.2 (by rw [Env.get_cons, if_neg (by decide)]; exact hG7) hrp.1 (fun e7 => ?_)
+  refine specR_fieldI 5 4 o3 _ SD.f.2.2 (by rw [Env.get_cons, ite_eq_right (by decide)]; exact hG7) hrp.1 (fun e7 => ?_)
   have h6 := natE_eq hmi _ hmi.1 (by decide) e6
   have h7 := natE_eq hrp _ hrp.1 (by decide) e7
   subst h6 h7
@@ -658,17 +658,17 @@ theorem stdPropext_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConL
   refine specR_pinCII ra G SD.q SD.o _ _ (plainCI_rec_nil _ _ _ _) lit_iffRecA (by decide) H2 _ _ [] s2
     (fun r3 s3 Γ8 H3 hp3 k8 hr3 hP3 hl3 => ?_)
   refine specR_cmpEI (C := ctxH C H3) 1 (by decide) o3 v3 r3 SD.c
-    (by rw [k8 kqG (by simp), Env.get_cons, if_neg (by decide), Env.get_cons, if_neg (by decide)]; exact hG7)
+    (by rw [k8 kqG (by simp), Env.get_cons, ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]; exact hG7)
     hcv3 hP3 (by rw [hl3]; rfl) (fun Γ9 e g9 => ?_)
   subst e
-  simp only [IConstantInfo.toConstantVal, matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+  simp only [matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
     bind_assoc]
   have hB9 : Base C q Γ9 := by
     refine base_of hB7 ?_ ?_
     · rw [g9 _ (by decide) (by decide) (by decide) (by decide) (by decide), k8 _ (by simp), Env.get_cons,
-        if_neg (by decide), Env.get_cons, if_neg (by decide)]
+        ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]
     · rw [g9 _ (by decide) (by decide) (by decide) (by decide) (by decide), k8 _ (by simp), Env.get_cons,
-        if_neg (by decide), Env.get_cons, if_neg (by decide)]
+        ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]
   have hp03 : C.H <+: H3 := hp02.trans hp3
   -- the record
   refine specR_pinI ra G SD.q SD.o _ lit_propextA (by decide) H3 _ _ [] s3
@@ -744,7 +744,7 @@ theorem stdChoice_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLe
     base_of hB3 (g4 _ (by decide) (by decide) (by decide)) (g4 _ (by decide) (by decide) (by decide))
   obtain ⟨hcv2, -, hnp, hnf, -⟩ := hcie2
   refine specR_fieldI 4 1 o2 _ SD.f.2.2 hG4 hnp.1 (fun e4 => ?_)
-  refine specR_fieldI 5 1 o2 _ SD.f.2.2 (by rw [Env.get_cons, if_neg (by decide)]; exact hG4) hnf.1 (fun e5 => ?_)
+  refine specR_fieldI 5 1 o2 _ SD.f.2.2 (by rw [Env.get_cons, ite_eq_right (by decide)]; exact hG4) hnf.1 (fun e5 => ?_)
   have h4 := natE_eq hnp _ hnp.1 (by decide) e4
   have h5 := natE_eq hnf _ hnf.1 (by decide) e5
   subst h4 h5
@@ -753,17 +753,17 @@ theorem stdChoice_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLe
   refine specR_pinCtorI ra G SD.q SD.o _ ConLeche.nonemptyIntroA.toConstantVal 1 1 ConLeche.nonemptyName rfl
     lit_nonemptyIntroA lit_nonemptyName (by decide) H1 _ _ [] s1 (fun r2 t2 s2 Γ5 H2 hp2 k5 hP2 hl2 => ?_)
   refine specR_cmpEI (C := ctxH C H2) 1 (by decide) o2 v2 r2 SD.c
-    (by rw [k5 kqG (by simp), Env.get_cons, if_neg (by decide), Env.get_cons, if_neg (by decide)]; exact hG4)
+    (by rw [k5 kqG (by simp), Env.get_cons, ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]; exact hG4)
     hcv2 hP2 (by rw [hl2]; rfl) (fun Γ6 e g6 => ?_)
   subst e
-  simp only [IConstantInfo.toConstantVal, matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+  simp only [matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
     bind_assoc]
   have hB6 : Base C q Γ6 := by
     refine base_of hB4 ?_ ?_
     · rw [g6 _ (by decide) (by decide) (by decide) (by decide) (by decide), k5 _ (by simp), Env.get_cons,
-        if_neg (by decide), Env.get_cons, if_neg (by decide)]
+        ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]
     · rw [g6 _ (by decide) (by decide) (by decide) (by decide) (by decide), k5 _ (by simp), Env.get_cons,
-        if_neg (by decide), Env.get_cons, if_neg (by decide)]
+        ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]
   have hp02 : C.H <+: H2 := hp01.trans hp2
   -- `Nonempty.rec`
   refine specR_atEntry fun t2 ht2 => ?_
@@ -776,7 +776,7 @@ theorem stdChoice_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLe
     base_of hB6 (g7 _ (by decide) (by decide) (by decide)) (g7 _ (by decide) (by decide) (by decide))
   obtain ⟨hcv3, -, hmi, hrp, -⟩ := hcie3
   refine specR_fieldI 4 3 o3 _ SD.f.2.2 hG7 hmi.1 (fun e6 => ?_)
-  refine specR_fieldI 5 3 o3 _ SD.f.2.2 (by rw [Env.get_cons, if_neg (by decide)]; exact hG7) hrp.1 (fun e7 => ?_)
+  refine specR_fieldI 5 3 o3 _ SD.f.2.2 (by rw [Env.get_cons, ite_eq_right (by decide)]; exact hG7) hrp.1 (fun e7 => ?_)
   have h6 := natE_eq hmi _ hmi.1 (by decide) e6
   have h7 := natE_eq hrp _ hrp.1 (by decide) e7
   subst h6 h7
@@ -785,17 +785,17 @@ theorem stdChoice_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLe
   refine specR_pinCII ra G SD.q SD.o _ _ (plainCI_rec_nil _ _ _ _) lit_nonemptyRecA (by decide) H2 _ _ [] s2
     (fun r3 s3 Γ8 H3 hp3 k8 hr3 hP3 hl3 => ?_)
   refine specR_cmpEI (C := ctxH C H3) 1 (by decide) o3 v3 r3 SD.c
-    (by rw [k8 kqG (by simp), Env.get_cons, if_neg (by decide), Env.get_cons, if_neg (by decide)]; exact hG7)
+    (by rw [k8 kqG (by simp), Env.get_cons, ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]; exact hG7)
     hcv3 hP3 (by rw [hl3]; rfl) (fun Γ9 e g9 => ?_)
   subst e
-  simp only [IConstantInfo.toConstantVal, matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+  simp only [matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
     bind_assoc]
   have hB9 : Base C q Γ9 := by
     refine base_of hB7 ?_ ?_
     · rw [g9 _ (by decide) (by decide) (by decide) (by decide) (by decide), k8 _ (by simp), Env.get_cons,
-        if_neg (by decide), Env.get_cons, if_neg (by decide)]
+        ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]
     · rw [g9 _ (by decide) (by decide) (by decide) (by decide) (by decide), k8 _ (by simp), Env.get_cons,
-        if_neg (by decide), Env.get_cons, if_neg (by decide)]
+        ite_eq_right (by decide), Env.get_cons, ite_eq_right (by decide)]
   have hp03 : C.H <+: H3 := hp02.trans hp3
   -- the record
   refine specR_pinI ra G SD.q SD.o _ lit_choiceA (by decide) H3 _ _ [] s3
@@ -835,7 +835,7 @@ theorem stdOfRedNat_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : Con
   simp only [bind_assoc]
   refine specR_atEntry fun t0 ht0 => ?_
   refine specR_runBind (pinAt_run hok ht0.sr.pins PIN_OF_REDUCE_NAT (by decide)) ?_
-  simp only [← hon, beq_self_eq_true, ↓reduceIte, bind_assoc]
+  simp only [← hon, beq_self_eq_true, ↓reduceIte]
   refine specR_runBind (pinAt_run hok ht0.sr.pins PIN_REDUCE_NAT (by decide)) ?_
   -- `Eq` stored
   refine specR_runBind (pinAt_run hok ht0.sr.pins PIN_EQ (by decide)) ?_
@@ -844,8 +844,8 @@ theorem stdOfRedNat_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : Con
   have heq' : (C.fe.find? C.pins.names[PIN_EQ]!).isSome = true := heq
   simp only [heq', pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte, bind_assoc]
   have hB0 : Base C q ((kqF, w) :: (kqF, w') :: Γ) :=
-    base_of hB (by simp only [Env.get_cons]; rw [if_neg (by decide), if_neg (by decide)])
-      (by simp only [Env.get_cons]; rw [if_neg (by decide), if_neg (by decide)])
+    base_of hB (by simp only [Env.get_cons]; rw [ite_eq_right (by decide), ite_eq_right (by decide)])
+      (by simp only [Env.get_cons]; rw [ite_eq_right (by decide), ite_eq_right (by decide)])
   -- the element inductive
   refine specR_runBind (pinAt_run hok ht0.sr.pins PIN_REDUCE_NAT (by decide)) ?_
   simp only [beq_self_eq_true, ↓reduceIte, bind_assoc]
@@ -879,13 +879,13 @@ theorem stdOfRedNat_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : Con
   rw [hfind2']
   simp only [bind_assoc]
   refine specR_runBind (pinAt_run hok ht1.sr.pins PIN_REDUCE_NAT (by decide)) ?_
-  simp only [beq_self_eq_true, ↓reduceIte, bind_assoc]
+  simp only [beq_self_eq_true, ↓reduceIte]
   refine specR_pinI ra G SD.q SD.o _ lit_reduceNatCvA (by decide) H1 _ _ [] s1
     (fun r2 s2 Γ5 H2 hp2 k5 hr2 hP2 hl2 => ?_)
   refine specR_cmpEI (C := ctxH C H2) 0 (by decide) o2 v2 r2 SD.c (by rw [k5 kqG (by simp)]; exact hG4)
     hcie2.1 hP2 (by rw [hl2]; rfl) (fun Γ6 e g6 => ?_)
   subst e
-  simp only [IConstantInfo.toConstantVal, matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+  simp only [matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
     bind_assoc]
   have hB6 : Base C q Γ6 := base_of hB4 ((g6 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans
       (k5 _ (by simp))) ((g6 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans (k5 _ (by simp)))
@@ -893,7 +893,7 @@ theorem stdOfRedNat_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : Con
   -- the record
   refine specR_atEntry fun t2 ht2 => ?_
   refine specR_runBind (pinAt_run hok ht2.sr.pins PIN_OF_REDUCE_NAT (by decide)) ?_
-  simp only [← hon, beq_self_eq_true, ↓reduceIte, bind_assoc]
+  simp only [← hon, beq_self_eq_true, ↓reduceIte]
   refine specR_pinI ra G SD.q SD.o _ lit_ofReduceNatA (by decide) H2 _ _ [] s2
     (fun r4 s4 Γ10 H4 hp4 k10 hr4 hP4 hl4 => ?_)
   have hp04 : C.H <+: H4 := hp02.trans hp4
@@ -916,7 +916,7 @@ theorem stdOfRedBool_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : Co
     (hf : ConPanqueque.Front.FrontOK C) (hA : denoteN C.St.ns default = some .anonymous)
     (cv : IConstantVal) (q : Nat) (hrc : RecCVQ C q cv) (hnq : cv.name ≠ C.pins.names[PIN_QUOT_SOUND]!)
     (hns : cv.name ≠ C.pins.names[PIN_STRING]!)
-    (hnon : cv.name ≠ C.pins.names[PIN_OF_REDUCE_NAT]!) (hob : cv.name = C.pins.names[PIN_OF_REDUCE_BOOL]!)
+    (hnon : cv.name ≠ C.pins.names[PIN_OF_REDUCE_NAT]!) (_hob : cv.name = C.pins.names[PIN_OF_REDUCE_BOOL]!)
     (H0 : List (BitVec 64)) (hH0 : C.H <+: H0) (s : AState) (Γ : Env) (hB : Base C q Γ) (F : AM IFEnv) :
     SpecR (σ := σ) (Inv (ctxH C H0) s Γ [] (ctxLocals ++ kqLocals)) (stdP C 4) s
       (ofReduceAxOk C.fe cv >>= fun b =>
@@ -945,12 +945,12 @@ theorem stdOfRedBool_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : Co
     rw [e1, e2]; simpa using hbn
   have hB := base_of (Γ' := (kdL, Enc.idxW C.pins.names[PIN_REDUCE_NAT]) ::
       (kdN, Enc.idxW C.pins.names[PIN_REDUCE_BOOL]) :: Γ) hB
-    (by simp only [Env.get_cons]; rw [if_neg (by decide), if_neg (by decide)])
-    (by simp only [Env.get_cons]; rw [if_neg (by decide), if_neg (by decide)])
+    (by simp only [Env.get_cons]; rw [ite_eq_right (by decide), ite_eq_right (by decide)])
+    (by simp only [Env.get_cons]; rw [ite_eq_right (by decide), ite_eq_right (by decide)])
   have hnon' : (cv.name == C.pins.names[PIN_OF_REDUCE_NAT]!) = false := by simpa using hnon
   refine specR_atEntry fun t0 ht0 => ?_
   refine specR_runBind (pinAt_run hok ht0.sr.pins PIN_OF_REDUCE_NAT (by decide)) ?_
-  simp only [hnon', Bool.false_eq_true, ↓reduceIte, bind_assoc]
+  simp only [hnon', Bool.false_eq_true, ↓reduceIte]
   refine specR_runBind (pinAt_run hok ht0.sr.pins PIN_REDUCE_BOOL (by decide)) ?_
   -- `Eq` stored
   refine specR_runBind (pinAt_run hok ht0.sr.pins PIN_EQ (by decide)) ?_
@@ -978,7 +978,7 @@ theorem stdOfRedBool_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : Co
   refine specR_cmpEI (C := ctxH C H1) 0 (by decide) o v1 r1 SD.c (by rw [k2 kqG (by simp)]; exact hG1) hcie.1 hP1
     (by rw [hl1]; rfl) (fun Γ3 e g3 => ?_)
   subst e
-  simp only [IConstantInfo.toConstantVal, matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+  simp only [matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
     bind_assoc]
   have hB3 : Base C q Γ3 := base_of hB1 ((g3 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans
       (k2 _ (by simp))) ((g3 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans (k2 _ (by simp)))
@@ -994,13 +994,13 @@ theorem stdOfRedBool_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : Co
   rw [hfind2']
   simp only [bind_assoc]
   refine specR_runBind (pinAt_run hok ht1.sr.pins PIN_REDUCE_NAT (by decide)) ?_
-  simp only [hbn', Bool.false_eq_true, ↓reduceIte, bind_assoc]
+  simp only [hbn', Bool.false_eq_true, ↓reduceIte]
   refine specR_pinI ra G SD.q SD.o _ lit_reduceBoolCvA (by decide) H1 _ _ [] s1
     (fun r2 s2 Γ5 H2 hp2 k5 hr2 hP2 hl2 => ?_)
   refine specR_cmpEI (C := ctxH C H2) 0 (by decide) o2 v2 r2 SD.c (by rw [k5 kqG (by simp)]; exact hG4)
     hcie2.1 hP2 (by rw [hl2]; rfl) (fun Γ6 e g6 => ?_)
   subst e
-  simp only [IConstantInfo.toConstantVal, matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+  simp only [matchesPin_self, pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
     bind_assoc]
   have hB6 : Base C q Γ6 := base_of hB4 ((g6 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans
       (k5 _ (by simp))) ((g6 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans (k5 _ (by simp)))
@@ -1008,7 +1008,7 @@ theorem stdOfRedBool_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : Co
   -- the record
   refine specR_atEntry fun t2 ht2 => ?_
   refine specR_runBind (pinAt_run hok ht2.sr.pins PIN_OF_REDUCE_NAT (by decide)) ?_
-  simp only [hnon', Bool.false_eq_true, ↓reduceIte, bind_assoc]
+  simp only [hnon', Bool.false_eq_true, ↓reduceIte]
   refine specR_pinI ra G SD.q SD.o _ lit_ofReduceBoolA (by decide) H2 _ _ [] s2
     (fun r4 s4 Γ10 H4 hp4 k10 hr4 hP4 hl4 => ?_)
   have hp04 : C.H <+: H4 := hp02.trans hp4

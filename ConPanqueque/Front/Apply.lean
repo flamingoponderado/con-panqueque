@@ -376,9 +376,9 @@ theorem applyLine_spec {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R :
   have L : ∀ y, y ≠ kTg → y ≠ kS0 → y ≠ kIx → y ≠ kNx → y ≠ kR0 → Γ4.get y = Γ.get y :=
     fun y a1 a2 a3 a4 a5 => g4 y (hn' y a1 a2 a3 a4 a5)
   refine dispatch_spec ra C hok hf fc s Γ4 [] D (hD _ (by simp)) st hfs rec next wt ws wi wn hso n hn64
-    (by simp (config := {decide := true}) [Γ4, Env.get_cons])
-    (by simp (config := {decide := true}) [Γ4, Env.get_cons])
-    (by simp (config := {decide := true}) [Γ4, Env.get_cons])
+    (by simp (config := {decide := true}) [Γ4])
+    (by simp (config := {decide := true}) [Γ4])
+    (by simp (config := {decide := true}) [Γ4])
     (by rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hLn)
     (by rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h1)
     (by rw [L _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h2)

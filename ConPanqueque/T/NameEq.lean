@@ -170,7 +170,7 @@ theorem neqTail_spec (C : Ctx) (hcode : C.code.lookup fNeq = some ([(pNa, .one),
     (fun hw => absurd rfl hw) (fun _ => ?_)
   by_cases hl : tl1.length = tl2.length
   · have hlw : BitVec.ofNat 64 (1 + tl1.length) = BitVec.ofNat 64 (1 + tl2.length) := by rw [hl]
-    refine specR_ifI _ 0 (by simp only [sev, Env.get, sev_vv, ha2, hrn, Option.bind_some, hlw,
+    refine specR_ifI _ 0 (by simp only [sev, sev_vv, ha2, hrn, hlw,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; simp)
       (fun hw => absurd rfl hw) (fun _ => ?_)
     refine specR_assignI lW (.const 1) 1 (by decide) rfl ?_

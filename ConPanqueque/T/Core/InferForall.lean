@@ -368,10 +368,10 @@ theorem qf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   have hp13 : C.H <+: H3 := hp2.trans hp3
   refine Knot.specR_tagIteV qfH w 2 (by decide) (by decide) (by simp) (fun htg2 => ?_) (fun htg2 => ?_)
   · rw [ite_eq_left (show (w.tag == ETag.sort) = true by simp [htg2, ETag.sort])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv qfH) (Enc.idxW w) (by decide) (by simp) ?_
-    refine specR_viewP (C := ctxH C H3) w (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vw P2 hv2 htn2 _ => ?_)
+    refine specR_viewP (C := ctxH C H3) w (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun vw P2 hv2 htn2 _ => ?_)
     have h2 : vw.tagN = 2 := by rw [htn2, htg2]; rfl
     obtain ⟨u, rfl⟩ : ∃ u, vw = .sort u := by cases vw <;> simp [ENodeView.tagN] at h2 ⊢
     have hvs : s3.store.viewSort w = some u := viewSort_of_view (by rw [htg2]; rfl) hv2
@@ -385,9 +385,9 @@ theorem qf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (by omega) (by decide) (by simp +decide [Env.get, ifaParams, ctxEnv]) (by simp +decide [Env.get, ifaParams, ctxEnv]) (fun fv s4 => ?_)
     refine specR_emptyBlk (C0 := C) hok (H := H3) qfE (by decide) (fun H4 oe hp4 hbe => ?_)
     refine ExPre.specR_callAppF (C := ctxH C H4) (ctxOK_H hok H4) hc.app qfF (vv qfE) (vv qfV) oe
-      [] (Enc.idxW fv) (by decide) hbe (by simp <;> rfl) (by simp) (fun H5 o5 hp5 _ hb5 => ?_)
+      [] (Enc.idxW fv) (by decide) hbe (by simp; rfl) (by simp) (fun H5 o5 hp5 _ hb5 => ?_)
     refine ExPre.specR_callAppF (C := ctxH C H5) (ctxOK_H hok H5) hc.app qfS (vv qfE) (vv qfU) oe
-      [] (Enc.idxW u) (by decide) (blkAt_mono hbe hp5) (by simp <;> rfl) (by simp) (fun H6 o6 hp6 hf6 hb6 => ?_)
+      [] (Enc.idxW u) (by decide) (blkAt_mono hbe hp5) (by simp; rfl) (by simp) (fun H6 o6 hp6 hf6 hb6 => ?_)
     have hdj : o5 + 1 < o6 ∨ o6 + 1 < o5 := by
       have := blkAt_len hb5; have : H5.length ≤ o6 := hf6; simp at *; omega
     have hb5' : BlkAt H6 o5 ([fv].map Enc.idxW) := by simpa using blkAt_mono hb5 hp6
@@ -399,7 +399,7 @@ theorem qf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       [vv kFu, vv kD, .const (BitVec.ofNat 64 peelFuel), vv ibT2, .const 1, vv qfF, vv qfS] tqBody
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, BitVec.ofNat 64 peelFuel, Enc.idxW b, BitVec.ofNat 64 1, cellA C o5,
         cellA C o6] (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [Env.get, ifaParams, ctxEnv], by simp +decide [Env.get, ifaParams, ctxEnv], rfl, by simp +decide [Env.get, ifaParams, ctxEnv], rfl, by simp <;> rfl, by simp <;> rfl, trivial⟩
+      ⟨by simp +decide [Env.get, ifaParams, ctxEnv], by simp +decide [Env.get, ifaParams, ctxEnv], rfl, by simp +decide [Env.get, ifaParams, ctxEnv], rfl, by simp; rfl, by simp; rfl, trivial⟩
       (PostK (ctxH C H6)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu tqParams _ rfl hlk)
         (tq_spec ra mode n C hok hc hK hn hI hW d peelFuel b 1 [fv] [u] o5 o6 H6 s4 hpall hb5' hb6' rfl rfl

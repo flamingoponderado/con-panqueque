@@ -101,7 +101,7 @@ theorem allocChecked_ok {σ : Type} (s : PanSemStateFiniteExact 64 σ) (h n : Bi
   rw [evaluateHOLFiniteState_eq_evaluate_def]
   simp [evalHOLExact, evalListHOLExact, setVarHOLFinite, FUPDATE, Ne.symm hne, hn, hhp, wordOpHOL,
     wordOp, valueIsWord, valueWord, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hfit]
-  simp [evalHOLExact, isValidValueHOLExact, lookupKvarHOLExact, setKvarHOLFinite, setGlobalHOLFinite,
+  simp [isValidValueHOLExact, lookupKvarHOLExact, setKvarHOLFinite, setGlobalHOLFinite,
     shapeOfHOLExact, shapeEqHOL, emptyLocalsHOLFinite, FUPDATE, hhp]
 
 /-- The free region: `[h, @top)` is in the memory domain, and `h ≤ @top`. -/

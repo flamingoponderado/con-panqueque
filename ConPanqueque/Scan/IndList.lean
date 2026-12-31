@@ -236,7 +236,7 @@ theorem ol_step {α : Type} (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (
     have hws : isWsN c.toNat = true := bw_true_ne hw
     have h0 : c.toNat ≠ 0 := by intro h; rw [h] at hws; simp [isWsN] at hws
     obtain ⟨hjl, hju, hbc⟩ := inb h0
-    rw [objList_unfold sc b hju, hbc, isWs_eq, hws, if_pos rfl] at hR
+    rw [objList_unfold sc b hju, hbc, isWs_eq, hws, ite_eq_left rfl] at hR
     have li1 : v1.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 j.toNat))) := by
       rw [L1 _ (by decide)]; exact li
     refine ok_assign (v := BitVec.ofNat 64 (j + 1).toNat) (by
@@ -271,7 +271,7 @@ theorem ol_step {α : Type} (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (
       have hlt : acc.length < 2 ^ 64 := by omega
       by_cases h0 : acc.length = 0
       · have e0 : (BitVec.ofNat 64 acc.length == BitVec.ofNat 64 0) = true := by rw [h0]; rfl
-        simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e0, Bool.not_true, Bool.false_eq_true, ↓reduceIte, bw,
+        simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, ↓reduceIte, bw,
           h0, ne_eq, not_true_eq_false]; rfl
       · have e0 : (BitVec.ofNat 64 acc.length == BitVec.ofNat 64 0) = false :=
           beq_eq_false_iff_ne.mpr (fun e => h0 ((ofNat_inj _ 0 hlt (by decide)).mp e))
@@ -516,7 +516,7 @@ theorem olCore_sound {α : Type} (t : PanSemStateFiniteExact 64 σ) (A : BitVec 
   have hv1 : (v + 1).toNat = v.toNat + 1 := ConLeche.Frontend.usizeStep b v ((hp.lt_iff v).mpr hvl)
   have hb91 : byteAt b v = 91 := byteAt_of_byteL hp v 91 (by decide) hq
   have hopen : objListOpen sc b v = objList sc b (v + 1) [] true := by
-    rw [objListOpen, if_pos (by rw [hb91]; rfl)]
+    rw [objListOpen, ite_eq_left (by rw [hb91]; rfl)]
   have li1 : t1.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 v.toNat))) := by lk [t1]; exact li
   unfold incI
   refine retP_seq (ConsLoop.assign_local t1 sI _ (BitVec.ofNat 64 (v + 1).toNat) _ (by

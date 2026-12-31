@@ -612,12 +612,12 @@ theorem strictHead2_le {s s' : State} (hle : s.Le s') {hn fr : Nat}
         | none =>
           exfalso
           have h0 : frLookup s fr i = 0 := by unfold frLookup kidsF; rw [hf]; rfl
-          rw [if_pos h0] at h; exact nomatch h
+          rw [ite_eq_left h0] at h; exact nomatch h
       rw [hl]
       split at h
       · exact nomatch h
       · rename_i h0
-        rw [if_neg h0]
+        rw [ite_eq_right h0]
         cases hv : s.vals[frLookup s fr i]? with
         | none => rw [hv] at h; exact nomatch h
         | some r => rw [hv] at h; rw [hle.vals _ r hv]; exact h
@@ -1127,7 +1127,7 @@ theorem eval_evUp {ops : AtomOps} {wr : Bool} : ∀ (k n env v : Nat) (s s' : St
           refine (u1.trans u2 (Nat.le_refl _)).trans ⟨orgW_ev.2.trans (by show s3.nodes = _; exact mkApp2_nodes h3), fun f' m hm => ?_⟩ (Nat.le_refl _)
           rw [orgW_ev.1]
           show assoc (f', m) (((g, n), w) :: s3.c.ev) = _
-          rw [assoc, if_neg (fun q => by have := (Prod.mk.inj q).2; omega), mkApp2_c h3]
+          rw [assoc, ite_eq_right (fun q => by have := (Prod.mk.inj q).2; omega), mkApp2_c h3]
       · exact u1.trans (.of (internV_nodes h) (by rw [internV_c h])) (Nat.le_refl _)
 termination_by k => k
 decreasing_by all_goals omega
@@ -1576,7 +1576,7 @@ theorem eval_step {ops : AtomOps} (hops : ops.OK) {k : Nat} (ihE : EvalSim ops k
             (hrw3.mono hwf3 hle4) (by
               rw [absN_le hwf ((hle1.trans hle13).trans hle4) hnn,
                 absF_le hwf1 (hle13.trans hle4) hf', hF]
-              exact trimFor_idem _ _) (by show assoc (fid, n) (((fid, n), w) :: s3.c.ev) = _; rw [assoc, if_pos rfl])
+              exact trimFor_idem _ _) (by show assoc (fid, n) (((fid, n), w) :: s3.c.ev) = _; rw [assoc, ite_eq_left rfl])
           have hval := hrowE _ hF.symm
           refine ⟨(((hle1.trans hle2).trans hle3).trans hle4).trans hle5, hwf5, hc5, hv0,
             hle5.vlt (hle4.vlt hv), ?_,

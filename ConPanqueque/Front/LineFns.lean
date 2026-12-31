@@ -83,7 +83,7 @@ theorem appCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (ExPost C jE cap st i) :=
   specR_declAdd fU _ (lineEnv_U ..) (appLine_spec ra C hok hcA hsc hcT s _ [] _
     (fun x hx => by simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-                    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [binL, ctxLocals])
+                    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st jE cap hrel hcap bufJ b hbuf pos e hpos r hr i (lineEnv_TE ..) (lineEnv_Cap ..) (lineEnv_I ..)
     (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..))
 
@@ -101,7 +101,7 @@ theorem lamCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   specR_declAdd fU _ (lineEnv_U ..) (lamLine_spec ra C hok hcA hsc hcT s _ [] _
     (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [binL, ctxLocals])
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st jE cap hrel hcap bufJ b hbuf pos e hpos r hr i (lineEnv_TE ..) (lineEnv_Cap ..) (lineEnv_I ..)
     (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..))
 
@@ -119,7 +119,7 @@ theorem allCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   specR_declAdd fU _ (lineEnv_U ..) (allLine_spec ra C hok hcA hsc hcT s _ [] _
     (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [binL, ctxLocals])
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st jE cap hrel hcap bufJ b hbuf pos e hpos r hr i (lineEnv_TE ..) (lineEnv_Cap ..) (lineEnv_I ..)
     (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..))
 
@@ -143,7 +143,7 @@ theorem letCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   specR_declAdd fU _ (lineEnv_U ..) (specR_declAdd fTN _ (lineEnv_TN ..) (letLine_spec ra C hok hcL hsc hcT s _ [] _
     (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [letL, ctxLocals])
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st jE cap hrel hcap bufJ b hbuf pos e hpos r hr i (lineEnv_TE ..) (lineEnv_Cap ..) (lineEnv_I ..)
     (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..)))
 
@@ -167,7 +167,7 @@ theorem projCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   specR_declAdd fU _ (lineEnv_U ..) (projLine_spec ra C hok hcP hsc hcT s _ [] _
     (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [projL, ctxLocals])
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st jE jN cap hrel hreln hcap bufJ b hbuf pos e hpos r hr i (lineEnv_TE ..) (lineEnv_TN ..) (lineEnv_Cap ..)
     (lineEnv_I ..) (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..))
 
@@ -195,7 +195,7 @@ theorem constCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
   specR_declAdd fU _ (lineEnv_U ..) (constLine_spec ra C hok hnc hsc hcN hcLs hcC hcT s _ [] _
     (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [constL, ctxLocals])
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st jE jL jN cap hrel hrell hreln hcap hcapN bufJ b hbuf pos e hpos r hr i (lineEnv_TE ..) (lineEnv_TL ..)
     (lineEnv_TN ..) (lineEnv_Cap ..) (lineEnv_I ..) (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..))
 
@@ -217,7 +217,7 @@ theorem bvarCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     have := natCap_lt; have h63 : natCap < 2 ^ 63 := by unfold natCap; decide
     exact exBVar_spec ra C hok hcB s _ [] _ (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl <;> simp +decide [natL, ctxLocals]) st jE cap hrel hcap i k (by omega) (by omega)
+      rcases hx with rfl | rfl <;> simp +decide) st jE cap hrel hcap i k (by omega) (by omega)
       (lineEnv_TE ..) (lineEnv_Cap ..) hI hU)
 
 theorem sortCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
@@ -231,7 +231,7 @@ theorem sortCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     have := natCap_lt
     exact exSort_spec ra C hok hcS s _ [] _ (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl <;> simp +decide [natL, ctxLocals]) st jE jL cap hrel hrell hcap i u (by omega) (by omega)
+      rcases hx with rfl | rfl | rfl <;> simp +decide) st jE jL cap hrel hrell hcap i u (by omega) (by omega)
       (lineEnv_TE ..) (lineEnv_TL ..) (lineEnv_Cap ..) hI hU)
 
 theorem succCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
@@ -244,7 +244,7 @@ theorem succCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     have := natCap_lt
     exact lvSucc_spec ra C hok hcS s _ [] _ (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl <;> simp +decide [natL, ctxLocals]) st jL cap hrel hcap i u (by omega) (by omega)
+      rcases hx with rfl | rfl | rfl <;> simp +decide) st jL cap hrel hcap i u (by omega) (by omega)
       (lineEnv_TL ..) (lineEnv_Cap ..) hI hU)
 
 theorem paramCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
@@ -258,7 +258,7 @@ theorem paramCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
     have := natCap_lt
     exact lvParam_spec ra C hok hcP s _ [] _ (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl <;> simp +decide [natL, ctxLocals]) st jL jN cap hrel hreln hcap i u (by omega) (by omega)
+      rcases hx with rfl | rfl | rfl <;> simp +decide) st jL jN cap hrel hreln hcap i u (by omega) (by omega)
       (lineEnv_TL ..) (lineEnv_TN ..) (lineEnv_Cap ..) hI hU)
 
 def pairL : List MlS := [fV2, fx, fy, fz, fh]
@@ -281,12 +281,12 @@ theorem maxCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   specR_declAdd fU _ (lineEnv_U ..) (lvPairLine_spec C hok hnc hcN fInternLMax s _ [] _
     (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl <;> simp +decide [pairL, ctxLocals]) bufJ b hbuf pos e a d i hs
+      rcases hx with rfl | rfl <;> simp +decide) bufJ b hbuf pos e a d i hs
     (fun Γ' hi ha hd hI hU hV hg => by
       have := natCap_lt
       exact lvMax_spec ra C hok hcM s Γ' [] _ (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl <;> simp +decide [pairL, ctxLocals]) st jL cap hrel hcap i a d (by omega) (by omega) (by omega)
+      rcases hx with rfl | rfl | rfl | rfl <;> simp +decide) st jL cap hrel hcap i a d (by omega) (by omega) (by omega)
         (by rw [hg _ (by decide) (by decide)]; exact lineEnv_TL ..) (by rw [hg _ (by decide) (by decide)]; exact lineEnv_Cap ..)
         hI hU hV)
     (lineEnv_I ..) (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..))
@@ -304,12 +304,12 @@ theorem imaxCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   specR_declAdd fU _ (lineEnv_U ..) (lvPairLine_spec C hok hnc hcN fInternLImax s _ [] _
     (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl <;> simp +decide [pairL, ctxLocals]) bufJ b hbuf pos e a d i hs
+      rcases hx with rfl | rfl <;> simp +decide) bufJ b hbuf pos e a d i hs
     (fun Γ' hi ha hd hI hU hV hg => by
       have := natCap_lt
       exact lvImax_spec ra C hok hcM s Γ' [] _ (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl <;> simp +decide [pairL, ctxLocals]) st jL cap hrel hcap i a d (by omega) (by omega) (by omega)
+      rcases hx with rfl | rfl | rfl | rfl <;> simp +decide) st jL cap hrel hcap i a d (by omega) (by omega) (by omega)
         (by rw [hg _ (by decide) (by decide)]; exact lineEnv_TL ..) (by rw [hg _ (by decide) (by decide)]; exact lineEnv_Cap ..)
         hI hU hV)
     (lineEnv_I ..) (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..))
@@ -334,7 +334,7 @@ theorem numCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   specR_declAdd fU _ (lineEnv_U ..) (numLine_spec ra C hok hf hcN hsc hcT s _ [] _
     (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [numL, ctxLocals])
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st jN cap hrel hcap bufJ b hbuf pos e hpos r hr i (lineEnv_TN ..) (lineEnv_Cap ..) (lineEnv_I ..)
     (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..))
 
@@ -359,7 +359,7 @@ theorem strCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   specR_declAdd fU _ (lineEnv_U ..) (strLine_spec ra C hok hf hcN hsc hcS hcT s _ [] _
     (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [strL, ctxLocals])
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st jN cap hrel hcap bufJ b hbuf pos e hpos r hr i (lineEnv_TN ..) (lineEnv_Cap ..) (lineEnv_I ..)
     (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..))
 
@@ -389,7 +389,7 @@ theorem thCore (C : Ctx) (hok : CtxOK C)
   specR_declAdd fU _ (lineEnv_U ..) (thLine_spec C hok hnc hsc hcN hcT s _ [] _
     (fun x hx => by
       simp only [lbMods, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [thL, ctxLocals])
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st F rb capD jN jL jE cap bufJ b hlay hreln hrele hcap hcapN hbuf hdr hcapD pos e hpos d hd
     (lineEnv_TN ..) (lineEnv_TE ..) (lineEnv_Cap ..) (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..)
     (lineEnv_RB ..) (lineEnv_CD ..))
@@ -419,7 +419,7 @@ theorem opCore (C : Ctx) (hok : CtxOK C)
   specR_declAdd fU _ (lineEnv_U ..) (opLine_spec C hok hnc hsc hcN hcT s _ [] _
     (fun x hx => by
       simp only [lbMods, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [opL, ctxLocals])
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st F rb capD jN jL jE cap bufJ b hlay hreln hrele hcap hcapN hbuf hdr hcapD pos e hpos d hd
     (lineEnv_TN ..) (lineEnv_TE ..) (lineEnv_Cap ..) (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..)
     (lineEnv_RB ..) (lineEnv_CD ..))
@@ -452,7 +452,7 @@ theorem dfCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxO
   specR_declAdd fU _ (lineEnv_U ..) (dfLine_spec ra C hok hnc hsc hcN hcS hcH hhc hcT s _ [] _
     (fun x hx => by
       simp only [lbMods, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [dfL, ctxLocals])
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st F rb capD jN jL jE cap bufJ b hlay hreln hrele hcap hcapN hbuf hdr hcapD pos e hpos d hd
     (lineEnv_TN ..) (lineEnv_TE ..) (lineEnv_Cap ..) (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..)
     (lineEnv_RB ..) (lineEnv_CD ..))

@@ -256,7 +256,7 @@ theorem heapEx_reframe {σ : Type} {t u : PanSemStateFiniteExact 64 σ} {HB : Bi
         rw [List.getElem_append_left hi] at this
         rw [hm i hi, this]; rfl
       · rw [List.getElem_append_right (by omega)]
-        simp only [List.length_map, List.length_range, List.getElem_map, List.getElem_range]
+        simp only [List.getElem_map, List.getElem_range]
         rw [show H.length + (i - H.length) = i by omega]
   · refine ⟨by rw [hg]; simpa using ha.top, by simpa using ha.len, ha.lay, fun i hi => by rw [hd]; exact ha.dom i hi,
       fun i hi => ?_, fun i hi => ⟨labW (u.memory _), by cases e : u.memory (HB + BitVec.ofNat 64 (8 * i)); rfl⟩⟩

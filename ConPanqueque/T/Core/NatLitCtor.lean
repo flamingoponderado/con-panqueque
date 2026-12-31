@@ -224,7 +224,7 @@ theorem nl_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     refine specR_bindPure ?_
     refine ILP.callE_spec (C := ctxH C H1) nlR fInternConst [lEn, lEus] [vv nlZ, vv nlE] constBody
       [_, Enc.idxW C.pins.emptyLevels] (by decide) rfl (by decide) hc.ic
-      ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩
+      ⟨by first | (simp; rfl) | rfl, by first | (simp; rfl) | rfl, trivial⟩
       (by exact const_body_spec ra (ctxH C H1) hok1 s _ _) (fun r s1 => ?_)
     exact specR_returnI _ (Enc.idxW r) (by simp)
       (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
@@ -242,7 +242,7 @@ theorem nl_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (fun s hp => pinEmptyLevels_run (C := ctxH C H1) hok1 hp) (pin_emptyLevels_cell hok1) nlE (by decide) ?_
     refine ILP.callE_spec (C := ctxH C H1) nlC fInternConst [lEn, lEus] [vv nlS, vv nlE] constBody
       [_, Enc.idxW C.pins.emptyLevels] (by decide) rfl (by decide) hc.ic
-      ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩
+      ⟨by first | (simp; rfl) | rfl, by first | (simp; rfl) | rfl, trivial⟩
       (by exact const_body_spec ra (ctxH C H1) hok1 s _ _) (fun sc s1 => ?_)
     refine specR_allocI (C := ctxH C H1) nlO (.const 16) 2 (by norm_num) (by decide) (fun v => by simp [sev])
       (fun H3 ws hpre hwl hcap => ?_)

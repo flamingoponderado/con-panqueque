@@ -25,7 +25,7 @@ theorem readBA_isSome (getByte : BitVec 64 → Option (BitVec 8)) :
   | 0, a, _ => by simp [readBytearrayWordHOL]
   | n + 1, a, h => by
     have h0 := h 0 (by omega)
-    simp only [BitVec.ofNat_eq_ofNat, BitVec.add_zero] at h0
+    simp only [BitVec.add_zero] at h0
     obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp h0
     have ih := readBA_isSome getByte n (a + 1) (fun i hi => by
       have := h (i + 1) (by omega)

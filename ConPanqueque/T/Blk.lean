@@ -67,7 +67,7 @@ theorem blkAt_set {H : List (BitVec 64)} {o : Nat} {xs : List (BitVec 64)} (h : 
     (hj : j < o ∨ o + xs.length < j) (w : BitVec 64) : BlkAt (H.set j w) o xs :=
   ⟨by rw [List.getElem?_set_ne (by omega)]; exact h.1, fun i hi => by rw [List.getElem?_set_ne (by omega)]; exact h.2 i hi⟩
 
-theorem prefix_of_get? {H L : List (BitVec 64)} (hl : H.length ≤ L.length)
+theorem prefix_of_get? {H L : List (BitVec 64)} (_hl : H.length ≤ L.length)
     (hg : ∀ k, k < H.length → L[k]? = H[k]?) : H <+: L := by
   rw [List.prefix_iff_eq_take]
   apply List.ext_getElem?

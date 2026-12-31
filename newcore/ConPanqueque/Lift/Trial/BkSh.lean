@@ -97,7 +97,7 @@ theorem getD_map {α β : Type} [Inhabited α] (f : α → β) (l : List α) : l
     rw [List.length_map] at h1
     rw [List.getElem_map, List.getElem_map, List.getElem_range, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, Option.getD_some]
 
-theorem groups (B : BlE) (h0 : B.tys ≠ []) : blockGroups B.names B.lps B.np B.tys.length (B.cts.map (·.cv)) = (List.range B.tys.length).map fun m => (B.grp m).map B.ctv := by
+theorem groups (B : BlE) (_h0 : B.tys ≠ []) : blockGroups B.names B.lps B.np B.tys.length (B.cts.map (·.cv)) = (List.range B.tys.length).map fun m => (B.grp m).map B.ctv := by
   have e : B.cts.map (·.cv) = (List.range B.cts.length).map B.ctv := getD_map _ _
   unfold blockGroups grp
   by_cases h1 : B.tys.length = 1

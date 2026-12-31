@@ -92,7 +92,7 @@ theorem pjio_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C
       Enc.idxW pe])) (pjioBody C) s (inferProj (CoreFnsA.ioView (knot mode C n)) C.fe d sn i pe) (PostK C) := by
   refine specR_prologue (postK_locals C) (pjio_none C _) ?_
   unfold inferProj
-  simp only [bind_assoc, ioView_infer, ioView_whnf, checkProjGuard_ioView]
+  simp only [ioView_infer, ioView_whnf, checkProjGuard_ioView]
   refine Big.specR_callKC (C := C) pjA fIO kParams [vv kFu, vv kD, vv ibPe] (inferIOE C fIOB)
     [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW pe] (by decide) rfl (by decide) hc.i
     ⟨by simp +decide [Env.get, iprParams, ctxEnv], by simp +decide [Env.get, iprParams, ctxEnv], by simp +decide [Env.get, iprParams, ctxEnv], trivial⟩ (hI C.H s d pe (List.prefix_refl _) hd) (fun a s1 H1 hp1 hrun1 => ?_)
@@ -120,10 +120,10 @@ theorem pjio_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C
   · rw [ite_eq_right (show ¬ (hh.tag == ETag.const) = true by simpa [ETag.const] using htg)]
     exact specR_hangI
   rw [ite_eq_left (show (hh.tag == ETag.const) = true by simp [htg, ETag.const])]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lDh (vv pjHh) (Enc.idxW hh) (by decide) (by simp) ?_
-  refine specR_viewP (C := ctxH C H2) hh (by simp) (by simp +decide [Env.get] <;> rfl)
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+  refine specR_viewP (C := ctxH C H2) hh (by simp) (by simp +decide [Env.get]; rfl)
+    (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun v P hv htn _ => ?_)
   refine specR_congr (view_bind_eq hh v _ s2 hv) ?_
   have h3 : v.tagN = 3 := by rw [htn, htg]; rfl
   obtain ⟨T, us, rfl⟩ := UD.tagN_const h3
@@ -134,7 +134,7 @@ theorem pjio_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C
     (by simpa [encEView, Enc.encConst] using wordsAt_mem1 P (Enc.idxW T) (Enc.idxW us) [] []) ?_
   refine specR_dropM ?_
   refine specR_tblFindI (C := ctxH C H2) (ctxOK_H hok H2) hc.mg hc.mp pjTb (vv pjT) T (by decide) (by simp)
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    (by simp +decide [Env.get, ctxEnv]; rfl) ?_
   have hrel := tbl_rel hok T
   revert hrel
   unfold IFEnv.findProj?
@@ -212,9 +212,9 @@ theorem pjio_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C
     (by simp +decide [sev, Env.get]; exact ecell_add8 C ot) hwl ?_
   have hl0 : C.EH[oL]? = some (BitVec.ofNat 64 tbl.levelParams.length) := by simpa using hblk.1
   refine specR_envLoadI (C := ctxH C H3) pjLl (vv pjLp) oL _ (by decide) (by simp; rfl) hl0 ?_
-  refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, iprParams, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, iprParams, ctxEnv]) ?_
   refine specR_assignI lDh (vv pjUs) (Enc.idxW us) (by decide) (by simp) ?_
-  refine specR_lsviewPI us (by simp) (by simp; rfl) (by simp +decide [Env.get, iprParams, ctxEnv] <;> rfl) (by decide)
+  refine specR_lsviewPI us (by simp) (by simp; rfl) (by simp +decide [Env.get, iprParams, ctxEnv]; rfl) (by decide)
     (fun vl Pl hvl _ hvll => ?_)
   refine specR_runBind (viewLsLen_run us s3 vl hvl) ?_
   dsimp only
@@ -238,7 +238,7 @@ theorem pjio_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C
   refine specR_dropM ?_
   refine specR_callNIH (C := ctxH C H3) pjG fGd gdParams [vv kFu, vv pjTq, vv ibIx, vv pjUs] (gdBody C)
     [BitVec.ofNat 64 n, ecell C ot, BitVec.ofNat 64 i, Enc.idxW us] (by decide) rfl (by decide) hc.gd
-    ⟨by simp +decide [Env.get, iprParams, ctxEnv], by simp <;> rfl, by simp +decide [Env.get, iprParams, ctxEnv], by simp, trivial⟩
+    ⟨by simp +decide [Env.get, iprParams, ctxEnv], by simp, by simp +decide [Env.get, iprParams, ctxEnv], by simp, trivial⟩
     (fun a w s' st => checkProjGuard (knot mode C n) C.fe (tbl.entry i) us s3 = .ok (a, s') ∧
       PostU (ctxH C H3) a w s' st)
     (fun a w s' _ => checkProjGuard (knot mode C n) C.fe (tbl.entry i) us s3 = .ok (a, s'))
@@ -250,7 +250,7 @@ theorem pjio_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C
   refine specR_congr (m' := (tbl.entry i).typeAt us targs pe >>= fun r => pure r) (by simp [IProjTable.entry]) ?_
   refine specR_callNIH (C := ctxH C H4) pjR fTa taParams [vv pjTq, vv ibIx, vv pjUs, vv pjVa, vv ibPe] (taBody C)
     [ecell C ot, BitVec.ofNat 64 i, Enc.idxW us, cellA C o3, Enc.idxW pe] (by decide) rfl (by decide) hc.ta
-    ⟨by simp <;> rfl, by simp +decide [Env.get, iprParams, ctxEnv], by simp, by simp <;> rfl, by simp +decide [Env.get, iprParams, ctxEnv], trivial⟩
+    ⟨by simp, by simp +decide [Env.get, iprParams, ctxEnv], by simp, by simp, by simp +decide [Env.get, iprParams, ctxEnv], trivial⟩
     (PostK (ctxH C H4)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu taParams _ rfl hlk)
       (hTa H4 s4 tbl ot i us targs o3 pe (hp13.trans hp4) hq4 htb ⟨_, hft⟩ (blkAt_mono hb3 hp4) (by omega)))

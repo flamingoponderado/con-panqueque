@@ -43,13 +43,13 @@ theorem capAtF_mono {H H' : List (BitVec 64)} {L o c : Nat} {xs : List (BitVec 6
     (hp : H <+: H') : CapAtF H' L o xs c :=
   ⟨blkAt_mono h.1 hp, h.2.1, h.2.2⟩
 
-theorem cellA_offk (C : Ctx) (o k : Nat) (h : C.HB.toNat + 8 * (o + k) < 2 ^ 64) :
+theorem cellA_offk (C : Ctx) (o k : Nat) (_h : C.HB.toNat + 8 * (o + k) < 2 ^ 64) :
     cellA C o + (BitVec.ofNat 64 k <<< 3) = cellA C (o + k) := by
   apply BitVec.eq_of_toNat_eq
   simp [cellA, BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
   omega
 
-theorem cellA_sub8 (C : Ctx) (o : Nat) (h : C.HB.toNat + 8 * (o + 1) < 2 ^ 64) :
+theorem cellA_sub8 (C : Ctx) (o : Nat) (_h : C.HB.toNat + 8 * (o + 1) < 2 ^ 64) :
     cellA C (o + 1) - 8#64 = cellA C o := by
   apply BitVec.eq_of_toNat_eq
   simp [cellA, BitVec.toNat_add, BitVec.toNat_sub]
@@ -66,7 +66,7 @@ theorem exists_pow2 (k : Nat) (hk : 1 ≤ k) : ∃ e, k ≤ 2 ^ e ∧ 2 ^ e < 2 
 termination_by k
 decreasing_by omega
 
-theorem cellA_add16 (C : Ctx) (o : Nat) (h : C.HB.toNat + 8 * (o + 2) < 2 ^ 64) :
+theorem cellA_add16 (C : Ctx) (o : Nat) (_h : C.HB.toNat + 8 * (o + 2) < 2 ^ 64) :
     cellA C o + 16#64 = cellA C (o + 2) := by
   apply BitVec.eq_of_toNat_eq
   simp [cellA, BitVec.toNat_add]
@@ -140,7 +140,7 @@ theorem prependCx_spec {α : Type} (C : Ctx) (hok : CtxOK C) (x : MlS) {H : List
     have hq1 : o' + 1 < (ctxH C B1).H.length := by show _ < B1.length; omega
     refine specR_heapStoreI (ctxOK_H hok B1) (.op .add [vv lW, .const 8]) (vv x) (o' + 1) hq1 xv
       (by simp +decide [sev]; exact cellA_add8 C _)
-      (by simp [sev, Env.get, hxd.1, hxd.2.1, hx]) ?_
+      (by simp [Env.get, hxd.1, hxd.2.1, hx]) ?_
     generalize hB : (ctxH C B1).H.set (o' + 1) xv = B
     have hBlen : B.length = H2.length + (2 * xs.length + 2) := by
       rw [← hB]; show (B1.set _ _).length = _; simp; omega
@@ -204,7 +204,7 @@ theorem prependCx_spec {α : Type} (C : Ctx) (hok : CtxOK C) (x : MlS) {H : List
     obtain ⟨o0, rfl⟩ : ∃ o0, oy = o0 + 1 := ⟨oy - 1, by omega⟩
     have hq : o0 + 1 < (ctxH C H).H.length := by show _ < H.length; omega
     refine specR_heapStoreI (ctxOK_H hok H) (vv lY) (vv x) (o0 + 1) hq xv
-      (by simp +decide [sev, hy]; rfl) (by simp [sev, Env.get, hxd.1, hx]) ?_
+      (by simp +decide [hy]; rfl) (by simp [Env.get, hxd.1, hx]) ?_
     have hq1 : o0 < (ctxH C ((ctxH C H).H.set (o0 + 1) xv)).H.length := by
       show o0 < (H.set _ _).length; simp; omega
     refine specR_heapStoreI (ctxOK_H hok _) (.op .sub [vv lY, .const 8]) (.op .add [vv lCn, .const 1]) o0 hq1

@@ -84,11 +84,11 @@ theorem cfa_spec (C : Ctx) (hok : CtxOK C) (hc : CFACodes C) (ms : List MemberSh
       (by simp +decide [sev, Env.get, cfaParams, ctxEnv]; exact cellA_mulIdx C om i (by omega)) ?_
     refine UD.specR_heapLoadI' (C := C) cfaOl _ (mi + 3) _ hol (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C mi 3) ?_
-    refine UD.specR_heapLoadI' (C := C) cfaNc (vv cfaOl) ol _ hctr.1 (by decide) (by simp [sev, Env.get_cons]) ?_
+    refine UD.specR_heapLoadI' (C := C) cfaNc (vv cfaOl) ol _ hctr.1 (by decide) (by simp [Env.get_cons]) ?_
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNIM cfaX fCfh cfhParams [vv cfaOl, .const 0, vv cfaNc] (cfhBody C)
       [cellA C ol, BitVec.ofNat 64 0, BitVec.ofNat 64 ms[i].ctors.length] (by decide) rfl (by decide) hc.cfh.self
-      ⟨by simp +decide [sev, Env.get_cons], rfl, by simp +decide [sev, Env.get_cons], trivial⟩
+      ⟨by simp +decide [Env.get_cons], rfl, by simp +decide [Env.get_cons], trivial⟩
       (PostKF C s (∀ c ∈ ms[i].ctors.drop 0, C.fe.find? c.1.name = none)) (fun _ _ _ _ h => h.2.2)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cfhParams _ rfl hlk)
         (cfh_spec C hok hc.cfh ms[i].ctors ol hctr (hcl _ (List.getElem_mem hil)) _ 0 s rfl (Nat.zero_le _)))
@@ -97,9 +97,9 @@ theorem cfa_spec (C : Ctx) (hok : CtxOK C) (hc : CFACodes C) (ms : List MemberSh
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNIM cfaY fCfa cfaParams [vv cfaOm, .op .add [vv cfaI, .const 1], vv cfaN] cfaBody
       [cellA C om, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 ms.length] (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, cfaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cfaParams, ctxEnv]; exact e_succ i,
-        by simp +decide [sev, Env.get_cons, Env.get, cfaParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, cfaParams, ctxEnv],
+        by simp +decide [sev, Env.get, cfaParams, ctxEnv]; exact e_succ i,
+        by simp +decide [Env.get, cfaParams, ctxEnv], trivial⟩
       (PostKF C s (∀ m ∈ ms.drop (i + 1), ∀ c ∈ m.ctors, C.fe.find? c.1.name = none)) (fun _ _ _ _ h => h.2.2)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cfaParams _ rfl hlk) (ih (i + 1) s (by omega) (by omega)))
       (fun _ w s2 st ⟨hs2, hall, _⟩ => ?_)

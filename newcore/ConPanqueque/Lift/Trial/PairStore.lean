@@ -31,7 +31,7 @@ theorem prSep {n n' : Bool} {q : W} (h : T64.Own (prT n).d (prT n).p 27 q) : (n 
   have e6 : nPX.p.toNat = 216629510144 := rfl
   have e7 : PDN.toNat = 68719477832 := rfl
   unfold T64.Own at *
-  cases n <;> cases n' <;> simp only [prT, if_true, if_false, Bool.false_eq_true] at h ⊢ <;>
+  cases n <;> cases n' <;> simp only [prT, ite_true, ite_false, Bool.false_eq_true] at h ⊢ <;>
     exact ⟨fun c => by first | exact absurd rfl c | omega, by omega, by omega, fun c => by subst c; omega⟩
 
 section

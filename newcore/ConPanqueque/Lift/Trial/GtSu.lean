@@ -49,7 +49,7 @@ instance : Kept NoW (PnV (G := G)) := PnV.kept fun _ x => x.elim
 
 variable [hK : Kept PnW R]
 
-theorem pn_get (h : Blt V Z (And2 R PnV) Q0 P L s') {N : W} {t : Expr} (hN : (N, t) ∈ L) (h0 : N ≠ 0) :
+theorem pn_get (h : Blt V Z (And2 R PnV) Q0 P L s') {N : W} {t : Expr} (_hN : (N, t) ∈ L) (h0 : N ≠ 0) :
     wp (Nm.l_tab_get C 68719483712 N) (fun w s2 => Blt V Z (And2 R PnV) Q0 P L s2 ∧ (w ≠ 0 → ∃ T, Blt V Z (And2 R PnV) Q0 P ((w, T) :: L) s2)) X s' := by
   have kN : Kept NoW R := hK.no
   have hh := h

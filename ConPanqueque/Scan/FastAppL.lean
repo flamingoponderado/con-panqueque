@@ -23,8 +23,8 @@ theorem DigRun.numEnd {bs : List UInt8} {p l x : Nat} (h : DigRun bs p l x) : nu
   have := h.pos
   unfold numEndL
   simp only [h.run]
-  rw [if_neg (by omega)]
-  rw [if_neg]
+  rw [ite_eq_right (by omega)]
+  rw [ite_eq_right]
   intro ⟨h1, h2⟩
   have := h.lz (by simpa [byteL] using UInt8.toNat_inj.mp (by simpa using h1))
   omega
@@ -39,7 +39,7 @@ theorem u_add1 {b : ByteArray} (hp : Plat b) (j : USize) (h : j.toNat + 1 ≤ b.
 theorem u_eq {a : USize} {n : Nat} (h : a.toNat = n) (hn : n < 2 ^ 64) (h64 : System.Platform.numBits = 64) :
     a = USize.ofNat n := by
   apply USize.toNat_inj.mp
-  rw [h, USize.toNat_ofNat']; simp only [USize.size_eq_two_pow, h64]; exact (Nat.mod_eq_of_lt hn).symm
+  rw [h, USize.toNat_ofNat']; simp only [h64]; exact (Nat.mod_eq_of_lt hn).symm
 
 theorem isWs_byte {c : UInt8} {k : Nat} (h : c = UInt8.ofNat k) (hk : k < 256) (hw : isWsN k = false) : isWs c = false := by
   rw [isWs_eq, h]; simpa [UInt8.toNat_ofNat, Nat.mod_eq_of_lt hk] using hw
@@ -68,7 +68,7 @@ theorem uadd1_u {b : ByteArray} (hp : Plat b) {p : Nat} (h : p + 1 ≤ b.size) :
 theorem appLoop_end {b : ByteArray} (hp : Plat b) (pf a f : Nat) (k0 : byteL b.data.toList pf = 125)
     (hlen : pf < b.size) :
     scanAppExprLoop b (USize.ofNat pf) false 3 a f = .ok (.app f a) (USize.ofNat (pf + 1)) := by
-  rw [scanAppExprLoop, dif_pos (ult_u hp hlen), uget_u hp k0 hlen (ult_u hp hlen)]
+  rw [scanAppExprLoop, dite_eq_left (ult_u hp hlen), uget_u hp k0 hlen (ult_u hp hlen)]
   simp only [show isWs (125 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte, beq_self_eq_true,
     Bool.false_and, show ((3 : UInt32) &&& 3 != 3) = false from rfl, uadd1_u hp (show pf + 1 ≤ b.size by omega)]
 
@@ -84,14 +84,14 @@ theorem skipL_run {pr : Nat → Bool} {bs : List UInt8} :
     rw [skipL_step pr bs j (by omega)]
     have : bs[j] = byteL bs j := by simp [byteL, List.getElem?_eq_getElem (show j < bs.length by omega)]
     rw [this, show j + 0 = j by omega] at *
-    rw [if_pos h0, ih (j + 1) (fun k hk' => by rw [show j + 1 + k = j + (k + 1) by omega]; exact hk (k + 1) (by omega)) (by omega)]
+    rw [ite_eq_left h0, ih (j + 1) (fun k hk' => by rw [show j + 1 + k = j + (k + 1) by omega]; exact hk (k + 1) (by omega)) (by omega)]
     rw [show j + 1 + l = j + (l + 1) by omega]
 
 theorem skipL_stop {pr : Nat → Bool} {bs : List UInt8} {j : Nat} (h : pr (byteL bs j).toNat = false)
     (hj : j < bs.length) : skipL pr bs j = j := by
   rw [skipL_step pr bs j hj]
   have : bs[j] = byteL bs j := by simp [byteL, List.getElem?_eq_getElem hj]
-  rw [this, if_neg (by simp [h])]
+  rw [this, ite_eq_right (by simp [h])]
 
 /-- A key `"…"` of `kl` bytes at `p`, its colon, and a value at `p + kl + 3`. -/
 theorem keyStep {b : ByteArray} (hp : Plat b) (p kl : Nat)
@@ -172,7 +172,7 @@ theorem appLoop_fn {b : ByteArray} (hp : Plat b) (p lf f a : Nat)
       · rw [show p + 1 + 0 = p + 1 by omega, h1]; rfl
       · rw [show p + 1 + 1 = p + 2 by omega, h2]; rfl)
     (by rw [show p + 1 + 2 = p + 3 by omega]; exact h3) (by rw [show p + 2 + 2 = p + 4 by omega]; exact h4) hv (by omega)
-  rw [scanAppExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanAppExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -191,7 +191,7 @@ theorem appLoop_fn {b : ByteArray} (hp : Plat b) (p lf f a : Nat)
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 2 = p + 5 by omega, hF.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 2 = p + 5 by omega, hF.val]
   simp only [hne, show ((1 : UInt32) &&& 2 != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
-    ne_u hp (show p + 5 + lf ≠ p + 3 + 2 by omega) (by omega) (by omega), dif_pos (lt_u hp (show p < p + 5 + lf by omega) (by omega)),
+    ne_u hp (show p + 5 + lf ≠ p + 3 + 2 by omega) (by omega) (by omega), dite_eq_left (lt_u hp (show p < p + 5 + lf by omega) (by omega)),
     hrd, show ((1 : UInt32) ||| 2) = 3 from rfl]
 
 /-- The `"arg"` member at `p`. -/
@@ -211,7 +211,7 @@ theorem appLoop_arg {b : ByteArray} (hp : Plat b) (p la a : Nat)
       · rw [show p + 1 + 1 = p + 2 by omega, h2]; rfl
       · rw [show p + 1 + 2 = p + 3 by omega, h3]; rfl)
     (by rw [show p + 1 + 3 = p + 4 by omega]; exact h4) (by rw [show p + 2 + 3 = p + 5 by omega]; exact h5) hv (by omega)
-  rw [scanAppExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanAppExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -230,12 +230,12 @@ theorem appLoop_arg {b : ByteArray} (hp : Plat b) (p la a : Nat)
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 3 = p + 6 by omega, hA.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 3 = p + 6 by omega, hA.val]
   simp only [hne, show ((0 : UInt32) &&& 1 != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
-    ne_u hp (show p + 6 + la ≠ p + 3 + 3 by omega) (by omega) (by omega), dif_pos (lt_u hp (show p < p + 6 + la by omega) (by omega)),
+    ne_u hp (show p + 6 + la ≠ p + 3 + 3 by omega) (by omega) (by omega), dite_eq_left (lt_u hp (show p < p + 6 + la by omega) (by omega)),
     hrd, show ((0 : UInt32) ||| 1) = 1 from rfl]
 
 theorem appLoop_comma {b : ByteArray} (hp : Plat b) (p a : Nat) (h0 : byteL b.data.toList p = 44) (hlen : p + 1 < b.size) :
     scanAppExprLoop b (USize.ofNat p) false 1 a 0 = scanAppExprLoop b (USize.ofNat (p + 1)) true 1 a 0 := by
-  rw [scanAppExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanAppExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (44 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((44 : UInt8) == 125) = false from rfl, beq_self_eq_true, uadd1_u hp (show p + 1 ≤ b.size by omega)]
 
@@ -285,7 +285,7 @@ theorem lineLoop_app {b : ByteArray} (hp : Plat b) (p pE : Nat) (r : ExprRec)
       · rw [show p + 1 + 1 = p + 2 by omega, h2]; rfl
       · rw [show p + 1 + 2 = p + 3 by omega, h3]; rfl)
     (by rw [show p + 1 + 3 = p + 4 by omega]; exact h4) (by rw [show p + 2 + 3 = p + 5 by omega]; exact h5) hv (by omega)
-  rw [scanLineLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanLineLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -296,12 +296,12 @@ theorem lineLoop_app {b : ByteArray} (hp : Plat b) (p pE : Nat) (r : ExprRec)
     simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, show p + 2 + 1 = p + 3 by omega]
   rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk, show p + 3 + 3 = p + 6 by omega]
   simp only [LinePayload.isAbsent, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hr,
-    dif_pos (lt_u hp (show p < pE by omega) hlen)]
+    dite_eq_left (lt_u hp (show p < pE by omega) hlen)]
 
 theorem lineLoop_comma {b : ByteArray} (hp : Plat b) (p : Nat) (r : ExprRec) (h0 : byteL b.data.toList p = 44)
     (hlen : p + 1 < b.size) :
     scanLineLoop b (USize.ofNat p) false 0 0 (.expr r) = scanLineLoop b (USize.ofNat (p + 1)) true 0 0 (.expr r) := by
-  rw [scanLineLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanLineLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (44 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((44 : UInt8) == 125) = false from rfl, beq_self_eq_true, uadd1_u hp (show p + 1 ≤ b.size by omega)]
   all_goals (intros; simp_all)
@@ -324,7 +324,7 @@ theorem lineLoop_ie {b : ByteArray} (hp : Plat b) (p le e : Nat) (r : ExprRec)
       · rw [show p + 1 + 1 = p + 2 by omega, h2]; rfl)
     (by rw [show p + 1 + 2 = p + 3 by omega]; exact h3) (by rw [show p + 2 + 2 = p + 4 by omega]; exact h4) hv (by omega)
   rw [scanLineLoop.eq_def b (USize.ofNat p)]
-  rw [dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -343,13 +343,13 @@ theorem lineLoop_ie {b : ByteArray} (hp : Plat b) (p le e : Nat) (r : ExprRec)
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 2 = p + 5 by omega, hE.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 2 = p + 5 by omega, hE.val]
   simp only [hne, show ((0 : UInt8) != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
-    ne_u hp (show p + 5 + le ≠ p + 3 + 2 by omega) (by omega) (by omega), dif_pos (lt_u hp (show p < p + 5 + le by omega) (by omega)),
+    ne_u hp (show p + 5 + le ≠ p + 3 + 2 by omega) (by omega) (by omega), dite_eq_left (lt_u hp (show p < p + 5 + le by omega) (by omega)),
     hrd]
 
 theorem lineLoop_end {b : ByteArray} (hp : Plat b) (p e : Nat) (r : ExprRec) (h0 : byteL b.data.toList p = 125)
     (hlen : p < b.size) :
     scanLineLoop b (USize.ofNat p) false 3 e (.expr r) = .ok (.expr e r) (USize.ofNat (p + 1)) := by
-  rw [scanLineLoop, dif_pos (ult_u hp hlen), uget_u hp h0 hlen (ult_u hp hlen)]
+  rw [scanLineLoop, dite_eq_left (ult_u hp hlen), uget_u hp h0 hlen (ult_u hp hlen)]
   simp only [show isWs (125 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte, beq_self_eq_true,
     Bool.false_and, uadd1_u hp (show p + 1 ≤ b.size by omega)]
 
@@ -515,7 +515,7 @@ theorem fastAppL_sound {b : ByteArray} (hp : Plat b) (i : USize) (a f e q : Nat)
   simp only [hws, byteAt_eq hp, toNat_u hp (show p ≤ b.size + 64 by omega)]
   have a0' : (b.data.toList[p]?.getD 0) = 123 := a0
   rw [a0']
-  simp only [show ((123 : UInt8) == 10) = false from rfl, Bool.false_eq_true, ↓reduceIte, bne_self_eq_false]
+  simp only [Bool.false_eq_true, ↓reduceIte, bne_self_eq_false]
   rw [uadd1_u hp (show p + 1 ≤ b.size by omega), hfw]
   simp only
   have hws2 : skipWs b (USize.ofNat (p + 14 + la + 6 + lf + 7 + le + 1)) = USize.ofNat (p + 14 + la + 6 + lf + 7 + le + 1) := by
@@ -646,7 +646,7 @@ theorem allLoop_bi {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p e : Nat
       · rw [show p + 1 + 9 = p + 10 by omega, h10]; rfl
       · omega)
     (by rw [show p + 1 + 10 = p + 11 by omega]; exact h11) (by rw [show p + 2 + 10 = p + 12 by omega]; exact h12) hv (by omega)
-  rw [scanForallExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanForallExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -654,10 +654,10 @@ theorem allLoop_bi {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p e : Nat
     ne_u hp (show p + 3 + 10 ≠ p by omega) (by omega) (by omega)]
   simp only [Bool.false_eq_true, ↓reduceIte]
   have hk : evalKL b.data.toList p 10 = .kBinderInfo := by
-    simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, show p + 1 + 1 = p + 2 by omega, show p + 1 + 2 = p + 3 by omega, show p + 1 + 3 = p + 4 by omega, show p + 1 + 4 = p + 5 by omega, show p + 1 + 5 = p + 6 by omega, show p + 1 + 6 = p + 7 by omega, show p + 1 + 7 = p + 8 by omega, show p + 1 + 8 = p + 9 by omega, show p + 1 + 9 = p + 10 by omega, show p + 1 + 10 = p + 11 by omega, show p + 2 + 1 = p + 3 by omega, show p + 2 + 2 = p + 4 by omega, show p + 2 + 3 = p + 5 by omega, show p + 2 + 4 = p + 6 by omega, show p + 2 + 5 = p + 7 by omega, show p + 2 + 6 = p + 8 by omega, show p + 2 + 7 = p + 9 by omega, show p + 2 + 8 = p + 10 by omega, show p + 2 + 9 = p + 11 by omega, show p + 2 + 10 = p + 12 by omega, show p + 3 + 1 = p + 4 by omega, show p + 3 + 2 = p + 5 by omega, show p + 3 + 3 = p + 6 by omega, show p + 3 + 4 = p + 7 by omega, show p + 3 + 5 = p + 8 by omega, show p + 3 + 6 = p + 9 by omega, show p + 3 + 7 = p + 10 by omega, show p + 3 + 8 = p + 11 by omega, show p + 3 + 9 = p + 12 by omega, show p + 3 + 10 = p + 13 by omega]
+    simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, show p + 1 + 1 = p + 2 by omega, show p + 1 + 2 = p + 3 by omega, show p + 1 + 3 = p + 4 by omega, show p + 1 + 4 = p + 5 by omega, show p + 1 + 5 = p + 6 by omega, show p + 1 + 6 = p + 7 by omega, show p + 1 + 7 = p + 8 by omega, show p + 1 + 8 = p + 9 by omega, show p + 1 + 9 = p + 10 by omega]
   rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk, show p + 3 + 10 = p + 13 by omega, hsb]
-  simp only [ne0_u hp (show e ≠ 0 by omega) hlen, show ((0 : UInt32) &&& 1 != 0) = false from rfl, Bool.false_eq_true,
-    ↓reduceIte, dif_pos (lt_u hp (show p < e by omega) hlen), show ((0 : UInt32) ||| 1) = 1 from rfl]
+  simp only [show ((0 : UInt32) &&& 1 != 0) = false from rfl, Bool.false_eq_true,
+    ↓reduceIte, dite_eq_left (lt_u hp (show p < e by omega) hlen), show ((0 : UInt32) ||| 1) = 1 from rfl]
 
 /-- The `"binderInfo"` member at `p`, its value ending at `e`. -/
 theorem lamLoop_bi {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p e : Nat)
@@ -693,7 +693,7 @@ theorem lamLoop_bi {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p e : Nat
       · rw [show p + 1 + 9 = p + 10 by omega, h10]; rfl
       · omega)
     (by rw [show p + 1 + 10 = p + 11 by omega]; exact h11) (by rw [show p + 2 + 10 = p + 12 by omega]; exact h12) hv (by omega)
-  rw [scanLamExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanLamExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -701,10 +701,10 @@ theorem lamLoop_bi {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p e : Nat
     ne_u hp (show p + 3 + 10 ≠ p by omega) (by omega) (by omega)]
   simp only [Bool.false_eq_true, ↓reduceIte]
   have hk : evalKL b.data.toList p 10 = .kBinderInfo := by
-    simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, show p + 1 + 1 = p + 2 by omega, show p + 1 + 2 = p + 3 by omega, show p + 1 + 3 = p + 4 by omega, show p + 1 + 4 = p + 5 by omega, show p + 1 + 5 = p + 6 by omega, show p + 1 + 6 = p + 7 by omega, show p + 1 + 7 = p + 8 by omega, show p + 1 + 8 = p + 9 by omega, show p + 1 + 9 = p + 10 by omega, show p + 1 + 10 = p + 11 by omega, show p + 2 + 1 = p + 3 by omega, show p + 2 + 2 = p + 4 by omega, show p + 2 + 3 = p + 5 by omega, show p + 2 + 4 = p + 6 by omega, show p + 2 + 5 = p + 7 by omega, show p + 2 + 6 = p + 8 by omega, show p + 2 + 7 = p + 9 by omega, show p + 2 + 8 = p + 10 by omega, show p + 2 + 9 = p + 11 by omega, show p + 2 + 10 = p + 12 by omega, show p + 3 + 1 = p + 4 by omega, show p + 3 + 2 = p + 5 by omega, show p + 3 + 3 = p + 6 by omega, show p + 3 + 4 = p + 7 by omega, show p + 3 + 5 = p + 8 by omega, show p + 3 + 6 = p + 9 by omega, show p + 3 + 7 = p + 10 by omega, show p + 3 + 8 = p + 11 by omega, show p + 3 + 9 = p + 12 by omega, show p + 3 + 10 = p + 13 by omega]
+    simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, show p + 1 + 1 = p + 2 by omega, show p + 1 + 2 = p + 3 by omega, show p + 1 + 3 = p + 4 by omega, show p + 1 + 4 = p + 5 by omega, show p + 1 + 5 = p + 6 by omega, show p + 1 + 6 = p + 7 by omega, show p + 1 + 7 = p + 8 by omega, show p + 1 + 8 = p + 9 by omega, show p + 1 + 9 = p + 10 by omega]
   rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk, show p + 3 + 10 = p + 13 by omega, hsb]
-  simp only [ne0_u hp (show e ≠ 0 by omega) hlen, show ((0 : UInt32) &&& 1 != 0) = false from rfl, Bool.false_eq_true,
-    ↓reduceIte, dif_pos (lt_u hp (show p < e by omega) hlen), show ((0 : UInt32) ||| 1) = 1 from rfl]
+  simp only [show ((0 : UInt32) &&& 1 != 0) = false from rfl, Bool.false_eq_true,
+    ↓reduceIte, dite_eq_left (lt_u hp (show p < e by omega) hlen), show ((0 : UInt32) ||| 1) = 1 from rfl]
 
 /-- The `"forallE"` member at `p`, its payload ending at `pE`. -/
 theorem lineLoop_forallE {b : ByteArray} (hp : Plat b) (p pE : Nat) (ik : UInt8) (idx : Nat) (r : ExprRec)
@@ -734,7 +734,7 @@ theorem lineLoop_forallE {b : ByteArray} (hp : Plat b) (p pE : Nat) (ik : UInt8)
       · rw [show p + 1 + 6 = p + 7 by omega, h7]; rfl
       · omega)
     (by rw [show p + 1 + 7 = p + 8 by omega]; exact hq) (by rw [show p + 2 + 7 = p + 9 by omega]; exact hc) hv (by omega)
-  rw [scanLineLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanLineLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -742,10 +742,10 @@ theorem lineLoop_forallE {b : ByteArray} (hp : Plat b) (p pE : Nat) (ik : UInt8)
     ne_u hp (show p + 3 + 7 ≠ p by omega) (by omega) (by omega)]
   simp only [Bool.false_eq_true, ↓reduceIte]
   have hk : evalKL b.data.toList p 7 = .kForallE := by
-    simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, h4, h5, h6, h7, show p + 1 + 1 = p + 2 by omega, show p + 1 + 2 = p + 3 by omega, show p + 1 + 3 = p + 4 by omega, show p + 1 + 4 = p + 5 by omega, show p + 1 + 5 = p + 6 by omega, show p + 1 + 6 = p + 7 by omega, show p + 1 + 7 = p + 8 by omega, show p + 2 + 1 = p + 3 by omega, show p + 2 + 2 = p + 4 by omega, show p + 2 + 3 = p + 5 by omega, show p + 2 + 4 = p + 6 by omega, show p + 2 + 5 = p + 7 by omega, show p + 2 + 6 = p + 8 by omega, show p + 2 + 7 = p + 9 by omega, show p + 3 + 1 = p + 4 by omega, show p + 3 + 2 = p + 5 by omega, show p + 3 + 3 = p + 6 by omega, show p + 3 + 4 = p + 7 by omega, show p + 3 + 5 = p + 8 by omega, show p + 3 + 6 = p + 9 by omega, show p + 3 + 7 = p + 10 by omega]
+    simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, h4, h5, h6, h7, show p + 1 + 1 = p + 2 by omega, show p + 1 + 2 = p + 3 by omega, show p + 1 + 3 = p + 4 by omega, show p + 1 + 4 = p + 5 by omega, show p + 1 + 5 = p + 6 by omega, show p + 1 + 6 = p + 7 by omega]
   rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk, show p + 3 + 7 = p + 10 by omega]
   simp only [LinePayload.isAbsent, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hr,
-    dif_pos (lt_u hp (show p < pE by omega) hlen)]
+    dite_eq_left (lt_u hp (show p < pE by omega) hlen)]
 
 /-- The `"lam"` member at `p`, its payload ending at `pE`. -/
 theorem lineLoop_lam {b : ByteArray} (hp : Plat b) (p pE : Nat) (ik : UInt8) (idx : Nat) (r : ExprRec)
@@ -767,7 +767,7 @@ theorem lineLoop_lam {b : ByteArray} (hp : Plat b) (p pE : Nat) (ik : UInt8) (id
       · rw [show p + 1 + 2 = p + 3 by omega, h3]; rfl
       · omega)
     (by rw [show p + 1 + 3 = p + 4 by omega]; exact hq) (by rw [show p + 2 + 3 = p + 5 by omega]; exact hc) hv (by omega)
-  rw [scanLineLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanLineLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -775,10 +775,10 @@ theorem lineLoop_lam {b : ByteArray} (hp : Plat b) (p pE : Nat) (ik : UInt8) (id
     ne_u hp (show p + 3 + 3 ≠ p by omega) (by omega) (by omega)]
   simp only [Bool.false_eq_true, ↓reduceIte]
   have hk : evalKL b.data.toList p 3 = .kLam := by
-    simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, show p + 1 + 1 = p + 2 by omega, show p + 1 + 2 = p + 3 by omega, show p + 1 + 3 = p + 4 by omega, show p + 2 + 1 = p + 3 by omega, show p + 2 + 2 = p + 4 by omega, show p + 2 + 3 = p + 5 by omega, show p + 3 + 1 = p + 4 by omega, show p + 3 + 2 = p + 5 by omega, show p + 3 + 3 = p + 6 by omega]
+    simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, show p + 1 + 1 = p + 2 by omega, show p + 1 + 2 = p + 3 by omega]
   rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk, show p + 3 + 3 = p + 6 by omega]
   simp only [LinePayload.isAbsent, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hr,
-    dif_pos (lt_u hp (show p < pE by omega) hlen)]
+    dite_eq_left (lt_u hp (show p < pE by omega) hlen)]
 
 theorem lineLoop_ieP {b : ByteArray} (hp : Plat b) (p le e : Nat) (pl : LinePayload)
     (h0 : byteL b.data.toList p = 34) (h1 : byteL b.data.toList (p + 1) = 105) (h2 : byteL b.data.toList (p + 2) = 101)
@@ -796,7 +796,7 @@ theorem lineLoop_ieP {b : ByteArray} (hp : Plat b) (p le e : Nat) (pl : LinePayl
       · rw [show p + 1 + 1 = p + 2 by omega, h2]; rfl)
     (by rw [show p + 1 + 2 = p + 3 by omega]; exact h3) (by rw [show p + 2 + 2 = p + 4 by omega]; exact h4) hv (by omega)
   rw [scanLineLoop.eq_def b (USize.ofNat p)]
-  rw [dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -815,14 +815,14 @@ theorem lineLoop_ieP {b : ByteArray} (hp : Plat b) (p le e : Nat) (pl : LinePayl
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 2 = p + 5 by omega, hE.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 2 = p + 5 by omega, hE.val]
   simp only [hne, show ((0 : UInt8) != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
-    ne_u hp (show p + 5 + le ≠ p + 3 + 2 by omega) (by omega) (by omega), dif_pos (lt_u hp (show p < p + 5 + le by omega) (by omega)),
+    ne_u hp (show p + 5 + le ≠ p + 3 + 2 by omega) (by omega) (by omega), dite_eq_left (lt_u hp (show p < p + 5 + le by omega) (by omega)),
     hrd]
 
 theorem lineLoop_commaP {b : ByteArray} (hp : Plat b) (p : Nat) (ik : UInt8) (idx : Nat) (pl : LinePayload)
     (h0 : byteL b.data.toList p = 44) (hlen : p + 1 < b.size) :
     scanLineLoop b (USize.ofNat p) false ik idx pl = scanLineLoop b (USize.ofNat (p + 1)) true ik idx pl := by
-  rw [scanLineLoop.eq_def b (USize.ofNat p), dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
-  rw [if_neg (by decide), if_neg (by decide), if_pos (by decide), if_neg (by decide),
+  rw [scanLineLoop.eq_def b (USize.ofNat p), dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left (by decide), ite_eq_right (by decide),
     uadd1_u hp (show p + 1 ≤ b.size by omega)]
 
 
@@ -841,7 +841,7 @@ theorem lineFwd_of_loop {b : ByteArray} (hp : Plat b) (i : USize) (p pe : Nat) (
   simp only [hws, byteAt_eq hp, toNat_u hp (show p ≤ b.size + 64 by omega)]
   have a0' : (b.data.toList[p]?.getD 0) = 123 := a0
   rw [a0']
-  simp only [show ((123 : UInt8) == 10) = false from rfl, Bool.false_eq_true, ↓reduceIte, bne_self_eq_false]
+  simp only [Bool.false_eq_true, ↓reduceIte, bne_self_eq_false]
   rw [uadd1_u hp (show p + 1 ≤ b.size by omega), hfw]
   simp only
   have hws2 : skipWs b (USize.ofNat pe) = USize.ofNat pe := by
@@ -873,7 +873,7 @@ theorem allLoop_body {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p l x :
       · rw [show p + 1 + 2 = p + 3 by omega, h3]; rfl
       · rw [show p + 1 + 3 = p + 4 by omega, h4]; rfl)
     (by rw [show p + 1 + 4 = p + 5 by omega]; exact h5) (by rw [show p + 2 + 4 = p + 6 by omega]; exact h6) hv (by omega)
-  rw [scanForallExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanForallExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -882,7 +882,7 @@ theorem allLoop_body {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p l x :
   simp only [Bool.false_eq_true, ↓reduceIte]
   have hk : evalKL b.data.toList p 4 = .kBody := by
     simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, h4, show p + 2 + 1 = p + 3 by omega,
-      show p + 3 + 1 = p + 4 by omega, show p + 2 + 2 = p + 4 by omega]
+      show p + 3 + 1 = p + 4 by omega]
   rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk]
   have hne : numEnd b (USize.ofNat (p + 3 + 4)) = USize.ofNat (p + 7 + l) := by
     apply u_eq _ (by have := hp.room; omega) hp.bits
@@ -893,7 +893,7 @@ theorem allLoop_body {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p l x :
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 4 = p + 7 by omega, hX.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 4 = p + 7 by omega, hX.val]
   simp only [hne, show ((1 : UInt32) &&& 2 != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
-    ne_u hp (show p + 7 + l ≠ p + 3 + 4 by omega) (by omega) (by omega), dif_pos (lt_u hp (show p < p + 7 + l by omega) (by omega)),
+    ne_u hp (show p + 7 + l ≠ p + 3 + 4 by omega) (by omega) (by omega), dite_eq_left (lt_u hp (show p < p + 7 + l by omega) (by omega)),
     hrd, show ((1 : UInt32) ||| 2) = 3 from rfl]
 
 /-- The `"name"` member of a `forallE` payload at `p`. -/
@@ -915,7 +915,7 @@ theorem allLoop_name {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p l x d
       · rw [show p + 1 + 2 = p + 3 by omega, h3]; rfl
       · rw [show p + 1 + 3 = p + 4 by omega, h4]; rfl)
     (by rw [show p + 1 + 4 = p + 5 by omega]; exact h5) (by rw [show p + 2 + 4 = p + 6 by omega]; exact h6) hv (by omega)
-  rw [scanForallExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanForallExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -924,7 +924,7 @@ theorem allLoop_name {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p l x d
   simp only [Bool.false_eq_true, ↓reduceIte]
   have hk : evalKL b.data.toList p 4 = .kName := by
     simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, h4, show p + 2 + 1 = p + 3 by omega,
-      show p + 3 + 1 = p + 4 by omega, show p + 2 + 2 = p + 4 by omega]
+      show p + 3 + 1 = p + 4 by omega]
   rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk]
   have hne : numEnd b (USize.ofNat (p + 3 + 4)) = USize.ofNat (p + 7 + l) := by
     apply u_eq _ (by have := hp.room; omega) hp.bits
@@ -935,7 +935,7 @@ theorem allLoop_name {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p l x d
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 4 = p + 7 by omega, hX.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 4 = p + 7 by omega, hX.val]
   simp only [hne, show ((3 : UInt32) &&& 4 != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
-    ne_u hp (show p + 7 + l ≠ p + 3 + 4 by omega) (by omega) (by omega), dif_pos (lt_u hp (show p < p + 7 + l by omega) (by omega)),
+    ne_u hp (show p + 7 + l ≠ p + 3 + 4 by omega) (by omega) (by omega), dite_eq_left (lt_u hp (show p < p + 7 + l by omega) (by omega)),
     hrd, show ((3 : UInt32) ||| 4) = 7 from rfl]
 
 /-- The `"type"` member of a `forallE` payload at `p`. -/
@@ -957,7 +957,7 @@ theorem allLoop_type {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (nm : Na
       · rw [show p + 1 + 2 = p + 3 by omega, h3]; rfl
       · rw [show p + 1 + 3 = p + 4 by omega, h4]; rfl)
     (by rw [show p + 1 + 4 = p + 5 by omega]; exact h5) (by rw [show p + 2 + 4 = p + 6 by omega]; exact h6) hv (by omega)
-  rw [scanForallExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanForallExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -966,7 +966,7 @@ theorem allLoop_type {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (nm : Na
   simp only [Bool.false_eq_true, ↓reduceIte]
   have hk : evalKL b.data.toList p 4 = .kType := by
     simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, h4, show p + 2 + 1 = p + 3 by omega,
-      show p + 3 + 1 = p + 4 by omega, show p + 2 + 2 = p + 4 by omega]
+      show p + 3 + 1 = p + 4 by omega]
   rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk]
   have hne : numEnd b (USize.ofNat (p + 3 + 4)) = USize.ofNat (p + 7 + l) := by
     apply u_eq _ (by have := hp.room; omega) hp.bits
@@ -977,34 +977,34 @@ theorem allLoop_type {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (nm : Na
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 4 = p + 7 by omega, hX.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 4 = p + 7 by omega, hX.val]
   simp only [hne, show ((7 : UInt32) &&& 8 != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
-    ne_u hp (show p + 7 + l ≠ p + 3 + 4 by omega) (by omega) (by omega), dif_pos (lt_u hp (show p < p + 7 + l by omega) (by omega)),
+    ne_u hp (show p + 7 + l ≠ p + 3 + 4 by omega) (by omega) (by omega), dite_eq_left (lt_u hp (show p < p + 7 + l by omega) (by omega)),
     hrd, show ((7 : UInt32) ||| 8) = 15 from rfl]
 
-theorem allLoop_comma1 {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p d : Nat) (h0 : byteL b.data.toList p = 44)
+theorem allLoop_comma1 {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p _d : Nat) (h0 : byteL b.data.toList p = 44)
     (hlen : p + 1 < b.size) :
     scanForallExprLoop b (USize.ofNat p) false 1 bi 0 0 0 = scanForallExprLoop b (USize.ofNat (p + 1)) true 1 bi 0 0 0 := by
-  rw [scanForallExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanForallExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (44 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((44 : UInt8) == 125) = false from rfl, beq_self_eq_true, uadd1_u hp (show p + 1 ≤ b.size by omega)]
 
 theorem allLoop_comma3 {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p d : Nat) (h0 : byteL b.data.toList p = 44)
     (hlen : p + 1 < b.size) :
     scanForallExprLoop b (USize.ofNat p) false 3 bi d 0 0 = scanForallExprLoop b (USize.ofNat (p + 1)) true 3 bi d 0 0 := by
-  rw [scanForallExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanForallExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (44 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((44 : UInt8) == 125) = false from rfl, beq_self_eq_true, uadd1_u hp (show p + 1 ≤ b.size by omega)]
 
 theorem allLoop_comma7 {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (nm : Nat) (p d : Nat) (h0 : byteL b.data.toList p = 44)
     (hlen : p + 1 < b.size) :
     scanForallExprLoop b (USize.ofNat p) false 7 bi d nm 0 = scanForallExprLoop b (USize.ofNat (p + 1)) true 7 bi d nm 0 := by
-  rw [scanForallExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanForallExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (44 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((44 : UInt8) == 125) = false from rfl, beq_self_eq_true, uadd1_u hp (show p + 1 ≤ b.size by omega)]
 
 theorem allLoop_end {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (nm : Nat) (p d x : Nat) (k0 : byteL b.data.toList p = 125)
     (hlen : p < b.size) :
     scanForallExprLoop b (USize.ofNat p) false 15 bi d nm x = .ok (.forallE nm bi x d) (USize.ofNat (p + 1)) := by
-  rw [scanForallExprLoop, dif_pos (ult_u hp hlen), uget_u hp k0 hlen (ult_u hp hlen)]
+  rw [scanForallExprLoop, dite_eq_left (ult_u hp hlen), uget_u hp k0 hlen (ult_u hp hlen)]
   simp only [show isWs (125 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte, beq_self_eq_true,
     Bool.false_and, show ((15 : UInt32) &&& 15 != 15) = false from rfl, uadd1_u hp (show p + 1 ≤ b.size by omega)]
 
@@ -1027,7 +1027,7 @@ theorem lamLoop_body {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p l x :
       · rw [show p + 1 + 2 = p + 3 by omega, h3]; rfl
       · rw [show p + 1 + 3 = p + 4 by omega, h4]; rfl)
     (by rw [show p + 1 + 4 = p + 5 by omega]; exact h5) (by rw [show p + 2 + 4 = p + 6 by omega]; exact h6) hv (by omega)
-  rw [scanLamExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanLamExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -1036,7 +1036,7 @@ theorem lamLoop_body {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p l x :
   simp only [Bool.false_eq_true, ↓reduceIte]
   have hk : evalKL b.data.toList p 4 = .kBody := by
     simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, h4, show p + 2 + 1 = p + 3 by omega,
-      show p + 3 + 1 = p + 4 by omega, show p + 2 + 2 = p + 4 by omega]
+      show p + 3 + 1 = p + 4 by omega]
   rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk]
   have hne : numEnd b (USize.ofNat (p + 3 + 4)) = USize.ofNat (p + 7 + l) := by
     apply u_eq _ (by have := hp.room; omega) hp.bits
@@ -1047,7 +1047,7 @@ theorem lamLoop_body {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p l x :
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 4 = p + 7 by omega, hX.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 4 = p + 7 by omega, hX.val]
   simp only [hne, show ((1 : UInt32) &&& 2 != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
-    ne_u hp (show p + 7 + l ≠ p + 3 + 4 by omega) (by omega) (by omega), dif_pos (lt_u hp (show p < p + 7 + l by omega) (by omega)),
+    ne_u hp (show p + 7 + l ≠ p + 3 + 4 by omega) (by omega) (by omega), dite_eq_left (lt_u hp (show p < p + 7 + l by omega) (by omega)),
     hrd, show ((1 : UInt32) ||| 2) = 3 from rfl]
 
 /-- The `"name"` member of a `lam` payload at `p`. -/
@@ -1069,7 +1069,7 @@ theorem lamLoop_name {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p l x d
       · rw [show p + 1 + 2 = p + 3 by omega, h3]; rfl
       · rw [show p + 1 + 3 = p + 4 by omega, h4]; rfl)
     (by rw [show p + 1 + 4 = p + 5 by omega]; exact h5) (by rw [show p + 2 + 4 = p + 6 by omega]; exact h6) hv (by omega)
-  rw [scanLamExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanLamExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -1078,7 +1078,7 @@ theorem lamLoop_name {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p l x d
   simp only [Bool.false_eq_true, ↓reduceIte]
   have hk : evalKL b.data.toList p 4 = .kName := by
     simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, h4, show p + 2 + 1 = p + 3 by omega,
-      show p + 3 + 1 = p + 4 by omega, show p + 2 + 2 = p + 4 by omega]
+      show p + 3 + 1 = p + 4 by omega]
   rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk]
   have hne : numEnd b (USize.ofNat (p + 3 + 4)) = USize.ofNat (p + 7 + l) := by
     apply u_eq _ (by have := hp.room; omega) hp.bits
@@ -1089,7 +1089,7 @@ theorem lamLoop_name {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p l x d
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 4 = p + 7 by omega, hX.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 4 = p + 7 by omega, hX.val]
   simp only [hne, show ((3 : UInt32) &&& 4 != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
-    ne_u hp (show p + 7 + l ≠ p + 3 + 4 by omega) (by omega) (by omega), dif_pos (lt_u hp (show p < p + 7 + l by omega) (by omega)),
+    ne_u hp (show p + 7 + l ≠ p + 3 + 4 by omega) (by omega) (by omega), dite_eq_left (lt_u hp (show p < p + 7 + l by omega) (by omega)),
     hrd, show ((3 : UInt32) ||| 4) = 7 from rfl]
 
 /-- The `"type"` member of a `lam` payload at `p`. -/
@@ -1111,7 +1111,7 @@ theorem lamLoop_type {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (nm : Na
       · rw [show p + 1 + 2 = p + 3 by omega, h3]; rfl
       · rw [show p + 1 + 3 = p + 4 by omega, h4]; rfl)
     (by rw [show p + 1 + 4 = p + 5 by omega]; exact h5) (by rw [show p + 2 + 4 = p + 6 by omega]; exact h6) hv (by omega)
-  rw [scanLamExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanLamExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (34 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((34 : UInt8) == 125) = false from rfl, show ((34 : UInt8) == 44) = false from rfl, beq_self_eq_true,
     Bool.not_true]
@@ -1120,7 +1120,7 @@ theorem lamLoop_type {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (nm : Na
   simp only [Bool.false_eq_true, ↓reduceIte]
   have hk : evalKL b.data.toList p 4 = .kType := by
     simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, h4, show p + 2 + 1 = p + 3 by omega,
-      show p + 3 + 1 = p + 4 by omega, show p + 2 + 2 = p + 4 by omega]
+      show p + 3 + 1 = p + 4 by omega]
   rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk]
   have hne : numEnd b (USize.ofNat (p + 3 + 4)) = USize.ofNat (p + 7 + l) := by
     apply u_eq _ (by have := hp.room; omega) hp.bits
@@ -1131,34 +1131,34 @@ theorem lamLoop_type {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (nm : Na
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 4 = p + 7 by omega, hX.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 4 = p + 7 by omega, hX.val]
   simp only [hne, show ((7 : UInt32) &&& 8 != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
-    ne_u hp (show p + 7 + l ≠ p + 3 + 4 by omega) (by omega) (by omega), dif_pos (lt_u hp (show p < p + 7 + l by omega) (by omega)),
+    ne_u hp (show p + 7 + l ≠ p + 3 + 4 by omega) (by omega) (by omega), dite_eq_left (lt_u hp (show p < p + 7 + l by omega) (by omega)),
     hrd, show ((7 : UInt32) ||| 8) = 15 from rfl]
 
-theorem lamLoop_comma1 {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p d : Nat) (h0 : byteL b.data.toList p = 44)
+theorem lamLoop_comma1 {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p _d : Nat) (h0 : byteL b.data.toList p = 44)
     (hlen : p + 1 < b.size) :
     scanLamExprLoop b (USize.ofNat p) false 1 bi 0 0 0 = scanLamExprLoop b (USize.ofNat (p + 1)) true 1 bi 0 0 0 := by
-  rw [scanLamExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanLamExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (44 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((44 : UInt8) == 125) = false from rfl, beq_self_eq_true, uadd1_u hp (show p + 1 ≤ b.size by omega)]
 
 theorem lamLoop_comma3 {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (p d : Nat) (h0 : byteL b.data.toList p = 44)
     (hlen : p + 1 < b.size) :
     scanLamExprLoop b (USize.ofNat p) false 3 bi d 0 0 = scanLamExprLoop b (USize.ofNat (p + 1)) true 3 bi d 0 0 := by
-  rw [scanLamExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanLamExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (44 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((44 : UInt8) == 125) = false from rfl, beq_self_eq_true, uadd1_u hp (show p + 1 ≤ b.size by omega)]
 
 theorem lamLoop_comma7 {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (nm : Nat) (p d : Nat) (h0 : byteL b.data.toList p = 44)
     (hlen : p + 1 < b.size) :
     scanLamExprLoop b (USize.ofNat p) false 7 bi d nm 0 = scanLamExprLoop b (USize.ofNat (p + 1)) true 7 bi d nm 0 := by
-  rw [scanLamExprLoop, dif_pos (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
+  rw [scanLamExprLoop, dite_eq_left (ult_u hp (by omega)), uget_u hp h0 (by omega) (ult_u hp (by omega))]
   simp only [show isWs (44 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte,
     show ((44 : UInt8) == 125) = false from rfl, beq_self_eq_true, uadd1_u hp (show p + 1 ≤ b.size by omega)]
 
 theorem lamLoop_end {b : ByteArray} (hp : Plat b) (bi : BinderInfoRec) (nm : Nat) (p d x : Nat) (k0 : byteL b.data.toList p = 125)
     (hlen : p < b.size) :
     scanLamExprLoop b (USize.ofNat p) false 15 bi d nm x = .ok (.lam nm bi x d) (USize.ofNat (p + 1)) := by
-  rw [scanLamExprLoop, dif_pos (ult_u hp hlen), uget_u hp k0 hlen (ult_u hp hlen)]
+  rw [scanLamExprLoop, dite_eq_left (ult_u hp hlen), uget_u hp k0 hlen (ult_u hp hlen)]
   simp only [show isWs (125 : UInt8) = false from rfl, Bool.false_eq_true, ↓reduceIte, beq_self_eq_true,
     Bool.false_and, show ((15 : UInt32) &&& 15 != 15) = false from rfl, uadd1_u hp (show p + 1 ≤ b.size by omega)]
 

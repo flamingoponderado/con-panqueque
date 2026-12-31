@@ -107,7 +107,7 @@ theorem lookupCode4 (s : PanSemStateFiniteExact 64 σ) (f x1 x2 x3 x4 : MlS) (bo
         [.val (.word v1), .val (.word v2), .val (.word v3), .val (.word v4)] = some (body, callee, .one) ∧
       callee.lookup x1 = some (.val (.word v1)) ∧ callee.lookup x2 = some (.val (.word v2)) ∧
       callee.lookup x3 = some (.val (.word v3)) ∧ callee.lookup x4 = some (.val (.word v4)) := by
-  simp only [List.nodup_cons, List.mem_cons, List.mem_singleton, not_or, List.not_mem_nil] at hnd
+  simp only [List.nodup_cons, List.mem_cons, not_or, List.not_mem_nil] at hnd
   obtain ⟨⟨h12, h13, h14⟩, ⟨h23, h24⟩, h34, -⟩ := hnd
   unfold lookupCodeHOLFinite
   split

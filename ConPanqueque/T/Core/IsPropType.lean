@@ -278,9 +278,9 @@ theorem ipy_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
     exact specR_returnI _ (boolW false) (by simp [boolW]; rfl)
       (fun t ht => ⟨H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   rw [ite_eq_left (show (w.tag == ETag.sort) = true by simp [htg, ETag.sort])]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
   refine specR_assignI lDh (vv ipyW) (Enc.idxW w) (by decide) (by simp) ?_
-  refine specR_viewP (C := ctxH C H2) w (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+  refine specR_viewP (C := ctxH C H2) w (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]; rfl) (by decide)
     (fun v P hv htn _ => ?_)
   have h2 : v.tagN = 2 := by rw [htn, htg]; rfl
   obtain ⟨uT, rfl⟩ : ∃ u, v = .sort u := by cases v <;> simp [ENodeView.tagN] at h2 ⊢
@@ -295,9 +295,9 @@ theorem ipy_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
   refine specR_pinXI (C := ctxH C H2) hokX pinZeroLevel 1 C.pins.zeroLevel _
     (fun s hp => pinZeroLevel_run (C := ctxH C H2) hokX hp) (pin_zeroLevel_cell hokX) ipyZ (by decide) ?_
   refine specR_congr (m' := lvlEq? uT C.pins.zeroLevel >>= fun r => pure r)
-    (by simp <;> rfl) ?_
+    (by simp) ?_
   refine specR_callNIH (C := ctxH C H2) ipyQ LLeq.fEqv [LEq.pLa, LEq.pLb] [vv ipyU, vv ipyZ] LLeq.eqvBody
-    [Enc.idxW uT, Enc.idxW C.pins.zeroLevel] (by decide) rfl (by decide) hc.e ⟨by simp, by simp <;> rfl, trivial⟩
+    [Enc.idxW uT, Enc.idxW C.pins.zeroLevel] (by decide) rfl (by decide) hc.e ⟨by simp, by simp; rfl, trivial⟩
     (LLeq.PostLB (ctxH C H2)) (fun o w _ H' => H' = H2 ∧ w = LLeq.obW (some o))
     (fun o w s' st ⟨hw, hsr⟩ => ⟨H2, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [LEq.pLa, LEq.pLb] _ rfl hlk)

@@ -100,7 +100,7 @@ theorem lifts_raise (C : Ctx) (ns : List MlS) (vs : List W) (s : St σ) (id : Ml
   | none => rfl
   | some w =>
     simp only [Option.map_some, shapeOf_wv, sizeOfShapeWithContextHOL]
-    rw [if_pos ⟨trivial, by decide⟩]
+    rw [ite_eq_left ⟨trivial, by decide⟩]
     exact ⟨_, rfl⟩
 
 theorem lifts_assign (C : Ctx) (ns : List MlS) (vs : List W) (s : St σ) (x : MlS) (e : ExpHOL 64)
@@ -136,7 +136,7 @@ theorem lifts_store (C : Ctx) (ns : List MlS) (vs : List W) (s : St σ) (a e : E
       by_cases hd : C.dom x = true
       · simp only [hd, ite_true]
         refine ⟨?_, rfl⟩
-        simp only [PM.pure, mk, Prod.mk.injEq, true_and]
+        simp only [mk, Prod.mk.injEq, true_and]
         congr 1
         funext c; simp only [wrapM]; split <;> rfl
       · simp only [hd]; rfl
@@ -169,7 +169,7 @@ theorem lifts_store32 (C : Ctx) (ns : List MlS) (vs : List W) (s : St σ) (a e :
           (BitVec.ofNat 32 v.toNat) = some m' := hst
         rw [this]
         refine ⟨?_, rfl⟩
-        simp only [Option.map_some, PM.pure, mk, wrapM_unwM]
+        simp only [mk, wrapM_unwM]
 
 theorem lifts_storeByte (C : Ctx) (ns : List MlS) (vs : List W) (s : St σ) (a e : ExpHOL 64)
     (hwa : WfE a = true) (hwe : WfE e = true) :
@@ -198,7 +198,7 @@ theorem lifts_storeByte (C : Ctx) (ns : List MlS) (vs : List W) (s : St σ) (a e
           (mk C (envOf ns vs) s).be x (BitVec.ofNat 8 v.toNat) = some m' := hst
         rw [this]
         refine ⟨?_, rfl⟩
-        simp only [Option.map_some, PM.pure, mk, wrapM_unwM]
+        simp only [mk, wrapM_unwM]
 
 /-! ## Control -/
 

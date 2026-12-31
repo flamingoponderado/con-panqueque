@@ -53,7 +53,7 @@ theorem lw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   have hj : H3.length < (ctxH C (H3 ++ ws)).H.length := by show _ < (H3 ++ ws).length; simp; omega
   refine specR_heapStoreI (ctxOK_H hok _) (vv wO) _ _ hj w0 (by simp; rfl)
     (by
-      simp only [sev, sev_vv, Env.get_cons, ne_eq, show wV ≠ wO by decide, not_false_eq_true, ite_false]
+      simp only [sev, sev_vv, Env.get_cons, show wV ≠ wO by decide, ite_false]
       simp +decide [Env.get, ctxEnv, w0]
       by_cases h0 : v = 0
       · subst h0; simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]

@@ -2323,12 +2323,12 @@ theorem encMV_and1 (mv : MajorView) : encMV mv &&& 1#64 = if mv.isCtor then 1#64
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_and, show (1#64 : BitVec 64).toNat = 2 ^ 1 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
     encMV_toNat]
-  cases mv.isCtor <;> simp <;> omega
+  cases mv.isCtor <;> simp
 
 theorem encMV_shr1 (mv : MajorView) : encMV mv >>> (1 : Nat) = Enc.idxW mv.expr := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, encMV_toNat]
-  cases mv.isCtor <;> simp <;> omega
+  cases mv.isCtor <;> simp; omega
 
 /-- The code `iotaRecAt` calls (the three big callees are given by their specs). -/
 structure IoCodes (C : Ctx) (Bpm Bfm Bfi : ProgHOL 64) : Prop where
@@ -2403,7 +2403,7 @@ theorem io_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     (hok : CtxOK C) (Bpm Bfm Bfi : ProgHOL 64) (hc : IoCodes C Bpm Bfm Bfi)
     (s : AState) (d : Nat) (node : EIdx) (c : NIdx) (us : LsIdx) (cv : IConstantVal) (mI rP : Nat) (isK : Bool)
     (rules : List IRecRule) (q : Nat) (hci : CIE C.EB C.EH q (.recInfo cv mI rP isK rules))
-    (hfc : C.fe.find? c = some (.recInfo cv mI rP isK rules))
+    (_hfc : C.fe.find? c = some (.recInfo cv mI rP isK rules))
     (sargs : List EIdx) (oa : Nat) (hba : BlkAt C.H oa (sargs.map Enc.idxW)) (hle : mI + 1 ≤ sargs.length)
     (hPm : ∀ (H : List (BitVec 64)) s1 (m : EIdx) (rw : BitVec 64), C.H <+: H → RulesE C.EB C.EH rw rules →
       SpecR (σ := σ) (Pre (ctxH C H) s1 (pmParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW c, boolW isK,
@@ -2479,7 +2479,7 @@ theorem io_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       ecell_add]; rfl) hrp.1 ?_
   have hgd : (takeEidx sargs.toArray (mI + 1)).toList.getD mI b0 = sargs[mI] := by
     rw [ConRon.Bridge.ExprOps.takeEidx_toList]
-    simp [List.getD_eq_getElem?_getD, List.getElem?_take, show mI < mI + 1 by omega,
+    simp [List.getD_eq_getElem?_getD, show mI < mI + 1 by omega,
       List.getElem?_eq_getElem (show mI < sargs.length by omega)]
   rw [hgd]
   refine specR_callNIH (C := ctxH C H1) ioPm fPm pmParams [vv kFu, vv kD, vv iC, vv ioIk, vv ioRs, vv ioMj] Bpm
@@ -2528,8 +2528,8 @@ theorem io_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   cases hrun2
   refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lDh (vv ioHd) (Enc.idxW hd) (by decide) (by simp) ?_
-  refine specR_viewP (C := ctxH C H3) hd (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl)
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv _ _ => ?_)
+  refine specR_viewP (C := ctxH C H3) hd (by simp) (by simp +decide [Env.get]; rfl)
+    (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun v P hv _ _ => ?_)
   have hv' : s3.store.view hd = some (.const cj usj) := ConRon.Bridge.view_of_viewConst hhtg hvc
   rw [hv'] at hv
   cases hv

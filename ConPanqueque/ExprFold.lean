@@ -42,7 +42,7 @@ def body (fn : MlS) (g : Fin 10 → ExpHOL 64) : ProgHOL 64 :=
 theorem fold_case {σ : Type} (fn : MlS) (g : Fin 10 → ExpHOL 64) (h : Heap) (p c : BitVec 64)
     (ks : List Kid) (gc : ExpHOL 64) (W : UInt64)
     (hpick : pick c (cases fn g) (.return (.const 0)) = callKids fn (ks.map fun k => (k.x, k.off)) (.return gc))
-    (hnd : (ks.map Kid.x).Nodup) (hnu : nU ∉ ks.map Kid.x) (htg : nTg ∉ ks.map Kid.x)
+    (hnd : (ks.map Kid.x).Nodup) (hnu : nU ∉ ks.map Kid.x) (_htg : nTg ∉ ks.map Kid.x)
     (hkids : ∀ k ∈ ks, h (p + k.off) = some (.word k.q) ∧
         ∀ t' : PanSemStateFiniteExact 64 σ, t'.code.lookup fn = some ([(nU, .one)], body fn g, .one) → InMem t' h →
           t'.locals.lookup nU = some (.val (.word k.q)) → k.c ≤ t'.clock →
@@ -221,7 +221,7 @@ theorem fold_caseJ {σ : Type} (fn : MlS) (Bm : ProgHOL 64) (g : Fin 10 → ExpH
     (hC : C.lookup fn = some ([(nU, .one)], Bm, .one))
     (ks : List Kid) (gc : ExpHOL 64) (W : UInt64)
     (hpick : pick c (cases fn g) (.return (.const 0)) = callKids fn (ks.map fun k => (k.x, k.off)) (.return gc))
-    (hnd : (ks.map Kid.x).Nodup) (hnu : nU ∉ ks.map Kid.x) (htg : nTg ∉ ks.map Kid.x)
+    (hnd : (ks.map Kid.x).Nodup) (hnu : nU ∉ ks.map Kid.x) (_htg : nTg ∉ ks.map Kid.x)
     (hkids : ∀ k ∈ ks, h (p + k.off) = some (.word k.q) ∧
         ∀ t' : PanSemStateFiniteExact 64 σ, t'.code = C → J t' →
           t'.locals.lookup nU = some (.val (.word k.q)) → k.c ≤ t'.clock →

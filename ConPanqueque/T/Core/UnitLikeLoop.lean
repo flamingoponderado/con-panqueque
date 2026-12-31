@@ -84,9 +84,9 @@ theorem ull_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
         (fun r w2 s2 H2 hp2 hw => ?_)
       exact specR_returnI _ w2 (by simp) (fun t ht => ⟨H2, hp1.trans hp2, hw, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     rw [ite_eq_left (show (w.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv ullW) (Enc.idxW w) (by decide) (by simp) ?_
-    refine specR_viewP (C := ctxH C H1) w (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+    refine specR_viewP (C := ctxH C H1) w (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]; rfl) (by decide)
       (fun v P hv htn _ => ?_)
     have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
     obtain ⟨dom, body, rfl⟩ : ∃ ty b, v = .forallE ty b := by cases v <;> simp [ENodeView.tagN] at h6 ⊢

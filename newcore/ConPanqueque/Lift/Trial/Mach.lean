@@ -680,7 +680,7 @@ theorem spine_flag (n : W) : ((11 : W) ||| n <<< (16 : Nat)).toNat / 256 % 256 =
   have : (((11 : W) ||| n <<< (16 : Nat)) >>> (8 : Nat)) &&& (255 : W) = 0 := by
     apply BitVec.eq_of_getLsbD_eq
     intro i hi
-    simp only [BitVec.getLsbD_and, BitVec.getLsbD_ushiftRight, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_zero]
+    simp only [BitVec.getLsbD_and, BitVec.getLsbD_ushiftRight, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft]
     by_cases h8 : i < 8
     · have h11 : (11 : W).getLsbD (8 + i) = false := by
         rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 by omega) with

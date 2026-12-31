@@ -173,7 +173,7 @@ noncomputable def recOf (C : Ctx) (m0 : W → W) (nn : Nat) (K : Nat → Nat × 
 
 theorem recOf_some {m0 : W → W} (h1 : nn ≤ 2 ^ 27) {u c q : Nat} (hu : NidR C m0 u (nw c)) (c1 : 1 ≤ c) (c2 : c < nn) (hk : K c = (q, .str recB)) : recOf C m0 nn K u = some (nw q) := by
   have h : ∃ q c, NidR C m0 u (nw c) ∧ 1 ≤ c ∧ c < nn ∧ K c = (q, .str recB) := ⟨q, c, hu, c1, c2, hk⟩
-  unfold recOf; rw [dif_pos h]
+  unfold recOf; rw [dite_eq_left h]
   obtain ⟨c', b1, b2, b3, b4⟩ := h.choose_spec
   obtain rfl : c = c' := nw_inj (by omega) (by omega) (hu.eq b1)
   rw [hk] at b4

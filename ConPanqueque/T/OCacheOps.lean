@@ -54,7 +54,7 @@ theorem sev_ocOffE (Γ : Env) (eh : ExpHOL 64) (h : EIdx) (heh : sev Γ eh = som
   simp only [ocOffE, sev, heh, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.map_some]
   have h4 : (4 : BitVec 64).toNat = 4 := rfl
   have h44 : (48 : BitVec 64).toNat = 48 := rfl
-  rw [h4, h44, if_pos (by decide), if_pos (by decide), Option.map_some, e1, e2]
+  rw [h4, h44, ite_eq_left (by decide), ite_eq_left (by decide), Option.map_some, e1, e2]
 
 theorem ocell_eq {t : PState σ} {g : VGeo} {j : Nat} {a v tg a' v' tg' : BitVec 64}
     (h1 : OCell t g j a v tg) (h2 : OCell t g j a' v' tg') : a = a' ∧ v = v' ∧ tg = tg' := by
@@ -206,15 +206,15 @@ theorem ocSet_eval (t : PState σ) (g : VGeo) (m : Std.HashMap EIdx Nat) (hc : O
       refine ⟨k, r', hks, ?_, hr', ha, hv⟩
       rw [hlook]
       have hk' : k ≠ h := by intro e'; subst e'; exact e (hks.symm.trans hJ)
-      rw [if_neg hk', if_neg (by rw [hks]; exact e), hkm]
+      rw [ite_eq_right hk', ite_eq_right (by rw [hks]; exact e), hkm]
   · rw [hlook] at hk
     by_cases e : k = h
-    · subst e; rw [if_pos rfl] at hk; cases hk
+    · subst e; rw [ite_eq_left rfl] at hk; cases hk
       exact ⟨hr, by rw [hJ]; exact hnew⟩
-    · rw [if_neg e] at hk
+    · rw [ite_eq_right e] at hk
       by_cases es : ocSlot k = j
-      · rw [if_pos es] at hk; cases hk
-      · rw [if_neg es] at hk
+      · rw [ite_eq_left es] at hk; cases hk
+      · rw [ite_eq_right es] at hk
         obtain ⟨hk2, hC⟩ := hent k r' hk
         exact ⟨hk2, hother _ (ocSlot_lt k) es _ _ _ hC⟩
 
@@ -231,9 +231,9 @@ theorem ocClear_eval (t : PState σ) (g : VGeo) (m : Std.HashMap EIdx Nat) (hc :
   unfold icClearC
   rw [ite_word t _ _ _ _ ec]
   by_cases e : BitVec.ofNat 64 G = BitVec.ofNat 64 (2 ^ 64 - 3)
-  · left; rw [if_pos e, if_pos (by decide)]; exact hang_stop t
+  · left; rw [ite_eq_left e, ite_eq_left (by decide)]; exact hang_stop t
   right
-  rw [if_neg e, if_neg (by decide)]
+  rw [ite_eq_right e, ite_eq_right (by decide)]
   have hG3 : G + 3 < 2 ^ 64 := by
     have : G ≠ 2 ^ 64 - 3 := fun x => e (by rw [x])
     omega

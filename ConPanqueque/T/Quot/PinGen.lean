@@ -118,12 +118,12 @@ theorem genLpsB_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} {D : 
   | [a, b], _ =>
     simp only [genLpsB, Frontend.internNameList, bind_assoc, pure_bind]
     refine name_stepP ra G a (hns a (by simp)) H0 _ Γ M s (fun h s1 Γ1 hf1 hv1 hr1 => ?_)
-    refine specR_assignI qU (vv vPn) (Enc.idxW h) hqU (by simp only [sev, sev_vv, hv1]) ?_
+    refine specR_assignI qU (vv vPn) (Enc.idxW h) hqU (by simp only [sev_vv, hv1]) ?_
     refine name_stepP ra G b (hns b (by simp)) H0 _ _ [] s1 (fun h' s2 Γ2 hf2 hv2 hr2 => ?_)
     have hu2 : Γ2.get qU = some (Enc.idxW h) := by
       rw [hf2 qU (by decide) (by decide)]; simp [Env.get_cons]
     refine specR_alloc3I (C := ctxH C H0) (ctxOK_H G.hok H0) x (.const 2) (vv qU) (vv vPn) _ _ _ hx (fun _ => rfl)
-      (fun v => by simp only [sev, sev_vv, Env.get_cons, ite_eq_right_iff.mpr (fun (e : qU = x) => absurd e.symm hxv.2.2), hu2];
+      (fun v => by simp only [sev_vv, Env.get_cons, ite_eq_right_iff.mpr (fun (e : qU = x) => absurd e.symm hxv.2.2), hu2];
                    rfl)
       (fun v => by simp only [sev_vv, Env.get_cons, ite_eq_right_iff.mpr (fun (e : vPn = x) => absurd e.symm hxv.1), hv2];
                    rfl) (fun H2 ws hp hws => ?_)
@@ -155,12 +155,12 @@ theorem genPinCV_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} {D :
   unfold genPinCV
   simp only [plainCV, bind_assoc]
   refine name_stepP ra G _ hn H0 _ Γ M s (fun h1 s1 Γ1 hf1 hv1 hr1 => ?_)
-  refine specR_assignI qN (vv vPn) (Enc.idxW h1) (hq qN (by simp)) (by simp only [sev, sev_vv, hv1]) ?_
+  refine specR_assignI qN (vv vPn) (Enc.idxW h1) (hq qN (by simp)) (by simp only [sev_vv, hv1]) ?_
   refine genLpsB_spec ra G (hq qU (by simp)) qL (hq qL (by simp)) ⟨by decide, by decide, by decide⟩
     _ hls hl H0 _ _ [] s1 (fun hs s2 Γ2 H2 o hp2 ag2 hr2 hx2 hb2 => ?_)
   refine genE_spec ra C G.hok G.hf G.hA G.hc D G.hPn G.hKa 12 G.hD _ 0 H2 _ Γ2 [] s2 he (by omega)
     (fun h3 s3 Γ3 H3 hp3 ag3 hv3 hr3 => ?_)
-  refine specR_assignI qT (vv (ge 0)) (Enc.idxW h3) (hq qT (by simp)) (by simp only [sev, sev_vv, hv3]) ?_
+  refine specR_assignI qT (vv (ge 0)) (Enc.idxW h3) (hq qT (by simp)) (by simp only [sev_vv, hv3]) ?_
   simp only [pure_bind]
   have hne : ∀ (x : MlS), (x = qN ∨ x = qL ∨ x = qT ∨ x = qU ∨ x = qX ∨ x = qW) → ∀ c j, x ≠ gv c j := by
     intro x hx c j e; subst e

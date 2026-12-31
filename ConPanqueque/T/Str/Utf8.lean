@@ -27,7 +27,7 @@ def u8dec : List Nat → List Nat
       | [] => []
 
 theorem u8_ofNat_toNat (n : Nat) (h : n < 256) : (UInt8.ofNat n).toNat = n := by
-  simp [UInt8.toNat_ofNat]; omega
+  simp; omega
 
 theorem u8dec_one (b : Nat) (l : List Nat) (h : b < 0x80) : u8dec (b :: l) = b :: u8dec l := by
   rw [u8dec.eq_def]; (try dsimp only); rw [ite_eq_left h]
@@ -79,7 +79,7 @@ theorem u8dec_chars (cs : List Char) :
 theorem u8dec_toByteArray (s : String) :
     u8dec (s.toByteArray.data.toList.map UInt8.toNat) = s.toList.map Char.toNat := by
   conv => lhs; rw [← String.ofList_toList (s := s), String.toByteArray_ofList]
-  simp only [List.utf8Encode, List.data_toByteArray]
+  simp only [List.utf8Encode]
   exact u8dec_chars s.toList
 
 /-- The shape of one character's bytes, as the decoder reads them. -/

@@ -93,8 +93,8 @@ theorem skipL_absorb (p q : Nat → Bool) (hq : ∀ c, q c = true → p c = true
     have hi : i < bs.length := by omega
     rw [skipL_step q bs i hi]
     by_cases hqi : q bs[i].toNat = true
-    · rw [if_pos hqi, ih (i + 1) (by omega), skipL_step p bs i hi, if_pos (hq _ hqi)]
-    · rw [if_neg hqi]
+    · rw [ite_eq_left hqi, ih (i + 1) (by omega), skipL_step p bs i hi, ite_eq_left (hq _ hqi)]
+    · rw [ite_eq_right hqi]
 
 theorem keyEndL_lower (bs : List UInt8) (i : Nat) :
     keyEndL bs (skipL isLowerN bs i) = keyEndL bs i := by

@@ -139,7 +139,7 @@ theorem EPre.tagLt {L : LvlSvc σ C (lvlOps slot) X} {T : RestSvc σ L.A} (h : E
   | _ => simp only [tagW] <;> decide
 
 /-- The root of an origin, as the program reads it. -/
-theorem OgAt.root {m : W → W} {n f dn bn : Nat} {p : Pend2} {cn : Nat} (hn : nodeRow fs n = some (.lam dn bn)) (h0 : I.T n f ≠ 0) (h : OgAt C m I fs cn og (.lamTy n f) p) (hc : cn ≤ 33554416) :
+theorem OgAt.root {m : W → W} {n f dn bn : Nat} {p : Pend2} {cn : Nat} (_hn : nodeRow fs n = some (.lam dn bn)) (h0 : I.T n f ≠ 0) (h : OgAt C m I fs cn og (.lamTy n f) p) (_hc : cn ≤ 33554416) :
     I.T n (rootF f p) ≠ 0 ∧ SigOK fs (rootSig p) ∧ ∃ off, off + (rootSig p).length ≤ cn ∧ PairsAt C m I.V (pairA off) (rootSig p) ∧ ∃ w, ld32 C m og = some w ∧
       ((w = I.T n f ∧ ld32 C m (og + 4) = some (I.T n (rootF f p)) ∧ ld32 C m (og + 8) = some (nw off) ∧ ld32 C m (og + 12) = some (nw (rootSig p).length)) ∨
         (w ≠ I.T n f ∧ rootF f p = f ∧ off = 0 ∧ (rootSig p).length = 0)) := by

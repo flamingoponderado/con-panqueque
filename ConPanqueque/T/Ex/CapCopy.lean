@@ -72,7 +72,7 @@ theorem capCopy_spec {α : Type} (C : Ctx) (hok : CtxOK C) {H : List (BitVec 64)
     hsrc (by omega) (by omega) (by omega) (by simp +decide) (by decide) (by simp +decide [hz]) ?_
   generalize hF : fillI B xs (H2.length + 1) xs.length = F
   have hFlen : F.length = B.length := by rw [← hF, fillI_length]
-  refine specR_returnI (vv lW) (cellA C H2.length) (by simp +decide <;> rfl) (fun t ht => ?_)
+  refine specR_returnI (vv lW) (cellA C H2.length) (by simp +decide; rfl) (fun t ht => ?_)
   have hFg : ∀ k, F[k]? = if H2.length + 1 ≤ k ∧ k < H2.length + 1 + xs.length ∧ k < B.length
       then some (xs.getD (k - (H2.length + 1)) 0) else B[k]? := by
     intro k; rw [← hF, fillI_get?]

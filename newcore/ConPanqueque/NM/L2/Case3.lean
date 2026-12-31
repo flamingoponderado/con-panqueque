@@ -35,26 +35,26 @@ variable {σ : Type} {wh : Val → NM.M σ Val} {T : Name} {us : List Level}
 
 theorem case3S_k : case3S env wh true T us = pure false := by
   unfold case3S
-  rw [if_pos (by unfold case3Static iotaNoCert; rfl)]
+  rw [ite_eq_left (by unfold case3Static iotaNoCert; rfl)]
 
 theorem case3S_noFam (h : ctorFamily env.find? T = none) :
     case3S env wh false T us = pure true := by
   unfold case3S
-  rw [if_neg (by unfold case3Static iotaNoCert; simp [h]), h]
+  rw [ite_eq_right (by unfold case3Static iotaNoCert; simp [h]), h]
 
 variable {cvT : ConstantVal} {caps : IndCaps}
 
 theorem case3S_len (h : ctorFamily env.find? T = some (cvT, caps))
     (hl : cvT.levelParams.length ≠ us.length) : case3S env wh false T us = pure true := by
   unfold case3S
-  rw [if_neg (by unfold case3Static iotaNoCert; simp [h, hl]), h]
-  exact if_neg fun hh => hl hh.1
+  rw [ite_eq_right (by unfold case3Static iotaNoCert; simp [h, hl]), h]
+  exact ite_eq_right fun hh => hl hh.1
 
 theorem case3S_nz (h : ctorFamily env.find? T = some (cvT, caps))
     (hl : cvT.levelParams.length = us.length) (hnz : caps.neverZero = true) :
     case3S env wh false T us = pure false := by
   unfold case3S
-  rw [if_pos (by unfold case3Static iotaNoCert; simp [h, hl, hnz])]
+  rw [ite_eq_left (by unfold case3Static iotaNoCert; simp [h, hl, hnz])]
 
 theorem case3S_res (h : ctorFamily env.find? T = some (cvT, caps))
     (hl : cvT.levelParams.length = us.length) (hnz : caps.neverZero = false) {u : Level}
@@ -72,8 +72,8 @@ theorem case3S_res (h : ctorFamily env.find? T = some (cvT, caps))
   cases (u.subst cvT.levelParams us).isNeverZero with
   | true => rfl
   | false =>
-    rw [if_neg (by decide), h]
-    exact if_neg fun hh => by rw [hr] at hh; exact nomatch hh.2
+    rw [ite_eq_right (by decide), h]
+    exact ite_eq_right fun hh => by rw [hr] at hh; exact nomatch hh.2
 
 theorem case3S_walk (h : ctorFamily env.find? T = some (cvT, caps))
     (hl : cvT.levelParams.length = us.length) (hnz : caps.neverZero = false)
@@ -89,9 +89,9 @@ theorem case3S_walk (h : ctorFamily env.find? T = some (cvT, caps))
   have hs : case3Static env false T us = true := by
     unfold case3Static iotaNoCert; simp [h, hl, hnz, hf]
   unfold case3S
-  rw [hs, if_neg (by decide), h]
+  rw [hs, ite_eq_right (by decide), h]
   dsimp only
-  rw [if_pos ⟨hl, hr⟩, ht]
+  rw [ite_eq_left ⟨hl, hr⟩, ht]
   rfl
 
 end L1
@@ -292,7 +292,7 @@ theorem sim_case3 {ops : AtomOps} {io : InstOps} {cmp : LvlCmp} (hops : ops.OK)
             else pure true
           else pure true) (case3S env whS false N us) BR := by
       intro h4 hfam
-      rw [if_neg h4, case3S_noFam hfam]
+      rw [ite_eq_right h4, case3S_noFam hfam]
       exact Sim.pure fun _ _ _ => rfl
     cases hfind : env.find? N with
     | none =>
@@ -308,9 +308,9 @@ theorem sim_case3 {ops : AtomOps} {io : InstOps} {cmp : LvlCmp} (hops : ops.OK)
         obtain ⟨-, -, hty, htyN, -, hres⟩ := hct.gen c _ (by rw [hN]; exact hfind)
         obtain ⟨hinp, hnidx, -⟩ := hct.icaps c cv caps (by rw [hN]; exact hfind)
         simp only [ConstantInfo.toConstantVal] at htyN hres
-        rw [if_pos (show (s0.ct c).kind = 4 from hkind)]
+        rw [ite_eq_left (show (s0.ct c).kind = 4 from hkind)]
         by_cases hlen : (s0.ct c).nlps = (s0.atoms.lvls ls).length
-        · rw [if_pos hlen]
+        · rw [ite_eq_left hlen]
           have hl : cv.levelParams.length = us.length := by rw [← hnlps, hlen, hus]
           cases hz : (s0.ct c).nz with
           | true =>
@@ -362,7 +362,7 @@ theorem sim_case3 {ops : AtomOps} {io : InstOps} {cmp : LvlCmp} (hops : ops.OK)
                   subst hs
                   show (!(Level.zeronessOf u).isNever) = !(cmp.never s.atoms l)
                   rw [hcmp.never _ l hr4.1, hr4.2, isNever_zeronessOf]
-        · rw [if_neg hlen]
+        · rw [ite_eq_right hlen]
           rw [case3S_len hfam (fun hh => hlen (by rw [hnlps, hh, hus]))]
           exact Sim.pure fun _ _ _ => rfl
       | _ =>

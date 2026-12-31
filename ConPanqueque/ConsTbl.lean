@@ -36,6 +36,7 @@ theorem push_rel (t : Tbl α ι δ) (rows : List α) (mk : Nat → ι) (h : TblR
       | some i => simp
       | none => simp [hb]
 
+omit [BEq α] [LawfulBEq α] [Hashable α] in
 theorem findIdx_of_get (rows : List α) (hnd : rows.Nodup) (a : α) (i : Nat) (h : rows[i]? = some a) :
     rows.findIdx? (· = a) = some i := by
   obtain ⟨hi, hai⟩ := List.getElem?_eq_some_iff.mp h
@@ -46,6 +47,7 @@ theorem findIdx_of_get (rows : List α) (hnd : rows.Nodup) (a : α) (i : Nat) (h
   have := (List.pairwise_iff_getElem.mp hnd) j i (by omega) hi hj
   exact this (e.trans hai.symm)
 
+omit [LawfulBEq α] in
 /-- The twin's lookup is the model's probe, read through `mk`. -/
 theorem find_probe (home : α → Nat) (t : Tbl α ι δ) (rows : List α) (slots : List Nat) (n : Nat) (mk : Nat → ι)
     (h : TblRel t rows mk) (hinv : Inv (α := α) home rows slots n) (a : α) :

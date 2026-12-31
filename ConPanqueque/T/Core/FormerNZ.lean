@@ -199,9 +199,9 @@ theorem fn_spec (C : Ctx) (hcs : C.code.lookup fFs = some ([(fsT, ShapeHOL.one)]
         | none => pure (ConLeche.PropWhen.ifAllZero [])) >>= fun z =>
       readNamesM cvT.levelParams >>= fun ks => readLevelsM us >>= fun vs =>
         pure (ConLeche.Level.substPW ks vs z).isNever)
-    (by simp only [formerNeverZero, formerZ, bind_assoc] <;> rfl) ?_
+    (by simp only [formerNeverZero, formerZ, bind_assoc]; rfl) ?_
   refine specR_callNIH fnR fFs [fsT] [vv fnT] fsBody [Enc.idxW cvT.type] (by decide) rfl (by decide) hcs
-    ⟨by simp +decide [sev, Env.get], trivial⟩
+    ⟨by simp +decide [Env.get], trivial⟩
     (fun a w s' st => formerResSort cvT.type s = .ok (a, s') ∧ PostOL C s a w s' st)
     (fun a w s' _ => formerResSort cvT.type s = .ok (a, s') ∧ s' = s ∧ w = optWG Enc.idxW a)
     (fun a w s' st ⟨hrun, h1, h2, H', hp, h3⟩ => ⟨H', hp, ⟨hrun, h1, h2⟩, by subst h1; exact h3⟩)
@@ -244,7 +244,7 @@ theorem fn_spec (C : Ctx) (hcs : C.code.lookup fFs = some ([(fsT, ShapeHOL.one)]
       [.op .sub [vv fnR, .const 1], .op .add [vv fnP, .const 8], vv fnN, vv fnU] zsBody
       [Enc.idxW u, ecell C (o' + 1), BitVec.ofNat 64 cvT.levelParams.length, Enc.idxW us] (by decide) rfl (by decide) hcf
       ⟨by simp +decide [sev, Env.get, optWG]; exact BitVec.add_sub_cancel _ _, by simp +decide [sev, Env.get]; exact fn_ecell8 C o',
-        by simp +decide [sev, Env.get], by simp +decide [sev, Env.get, fnParams, ctxEnv], trivial⟩
+        by simp +decide [Env.get], by simp +decide [Env.get, fnParams, ctxEnv], trivial⟩
       (PostBS (ctxH C H1) s) (fun a w s' _ => s' = s ∧ w = boolW a)
       (fun a w s' st ⟨h1, h2, h3⟩ => ⟨H1, List.prefix_refl _, ⟨h1, h2⟩, by subst h1; exact h3⟩)
       (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu zsParams _ rfl hlk)

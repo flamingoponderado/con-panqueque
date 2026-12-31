@@ -105,7 +105,7 @@ theorem names_spec {β : Type} (ra : ConPanqueque.Hash.RuntimeAssumptions) (code
       (M : Mem) (k : List NIdx → AM β), NamesOK ns css → (∀ j, j < 80 → EH[j]? = EH0[j]?) →
     Γ.get bv = some (ecell (Cb code H EH) b) → b + i + ns.length ≤ EH.length →
     (∀ hs s' (EH' : List (BitVec 64)) (Γ' : Env), EH'.length = EH.length → (∀ j, j < b + i → EH'[j]? = EH[j]?) →
-      (∀ j (hj : j < ns.length), EH'[b + i + j]? = some (Enc.idxW (hs[j]?.getD default))) →
+      (∀ j (_hj : j < ns.length), EH'[b + i + j]? = some (Enc.idxW (hs[j]?.getD default))) →
       (∀ y, y ≠ vPn → y ≠ vKa → Γ'.get y = Γ.get y) → internNameList ns s = .ok (hs, s') →
       SpecR (Inv (Cb code H EH') s' Γ' [] D) rest s' (k hs) R) →
     SpecR (Inv (Cb code H EH) s Γ M D) (namesP (Cb code H EH) bv css i rest) s (internNameList ns >>= k) R

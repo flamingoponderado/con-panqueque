@@ -391,8 +391,8 @@ theorem kind_sorry
   rcases AM.ite_ok r3 with ⟨hy3, -⟩ | ⟨-, hg3⟩
   · have h := he3 ▸ hy3
     exfalso
-    simp only [ConLeche.stdAxiomOk, hs, if_neg (by decide : sorryAxName ≠ ConLeche.propextName)] at h
-    rw [if_neg (by decide : sorryAxName ≠ ConLeche.choiceName)] at h
+    simp only [ConLeche.stdAxiomOk, hs, ite_eq_right (by decide : sorryAxName ≠ ConLeche.propextName)] at h
+    rw [ite_eq_right (by decide : sorryAxName ≠ ConLeche.choiceName)] at h
     exact absurd h (by simp)
   obtain ⟨tc, s4, g4, r4⟩ := AM.bind_ok hg3
   obtain ⟨e4, d4⟩ := pinAt_run (x := ConLeche.trustCompilerName) hok3.check.pins rfl g4
@@ -481,7 +481,7 @@ theorem quot_core {env : Env}
 theorem kind_quot
     {pins : List INatOpPinSet} {pinsP : List NatOpPinSet} {env : Env}
     {fe fe' : IFEnv} {s s' : AState} {k : QuotKind} {v : IConstantVal} {c : ConstantVal}
-    (hok : FoldOK env fe s) (hpins : PinsDenote s.store pins pinsP)
+    (hok : FoldOK env fe s) (_hpins : PinsDenote s.store pins pinsP)
     (hcv : Frontend.denoteCV s.store v = some c)
     (hrun : ConRon.Arena.checkDeclKind .verified pins fe (.quotDecl k v) s = .ok (fe', s')) :
     KindOut pinsP env (.quotDecl k c) fe fe' s s' := by
@@ -506,7 +506,7 @@ theorem kind_qsound
   obtain ⟨e1, d1⟩ := pinAt_run (x := ConLeche.quotSoundName) hok.check.pins rfl g1
   subst e1
   have hqs := beq_handle_iff hok.check.state.wf hnm d1
-  rw [if_pos (hqs.mpr hs)] at r1
+  rw [ite_eq_left (hqs.mpr hs)] at r1
   obtain ⟨h1, h2⟩ := quot_core hok hcv r1
   have hdc : ConLeche.declConstants (.axiomDecl c) = [ConLeche.quotAt .sound c] := by
     simp [ConLeche.declConstants, hs]

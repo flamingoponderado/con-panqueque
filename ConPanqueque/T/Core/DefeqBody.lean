@@ -306,7 +306,7 @@ def bqR := ofString "dbq_bqr"
 
 def bqLocals : List MlS := [bqT, bqW, bqH, bqT2, bqW2, bqH2, bqR]
 /-- `defeqBody`'s Pancake body (the knot's `fDB`, parameters `dParams`). -/
-def bqBody (C : Ctx) : ProgHOL 64 := prologue bqLocals (.ite (.cmp .equal (vv kA) (vv kB)) (.return (.const 1)) (.seq (.call (some (some (.local, bqT), none)) fCf [(vv kA), (vv kB)]) (.ite (.cmp .notEqual (vv bqT) (.const 0)) (.seq (.call (some (some (.local, bqW), none)) fW [(vv kFu), (vv kD), (vv kA)]) (.seq (.call (some (some (.local, bqH), none)) fCh [(.op .sub [(vv bqT), (.const 1)]), (vv bqW)]) (.ite (.cmp .equal (vv bqH) (.const 2)) (.seq (.call (some (some (.local, bqR), none)) fYz [(vv kFu), (vv kD), (vv bqW), (vv kB)]) (.return (vv bqR))) (.ite (.cmp .equal (vv bqH) (.const 1)) (.return (.const 0)) (.seq (.call (some (some (.local, bqR), none)) fYz [(vv kFu), (vv kD), (vv kA), (vv kB)]) (.return (vv bqR))))))) (.seq (.call (some (some (.local, bqT2), none)) fCf [(vv kB), (vv kA)]) (.ite (.cmp .notEqual (vv bqT2) (.const 0)) (.seq (.call (some (some (.local, bqW2), none)) fW [(vv kFu), (vv kD), (vv kB)]) (.seq (.call (some (some (.local, bqH2), none)) fCh [(.op .sub [(vv bqT2), (.const 1)]), (vv bqW2)]) (.ite (.cmp .equal (vv bqH2) (.const 2)) (.seq (.call (some (some (.local, bqR), none)) fYz [(vv kFu), (vv kD), (vv kA), (vv bqW2)]) (.return (vv bqR))) (.ite (.cmp .equal (vv bqH2) (.const 1)) (.return (.const 0)) (.seq (.call (some (some (.local, bqR), none)) fYz [(vv kFu), (vv kD), (vv kA), (vv kB)]) (.return (vv bqR))))))) (.seq (.call (some (some (.local, bqR), none)) fYz [(vv kFu), (vv kD), (vv kA), (vv kB)]) (.return (vv bqR))))))))
+def bqBody (_C : Ctx) : ProgHOL 64 := prologue bqLocals (.ite (.cmp .equal (vv kA) (vv kB)) (.return (.const 1)) (.seq (.call (some (some (.local, bqT), none)) fCf [(vv kA), (vv kB)]) (.ite (.cmp .notEqual (vv bqT) (.const 0)) (.seq (.call (some (some (.local, bqW), none)) fW [(vv kFu), (vv kD), (vv kA)]) (.seq (.call (some (some (.local, bqH), none)) fCh [(.op .sub [(vv bqT), (.const 1)]), (vv bqW)]) (.ite (.cmp .equal (vv bqH) (.const 2)) (.seq (.call (some (some (.local, bqR), none)) fYz [(vv kFu), (vv kD), (vv bqW), (vv kB)]) (.return (vv bqR))) (.ite (.cmp .equal (vv bqH) (.const 1)) (.return (.const 0)) (.seq (.call (some (some (.local, bqR), none)) fYz [(vv kFu), (vv kD), (vv kA), (vv kB)]) (.return (vv bqR))))))) (.seq (.call (some (some (.local, bqT2), none)) fCf [(vv kB), (vv kA)]) (.ite (.cmp .notEqual (vv bqT2) (.const 0)) (.seq (.call (some (some (.local, bqW2), none)) fW [(vv kFu), (vv kD), (vv kB)]) (.seq (.call (some (some (.local, bqH2), none)) fCh [(.op .sub [(vv bqT2), (.const 1)]), (vv bqW2)]) (.ite (.cmp .equal (vv bqH2) (.const 2)) (.seq (.call (some (some (.local, bqR), none)) fYz [(vv kFu), (vv kD), (vv kA), (vv bqW2)]) (.return (vv bqR))) (.ite (.cmp .equal (vv bqH2) (.const 1)) (.return (.const 0)) (.seq (.call (some (some (.local, bqR), none)) fYz [(vv kFu), (vv kD), (vv kA), (vv kB)]) (.return (vv bqR))))))) (.seq (.call (some (some (.local, bqR), none)) fYz [(vv kFu), (vv kD), (vv kA), (vv kB)]) (.return (vv bqR))))))))
 
 structure BqCodes (C : Ctx) : Prop where
   cf : C.code.lookup fCf = some (cfParams.map (fun p => (p, ShapeHOL.one)), cfBody C.side, .one)
@@ -365,7 +365,7 @@ theorem bq_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : BqCodes C)
   rcases oc with _ | c
   swap
   · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne' c) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
+    dsimp only
     refine specR_callNIH (C := ctxH C H1) bqW fW kParams [vv kFu, vv kD, vv kA] (whnfE C fWB)
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a] (by decide) rfl (by decide) hc.w
       ⟨by simp +decide [Env.get, dParams, ctxEnv], by simp +decide [Env.get, dParams, ctxEnv], by simp +decide [Env.get, dParams, ctxEnv], trivial⟩
@@ -391,7 +391,7 @@ theorem bq_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : BqCodes C)
     rcases oh with _ | ⟨_ | _⟩
     · refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-      try dsimp only
+      dsimp only
       refine specR_congr (m' := defeqLazy mode C.side (knot mode C n) C.fe d a b >>= fun r => pure r) (by simp) ?_
       refine specR_callNIH (C := ctxH C H3) bqR fYz yzParams [vv kFu, vv kD, vv kA, vv kB] (yzBody C.side C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.yz
@@ -408,10 +408,10 @@ theorem bq_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : BqCodes C)
 
     · refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-      try dsimp only
+      dsimp only
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H3, hb3, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     refine specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
+    dsimp only
     refine specR_congr (m' := defeqLazy mode C.side (knot mode C n) C.fe d wv b >>= fun r => pure r) (by simp) ?_
     refine specR_callNIH (C := ctxH C H3) bqR fYz yzParams [vv kFu, vv kD, vv bqW, vv kB] (yzBody C.side C)
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW wv, Enc.idxW b] (by decide) rfl (by decide) hc.yz
@@ -427,7 +427,7 @@ theorem bq_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : BqCodes C)
     exact specR_returnI _ (boolW rr) (by simp) (fun t ht => ⟨H5, hb5, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
   refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-  try dsimp only
+  dsimp only
   refine specR_callNIH (C := ctxH C H1) bqT2 fCf cfParams [vv kB, vv kA] (cfBody C.side)
     [Enc.idxW b, Enc.idxW a] (by decide) rfl (by decide) hc.cf
     ⟨by simp +decide [Env.get, dParams, ctxEnv], by simp +decide [Env.get, dParams, ctxEnv], trivial⟩
@@ -442,7 +442,7 @@ theorem bq_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : BqCodes C)
   rcases oc with _ | c
   swap
   · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne' c) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
+    dsimp only
     refine specR_callNIH (C := ctxH C H6) bqW2 fW kParams [vv kFu, vv kD, vv kB] (whnfE C fWB)
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b] (by decide) rfl (by decide) hc.w
       ⟨by simp +decide [Env.get, dParams, ctxEnv], by simp +decide [Env.get, dParams, ctxEnv], by simp +decide [Env.get, dParams, ctxEnv], trivial⟩
@@ -468,7 +468,7 @@ theorem bq_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : BqCodes C)
     rcases oh with _ | ⟨_ | _⟩
     · refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-      try dsimp only
+      dsimp only
       refine specR_congr (m' := defeqLazy mode C.side (knot mode C n) C.fe d a b >>= fun r => pure r) (by simp) ?_
       refine specR_callNIH (C := ctxH C H8) bqR fYz yzParams [vv kFu, vv kD, vv kA, vv kB] (yzBody C.side C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.yz
@@ -485,10 +485,10 @@ theorem bq_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : BqCodes C)
 
     · refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-      try dsimp only
+      dsimp only
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H8, hb8, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     refine specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
+    dsimp only
     refine specR_congr (m' := defeqLazy mode C.side (knot mode C n) C.fe d a wv >>= fun r => pure r) (by simp) ?_
     refine specR_callNIH (C := ctxH C H8) bqR fYz yzParams [vv kFu, vv kD, vv kA, vv bqW2] (yzBody C.side C)
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW wv] (by decide) rfl (by decide) hc.yz
@@ -504,7 +504,7 @@ theorem bq_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : BqCodes C)
     exact specR_returnI _ (boolW rr) (by simp) (fun t ht => ⟨H10, hb10, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
   refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-  try dsimp only
+  dsimp only
   refine specR_congr (m' := defeqLazy mode C.side (knot mode C n) C.fe d a b >>= fun r => pure r) (by simp) ?_
   refine specR_callNIH (C := ctxH C H6) bqR fYz yzParams [vv kFu, vv kD, vv kA, vv kB] (yzBody C.side C)
     [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.yz

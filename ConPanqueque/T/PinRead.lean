@@ -55,7 +55,7 @@ theorem pinSortOne_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.p
     pure, StateT.pure, Except.bind, Except.pure]
 
 /-- `x := load (cell PO + pinCount + j)`: the three extra pins (`emptyLevels`, `zeroLevel`, `sortOne`). -/
-theorem specR_pinXI {β γ : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {D : List MlS}
+theorem specR_pinXI {β γ : Type} {C : Ctx} (_hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {D : List MlS}
     {rest : ProgHOL 64} {k : γ → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
     (op : AM γ) (j : Nat) (v : γ) (w : BitVec 64)
     (hrun : ∀ s : AState, s.pins = C.pins → op s = .ok (v, s))

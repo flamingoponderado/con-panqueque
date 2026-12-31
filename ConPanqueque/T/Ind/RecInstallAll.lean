@@ -91,7 +91,7 @@ theorem ria_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hc : RIA
     have hil : i < rcs.length := by omega
     refine specR_prologue (postEnv_locals _) (ria_none _ _) ?_
     have hlw := ConPanqueque.T.Decl.nd_lt_iff i rcs.length (by omega) (by omega)
-    refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, riaParams, ctxEnv,
+    refine specR_ifI _ 1 (by simp only [sev, sev_vv]; simp +decide [Env.get, riaParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hil]) (fun _ => ?_) (fun h => absurd h (by decide))
     obtain ⟨ro, hro, hrep⟩ := hR.2 i hil
     refine UD.specR_heapLoadI' (C := ctxNew C fe EH envM H) riaRo _ (orr + 1 + i) _ (get_prefix hro hpH) (by decide)
@@ -113,7 +113,7 @@ theorem ria_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hc : RIA
           (hlps _ hmem) (hden _ hmem) s
           (fun sb f h => hfd _ hmem s sb f (sr_stateOK hu) hu.pins hu.floor h)))
       (fun r w s6 C6 ⟨EH7, envM7, H7, eC, h1, h2, h3, h4, h5, h6⟩ => ?_)
-    · exact ⟨by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons, Env.get, riaParams, ctxEnv],
+    · exact ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get, riaParams, ctxEnv],
         trivial⟩
     subst eC
     refine specR_congr (m' := (blockRecs p (rcs.drop (i + 1)) >>= fun recs => pure (IFEnv.pushAll recs r)) >>=
@@ -128,10 +128,10 @@ theorem ria_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hc : RIA
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu riaParams _ rfl hlk)
         (ih (i + 1) _ EH7 envM7 H7 s6 (by omega) (by omega) h2 h1 h3 h4 h5 h6))
       (fun r' w s7 C7 ⟨EH8, envM8, H8, eC, g1, g2, g3, g4⟩ => ?_)
-    · exact ⟨by simp +decide [sev, Env.get_cons, Env.get, riaParams, ctxEnv] <;> rfl,
-        by simp +decide [sev, Env.get_cons, Env.get, riaParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, riaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, riaParams, ctxEnv], trivial⟩
+    · exact ⟨by simp +decide [Env.get, riaParams, ctxEnv],
+        by simp +decide [sev, Env.get, riaParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, riaParams, ctxEnv],
+        by simp +decide [Env.get, riaParams, ctxEnv], trivial⟩
     subst eC
     exact specR_returnI _ 0 rfl (fun t ht => ⟨EH8, envM8, H8, g1, g2, g3, sr_of_eq ht.sr rfl rfl rfl rfl, g4⟩)
 

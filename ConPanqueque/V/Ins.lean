@@ -390,8 +390,8 @@ theorem VKeyIn.wr_self (m : BitVec 64 → HolWordLab 64) (B : BitVec 64) (ys : L
     have h0 : upd m B y = m := by
       funext c; simp only [upd]
       by_cases e : c = B
-      · subst e; have := h 0 (by simp); simp at this; rw [if_pos rfl, this]
-      · rw [if_neg e]
+      · subst e; have := h 0 (by simp); simp at this; rw [ite_eq_left rfl, this]
+      · rw [ite_eq_right e]
     simp only [wr]; rw [h0]
     exact ih (B + 8) (fun k hk => by rw [addr_shift]; exact h (k + 1) (by simp; omega))
 
@@ -597,7 +597,7 @@ theorem ins_spec (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → Lis
       rw [ite_eq_right (ne_of_toNat (by rw [tRn, tC8]; omega)), ite_eq_right (ne_of_toNat (by rw [tRn]; omega)),
         ite_eq_right (ne_of_toNat (by rw [tRn, tS]; omega)), ite_eq_right (ne_of_toNat (by rw [tRn, tD8]; omega)),
         ite_eq_right (ne_of_toNat (by rw [tRn, tD]; omega)), ite_eq_right (ne_of_toNat (by rw [tRn, tR8]; omega)),
-        if_pos trivial, hB]
+        ite_eq_left trivial, hB]
   -- memory outside the region
   have tS : (g.S + BitVec.ofNat 64 (8 * j)).toNat = g.S.toNat + 8 * j := tn _ _ (by omega)
   have tD : (g.D + BitVec.ofNat 64 (16 * cnt)).toNat = g.D.toNat + 16 * cnt := tn _ _ (by omega)

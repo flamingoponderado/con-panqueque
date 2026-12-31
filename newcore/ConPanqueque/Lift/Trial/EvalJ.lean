@@ -48,7 +48,7 @@ theorem from_enc {b : List UInt8} {cs : List Char} (h : cs.flatMap String.utf8En
     rw [h]
   rw [e]
   unfold String.fromUTF8?
-  rw [dif_pos (String.ofList cs).isValidUTF8]; rfl
+  rw [dite_eq_left (String.ofList cs).isValidUTF8]; rfl
 
 theorem mk_from {b : List UInt8} {s : String} (h : mk b = some s) : String.fromUTF8? ⟨⟨b⟩⟩ = some s := by
   unfold mk at h
@@ -68,7 +68,7 @@ theorem fstr_ok : ∀ (l : List UInt8) {b r : List UInt8}, fstr l = some (b, r) 
     unfold fstr at h
     unfold strBody
     split at h
-    · next c0 => obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h); exact ⟨by rw [if_pos c0], fun _ h => nomatch h⟩
+    · next c0 => obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h); exact ⟨by rw [ite_eq_left c0], fun _ h => nomatch h⟩
     · next c0 =>
       split at h
       · cases h
@@ -78,7 +78,7 @@ theorem fstr_ok : ∀ (l : List UInt8) {b r : List UInt8}, fstr l = some (b, r) 
         obtain ⟨a1, a2⟩ := fstr_ok l h1
         simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, beq_iff_eq] at c1
         obtain ⟨c1, c2⟩ := c1
-        refine ⟨by rw [if_neg c0, if_neg (by simpa using c1), if_neg c2, a1]; rfl, fun x hx => ?_⟩
+        refine ⟨by rw [ite_eq_right c0, ite_eq_right (by simpa using c1), ite_eq_right c2, a1]; rfl, fun x hx => ?_⟩
         rcases List.mem_cons.1 hx with rfl | hx
         · exact c1
         · exact a2 x hx
@@ -96,7 +96,7 @@ theorem unesc : ∀ (b : List UInt8) {s : String}, (∀ c ∈ b, c ≠ 0x5C) →
     have e1 : (c :: b).takeWhile (· != 0x5C) = c :: b := (tw_all hall).1
     have e2 : (c :: b).dropWhile (· != 0x5C) = [] := (tw_all hall).2
     rw [unescape.eq_def]; simp only
-    rw [if_neg (by simpa using h c (.head _)), e1, mk_from hs, e2]; simp only
+    rw [ite_eq_right (by simpa using h c (.head _)), e1, mk_from hs, e2]; simp only
     rw [unescape.eq_def]
     show some (s ++ "") = _
     rw [String.append_empty]
@@ -191,16 +191,16 @@ theorem f_ok (n : Nat) : (∀ l x, fv n l = some x → parseValue l = some x) �
       | cons c r =>
         rw [fv] at h; rw [parseValue]
         split at h
-        · next c0 => obtain ⟨⟨s, r'⟩, a1, a2⟩ := Option.map_eq_some_iff.1 h; rw [if_pos c0, fstr_rest a1]; exact congrArg some a2
+        · next c0 => obtain ⟨⟨s, r'⟩, a1, a2⟩ := Option.map_eq_some_iff.1 h; rw [ite_eq_left c0, fstr_rest a1]; exact congrArg some a2
         · next c0 =>
-          rw [if_neg c0]
+          rw [ite_eq_right c0]
           split at h
-          · next c1 => obtain ⟨y, a1, a2⟩ := Option.map_eq_some_iff.1 h; rw [if_pos c1, i2 _ _ a1]; exact congrArg some a2
+          · next c1 => obtain ⟨y, a1, a2⟩ := Option.map_eq_some_iff.1 h; rw [ite_eq_left c1, i2 _ _ a1]; exact congrArg some a2
           · next c1 =>
-            rw [if_neg c1]
+            rw [ite_eq_right c1]
             split at h
-            · next c2 => obtain ⟨y, a1, a2⟩ := Option.map_eq_some_iff.1 h; rw [if_pos c2, i5 _ _ a1]; exact congrArg some a2
-            · next c2 => rw [if_neg c2]; exact h
+            · next c2 => obtain ⟨y, a1, a2⟩ := Option.map_eq_some_iff.1 h; rw [ite_eq_left c2, i5 _ _ a1]; exact congrArg some a2
+            · next c2 => rw [ite_eq_right c2]; exact h
     · rw [fa] at h; rw [parseArrayRest]
       generalize skipWs l = y at h ⊢
       split at h
@@ -215,7 +215,7 @@ theorem f_ok (n : Nat) : (∀ l x, fv n l = some x → parseValue l = some x) �
       · next v r e =>
         rw [i1 _ _ e]
         split at h
-        · next c => obtain ⟨y, a1, a2⟩ := Option.map_eq_some_iff.1 h; simp only [dif_pos c, i4 _ _ a1]; exact congrArg some a2
+        · next c => obtain ⟨y, a1, a2⟩ := Option.map_eq_some_iff.1 h; simp only [dite_eq_left c, i4 _ _ a1]; exact congrArg some a2
         · cases h
     · rw [fae] at h; rw [parseAfterElement]
       generalize skipWs l = y at h ⊢
@@ -256,7 +256,7 @@ theorem f_ok (n : Nat) : (∀ l x, fv n l = some x → parseValue l = some x) �
                   split
                   · next r2 e2' =>
                     obtain rfl := (List.cons.inj (e2.symm.trans e2')).2
-                    rw [e3]; simp only [dif_pos c, a1]; exact congrArg some a2
+                    rw [e3]; simp only [dite_eq_left c, a1]; exact congrArg some a2
                   · next x => exact absurd e2 (x _)
               · cases h
           · cases h
@@ -280,7 +280,7 @@ theorem fLine_ok {n : Nat} {l : List UInt8} {r : LineRec} (h : fLine n l = some 
   · cases h
   · next v r' e =>
     split at h
-    · next c => unfold lineRecord parseText; rw [(f_ok n).1 _ _ e]; simp only [if_pos c]; exact h
+    · next c => unfold lineRecord parseText; rw [(f_ok n).1 _ _ e]; simp only [ite_eq_left c]; exact h
     · cases h
 
 /-- The number `n`, evaluated. -/
@@ -378,10 +378,10 @@ theorem cutL_ok : ∀ l : List UInt8, (cutL l).1 = l.takeWhile (· != 10) ∧ (c
     obtain ⟨h1, h2⟩ := cutL_ok l
     unfold cutL
     by_cases e : c == 10
-    · rw [if_pos e]
+    · rw [ite_eq_left e]
       have : (c != 10) = false := by simpa using e
       rw [List.takeWhile_cons, List.dropWhile_cons, this]; exact ⟨rfl, rfl⟩
-    · rw [if_neg e]
+    · rw [ite_eq_right e]
       have : (c != 10) = true := by simpa using e
       rw [List.takeWhile_cons, List.dropWhile_cons, this]
       exact ⟨congrArg _ h1, h2⟩
@@ -396,7 +396,7 @@ theorem Cv.add {α : Type} {t : IdTable α} {L : List (Nat × α)} (h : Cv t L) 
   have h1 : Cv (t.insert i x) L := fun y hy => get?_insert_fresh hb (h y hy)
   exact ⟨h1, fun y hy => by
     rcases List.mem_cons.1 hy with rfl | hy
-    · rw [IdTable.get?_insert, if_pos rfl]
+    · rw [IdTable.get?_insert, ite_eq_left rfl]
     · exact h1 y hy⟩
 
 theorem name_ok {st : StateD} {i : Nat} {x : Name} (h : st.names.get? i = some x) : st.name i = .ok x := by unfold StateD.name; rw [h]; rfl
@@ -519,7 +519,7 @@ theorem updK_ok {st st1 : StateD} {T : Tbs} {r : LineRec} {k : Tbs → Bool} (h 
       cases this.symm.trans a1
       refine ⟨_, ?_, b2⟩; exact ⟨hN, hL, (hE.add hb _).2⟩
 
-theorem applyOk_rec {st st1 : StateD} {r : LineRec} {n : Nat} (hn : n ≠ 0) (h : applyOk st r n = some st1) : applyRecord st r = .ok (.inl st1) := by
+theorem applyOk_rec {st st1 : StateD} {r : LineRec} {n : Nat} (_hn : n ≠ 0) (h : applyOk st r n = some st1) : applyRecord st r = .ok (.inl st1) := by
   unfold applyOk applyLine at h
   split at h
   · next st2 e =>
@@ -540,7 +540,7 @@ theorem evK_ok : ∀ (m : Nat) {st st' : StateD} {T : Tbs} {k : Tbs → Bool} {l
     split at h'
     · cases h'
     · next r a1 =>
-      rw [parseLines, if_neg (by simp), fLine_ok a1] at h
+      rw [parseLines, ite_eq_right (by simp), fLine_ok a1] at h
       simp only at h
       split at h
       · cases h

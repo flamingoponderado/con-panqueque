@@ -387,7 +387,7 @@ def fGd := ofString "checkProjGuard"
 
 theorem shr1_two (k : Nat) (hk : 2 * k < 2 ^ 64) : (BitVec.ofNat 64 (2 * k)) >>> (1 : Nat) = BitVec.ofNat 64 k := by
   apply BitVec.eq_of_toNat_eq
-  simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt hk]
+  simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   rw [Nat.mod_eq_of_lt (by omega)]; omega
 
 def gdParams : List MlS := [kFu, gdT, gdI, gdU]
@@ -429,9 +429,9 @@ theorem gd_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) 
     SpecR (σ := σ) (Pre C s (gdParams.zip [BitVec.ofNat 64 n, ecell C ot, BitVec.ofNat 64 i, Enc.idxW us]))
       (gdBody C) s (checkProjGuard (knot mode C n) C.fe (tbl.entry i) us) (PostU C) := by
   refine specR_prologue (postU_locals C) (gd_none C _) ?_
-  refine specR_envLoadI gdN (vv gdT) ot (Enc.idxW tbl.structName) (by decide) (by simp +decide [Env.get, gdParams, ctxEnv] <;> rfl) htb.1 ?_
+  refine specR_envLoadI gdN (vv gdT) ot (Enc.idxW tbl.structName) (by decide) (by simp +decide [Env.get, gdParams, ctxEnv]) htb.1 ?_
   refine specR_envFindI hok hc.mg hc.mp gdP (vv gdN) tbl.structName (by decide) (by simp)
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    (by simp +decide [Env.get, ctxEnv]) ?_
   have hrel := find_rel hok tbl.structName
   revert hrel
   unfold checkProjGuard
@@ -463,7 +463,7 @@ theorem gd_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) 
       (fun _ => ?_)
     have hnot : ¬ ∃ cvT caps, ci = .indInfo cvT caps := fun h => h3 (hk3.mpr h)
     rcases ci with _ | _ | _ | ⟨cvT, caps⟩ | _ | _
-    all_goals first | exact specR_hangI | exact absurd ⟨_, _, rfl⟩ hnot
+    all_goals exact specR_hangI
   obtain ⟨cvT, caps, rfl⟩ := hk3.mp h3
   subst h3
   refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
@@ -494,7 +494,7 @@ theorem gd_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) 
     (fun a w s' t hx ⟨H', hp', hsr⟩ => ⟨H', hp', sr_lower hsr hx⟩)
   refine specR_callNIH (C := ctxSt (ctxH C H1) s1.store) gdR fGw gwParams [vv gdT, vv gdI, vv gdU] (gwBody C)
     [ecell C ot, BitVec.ofNat 64 i, Enc.idxW us] (by decide) rfl (by decide) hc.gw
-    ⟨by simp +decide [Env.get, gdParams, ctxEnv] <;> rfl, by simp +decide [Env.get, gdParams, ctxEnv], by simp +decide [Env.get, gdParams, ctxEnv], trivial⟩
+    ⟨by simp +decide [Env.get, gdParams, ctxEnv], by simp +decide [Env.get, gdParams, ctxEnv], by simp +decide [Env.get, gdParams, ctxEnv], trivial⟩
     (fun a w s' st => projGuardRows C.fe (tbl.entry i) us s1 = .ok (a, s') ∧ PostRows (ctxSt (ctxH C H1) s1.store) a w s' st)
     (fun a w s' H' => projGuardRows C.fe (tbl.entry i) us s1 = .ok (a, s') ∧ (a = none → w = 0) ∧
       ∀ rows, a = some rows → ∃ ob, w = cellA C ob ∧ BlkAt H' ob (rowsW rows.toList) ∧
@@ -526,7 +526,7 @@ theorem gd_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) 
     [vv kFu, .op .sub [vv gdG, .const 1], vv gdR, .shift .lsr (vv gdL) (.const 1), .const 0] cgBody
     [BitVec.ofNat 64 n, Enc.idxW gh, cellA C ob, BitVec.ofNat 64 rows.size, BitVec.ofNat 64 0] (by decide) rfl
     (by decide) hc.cg
-    ⟨by simp +decide [Env.get, gdParams, ctxEnv], by simp +decide [sev, Env.get]; exact BitVec.add_sub_cancel _ _, by simp <;> rfl,
+    ⟨by simp +decide [Env.get, gdParams, ctxEnv], by simp +decide [sev, Env.get]; exact BitVec.add_sub_cancel _ _, by simp,
       by simp +decide [sev, Env.get]; exact shr1_two rows.size (by omega), rfl, trivial⟩
     (PostU (ctxSt (ctxH C H2) s1.store)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cgParams _ rfl hlk)

@@ -73,7 +73,7 @@ theorem range'_step (i n : Nat) (h : i < n) : List.range' i (n - i) = i :: List.
   rw [show n - i = (n - (i + 1)) + 1 by omega, List.range'_succ]
 
 /-- **`motiveSlotOf`** from slot `i`: the slot of the `c`-th motive at or after `i`, else `0`. -/
-theorem msl_spec (C : Ctx) (hok : CtxOK C)
+theorem msl_spec (C : Ctx) (_hok : CtxOK C)
     (hc : C.code.lookup fMsl = some (mslParams.map (fun p => (p, ShapeHOL.one)), mslBody, .one))
     (sls : List ClassSlot) (os : Nat) (hsl : sls.length < 2 ^ 58) (H : List (BitVec 64)) (hsb : SlotBlk C H os sls) :
     ∀ f i c (s : AState), sls.length - i = f → i ≤ sls.length → c < 2 ^ 63 →
@@ -107,7 +107,7 @@ theorem msl_spec (C : Ctx) (hok : CtxOK C)
     have hpi : ps[i] = op := by simpa [List.getElem?_eq_getElem hio] using hop
     rw [hpi] at hpe
     refine UD.specR_heapLoadI' (C := ctxH C H) mslP _ (os + 1 + i) _ hpe (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, mslParams, ctxEnv]; exact cellA_mulIdx C os i (by omega)) ?_
+      (by simp +decide [sev, Env.get, mslParams, ctxEnv]; exact cellA_mulIdx C os i (by omega)) ?_
     rw [range'_step i sls.length hin, List.filter_cons]
     -- the recursive call at count `c'`
     have hcall : ∀ (Γ : Env) (c' : Nat), c' < 2 ^ 63 → Γ.get mslS = some (cellA C os) →
@@ -123,7 +123,7 @@ theorem msl_spec (C : Ctx) (hok : CtxOK C)
         fun r => pure r) (by simp) ?_
       refine specR_callNIM mslR fMsl mslParams [vv mslS, .op .add [vv mslI, .const 1], vv mslN, ec] mslBody
         [cellA C os, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 sls.length, BitVec.ofNat 64 c'] (by decide) rfl (by decide) hc
-        ⟨by simp [sev, gS], by simp [sev, sev_vv, gI]; exact word_add1_eq i, by simp [sev, gN], hec, trivial⟩
+        ⟨by simp [gS], by simp [sev, sev_vv, gI]; exact word_add1_eq i, by simp [gN], hec, trivial⟩
         (PostMSL (ctxH C H) s) (fun _ _ _ _ h => h.2.2)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu mslParams _ rfl hlk)
           (ih (i + 1) c' s (by omega) (by omega) hc'))
@@ -135,31 +135,31 @@ theorem msl_spec (C : Ctx) (hok : CtxOK C)
       simp only [isMotSlot, List.getElem?_eq_getElem hin, hsl']; cases sl <;> rfl
     cases sl with
     | motive k =>
-      refine UD.specR_heapLoadI' (C := ctxH C H) mslTg (vv mslP) op _ hsr.1 (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
+      refine UD.specR_heapLoadI' (C := ctxH C H) mslTg (vv mslP) op _ hsr.1 (by decide) (by simp [Env.get_cons]; rfl) ?_
       refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
         (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [hmi, ite_true]
       rcases c with _ | c'
-      · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, mslParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, mslParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
           (fun _ => ?_) (fun h => absurd h (by decide))
-        exact specR_returnI _ (BitVec.ofNat 64 i) (by simp +decide [sev, Env.get_cons, Env.get, mslParams, ctxEnv])
+        exact specR_returnI _ (BitVec.ofNat 64 i) (by simp +decide [Env.get, mslParams, ctxEnv])
           (fun t ht => ⟨rfl, by simp, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
       · have hne : BitVec.ofNat 64 (c' + 1) ≠ 0 := by
           intro e; have := congrArg BitVec.toNat e; simp at this; omega
-        refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, mslParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
+        refine specR_ifI _ 0 (by simp +decide [sev, Env.get, mslParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
           (fun h => absurd rfl h) (fun _ => ?_)
         simp only [List.getElem?_cons_succ]
         exact hcall _ c' (by omega) (by simp +decide [Env.get_cons, Env.get, mslParams, ctxEnv])
           (by simp +decide [Env.get_cons, Env.get, mslParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, mslParams, ctxEnv])
           _ (by simp only [sev, sev_vv]; simp +decide [Env.get_cons, Env.get, mslParams, ctxEnv]; exact ofNat_succ_sub_one c')
     | minor cc cn ihs =>
-      refine UD.specR_heapLoadI' (C := ctxH C H) mslTg (vv mslP) op _ hsr.1 (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
+      refine UD.specR_heapLoadI' (C := ctxH C H) mslTg (vv mslP) op _ hsr.1 (by decide) (by simp [Env.get_cons]; rfl) ?_
       refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
         (fun h => absurd rfl h) (fun _ => ?_)
       simp only [hmi]
       exact hcall _ c hc63 (by simp +decide [Env.get_cons, Env.get, mslParams, ctxEnv])
         (by simp +decide [Env.get_cons, Env.get, mslParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, mslParams, ctxEnv])
-        _ (by simp +decide [sev, Env.get_cons, Env.get, mslParams, ctxEnv])
+        _ (by simp +decide [Env.get, mslParams, ctxEnv])
 
 end
 

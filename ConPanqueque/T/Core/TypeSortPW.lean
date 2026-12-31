@@ -326,7 +326,7 @@ def fTg := ofString "typeSortPWGo"
 
 def tgParams : List MlS := [tgF, tgR, tgE, tgD]
 def tgLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, tgB, tgH, tgN, tgS]
-def tgBody (C : Ctx) : ProgHOL 64 := prologue tgLocals (.ite (.cmp .equal (vv tgF) (.const 0)) hang (.ite (tagIsE tgE 6) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv tgE)) (.seq eViewP (.seq (.assign .local tgB (.load .one (.op .add [(vv lRp), (.const 8)]))) (.seq (.call (some (some (.local, tgS), none)) fTg [(.op .sub [(vv tgF), (.const 1)]), (vv tgR), (vv tgB), (.op .add [(vv tgD), (.const 1)])]) (.return (vv tgS))))))) (.ite (tagIsE tgE 2) (.return (.const 1)) (.seq (.call (some (some (.local, tgH), none)) fGetAppFn [(.op .sub [(vv tgF), (.const 1)]), (vv tgE)]) (.seq (.call (some (some (.local, tgN), none)) fNa [(.op .sub [(vv tgF), (.const 1)]), (vv tgE)]) (.seq (.call (some (some (.local, tgS), none)) fHtp [(.op .sub [(vv tgF), (.const 1)]), (vv tgR), (vv tgD), (vv tgH), (vv tgN)]) (.return (vv tgS))))))))
+def tgBody (_C : Ctx) : ProgHOL 64 := prologue tgLocals (.ite (.cmp .equal (vv tgF) (.const 0)) hang (.ite (tagIsE tgE 6) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv tgE)) (.seq eViewP (.seq (.assign .local tgB (.load .one (.op .add [(vv lRp), (.const 8)]))) (.seq (.call (some (some (.local, tgS), none)) fTg [(.op .sub [(vv tgF), (.const 1)]), (vv tgR), (vv tgB), (.op .add [(vv tgD), (.const 1)])]) (.return (vv tgS))))))) (.ite (tagIsE tgE 2) (.return (.const 1)) (.seq (.call (some (some (.local, tgH), none)) fGetAppFn [(.op .sub [(vv tgF), (.const 1)]), (vv tgE)]) (.seq (.call (some (some (.local, tgN), none)) fNa [(.op .sub [(vv tgF), (.const 1)]), (vv tgE)]) (.seq (.call (some (some (.local, tgS), none)) fHtp [(.op .sub [(vv tgF), (.const 1)]), (vv tgR), (vv tgD), (vv tgH), (vv tgN)]) (.return (vv tgS))))))))
 
 structure TgCodes (C : Ctx) : Prop where
   gaf : C.code.lookup fGetAppFn = some ([(pFu, .one), (pH, .one)], getAppFnBody, .one)
@@ -361,9 +361,9 @@ theorem tg_spec (C : Ctx) (hok : CtxOK C) (hc : TgCodes C) (s : AState) (hwf : L
     rw [typeSortPWGo]
     refine Knot.specR_tagIteV tgE R 6 (by decide) (by decide) (by simp +decide [Env.get, tgParams, ctxEnv]) (fun htg => ?_) (fun htg => ?_)
     · rw [ite_eq_left (show (R.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
       refine specR_assignI lDh (vv tgE) (Enc.idxW R) (by decide) (by simp +decide [Env.get, tgParams, ctxEnv]) ?_
-      refine specR_viewP (C := ctxH C H) R (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+      refine specR_viewP (C := ctxH C H) R (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]) (by decide)
         (fun v P hv htn _ => ?_)
       have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
       obtain ⟨ty, b, rfl⟩ : ∃ ty b, v = .forallE ty b := by cases v <;> simp [ENodeView.tagN] at h6 ⊢

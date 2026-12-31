@@ -16,7 +16,7 @@ variable {σ : Type}
 theorem Fd_misc {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 a1 a2 a3 a4 a5 : W) : Fd (σ := σ) C Nm.prog (nm [102, 101, 95, 109, 105, 115, 99]) [a0, a1, a2, a3, a4, a5] = Nm.l_fe_misc C a0 a1 a2 a3 a4 a5 := by
   unfold Fd; rw [Nm.F_fe_misc h]; rfl
 
-theorem fe_bvar_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z < n) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0) (T0 : At (Bt s.mem p) [123, 34, 98, 118, 97, 114, 34, 58] 8)
+theorem fe_bvar_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (_hzn : z < n) {Q : W → St σ → Prop} {s : St σ} (_hz : Bt s.mem p z = 0) (T0 : At (Bt s.mem p) [123, 34, 98, 118, 97, 114, 34, 58] 8)
     (hK : ∀ s' : St σ, s'.mem = s.mem → s'.ffi = s.ffi → ∀ (l : List UInt8) (i : Nat) (k : Nat), LnAt s.mem p l (.expr i (.bvar k)) → s.mem 68719483136 = nw i → i < 1000000000 → k < 1000000000 → wp (Nm.l_fe_misc C (p + nw (l.length + 1)) (nw i) 1 (nw k) 0 0) Q X s') :
     wp (Nm.l_fe_bvar C p) Q X s := by
   have hB := Bt_lt s.mem p

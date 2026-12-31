@@ -29,7 +29,7 @@ def UpR (ct' : CTab) (cfg' : LitCfg) (f : M (Option Bool)) (s : State) : Prop :=
 def UpA {α : Type} (ct' : CTab) (cfg' : LitCfg) (f : M α) (s : State) : Prop :=
   ∀ r s', f s = .ok (r, s') → f (setCt ct' cfg' s) = .ok (r, setCt ct' cfg' s')
 
-theorem UpA.r {f : M (Option Bool)} (h : UpA ct' cfg' f s) : UpR ct' cfg' f s := fun b s' e => h _ s' e
+theorem UpA.r {f : M (Option Bool)} (h : UpA ct' cfg' f s) : UpR ct' cfg' f s := fun _b s' e => h _ s' e
 
 theorem UpA.atom {α : Type} [Inhabited α] {g : Atoms → Except NM.L2.Err (Nat × Atoms)} : UpA ct' cfg' (atomM g) s := fun r s' e => by
   obtain ⟨a', h1, rfl⟩ := atomM_ok e
@@ -58,12 +58,12 @@ theorem headTC2_ct (hu : CtUp s.ct ct') {c : Nat} (hk : (s.ct c).kind ≠ 0) (ls
   have er : resAt (setCt ct' cfg' s) c n = resAt s c n := by unfold NM.L2.resAt; rw [ec, peelSort_ct]
   unfold NM.L2.headTC2 at e ⊢
   rw [ec, er]
-  rw [if_neg hk] at e ⊢
+  rw [ite_eq_right hk] at e ⊢
   show (if (s.atoms.lvls ls).length = _ then _ else _) = _
   split at e
-  · rename_i h1; rw [if_pos h1]
+  · rename_i h1; rw [ite_eq_left h1]
     split at e
-    · rename_i h2; rw [if_pos h2]
+    · rename_i h2; rw [ite_eq_left h2]
       split at e
       · rename_i h3; obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj e); rfl
       · rename_i u h3
@@ -71,11 +71,11 @@ theorem headTC2_ct (hu : CtUp s.ct ct') {c : Nat} (hk : (s.ct c).kind ≠ 0) (ls
         unfold mbind
         rw [UpA.atom (α := Nat) _ _ q1]
         exact zcl2_ct _ _ _ _ q2
-    · rename_i h2; rw [if_neg h2]; obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj e); rfl
-  · rename_i h1; rw [if_neg h1]; obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj e); rfl
+    · rename_i h2; rw [ite_eq_right h2]; obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj e); rfl
+  · rename_i h1; rw [ite_eq_right h1]; obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj e); rfl
 
 theorem headTC2_some {c ls n : Nat} {b : Bool} {s' : State} (e : headTC2 ops io cmp c ls n s = .ok (some b, s')) : (s.ct c).kind ≠ 0 := fun h => by
-  unfold NM.L2.headTC2 at e; rw [if_pos h] at e; cases e
+  unfold NM.L2.headTC2 at e; rw [ite_eq_left h] at e; cases e
 
 theorem varTC2_ct (ty n : Nat) : UpA ct' cfg' (varTC2 ops cmp ty n) s := fun r s' e => by
   unfold NM.L2.varTC2 at e ⊢
@@ -153,17 +153,17 @@ theorem typeNode2_ct (hu : CtUp s.ct ct') {f g : Nat → Nat → M (Option Bool)
   | _ => rw [h] at e; exact leafTC2_ct hu (leafTC2_some e) _ _ _ e
 
 theorem constTC2_some {c ls : Nat} {b : Bool} {s' : State} (e : constTC2 ops io cmp c ls s = .ok (some b, s')) : (s.ct c).kind ≠ 0 := fun h => by
-  unfold NM.L2.constTC2 at e; rw [if_pos h] at e; cases e
+  unfold NM.L2.constTC2 at e; rw [ite_eq_left h] at e; cases e
 
 /-- The class of a stored constant, whose type names stored constants at its head. -/
 theorem constTC2_ctA (hu : CtUp s.ct ct') {c : Nat} (hk : (s.ct c).kind ≠ 0) (hl : TOk s.ct (typeLeaf2 s (s.ct c).ty)) (ls : Nat) : UpA ct' cfg' (constTC2 ops io cmp c ls) s := fun r s' e => by
   have ec : (setCt ct' cfg' s).ct c = s.ct c := hu.old c hk
   unfold NM.L2.constTC2 at e ⊢
   rw [ec]
-  rw [if_neg hk] at e ⊢
+  rw [ite_eq_right hk] at e ⊢
   show (if (s.atoms.lvls ls).length = _ then _ else _) = _
   split at e
-  · rename_i h1; rw [if_pos h1]
+  · rename_i h1; rw [ite_eq_left h1]
     obtain ⟨l, s1, q1, q2⟩ := mbind_ok e
     obtain ⟨a', -, rfl⟩ := atomM_ok q1
     unfold mbind
@@ -171,17 +171,17 @@ theorem constTC2_ctA (hu : CtUp s.ct ct') {c : Nat} (hk : (s.ct c).kind ≠ 0) (
     refine typeNode2_ctA (s := { s with atoms := a' }) hu ?_ (fun _ _ r s' q => ?_) q2
     · rw [typeLeaf_nodes (s := s) (t := { s with atoms := a' }) rfl]; exact hl
     · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj q); rfl
-  · rename_i h1; rw [if_neg h1]; obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj e); rfl
+  · rename_i h1; rw [ite_eq_right h1]; obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj e); rfl
 
 theorem constTC2_ct (hu : CtUp s.ct ct') (c ls : Nat) : UpR ct' cfg' (constTC2 ops io cmp c ls) s := fun b s' e => by
   have hk := constTC2_some e
   have ec : (setCt ct' cfg' s).ct c = s.ct c := hu.old c hk
   unfold NM.L2.constTC2 at e ⊢
   rw [ec]
-  rw [if_neg hk] at e ⊢
+  rw [ite_eq_right hk] at e ⊢
   show (if (s.atoms.lvls ls).length = _ then _ else _) = _
   split at e
-  · rename_i h1; rw [if_pos h1]
+  · rename_i h1; rw [ite_eq_left h1]
     obtain ⟨l, s1, q1, q2⟩ := mbind_ok e
     obtain ⟨a', -, rfl⟩ := atomM_ok q1
     unfold mbind
@@ -190,7 +190,7 @@ theorem constTC2_ct (hu : CtUp s.ct ct') (c ls : Nat) : UpR ct' cfg' (constTC2 o
   · cases e
 
 theorem famTC2_ct (hu : CtUp s.ct ct') {c n : Nat} {b : Bool} (e : famTC2 cmp s c n = some b) : famTC2 cmp (setCt ct' cfg' s) c n = some b := by
-  have hk : (s.ct c).kind ≠ 0 := fun h => by unfold NM.L2.famTC2 at e; rw [if_pos h] at e; cases e
+  have hk : (s.ct c).kind ≠ 0 := fun h => by unfold NM.L2.famTC2 at e; rw [ite_eq_left h] at e; cases e
   have ec : (setCt ct' cfg' s).ct c = s.ct c := hu.old c hk
   unfold NM.L2.famTC2 at e ⊢
   rw [ec]; exact e
@@ -213,7 +213,7 @@ theorem projTC2_ct (hu : CtUp s.ct ct') {c i : Nat} {b : Bool} (e : projTC2 cmp 
   split at e
   · cases e
   · split at e
-    · rename_i h1; rw [if_pos h1]
+    · rename_i h1; rw [ite_eq_left h1]
       split at e
       · cases e
       · rw [stripPi_nodes (s := s) (t := setCt ct' cfg' s) rfl]; exact bodyTC2_ct hu e
@@ -243,7 +243,7 @@ theorem slot_ct {F G : Nat → M (Option Bool)} (hF : ∀ v b s', F v s = .ok (s
   show (if frLookup s f j = 0 then _ else G (frLookup s f j) _) = _
   split at e
   · cases e
-  · rename_i h; rw [if_neg h]; exact hF _ _ _ e
+  · rename_i h; rw [ite_eq_right h]; exact hF _ _ _ e
 
 theorem atc2_ct (hu : CtUp s.ct ct') : ∀ k v n, UpR ct' cfg' (atc2 ops io cmp k v n) s
   | 0, _, _ => fun _ _ e => nomatch e
@@ -267,13 +267,13 @@ theorem atc2_ct (hu : CtUp s.ct ct') : ∀ k v n, UpR ct' cfg' (atc2 ops io cmp 
     | pi nd f =>
       simp only [h] at e ⊢
       split at e
-      · rename_i h2; rw [if_pos h2]
+      · rename_i h2; rw [ite_eq_left h2]
         exact typeNode2_ct hu (fun j m b s' q => slot_ct (F := fun v => atc2 ops io cmp k v m) (G := fun v => atc2 ops io cmp k v m) (fun v b s' q => atc2_ct hu k v m b s' q) f j q) e
       · cases e
     | thunk nd f =>
       simp only [h] at e ⊢
       split at e
-      · rename_i h2; rw [if_pos h2]
+      · rename_i h2; rw [ite_eq_left h2]
         exact typeNode2_ct hu (fun j m b s' q => slot_ct (F := fun v => atc2 ops io cmp k v m) (G := fun v => atc2 ops io cmp k v m) (fun v b s' q => atc2_ct hu k v m b s' q) f j q) e
       · cases e
     | _ => simp only [h] at e; cases e

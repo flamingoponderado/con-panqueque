@@ -386,11 +386,11 @@ theorem er_spec (C : Ctx) (hok : CtxOK C)
   cases hb : (cvj.levelParams == cvT.levelParams)
   · refine specR_ifI _ 1 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
       (fun h => absurd h (by decide))
-    rw [ite_eq_right (by simp [hk, hb])]
+    rw [ite_eq_right (by simp [hk])]
     exact hret0 hp1
   refine specR_ifI _ 0 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
     (fun _ => ?_)
-  rw [ite_eq_left (by simp [hk, hb])]
+  rw [ite_eq_left (by simp [hk])]
   exact specR_returnI _ (ecell C o + 1) (by simp [optWG])
     (fun t ht => ⟨rfl, ⟨H1, hp1, sr_of_eq ht.sr rfl rfl rfl rfl⟩, o, rfl, hoE, htb⟩)
 

@@ -333,7 +333,7 @@ theorem dig_spec {A : BitVec 64} {b : ByteArray} (hp : Plat b) {i e : USize} {N 
         rw [hN.hs] at h'
         simp only [ScanRes.ok.injEq] at h'
         obtain ⟨rfl, -⟩ := h'
-        rw [hw, dif_pos hx, hcg]) with hs | ⟨w, u1, rfl, hu1, hs⟩
+        rw [hw, dite_eq_left hx, hcg]) with hs | ⟨w, u1, rfl, hu1, hs⟩
     · exact Or.inl hs
     · exact Or.inr ⟨u1, hu1, hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, val u1 (hset u1 hs).1 (hset u1 hs).2⟩
   · apply retP_step
@@ -403,8 +403,8 @@ theorem hbFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
   unfold RetP
   rw [evaluateHOLFiniteState_eq_evaluate_def u5 (.return _)]
   refine Or.inr ⟨BitVec.ofNat 64 (2 ^ 4 * hi' + lo'), ?_, ⟨16 * hi' + lo', rfl, by omega, hi', lo', h1, h2, l1, l2, rfl⟩, ?_⟩
-  · simp [e5.1, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
-  · simp [e5.1, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite] <;>
+  · simp [e5.1, shapeOfHOLExact]
+  · simp [e5.1, shapeOfHOLExact, emptyLocalsHOLFinite] <;>
       exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 /-! ## The end of a literal -/
@@ -506,7 +506,7 @@ theorem hxFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
         simp only [ScanRes.ok.injEq] at h'
         obtain ⟨rfl, h''⟩ := h'
         obtain rfl : e = e' := USize.toNat_inj.mp (by have := congrArg USize.toNat h''; omega)
-        rw [dif_neg (by omega)] at hw
+        rw [dite_eq_right (by omega)] at hw
         exact ⟨hw, hpl, hle⟩) with hs' | ⟨w, u3, ⟨rfl, hpl, hle⟩, hu3, m3, d3, g3, c3, b3, lr3, lo3⟩
   · exact Or.inl hs'
   refine Or.inr ⟨u3, hu3, m3, d3, g3, c3, b3, ?_⟩
@@ -607,8 +607,8 @@ theorem hxFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
     unfold RetP
     rw [evaluateHOLFiniteState_eq_evaluate_def u6 (.return _)]
     refine Or.inr ⟨BitVec.ofNat 64 (e.toNat + 1), ?_, ⟨e + 1, by rw [he1], by omega, v, hv⟩, ?_⟩
-    · simp [er.1, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
-    · simp [er.1, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite] <;>
+    · simp [er.1, shapeOfHOLExact]
+    · simp [er.1, shapeOfHOLExact, emptyLocalsHOLFinite] <;>
         exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   apply retP_step
   have hcmp := ConsLoop.eval_cmp_of u3 .equal (vv sR) _ _ _ (eval_vv u3 sR _ lr3) es.1

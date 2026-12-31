@@ -28,12 +28,12 @@ theorem lookup_of_idx {β : Type} (P : List (MlS × β)) (f : MlS) (i : Nat) (e 
     simp only [List.map_cons, idx] at hi
     by_cases hfg : f = g
     · subst hfg
-      rw [if_pos rfl] at hi
+      rw [ite_eq_left rfl] at hi
       cases hi
       simp only [List.getElem?_cons_zero, Option.some.injEq] at he
       subst he
       simp [List.lookup]
-    · rw [if_neg hfg] at hi
+    · rw [ite_eq_right hfg] at hi
       cases hj : idx (t.map Prod.fst) f with
       | none => rw [hj] at hi; cases hi
       | some j =>
@@ -48,7 +48,7 @@ theorem arity_of_lookup {P : Prog} {f : MlS} {ws : List W} {ps : List MlS} {b : 
     (hl : P.lookup f = some (ps, b)) (hn : ps.Nodup) (hlen : ps.length = ws.length) :
     arity P f ws = some (ps, b) := by
   simp only [arity, hl]
-  rw [if_pos ⟨hn, hlen⟩]
+  rw [ite_eq_left ⟨hn, hlen⟩]
 
 /-! ### Recursive functions
 

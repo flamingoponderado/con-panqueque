@@ -103,7 +103,7 @@ theorem cmp_step (t : PanSemStateFiniteExact 64 σ) (A B : BitVec 64) (xs ys : L
     · simp [h]
     · have : ¬ BitVec.ofNat 64 (xs.length - k) = 0 := by
         intro e; have := congrArg BitVec.toNat e; simp at this; omega
-      simp only [h, decide_false, ↓reduceIte, beq_iff_eq, this]
+      simp only [h, ↓reduceIte, beq_iff_eq, this]
   unfold cmpBody
   rw [ite_word v _ _ _ _ hn0]
   by_cases hkl : xs.length - k = 0
@@ -274,7 +274,7 @@ theorem hash_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (xs : List 
     · simp [h]
     · have : ¬ BitVec.ofNat 64 (xs.length - k) = 0 := by
         intro e; have := congrArg BitVec.toNat e; simp at this; omega
-      simp only [h, decide_false, ↓reduceIte, beq_iff_eq, this]
+      simp only [h, ↓reduceIte, beq_iff_eq, this]
   unfold hashBody
   rw [ite_word v _ _ _ _ hn0]
   by_cases hkl : xs.length - k = 0
@@ -533,12 +533,12 @@ theorem eval_shr (e : ExpHOL 64) (c v : BitVec 64) (h : (EV e) = some (.val (.wo
 theorem eval_shlV (e f : ExpHOL 64) (c v : BitVec 64) (h : (EV e) = some (.val (.word v)))
     (hf : (EV f) = some (.val (.word c))) (hc : c.toNat < 64) :
     (EV (.shift .lsl e f)) = some (.val (.word (v <<< c.toNat))) := by
-  rw [evalHOLExact]; simp [evalHOLExact, h, hf, wordShiftHOL]; omega
+  rw [evalHOLExact]; simp [h, hf, wordShiftHOL]; omega
 
 theorem eval_shrV (e f : ExpHOL 64) (c v : BitVec 64) (h : (EV e) = some (.val (.word v)))
     (hf : (EV f) = some (.val (.word c))) (hc : c.toNat < 64) :
     (EV (.shift .lsr e f)) = some (.val (.word (v >>> c.toNat))) := by
-  rw [evalHOLExact]; simp [evalHOLExact, h, hf, wordShiftHOL]; omega
+  rw [evalHOLExact]; simp [h, hf, wordShiftHOL]; omega
 
 end
 

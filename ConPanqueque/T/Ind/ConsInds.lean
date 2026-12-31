@@ -148,10 +148,10 @@ theorem cbn_spec (p : BlockShape) (om osh : Nat) (isRec : Bool) (wAll : BitVec 6
     refine UD.specR_heapLoadI' (C := ctxH C H) cbnD _ (oi + 1) _ (get_prefix hod hp) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C oi) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) cbnDn (vv cbnD) od _ (get_prefix hdv.1 hp) (by decide)
-      (by simp +decide [sev, Env.get_cons]; rfl) ?_
+      (by simp +decide [Env.get_cons]; rfl) ?_
     -- the name fresh at the current environment
     refine specR_envFindI hokH hc.g hc.pr cbnY (vv cbnDn) ms.declared.name (by decide)
-      (by simp +decide [sev, Env.get_cons]; rfl) (by simp +decide [Env.get_cons, Env.get, cbnParams, ctxEnv]) ?_
+      (by simp +decide [Env.get_cons]; rfl) (by simp +decide [Env.get_cons, Env.get, cbnParams, ctxEnv]) ?_
     have hrel := find_rel hokH ms.declared.name
     revert hrel
     rcases hfn : (ctxH C H).fe.find? ms.declared.name with _ | ci0
@@ -173,9 +173,9 @@ theorem cbn_spec (p : BlockShape) (om osh : Nat) (isRec : Bool) (wAll : BitVec 6
     refine specR_congr (m' := (formerZ ms.declared >>= fun z => pure z.isNever) >>= fun nz =>
       (pure (IConstantInfo.indInfo ms.declared (capsOf p i ms isRec nz)) : AM IConstantInfo) >>= fun ci =>
         consBlockInds p isRec ((p.members.drop (i + 1)).map (·.declared)) (i + 1) (C.fe.push ci))
-      (by simp [consBlockInds, hcaps, bind_assoc]) ?_
+      (by simp [consBlockInds, hcaps]) ?_
     refine specR_callNIH (C := ctxH C H) cbnNz fMemberNZ mvParams [vv cbnD] mvBody [cellA C od] (by decide) rfl
-      (by decide) hc.mvf ⟨by simp +decide [sev, Env.get_cons], trivial⟩
+      (by decide) hc.mvf ⟨by simp +decide [Env.get_cons], trivial⟩
       (PostB (ctxH C H)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu mvParams _ rfl hlk)
         (mv_spec C hc.mv ms.declared od H hp (cvRep_mono hp hdv) s))
@@ -202,11 +202,11 @@ theorem cbn_spec (p : BlockShape) (om osh : Nat) (isRec : Bool) (wAll : BitVec 6
           (shapeRep_mono hpC3 hsh) (List.getElem?_eq_getElem hin) isRec wAll hall
           (show p.nP < 2 ^ 63 by omega) (by omega) (by have := hcd.2.2; omega) nz s3)))
       (fun a w s4 C4 ⟨hs4, ha, H5, EH5, ox, eC, hp5, hpE5, hw, hcie⟩ => ?_)
-    · exact ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv], trivial⟩
+    · exact ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get, cbnParams, ctxEnv],
+        by simp +decide [Env.get, cbnParams, ctxEnv],
+        by simp +decide [Env.get, cbnParams, ctxEnv],
+        by simp +decide [Env.get_cons], by simp +decide [Env.get, cbnParams, ctxEnv],
+        by simp +decide [Env.get, cbnParams, ctxEnv], trivial⟩
     subst eC hs4 ha hw
     have hp5' : H3 <+: H5 := hp5
     have hpC5 : C.H <+: H5 := hpC3.trans hp5'
@@ -218,8 +218,8 @@ theorem cbn_spec (p : BlockShape) (om osh : Nat) (isRec : Bool) (wAll : BitVec 6
       obtain ⟨-, rfl⟩ := h; show p.nP + ms.nIdx < 2 ^ 63; omega
     refine specR_idxInsI (C := ctxH Cfm H5) (ctxOK_H hokfm H5) hc.k.s hc.k.i hg ci hnew
       (fun _ _ _ _ _ h => by simp [hci] at h) EH5 ox hpE5 hden (vv cbnDn) (vv cbnX) cbnRi (by decide)
-      (by simp +decide [sev, Env.get_cons]; rfl)
-      (fun v hv => by simp +decide [sev, Env.get_cons] at hv; exact hv.symm) (by simp +decide [sev, Env.get_cons]; rfl)
+      (by simp +decide [Env.get_cons]; rfl)
+      (fun v hv => by simp +decide [Env.get_cons] at hv; exact hv.symm) (by simp +decide [Env.get_cons]; rfl)
       (by simp +decide [Env.get_cons, Env.get, cbnParams, ctxEnv]; rfl) (fun wr2 => ?_)
     have hokI := ctxOK_ins (ctxOK_H hokfm H5) hpE5 hcie (pushOld_find C.fe ci) (pushOld_findTable hg ci hnew)
     have hfP : ∀ n, (C.fe.push ci).find? n = (ctxIns (ctxH Cfm H5) ((C.fe.push ci).setFlags C.fe.natLit C.fe.strLit) EH5
@@ -259,13 +259,13 @@ theorem cbn_spec (p : BlockShape) (om osh : Nat) (isRec : Bool) (wAll : BitVec 6
       [cellA C om, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 p.members.length, boolW isRec, wAll, BitVec.ofNat 64 p.nP,
         cellA C osh]
       (by decide) rfl (by decide) hc6.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, cbnParams, ctxEnv],
+        by simp +decide [sev, Env.get, cbnParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, cbnParams, ctxEnv],
+        by simp +decide [Env.get, cbnParams, ctxEnv],
+        by simp +decide [Env.get, cbnParams, ctxEnv],
+        by simp +decide [Env.get, cbnParams, ctxEnv],
+        by simp +decide [Env.get, cbnParams, ctxEnv], trivial⟩
       (PostCBN (ctxH C6 H6) p) (fun r w s' C' => ∃ EH envM H7, C' = ctxNew (ctxH C6 H6) r EH envM H7 ∧
         C6.EH <+: EH ∧ H6 <+: H7 ∧ CtxOK C' ∧ TblGate r ∧ FlagsOK r ∧ LitsPinned r C.pins ∧
         (∀ n, (∀ ms ∈ p.members, ms.declared.name ≠ n) → r.find? n = (C.fe.push ci).find? n))

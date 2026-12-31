@@ -114,7 +114,7 @@ def rulesMods : List MlS := [hzR, hzXe] ++ mentMods
 theorem rules_step {C : Ctx} (hok : CtxOK C) (hc : WC.MxCodes C) {s : AState} (hst : ConRon.Bridge.StateOK s)
     {D : List MlS} (hD : ∀ x ∈ hzVars, x ∈ D) {pn : Nat} {h : NIdx} (hns : ConPanqueque.T.Ind.Elems C.H pn [h])
     {nm : ConLeche.Name} (hnm : denoteN s.store.ns h = some nm) (rules : List IRecRule) {orb : Nat}
-    (hRB : C.H[orb]? = some (BitVec.ofNat 64 rules.length))
+    (_hRB : C.H[orb]? = some (BitVec.ofNat 64 rules.length))
     (hrs : ∀ i (hi : i < rules.length), ∃ q, C.H[orb + 1 + i]? = some (cellA C q) ∧
       C.H[q + 5]? = some (Enc.idxW rules[i].rhs))
     (hlen : rules.length < 2 ^ 61) (hden : ∀ r ∈ rules, ∃ e, denoteE s.store r.rhs = some e)
@@ -519,15 +519,15 @@ theorem mentP_step {C : Ctx} (hok : CtxOK C) (hc : WC.MxCodes C) {s : AState} (h
         | quotDecl => simp [tagOf] at hn6
       obtain ⟨v, hv4, hex⟩ := hval
       obtain ⟨ety, hety⟩ := hden (cvOf d).type (by rw [hex]; simp)
-      have hev : tagOf d < 4 → ∃ ev, denoteE s.store v = some ev := fun hlt => hden v (by rw [hex, if_pos hlt]; simp)
+      have hev : tagOf d < 4 → ∃ ev, denoteE s.store v = some ev := fun hlt => hden v (by rw [hex, ite_eq_left hlt]; simp)
       refine fun t ht => (valPath_step (ev := if h : tagOf d < 4 then (hev h).choose else default) hok hc hst hD hns gPa1 hnm
         (tagOf_lt d) gDk1 (by simp (config := {decide := true}) [Γ1, T.Env.get_cons])
         (by simp (config := {decide := true}) [Γ1, T.Env.get_cons]) hty hety hv4
-        (fun hlt => by rw [dif_pos hlt]; exact (hev hlt).choose_spec) t ht).imp id
+        (fun hlt => by rw [dite_eq_left hlt]; exact (hev hlt).choose_spec) t ht).imp id
         (fun ⟨hn, H', Γ', b, hp', gM, hb, hag, hq⟩ => ⟨hn, H', Γ', b, hp', gM, ?_, fun z hz => by rw [hag z hz]; exact g1 z hz, hq⟩)
       rw [hb, hex]
       by_cases hlt : tagOf d < 4
-      · simp only [hlt, ite_true, true_and, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false]
+      · simp only [hlt, ite_true, true_and, List.mem_cons, List.not_mem_nil, or_false]
         constructor
         · rintro (h | h)
           · exact ⟨_, Or.inl rfl, h⟩

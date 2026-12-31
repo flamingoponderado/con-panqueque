@@ -196,7 +196,7 @@ theorem appL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
   exact setRetL_spec hok B hc h c hc63 r (by simp +decide [hh]) (by simp +decide [hcc]) (by simp +decide [hkb])
     (by simp +decide)
 
-theorem bindL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (B : ProgHOL 64)
+theorem bindL_spec (_ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (B : ProgHOL 64)
     (hc : CodesL C B) (n : Nat) (ih : RecL (σ := σ) C B n) {s : AState} {Γ : Env} {M : Mem}
     (am : Nat) (h : EIdx) (c : Nat) (ham : am < 2 ^ 63) (hc63 : c < 2 ^ 63) (P : BitVec 64)
     (hA : Γ.get pA = some (BitVec.ofNat 64 am)) (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n + 1)))

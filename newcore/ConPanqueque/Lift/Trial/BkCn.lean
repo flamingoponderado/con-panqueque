@@ -60,7 +60,7 @@ theorem entC_some {env : Env} {f : Name → Option ConstantInfo} (hf : FndX env 
   obtain ⟨us, hT⟩ := wf.ctors _ (Env.find?_mem h) cv np nf T rfl
   obtain ⟨ps, h1⟩ := stripPis_cnt cv.type
   rw [hp] at h1
-  simp only [entC, hf.1 _ _ h, Option.bind_some, nestCtorEntry, h1, hT, beq_self_eq_true, if_true]
+  simp only [entC, hf.1 _ _ h, Option.bind_some, nestCtorEntry, h1, hT, beq_self_eq_true, ite_true]
 
 theorem entC_oth {env : Env} {f : Name → Option ConstantInfo} (hf : FndX env f) (wf : EnvWF env) {I n : Name} {cv : ConstantVal} {np nf : Nat} {T : Name} (h : env.find? n = some (.ctorInfo cv np nf T)) (hT : T ≠ I) : entC f I n = none := by
   obtain ⟨us, hu⟩ := wf.ctors _ (Env.find?_mem h) cv np nf T rfl

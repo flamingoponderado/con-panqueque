@@ -81,7 +81,7 @@ theorem memoEntry_spec {C : Ctx} (hok : CtxOK C) (k : ModeKE)
     (hD : lEo ∈ D ∧ lX ∈ D ∧ lY ∈ D ∧ lZ ∈ D) :
     SpecR (σ := σ) (Inv C s Γ M D) (memoEntry C k.toK fB) s (memoTwin k e body setOp) (PostK C) := by
   obtain ⟨heo, hx, hy, hz⟩ := hD
-  have hE1 : sev ((lEo, C.eo) :: Γ) (vv kE) = some (Enc.idxW e) := by simp +decide [sev, Env.get, he]
+  have hE1 : sev ((lEo, C.eo) :: Γ) (vv kE) = some (Enc.idxW e) := by simp +decide [Env.get, he]
   refine specR_modeGetI hok k _ (fun _ _ => rfl) hcodeG hcodeP lX (vv kE) e hx heo hE1 hkb (fun r => ?_)
   cases r with
   | some x =>
@@ -94,16 +94,16 @@ theorem memoEntry_spec {C : Ctx} (hok : CtxOK C) (k : ModeKE)
       (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_callNIH lY fB kParams [.op .sub [vv kFu, .const 1], vv kD, vv kE] B
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW e] (by decide) rfl hy hcB
-      ⟨by simp +decide [sev, Env.get, hfu]; exact Ex.ofNat_succ_sub_one n, by simp +decide [sev, Env.get, hd],
-        by simp +decide [sev, Env.get, he], trivial⟩
+      ⟨by simp +decide [sev, Env.get, hfu]; exact Ex.ofNat_succ_sub_one n, by simp +decide [Env.get, hd],
+        by simp +decide [Env.get, he], trivial⟩
       (PostK C) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
       (fun u hu _ hlk => hbody u hu (hlk 0 (by decide)) (hlk 1 (by decide)) (hlk 2 (by decide)))
       (fun a w s' H' hp hw => ?_)
     subst hw
     refine specR_modeSetI (C := ctxH C H') (ctxOK_H hok H') k setOp hset hcodeS hcodeI lZ (vv kE) (vv lY) e a hz heo
-      (by simp +decide [sev, Env.get, he]) (by simp +decide [sev, Env.get]) (by simp +decide [Env.get, hkb]; rfl)
+      (by simp +decide [Env.get, he]) (by simp +decide [Env.get]) (by simp +decide [Env.get, hkb]; rfl)
       (fun w => ?_)
-    refine specR_returnI _ (Enc.idxW a) (by simp +decide [sev, Env.get]) (fun t ht => ?_)
+    refine specR_returnI _ (Enc.idxW a) (by simp +decide [Env.get]) (fun t ht => ?_)
     exact ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
 
 /-! ## Prologue bookkeeping -/
@@ -209,7 +209,7 @@ theorem entry_succ {C : Ctx} (hok : CtxOK C) (k : ModeKE)
     (by simp +decide [Env.get, kParams, ctxEnv]) (by simp +decide [Env.get, kParams, ctxEnv]) (by decide)
 
 /-- Any entry at fuel `0` hangs. -/
-theorem entry_zero {α : Type} {C : Ctx} {s : AState} (vs : List (BitVec 64)) (core : ProgHOL 64) (m : AM α)
+theorem entry_zero {α : Type} {C : Ctx} {s : AState} (_vs : List (BitVec 64)) (core : ProgHOL 64) (m : AM α)
     (R : α → BitVec 64 → AState → PState σ → Prop)
     (hR : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)), R a w s' st → R a w s' { st with locals := L })
     (d e : BitVec 64) :
@@ -341,14 +341,14 @@ theorem defeqMiss {C : Ctx} (hok : CtxOK C) {fB : MlS} {B : ProgHOL 64} (hc : DC
   obtain ⟨heo, hy, hz⟩ := hD
   refine specR_callNIH lY fB dParams [.op .sub [vv kFu, .const 1], vv kD, vv kA, vv kB] B
     [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl hy hc.b
-    ⟨by simp +decide [sev, Env.get, hfu]; exact Ex.ofNat_succ_sub_one n, by simp +decide [sev, Env.get, hd],
-      by simp +decide [sev, Env.get, ha], by simp +decide [sev, Env.get, hb], trivial⟩
+    ⟨by simp +decide [sev, hfu]; exact Ex.ofNat_succ_sub_one n, by simp +decide [hd],
+      by simp +decide [ha], by simp +decide [hb], trivial⟩
     (PostB C) (fun a w _ _ => w = boolW a) (fun a w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
     (fun u hu _ hlk => hbody u hu (hlk 0 (by decide)) (hlk 1 (by decide)) (hlk 2 (by decide)) (hlk 3 (by decide)))
     (fun x w s' H' hp hw => ?_)
   subst hw
   refine specR_defeqSetI (C := ctxH C H') (ctxOK_H hok H') hc.s hc.i lZ (vv kA) (vv kB) (vv lY) a b x hz heo
-    (by simp +decide [sev, Env.get, ha]) (by simp +decide [sev, Env.get, hb]) (by simp +decide [sev, Env.get])
+    (by simp +decide [Env.get, ha]) (by simp +decide [Env.get, hb]) (by simp +decide [Env.get])
     (by simp +decide [Env.get, hkb]; rfl) (fun w => ?_)
   exact hk x s' H' w hp
 
@@ -379,7 +379,7 @@ theorem defeq_succ {C : Ctx} (hok : CtxOK C) {fB : MlS} {B : ProgHOL 64} (hc : D
   refine specR_ifI _ 0 (by simp +decide [sev, Env.get, dParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
     (fun h => absurd rfl h) (fun _ => ?_)
   refine specR_defeqGetI hok hc.g hc.p lX (vv kA) (vv kB) a b (by decide) (by decide)
-    (by simp +decide [sev, Env.get, dParams, ctxEnv]) (by simp +decide [sev, Env.get, dParams, ctxEnv])
+    (by simp +decide [Env.get, dParams, ctxEnv]) (by simp +decide [Env.get, dParams, ctxEnv])
     (by simp +decide [Env.get, dParams, ctxEnv]) (fun r => ?_)
   cases r with
   | some v =>
@@ -395,7 +395,7 @@ theorem defeq_succ {C : Ctx} (hok : CtxOK C) {fB : MlS} {B : ProgHOL 64} (hc : D
       (by simp +decide [Env.get, dParams, ctxEnv]) (by simp +decide [Env.get, dParams, ctxEnv])
       (by simp +decide [Env.get, dParams, ctxEnv]) (by simp +decide [Env.get, dParams, ctxEnv])
       (by simp +decide [Env.get, dParams, ctxEnv]) (by decide) (fun x s' H' w hp => ?_)
-    refine specR_returnI _ (boolW x) (by simp +decide [sev, Env.get]) (fun t ht => ?_)
+    refine specR_returnI _ (boolW x) (by simp +decide [Env.get]) (fun t ht => ?_)
     exact ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
 
 theorem defeqE_succ {C : Ctx} (hok : CtxOK C) {fB : MlS} {B : ProgHOL 64} (hc : DCodes C fB B)
@@ -417,14 +417,14 @@ theorem defeqE_succ {C : Ctx} (hok : CtxOK C) {fB : MlS} {B : ProgHOL 64} (hc : 
     have hok' := ctxOK_saved hok (some s.caches.modeMemos)
     have hc' := dcodes_saved hc (some s.caches.modeMemos)
     refine specR_defeqGetI hok' hc'.g hc'.p lX (vv kA) (vv kB) a b (by decide) (by decide)
-      (by simp +decide [sev, Env.get, dParams, ctxEnv]) (by simp +decide [sev, Env.get, dParams, ctxEnv])
+      (by simp +decide [Env.get, dParams, ctxEnv]) (by simp +decide [Env.get, dParams, ctxEnv])
       (by simp +decide [Env.get, dParams, ctxEnv]) (fun r => ?_)
     cases r with
     | some v =>
       refine specR_ifI _ 1
         (by simp [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, optWG]; exact boolW_add_one_ne v)
         (fun _ => ?_) (fun h => absurd h (by decide))
-      refine specR_leaveSomeI hok' rfl (vv lSv) 1 (by simp +decide [sev, Env.get]) (by decide) ?_
+      refine specR_leaveSomeI hok' rfl (vv lSv) 1 (by simp +decide [Env.get]) (by decide) ?_
       refine specR_returnI _ (boolW v) (by simp [sev, Env.get]; exact optWB_some_sub v) (fun t ht => ?_)
       refine ⟨C.H, List.prefix_refl _, rfl, ?_⟩
       have e := ctx_back hsv s.caches.modeMemos C.H
@@ -437,8 +437,8 @@ theorem defeqE_succ {C : Ctx} (hok : CtxOK C) {fB : MlS} {B : ProgHOL 64} (hc : 
         (by simp +decide [Env.get, dParams, ctxEnv]) (by simp +decide [Env.get, dParams, ctxEnv])
         (by simp +decide [Env.get, dParams, ctxEnv]) (by simp +decide [Env.get, dParams, ctxEnv])
         (by simp +decide [Env.get, dParams, ctxEnv]) (by decide) (fun x s' H' w hp => ?_)
-      refine specR_leaveSomeI (ctxOK_H hok' H') rfl (vv lSv) 1 (by simp +decide [sev, Env.get]) (by decide) ?_
-      refine specR_returnI _ (boolW x) (by simp +decide [sev, Env.get]) (fun t ht => ?_)
+      refine specR_leaveSomeI (ctxOK_H hok' H') rfl (vv lSv) 1 (by simp +decide [Env.get]) (by decide) ?_
+      refine specR_returnI _ (boolW x) (by simp +decide [Env.get]) (fun t ht => ?_)
       refine ⟨H', hp, rfl, ?_⟩
       have e := ctx_back hsv s.caches.modeMemos H'
       have h1 := sr_of_eq ht.sr rfl rfl rfl rfl (u := emptyLocalsHOLFinite t)
@@ -448,14 +448,14 @@ theorem defeqE_succ {C : Ctx} (hok : CtxOK C) {fB : MlS} {B : ProgHOL 64} (hc : 
     rw [hside]
     refine specR_enterEagerI hok hsv lSv (by decide) (by decide) ?_
     refine specR_defeqGetI hok hc.g hc.p lX (vv kA) (vv kB) a b (by decide) (by decide)
-      (by simp +decide [sev, Env.get, dParams, ctxEnv]) (by simp +decide [sev, Env.get, dParams, ctxEnv])
+      (by simp +decide [Env.get, dParams, ctxEnv]) (by simp +decide [Env.get, dParams, ctxEnv])
       (by simp +decide [Env.get, dParams, ctxEnv]) (fun r => ?_)
     cases r with
     | some v =>
       refine specR_ifI _ 1
         (by simp [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, optWG]; exact boolW_add_one_ne v)
         (fun _ => ?_) (fun h => absurd h (by decide))
-      refine specR_leaveNoneI (vv lSv) (by simp +decide [sev, Env.get]) ?_
+      refine specR_leaveNoneI (vv lSv) (by simp +decide [Env.get]) ?_
       refine specR_returnI _ (boolW v) (by simp [sev, Env.get]; exact optWB_some_sub v) (fun t ht => ?_)
       exact ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
     | none =>
@@ -465,8 +465,8 @@ theorem defeqE_succ {C : Ctx} (hok : CtxOK C) {fB : MlS} {B : ProgHOL 64} (hc : 
         (by simp +decide [Env.get, dParams, ctxEnv]) (by simp +decide [Env.get, dParams, ctxEnv])
         (by simp +decide [Env.get, dParams, ctxEnv]) (by simp +decide [Env.get, dParams, ctxEnv])
         (by simp +decide [Env.get, dParams, ctxEnv]) (by decide) (fun x s' H' w hp => ?_)
-      refine specR_leaveNoneI (vv lSv) (by simp +decide [sev, Env.get]) ?_
-      refine specR_returnI _ (boolW x) (by simp +decide [sev, Env.get]) (fun t ht => ?_)
+      refine specR_leaveNoneI (vv lSv) (by simp +decide [Env.get]) ?_
+      refine specR_returnI _ (boolW x) (by simp +decide [Env.get]) (fun t ht => ?_)
       exact ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
 
 /-! ## The `whnfCore` entry point -/
@@ -507,15 +507,15 @@ theorem whnfCore_succ {C : Ctx} {fB : MlS} {B : ProgHOL 64}
   refine specR_callNIH (C := ctxH C H₀) lY fB wcParams [.op .sub [vv kFu, .const 1], vv kC, vv kD, vv kE] B
     [BitVec.ofNat 64 n, boolW c, BitVec.ofNat 64 d, Enc.idxW e] (by decide) rfl (by decide) hcB
     ⟨by simp +decide [sev, Env.get, wcParams, ctxEnv]; exact Ex.ofNat_succ_sub_one n,
-      by simp +decide [sev, Env.get, wcParams, ctxEnv], by simp +decide [sev, Env.get, wcParams, ctxEnv],
-      by simp +decide [sev, Env.get, wcParams, ctxEnv], trivial⟩
+      by simp +decide [Env.get, wcParams, ctxEnv], by simp +decide [Env.get, wcParams, ctxEnv],
+      by simp +decide [Env.get, wcParams, ctxEnv], trivial⟩
     (PostK (ctxH C H₀)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
     (fun u hu _ hlk => hbody H₀ hp₀ u hu (hlk 0 (by decide)) (hlk 1 (by decide)) (hlk 2 (by decide))
       (hlk 3 (by decide)))
     (fun x w s' H' hp hw => ?_)
   subst hw
   refine specR_resetI (C := ctxH (ctxH C H₀) H') lX H₀ hp (by simp +decide [Env.get]; rfl) ?_
-  refine specR_returnI _ (Enc.idxW x) (by simp +decide [sev, Env.get]) (fun t ht => ?_)
+  refine specR_returnI _ (Enc.idxW x) (by simp +decide [Env.get]) (fun t ht => ?_)
   exact ⟨H₀, hp₀, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
 
 /-- Any entry at fuel `0` hangs, whatever its parameter list. -/

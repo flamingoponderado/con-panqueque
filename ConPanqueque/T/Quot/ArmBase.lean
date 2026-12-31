@@ -121,7 +121,7 @@ theorem specR_predGuardI {α : Type} {C : Ctx} (hok : CtxOK C)
   have hi' : i < C.pins.names.size := by rw [hok.pinsRel.1]; exact hi
   unfold predGuard
   refine specR_envLoadI kqF _ (C.PO + i) _ hD rfl (hok.pinsRel.2.1 i hi') ?_
-  refine specR_envFindI hok hcG hcP kqF (vv kqF) C.pins.names[i] hD (by simp [sev, Env.get_cons])
+  refine specR_envFindI hok hcG hcP kqF (vv kqF) C.pins.names[i] hD (by simp [Env.get_cons])
     (by rw [Env.get_cons, ite_eq_right_iff.mpr (fun e => absurd e (by decide))]; exact hkb) ?_
   have hrel := find_rel hok C.pins.names[i]
   have hb : C.pins.names[i]! = C.pins.names[i] := by simp [hi']
@@ -430,7 +430,7 @@ theorem specR_findTagI {α : Type} {C : Ctx} (hok : CtxOK C)
   have hi' : i < C.pins.names.size := by rw [hok.pinsRel.1]; exact hi
   unfold findTagP
   refine specR_envLoadI kqF _ (C.PO + i) _ hD.1 rfl (hok.pinsRel.2.1 i hi') ?_
-  refine specR_envFindI hok hcG hcP kqF (vv kqF) C.pins.names[i] hD.1 (by simp [sev, Env.get_cons])
+  refine specR_envFindI hok hcG hcP kqF (vv kqF) C.pins.names[i] hD.1 (by simp [Env.get_cons])
     (by rw [Env.get_cons, ite_eq_right_iff.mpr (fun e => absurd e (by decide))]; exact hkb) ?_
   have hrel := find_rel hok C.pins.names[i]
   have hb : C.pins.names[i]! = C.pins.names[i] := by simp [hi']

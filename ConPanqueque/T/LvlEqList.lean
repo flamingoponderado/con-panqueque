@@ -118,7 +118,7 @@ variable {σ : Type}
 
 theorem specR_retB {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (k : Nat) (b : Bool)
     (hk : BitVec.ofNat 64 k = obW (some b)) : SpecR (σ := σ) (Inv C s Γ M D) (retK k) s (pure b) (PostLB C) :=
-  specR_returnI _ _ rfl (fun t ht => ⟨hk, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  specR_returnI _ _ rfl (fun _t ht => ⟨hk, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 /-- Calling a Boolean function that answers in `obW`'s words. -/
 theorem callB_spec {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}

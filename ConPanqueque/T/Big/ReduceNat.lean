@@ -983,7 +983,7 @@ theorem rd_leaf (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C) 
     (fun r w s' H5 hp5 hw => ?_)
   subst hw
   refine specR_resetI (C := ctxH (ctxH C H4) H5) zM Hm (hp1.trans (hp2.trans (hp3.trans (hp4.trans hp5))))
-    (by first | exact hM | (simp; exact hM)) ?_
+    (by exact hM) ?_
   refine specR_returnI _ (optW r) (by simp) (fun t ht => ?_)
   exact ⟨Hm, hpm0, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
 
@@ -1085,7 +1085,7 @@ theorem specR_gLitI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D :
     (h : SpecR (Inv C s ((x, litW C.fe) :: Γ) M D) rest s m R) :
     SpecR (Inv C s Γ M D) (.seq (.assign .local x (.var .global gLit)) rest) s m R :=
   specR_pre_assign x _ (fun _ => litW C.fe) (fun t ht => eval_gv t gLit _ ht.sr.env.2.2.2)
-    (fun t ht => ht.decl x hx) (fun t ht => inv_set ht x _) h
+    (fun _t ht => ht.decl x hx) (fun _t ht => inv_set ht x _) h
 
 theorem litW_and1 (fe : IFEnv) : litW fe &&& 1#64 = boolW fe.natLit := by
   unfold litW boolW; cases fe.natLit <;> cases fe.strLit <;> decide
@@ -1179,7 +1179,7 @@ theorem rd_succ (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (nbAdd_spec ra (ctxH C H4) (ctxOK_H hok _) (bigCodes_H hc _) s1 n1 1 ox H3.length hbx' hbo))
     (fun r w s' H5 hp5 hw => ?_)
   subst hw
-  refine specR_resetI (C := ctxH (ctxH C H4) H5) zM Hm ((hp1.trans (hp2.trans hp2')).trans hp5) (by first | exact hM | (simp; exact hM)) ?_
+  refine specR_resetI (C := ctxH (ctxH C H4) H5) zM Hm ((hp1.trans (hp2.trans hp2')).trans hp5) (by exact hM) ?_
   refine specR_returnI _ (optW r) (by simp) (fun t ht => ?_)
   exact ⟨Hm, hpm0, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
 

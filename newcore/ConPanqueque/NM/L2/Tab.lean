@@ -591,7 +591,7 @@ theorem Sim.pre {pre pre' : State → Prop} {m2 : K α} {mS : NM.M St β}
 theorem Sim.pure {pre : State → Prop} {a : α} {b : β} {R : State → α → β → Prop}
     (h : ∀ s, Inv s → pre s → R s a b) :
     Sim env tr pre (Pure.pure a : K α) (Pure.pure b : NM.M St β) R :=
-  fun hh s t hI hp hT _ => ⟨hI, .refl _, b, t, rfl, hT, rfl, h s hI hp⟩
+  fun _hh s t hI hp hT _ => ⟨hI, .refl _, b, t, rfl, hT, rfl, h s hI hp⟩
 
 /-- L2 fails: nothing is claimed. -/
 theorem Sim.fail {pre : State → Prop} {e : Err} {mS : NM.M St β} {R : State → α → β → Prop} :
@@ -706,7 +706,7 @@ theorem Sim.stepS {pre : State → Prop} {m2 : K α} {mS mS' : NM.M St β}
 theorem Sim.read {pre : State → Prop} {f : State → α} {b : β} {R : State → α → β → Prop}
     (h : ∀ s, Inv s → pre s → R s (f s) b) :
     Sim env tr pre (K.read f) (Pure.pure b : NM.M St β) R :=
-  fun hh s t hI hp hT _ => ⟨hI, .refl _, b, t, rfl, hT, rfl, h s hI hp⟩
+  fun _hh s t hI hp hT _ => ⟨hI, .refl _, b, t, rfl, hT, rfl, h s hI hp⟩
 
 /-- **A computation on the stores alone against a pure L1 value**: it must keep the invariants
 (coverage included) and leave the memo columns and the origin column alone. -/

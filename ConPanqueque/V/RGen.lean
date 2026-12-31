@@ -39,7 +39,7 @@ def rRestE (k : Nat) (lenE : ExpHOL 64) (fsrc : MlS) : ProgHOL 64 := rRestEH fal
 section
 variable {σ : Type} {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
 
-theorem rRest_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs FLe KB FL : BitVec 64) (w k : Nat)
+theorem rRest_spec (_t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs FLe KB FL : BitVec 64) (w k : Nat)
     (fsrc : MlS) (hfsrc : fsrc ∉ [lFl, lOn, lPg, lSg, lK, lL])
     (on : Bool) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64) (hwd : ι → BitVec 64)
     (hinj : ∀ x y, enc x = enc y → x = y) (mkP mkS : Nat → ι) (icap : Nat)
@@ -53,7 +53,7 @@ theorem rRest_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FL
       (∀ F, (F = FLn ∨ F = FLl ∨ F = FLs ∨ F = FLe) → v'.memory F = u.memory F) → v'.memaddrs = u.memaddrs →
       (∀ k' tier, k' < 19 → tier < 2 → k' ≠ k → Agree L FLe u v' k' tier) → Q v')
     (hS : SepK L FLn FLl FLs FLe KB w k) (hk19 : k < 19) (hwl : (enc x).length = w) (hw : w < 2 ^ 61)
-    (hFL : FL = FLn ∨ FL = FLl ∨ FL = FLs ∨ FL = FLe)
+    (_hFL : FL = FLn ∨ FL = FLl ∨ FL = FLs ∨ FL = FLe)
     (hflm : u.memaddrs FL ∧ u.memory FL = .word (if on then 1 else 0))
     (hPa : TabAt u L k 0 enc dW P mkP (khD enc)) (hSa : TabAt u L k 1 enc dW Sc mkS (khD enc)) (hK : Words u KB (enc x))
     (ldv : u.locals.lookup lDv = some (.val (.word (dW d).1)))
@@ -120,10 +120,10 @@ theorem rRest_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FL
 theorem VKeyIn.sepK_zero {L : Layout} {FLn FLl FLs FLe KB KB' : BitVec 64} {w k : Nat} (h : SepK L FLn FLl FLs FLe KB w k) :
     SepK L FLn FLl FLs FLe KB' 0 k :=
   ⟨h.pow, h.cap, h.dis, h.oth, fun k' tier m h1 h2 h3 => ⟨(h.dsc k' tier m h1 h2 h3).1, (h.dsc k' tier m h1 h2 h3).2.1,
-    fun j hj => absurd hj (Nat.not_lt_zero _)⟩, fun F hF => ⟨(h.fls F hF).1, (h.fls F hF).2.1,
-    fun j hj => absurd hj (Nat.not_lt_zero _)⟩, fun j _ _ hj => absurd hj (Nat.not_lt_zero _)⟩
+    fun _j hj => absurd hj (Nat.not_lt_zero _)⟩, fun F hF => ⟨(h.fls F hF).1, (h.fls F hF).2.1,
+    fun _j hj => absurd hj (Nat.not_lt_zero _)⟩, fun _j _ _ hj => absurd hj (Nat.not_lt_zero _)⟩
 
-theorem rRestEH_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs FLe KB FL : BitVec 64) (w k : Nat)
+theorem rRestEH_spec (_t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs FLe KB FL : BitVec 64) (w k : Nat)
     (fsrc : MlS) (lenE : ExpHOL 64) (hfsrc : fsrc ∉ [lFl, lOn, lPg, lSg, lK, lL])
     (on : Bool) (enc : α → List (BitVec 64)) {kh : α → BitVec 64} (dW : δ → BitVec 64 × BitVec 64) (hwd : ι → BitVec 64)
     (hinj : ∀ x y, enc x = enc y → x = y) (mkP mkS : Nat → ι) (icap : Nat)
@@ -137,7 +137,7 @@ theorem rRestEH_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl 
       (∀ F, (F = FLn ∨ F = FLl ∨ F = FLs ∨ F = FLe) → v'.memory F = u.memory F) → v'.memaddrs = u.memaddrs →
       (∀ k' tier, k' < 19 → tier < 2 → k' ≠ k → Agree L FLe u v' k' tier) → Q v')
     (hS : SepK L FLn FLl FLs FLe KB 0 k) (hk19 : k < 19) (hwl : (enc x).length = w) (hw : w < 2 ^ 61)
-    (hFL : FL = FLn ∨ FL = FLl ∨ FL = FLs ∨ FL = FLe)
+    (_hFL : FL = FLn ∨ FL = FLl ∨ FL = FLs ∨ FL = FLe)
     (hflm : u.memaddrs FL ∧ u.memory FL = .word (if on then 1 else 0))
     (hPa : TabAt u L k 0 enc dW P mkP kh) (hSa : TabAt u L k 1 enc dW Sc mkS kh) (hK : Words u KB (enc x))
     (hKo : (∀ i, i < w → ¬ inR (L.geo k 0) (KB + BitVec.ofNat 64 (8 * i)) ∧ ¬ inR (L.geo k 1) (KB + BitVec.ofNat 64 (8 * i))) ∨

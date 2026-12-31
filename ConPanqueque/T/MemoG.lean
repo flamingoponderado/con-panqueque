@@ -35,7 +35,7 @@ theorem specR_memoGetGI {β : Type} {C : Ctx} (hinj : ∀ x y, enc x = enc y →
     (fun a w s' st => a = m[key]? ∧ s' = s ∧ w = optWG valW a ∧ SR C s st)
     (fun _ _ _ _ hp => by rw [hp.2.1]; exact hp.2.2.2)
     (fun u hsr hM h1 h2 => ?_) (fun a w s' st hp => by obtain ⟨rfl, rfl, rfl, _⟩ := hp; exact hk)
-  have G' := memoGet_spec (σ := σ) (α := Unit) G C.KB g hinj m key s u (hmem u hsr) (hW u hM) hkl hsr.gkb h1 h2
+  have G' := memoGet_spec (σ := σ) G C.KB g hinj m key s u (hmem u hsr) (hW u hM) hkl hsr.gkb h1 h2
     (by rw [hsr.code]; exact hcodeP)
   refine specR_congr hget (specR_mono (specR_run G') (fun v hv => hv) (fun a w s' st hp => ?_))
   obtain ⟨hrun, hs, hw, hm, hd', hg, hc⟩ := hp

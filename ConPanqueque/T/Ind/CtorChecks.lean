@@ -121,14 +121,14 @@ theorem ww_spec (C : Ctx) (hok : CtxOK C) (hc : CCCodes C) (e : EIdx) (H : List 
   rw [e0] at hsp
   refine specR_callNIH (C := ctxH C H) wwQ fDepth dptParams [.const (BitVec.ofNat 64 coreWalkFuel), vv wwE, .const 0]
     (dptBody C) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e, 0] (by decide) rfl (by decide) hc.dpt.self
-    ⟨rfl, by simp +decide [sev, Env.get, wwParams, ctxEnv], rfl, trivial⟩
+    ⟨rfl, by simp +decide [Env.get, wwParams, ctxEnv], rfl, trivial⟩
     (PostDW (ctxH C H)) (fun r w _ H' => ∃ op mw', w = cellA C op ∧ H'[op]? = some (BitVec.ofNat 64 r.1) ∧
       r.1 < 2 ^ 62 ∧ H'[op + 1]? = some mw' ∧ MwnRep (ctxH C H) H' mw' r.2)
     (fun r w s' st ⟨H', op, mw', hp', hw, h1, hb, h2, h3, hsr⟩ => ⟨H', hp', ⟨op, mw', hw, h1, hb, h2, by exact h3⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu dptParams _ rfl hlk) hsp)
     (fun r w s1 H1 hp1 ⟨op, mw', hw, h1, hb, _, _⟩ => ?_)
   subst hw
-  refine UD.specR_heapLoadI' (C := ctxH C H1) wwD (vv wwQ) op _ h1 (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H1) wwD (vv wwQ) op _ h1 (by decide) (by simp [Env.get_cons]; rfl) ?_
   exact specR_returnI _ (BitVec.ofNat 64 (r.1 + fuelSlack))
     (by simp only [sev, sev_vv, Env.get_cons]; simp; rw [BitVec.ofNat_add_ofNat])
     (fun t ht => ⟨H1, hp1, rfl, by unfold fuelSlack; omega, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
@@ -140,7 +140,7 @@ theorem nrh_spec (C : Ctx) (hc : CCCodes C) (e : EIdx) (H : List (BitVec 64)) (s
   unfold nestResHead
   refine specR_callNIM nrhH fGetAppFn [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv nrhE]
     getAppFnBody [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e] (by decide) rfl (by decide) hc.gf
-    ⟨rfl, by simp +decide [sev, Env.get, nrhParams, ctxEnv], trivial⟩
+    ⟨rfl, by simp +decide [Env.get, nrhParams, ctxEnv], trivial⟩
     (fun a w s' st => getAppFn coreWalkFuel e s = .ok (a, s') ∧ Post (ctxH C H) s a w s' st)
     (fun a w s' st ⟨_, _, hs, hsr⟩ => hs ▸ hsr)
     (fun u hu _ hlk => specR_run (fun t ht => by
@@ -169,7 +169,7 @@ section
 variable {σ : Type}
 
 theorem u4_next {C : Ctx} (hc : CCCodes C) (ks : List NestFieldKind) (closed : EIdx) (nF oks : Nat)
-    (i : Nat) (hi : i < nF) (hn : nF < 2 ^ 62) {s : AState} {Γ : Env} {M : Mem} (H : List (BitVec 64))
+    (i : Nat) (_hi : i < nF) (_hn : nF < 2 ^ 62) {s : AState} {Γ : Env} {M : Mem} (H : List (BitVec 64))
     (ih : ∀ (H' : List (BitVec 64)) (s' : AState), H <+: H' → SpecR (σ := σ) (Pre (ctxH C H') s'
       (u4Params.zip [cellA C oks, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 nF, Enc.idxW closed])) u4Body s'
       ((List.range' (i + 1) (nF - (i + 1))).anyM (u4G ks closed)) (PostB (ctxH C H')))
@@ -182,12 +182,12 @@ theorem u4_next {C : Ctx} (hc : CCCodes C) (ks : List NestFieldKind) (closed : E
     (by simp only [bind_pure]) ?_
   refine specR_callNIH (C := ctxH C H) u4R fU4 u4Params [vv u4Ks, .op .add [vv u4I, .const 1], vv u4N, vv u4Cl] u4Body
     [cellA C oks, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 nF, Enc.idxW closed] (by decide) rfl (by decide) hc.u4
-    ⟨by simp [sev, gK], by simp only [sev, sev_vv]; simp [gI]; exact e_succ i, by simp [sev, gN], by simp [sev, gC], trivial⟩
+    ⟨by simp [gK], by simp only [sev, sev_vv]; simp [gI]; exact e_succ i, by simp [gN], by simp [gC], trivial⟩
     (PostB (ctxH C H)) (fun a w _ _ => w = boolW a) (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu u4Params _ rfl hlk) (ih H s (List.prefix_refl _)))
     (fun r w s3 H3 hp3 hw => ?_)
   subst hw
-  exact specR_returnI _ (boolW r) (by simp [sev, Env.get_cons]) (fun t ht => ⟨H3, hp3, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  exact specR_returnI _ (boolW r) (by simp [Env.get_cons]) (fun t ht => ⟨H3, hp3, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 /-- **U4's `anyM`** from field `i` on. -/
 theorem u4_spec (C : Ctx) (hok : CtxOK C) (hc : CCCodes C) (ks : List NestFieldKind) (closed : EIdx) (nF oks : Nat)
@@ -219,7 +219,7 @@ theorem u4_spec (C : Ctx) (hok : CtxOK C) (hc : CCCodes C) (ks : List NestFieldK
         ((List.range' (i + 1) (nF - (i + 1))).anyM (u4G ks closed)) (PostB (ctxH C H')) :=
       fun H' s' hp' => ih (i + 1) H' s' (by omega) (by omega) (hp.trans hp') (blkAt_mono hb hp')
     refine UD.specR_heapLoadI' (C := ctxH C H) u4L (vv u4Ks) oks _ hb.1 (by decide)
-      (by simp +decide [sev, Env.get, u4Params, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, u4Params, ctxEnv]; rfl) ?_
     have hkw := ConPanqueque.T.Decl.nd_lt_iff i ks.length (by omega) (by omega)
     by_cases hil : i < ks.length
     swap
@@ -229,13 +229,13 @@ theorem u4_spec (C : Ctx) (hok : CtxOK C) (hc : CCCodes C) (ks : List NestFieldK
       refine specR_ifI _ 0 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, u4Params, ctxEnv,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hkw.not.mpr hil]) (fun h => absurd rfl h) (fun _ => ?_)
       simp only [pure_bind]
-      exact u4_next hc ks closed nF oks i (by omega) (by omega) H ih' (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv])
+      exact u4_next hc ks closed nF oks i (by omega) (by omega) H ih' (by simp +decide [Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, u4Params, ctxEnv])
     refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, u4Params, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hkw.mpr hil]) (fun _ => ?_) (fun h => absurd h (by decide))
     have h1 := hb.2 i (by simpa using hil)
     rw [List.getElem_map] at h1
     refine UD.specR_heapLoadI' (C := ctxH C H) u4K _ (oks + 1 + i) _ h1 (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv]; show _ = cellA C (oks + 1 + i)
+      (by simp +decide [sev, Env.get, u4Params, ctxEnv]; show _ = cellA C (oks + 1 + i)
           rw [← cellA_shl C (oks + 1) i (by omega), ← cellA_add8]; rfl) ?_
     by_cases hko : ks[i] = .ordinary
     · have hg : u4G ks closed i = pure false := by simp [u4G, List.getElem?_eq_getElem hil, hko]
@@ -243,7 +243,7 @@ theorem u4_spec (C : Ctx) (hok : CtxOK C) (hc : CCCodes C) (ks : List NestFieldK
       refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hko, kindW])
         (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [pure_bind]
-      exact u4_next hc ks closed nF oks i (by omega) (by omega) H ih' (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv])
+      exact u4_next hc ks closed nF oks i (by omega) (by omega) H ih' (by simp +decide [Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, u4Params, ctxEnv])
     have hg : u4G ks closed i = structUsedLater closed 0 i := by
       have : (ks[i] == NestFieldKind.ordinary) = false := by simpa using hko
       simp [u4G, List.getElem?_eq_getElem hil, this]
@@ -253,7 +253,7 @@ theorem u4_spec (C : Ctx) (hok : CtxOK C) (hc : CCCodes C) (ks : List NestFieldK
       (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_callNIH (C := ctxH C H) u4B fSul sulParams [vv u4Cl, .const 0, vv u4I] sulBody
       [Enc.idxW closed, BitVec.ofNat 64 0, BitVec.ofNat 64 i] (by decide) rfl (by decide) hc.sulf
-      ⟨(by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv]), rfl, (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv]), trivial⟩
+      ⟨(by simp +decide [Env.get, u4Params, ctxEnv]), rfl, (by simp +decide [Env.get, u4Params, ctxEnv]), trivial⟩
       (PostB (ctxH C H)) (fun a w _ _ => w = boolW a) (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu sulParams _ rfl hlk)
         (sul_spec C hok hc.sul closed 0 i (by omega) H s))
@@ -263,9 +263,9 @@ theorem u4_spec (C : Ctx) (hok : CtxOK C) (hc : CCCodes C) (ks : List NestFieldK
     cases b
     · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
         (fun _ => ?_) (fun h => absurd h (by decide))
-      simp only [Bool.false_eq_true]
+      simp only
       refine specR_mono (u4_next (σ := σ) hc ks closed nF oks i (by omega) (by omega) H1
-        (fun H' s' hp' => ih' H' s' (hp1'.trans hp')) (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [sev, Env.get_cons, Env.get, u4Params, ctxEnv])) (fun t ht => ht)
+        (fun H' s' hp' => ih' H' s' (hp1'.trans hp')) (by simp +decide [Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, u4Params, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, u4Params, ctxEnv])) (fun t ht => ht)
         (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp1'.trans hp', hw, hsr⟩)
     · refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
         (fun h => absurd rfl h) (fun _ => ?_)

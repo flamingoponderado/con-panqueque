@@ -116,7 +116,7 @@ theorem knotP_up (lf : Leaf2) {o o' : Orc2} (ho : Orc2Up o o') {A A' : Arms} (hA
           · simp only [hy, ↓reduceIte]; exact ho.cv _ _
           · simp only [hy, ↓reduceIte]
             exact ho.cv _ _
-      · rw [if_neg hz, if_neg (by omega)]
+      · rw [ite_eq_right hz, ite_eq_right (by omega)]
         exact checkT2_up ops hk (ho.wh hm) ho.cv (fun a b => dropN2_up h2 a b) h3 T a
 
 /-! ### Conversion -/

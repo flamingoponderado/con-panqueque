@@ -727,7 +727,7 @@ structure TaCodes (C : Ctx) : Prop where
 
 theorem ta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : TaCodes C)
     (tbl : IProjTable) (ot : Nat) (htb : TblE C.EB C.EH ot tbl) (i : Nat) (hi : i < 2 ^ 63) (us : LsIdx)
-    (targs : List EIdx) (pe : EIdx) (H : List (BitVec 64)) (oa : Nat) (hp : C.H <+: H)
+    (targs : List EIdx) (pe : EIdx) (H : List (BitVec 64)) (oa : Nat) (_hp : C.H <+: H)
     (hba : BlkAt H oa (targs.map Enc.idxW)) (s : AState)
     (ks : List ConLeche.Name) (hks : Frontend.denoteNList s.store.ns tbl.levelParams = some ks)
     (hst : StateOK s) (hrn : ReadNCacheOK s.caches.readNC s.store) (hrl : ReadLCacheOK s.caches.readLC s.store)
@@ -737,9 +737,9 @@ theorem ta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       Enc.idxW pe])) (taBody C) s ((tbl.entry i).typeAt us targs pe) (PostK (ctxH C H)) := by
   refine specR_prologue (postK_locals _) (ta_none _ _) ?_
   refine specR_assignI lDh (vv taUs) (Enc.idxW us) (by decide) (by simp +decide [ctxEnv, taParams]) ?_
-  refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [ctxEnv, taParams] <;> rfl) ?_
-  refine specR_lsviewPI (C := ctxH C H) us (by simp +decide) (by simp +decide <;> rfl)
-    (by simp +decide [ctxEnv, taParams] <;> rfl) ⟨by decide, by decide, by decide, by decide, by decide⟩
+  refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [ctxEnv, taParams]; rfl) ?_
+  refine specR_lsviewPI (C := ctxH C H) us (by simp +decide) (by simp +decide; rfl)
+    (by simp +decide [ctxEnv, taParams]) ⟨by decide, by decide, by decide, by decide, by decide⟩
     (fun v1 P1 hv1 _ _ => ?_)
   refine specR_atEntry fun t0 ht0 => ?_
   obtain ⟨vs, hus⟩ := Option.isSome_iff_exists.mp (denoteLs_total' (sr_lswf ht0.sr) (by rw [hv1]; rfl))
@@ -755,8 +755,8 @@ theorem ta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   refine specR_allocI (C := ctxH C H) taB (.panop .mul [vv lCn, .const 8]) (tbl.levelParams.length + 1)
     (by omega) (by decide) (fun v => by simp +decide [sev, Env.get]; exact mul8_eq _)
     (fun H' wsN hpre hwl2 hcap => ?_)
-  refine specR_assignI lSrc (vv taLp) (ecell C oL) (by decide) (by simp +decide [sev, Env.get]; rfl) ?_
-  refine specR_assignI lDst (vv taB) (cellA C H'.length) (by decide) (by simp +decide [sev, Env.get]; rfl) ?_
+  refine specR_assignI lSrc (vv taLp) (ecell C oL) (by decide) (by simp +decide [Env.get]; rfl) ?_
+  refine specR_assignI lDst (vv taB) (cellA C H'.length) (by decide) (by simp +decide [Env.get]; rfl) ?_
   refine specR_assignI lCi (.const 0) 0 (by decide) rfl ?_
   have hws : (BitVec.ofNat 64 tbl.levelParams.length :: tbl.levelParams.map Enc.idxW).length =
       tbl.levelParams.length + 1 := by simp
@@ -799,7 +799,7 @@ theorem ta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   refine specR_callNIH taY fInstLPF ilpParams [.const (BitVec.ofNat 64 coreWalkFuel), vv taE, vv taB, vv taUs]
     (ilpfBody C) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW tbl.bodies[i], cellA C H'.length, Enc.idxW us] (by decide) rfl
     (by decide) hc.ilpf
-    ⟨rfl, by simp, by simp +decide [sev, Env.get]; rfl, by simp +decide [Env.get, taParams, ctxEnv], trivial⟩
+    ⟨rfl, by simp, by simp +decide [Env.get]; rfl, by simp +decide [Env.get, taParams, ctxEnv], trivial⟩
     (PostILP (ctxH C _)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H'', hp', hw, hsr⟩ => ⟨H'', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ilpParams _ rfl hlk)
       (ilpf_spec ra C hok hc.ilp coreWalkFuel CV.coreWalkFuel_lt H'.length tbl.levelParams ks us vs _ s tbl.bodies[i]
@@ -807,11 +807,11 @@ theorem ta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     (fun b w s2 H2 hp2 hw => ?_)
   subst hw
   refine ExPre.specR_callApp (C := ctxH C H2) (ctxOK_H hok H2) hc.app taA (vv taVa) (vv taPe) oa (targs.map Enc.idxW)
-    (Enc.idxW pe) (by decide) (blkAt_mono hba (hPF0.trans hp2)) (by simp +decide [Env.get, taParams, ctxEnv] <;> rfl) (by simp +decide [Env.get, taParams, ctxEnv]) (fun H3 o3 hp3 hb3 => ?_)
+    (Enc.idxW pe) (by decide) (blkAt_mono hba (hPF0.trans hp2)) (by simp +decide [Env.get, taParams, ctxEnv]; rfl) (by simp +decide [Env.get, taParams, ctxEnv]) (fun H3 o3 hp3 hb3 => ?_)
   have hb3' : BlkAt H3 o3 ((targs ++ [pe]).toArray.toList.map Enc.idxW) := by simpa using hb3
   refine specR_atEntry fun t1 ht1 => ?_
   have hsm := blk_small0 (C := ctxH C H3) (ctxOK_H hok _) ht1.sr hb3'
-  simp only [List.length_map, Array.length_toList, List.length_append, List.length_singleton] at hsm
+  simp only [List.length_map, List.length_append, List.length_singleton] at hsm
   obtain ⟨hlo3, hlv3⟩ := blkAt_get0 hb3'
   refine UD.specR_heapLoadI' (C := ctxH C H3) taL (vv taA) o3 (BitVec.ofNat 64 (targs.length + 1))
     (by show H3[o3]? = _; rw [List.getElem?_eq_getElem hlo3, hlv3]; simp) (by decide) (by simp; rfl) ?_
@@ -823,7 +823,7 @@ theorem ta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     [vv taA, .const 0, vv taL, .const (BitVec.ofNat 64 coreWalkFuel), vv taY, .const 0] (ExQ.irrBody C)
     [cellA C o3, BitVec.ofNat 64 0, BitVec.ofNat 64 (targs ++ [pe]).toArray.size, BitVec.ofNat 64 coreWalkFuel,
       Enc.idxW b, BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.irr
-    ⟨by simp <;> rfl, rfl, by simp, rfl, by simp, rfl, trivial⟩
+    ⟨by simp; rfl, rfl, by simp, rfl, by simp, rfl, trivial⟩
     (ExQ.irr_spec ra (ctxH C H3) (ctxOK_H hok H3) (codesQ_H hc.q H3) (targs ++ [pe]).toArray o3 hb3' (by simp; omega)
       s2 coreWalkFuel 0 (targs ++ [pe]).toArray.size 0 b CV.coreWalkFuel_lt (by decide) (by simp; omega) (by decide))
     (fun r s3 => ?_)

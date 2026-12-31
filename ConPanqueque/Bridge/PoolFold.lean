@@ -110,7 +110,7 @@ def ProcOK (pinsP : List NatOpPinSet) (dsP : List Declaration) (as : List Nat) :
 theorem instPrep_run (s : AState) :
     instPrep s = .ok ((), { s with caches := Caches.empty, memos := Memos.empty }) := by
   simp [instPrep, flushCaches, get, getThe, MonadStateOf.get, StateT.get, set, MonadStateOf.set, StateT.set, bind,
-    StateT.bind, Except.bind, pure, StateT.pure, Except.pure]
+    StateT.bind, Except.bind, pure, Except.pure]
 
 /-- The invariant between records at the flushed state: con-ron's `FoldOK`. -/
 theorem seqOK_prep {env : Env} {fe : IFEnv} {s : AState} (h : SeqOK env fe s) :
@@ -252,7 +252,7 @@ theorem jobStep_inv
     rfl
   unfold jobStep at hrun
   by_cases hb : (!b && isInst ds[k]) = true
-  · rw [if_pos hb] at hrun
+  · rw [ite_eq_left hb] at hrun
     obtain ⟨u0, s0, h0, k0⟩ := AM.bind_ok hrun
     obtain ⟨-, e0⟩ := requireOff_ok h0
     rw [e0] at k0
@@ -260,7 +260,7 @@ theorem jobStep_inv
     refine ⟨⟨by rw [hstream]; exact hseq, fun pd h => isChecked_ext hx (hval pd h), PinsDenote.mono hx _ _ hpins,
       Frontend.denoteDecls_ext hx _ _ hden⟩, fun hbt => ?_⟩
     subst hbt; simp at hb
-  · rw [if_neg hb] at hrun
+  · rw [ite_eq_right hb] at hrun
     obtain ⟨hout, hseq⟩ := step_valueB CoreSpec.of_core Inductives.indSpec_of_bridge hok hpins hdk
       (hval _ (List.getElem_mem hk)) hrun
     refine ⟨⟨by rw [hstream]; exact hseq, fun pd h => isChecked_ext hout.ext (hval pd h),
@@ -298,7 +298,7 @@ theorem jobs_walk
       rw [hdrop] at hrun
       simp only [checkJobsGo] at hrun
       by_cases ha : a = 0 ∨ a = 1
-      · rw [if_pos ha] at hrun
+      · rw [ite_eq_left ha] at hrun
         obtain ⟨fe1, s1, h1, h2⟩ := AM.bind_ok hrun
         obtain ⟨hinv1, hclaim⟩ := jobStep_inv hlt hinv h1
         rcases Nat.lt_or_ge k j with hkj' | hkj'

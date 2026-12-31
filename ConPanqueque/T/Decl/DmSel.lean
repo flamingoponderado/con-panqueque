@@ -90,7 +90,7 @@ theorem dmIdx_spec (C : Ctx) (hok : CtxOK C) (s : AState) (c : NIdx) :
   refine specR_envLoadI diA _ (C.PO + PIN_NAT_DIV) _ (by decide) rfl (pin_cell hok _ (by decide)) ?_
   refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_DIV]!))
     (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
-  · exact hret _ _ 0 (by decide) (by unfold dmIdx; rw [if_pos (eqb_w _ _ h)])
+  · exact hret _ _ 0 (by decide) (by unfold dmIdx; rw [ite_eq_left (eqb_w _ _ h)])
   have e0 := eqb_w' _ _ h
   refine specR_envLoadI diA _ (C.PO + PIN_NAT_GCD) _ (by decide) rfl (pin_cell hok _ (by decide)) ?_
   refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_GCD]!))

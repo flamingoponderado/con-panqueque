@@ -127,7 +127,7 @@ theorem stripC_spec (C : Ctx) (hok : CtxOK C) (fn : MlS) (T : Nat) (hT5 : T = 5 
     rw [heqS]
     refine specR_ifI _ _ rfl (fun hw => ?_) (fun _ => ?_)
     · have := ofNat_ne_zero (k + 1) (by omega) hk
-      simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, ctxEnv] at hw; exact absurd hw this
+      simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL] at hw; exact absurd hw this
     obtain ⟨w, hw, hiff⟩ := sev_tagIs (ctxEnv (ctxH C H) ++ [(pFu, BitVec.ofNat 64 (k + 1)), (pH, Enc.idxW h)])
       pH h (by simp +decide [ctxEnv]) T (by omega) (by omega)
     by_cases ht : h.tag = UInt32.ofNat T

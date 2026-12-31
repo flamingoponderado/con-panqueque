@@ -178,13 +178,13 @@ theorem pins_spec {β : Type} (ra : ConPanqueque.Hash.RuntimeAssumptions) (code 
   have g8pb : T.Env.get Γ8 vPb = some (ecb 80) := by
     simp only [Γ8, T.Env.get_cons, show vPb ≠ vPn by decide, ite_false]; exact g7pb
   refine specR_cbStore hEH6 _ (vv vPn) (80 + 64) (by simp [EH6, EH5, hl4']) (Enc.idxW (default : LIdx))
-    (sev_off _ vPb 80 64 g8pb) (by simp [sev, vv, Γ8, T.Env.get_cons]) ?_
+    (sev_off _ vPb 80 64 g8pb) (by simp [sev, vv, T.Env.get_cons]) ?_
   let EH7 := EH6.set (80 + 64) (Enc.idxW (default : LIdx))
   have hEH7 : ∀ j, j < 80 → EH7[j]? = EH0[j]? := fun j hj => by
     simp only [EH7]; rw [List.getElem?_set, ite_eq_right (by omega)]; exact hEH6 j hj
   -- its successor
   refine specR_callPost vPn fInternLSucc [lEu] [vv vPn] internLSuccBody [Enc.idxW (default : LIdx)] (by decide) rfl hPn
-    (by rw [Cb_code]; exact pc.succ) ⟨by simp [sev, vv, Γ8, T.Env.get_cons], trivial⟩ Enc.idxW H
+    (by rw [Cb_code]; exact pc.succ) ⟨by simp [sev, vv, T.Env.get_cons], trivial⟩ Enc.idxW H
     (internLSucc_body_spec (σ := σ) ra (Cb code H EH7) (ctxOK_Cb code H EH7 hEH7) s7 default)
     (fun o s9 hr9 => ?_)
   rw [ctxH_Cb]
@@ -200,7 +200,7 @@ theorem pins_spec {β : Type} (ra : ConPanqueque.Hash.RuntimeAssumptions) (code 
   have g10rs : T.Env.get Γ10 vRs = some (ecb 148) := by
     simp only [Γ10, Γ8, Γ6, T.Env.get_cons, show vRs ≠ vPn by decide, show vRs ≠ vKa by decide, ite_false]; exact g4rs
   refine specR_cbStore hEH7 _ (vv vPn) (80 + 65) (by simp [EH7, EH6, EH5, hl4']) (Enc.idxW s1)
-    (sev_off _ vPb 80 65 g10pb) (by simp [sev, vv, Γ10, T.Env.get_cons]) ?_
+    (sev_off _ vPb 80 65 g10pb) (by simp [sev, vv, T.Env.get_cons]) ?_
   let EH8 := EH7.set (80 + 65) (Enc.idxW s1)
   have hEH8 : ∀ j, j < 80 → EH8[j]? = EH0[j]? := fun j hj => by
     simp only [EH8]; rw [List.getElem?_set, ite_eq_right (by omega)]; exact hEH7 j hj

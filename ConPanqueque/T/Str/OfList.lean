@@ -407,7 +407,7 @@ theorem xp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   rw [show (a.tag == ETag.lit && b.tag == ETag.app) = true by rw [ha, hb]; rfl]
   simp only [ite_true]
   refine specR_litNodeI xpA a ha (by simp +decide [Env.get, xpParams, ctxEnv]) (by decide)
-    (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv]) (by decide) (fun l P hv _ => ?_)
+    (by simp +decide [Env.get, ctxEnv]) (by simp +decide [ctxEnv]) (by decide) (fun l P hv _ => ?_)
   obtain ⟨w0, ws, hw0, hw1⟩ : ∃ w0 ws, Enc.encLit ⟨l⟩ = w0 :: ws ∧ (w0 = 1 ↔ ∃ str, l = .strVal str) := by
     cases l with
     | natVal n => exact ⟨0, _, rfl, by simp⟩
@@ -436,7 +436,7 @@ theorem xp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   have hB1 := (g1 xpB (by decide) (by decide)).trans
     (show _ = some (Enc.idxW b) by simp +decide [Env.get, xpParams, ctxEnv])
   have hF1 := (g1 lFle (by decide) (by decide)).trans (show _ = some C.FLe by simp +decide [Env.get, ctxEnv])
-  have hd1 := (g1 lDir (by decide) (by decide)).trans (show _ = some C.L.DIR by simp +decide [Env.get, ctxEnv])
+  have hd1 := (g1 lDir (by decide) (by decide)).trans (show _ = some C.L.DIR by simp +decide [ctxEnv])
   generalize ((xpW, w0) :: vwΓ C a (.lit (.strVal str)) P (ctxEnv C ++ xpParams.zip [Enc.idxW a, Enc.idxW b])) = Γ1 at *
   refine specR_appNodeI xpB b hb hB1 (by decide) hF1 hd1 (by decide) (fun f x P2 hvb => ?_)
   refine specR_loadI' xpF (vv lRp) P2 (P2 + BitVec.ofNat 64 0) (Enc.idxW f) (by decide) (by simp [vwΓ]) (by simp)

@@ -174,7 +174,7 @@ theorem p1_step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 6
     lk [vT, v]; rw [hB.fr lWh (by decide) (by decide) (by decide)]; exact hWh
   rw [ite_word vT _ _ _ _ (eval_tagChk vT lV lWh _ _ hvTV hWT)]
   by_cases htg : (slotW (khD enc) rows (i + 1) ^^^ (hashW (enc a) <<< (32 : Nat))) >>> (32 : Nat) ≠ 0
-  · rw [if_pos htg]
+  · rw [ite_eq_left htg]
     have hne := tag_fail (khD enc) rows a i hi (by omega) htg
     have hnx : probe rows slots n a (f' + 1) j = probe rows slots n a f' ((j + 1) % n) := by
       have : rows[i]? ≠ some a := by simp [hi]; exact hne
@@ -182,7 +182,7 @@ theorem p1_step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 6
     obtain ⟨u', e, hu'⟩ := p1_next t0 rows slots n b S R W a ans hn hb vT hBT f' j hj hvTC hvTJ ⟨_, hvTV⟩
       (by rw [← hnx]; exact hprobe) hfn
     rw [e]; exact Or.inr ⟨rfl, hu'⟩
-  rw [if_neg htg]
+  rw [ite_eq_right htg]
   rw [seq_normal _ (ConsLoop.assign_local vT lV _ (BitVec.ofNat 64 (i + 1)) _
     (by rw [eval_lowE vT lV _ hvTV, slotW_and (khD enc) rows _ (by omega)]) hvTV)]
   let v1 := setVarHOLFinite lV (.val (.word (BitVec.ofNat 64 (i + 1)))) vT

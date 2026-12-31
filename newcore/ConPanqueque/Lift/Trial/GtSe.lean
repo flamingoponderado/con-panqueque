@@ -143,7 +143,7 @@ theorem Crt.str {st : Nat × List Expr × Expr} (h : Crt env M ((if st.1 = 0 the
 
 theorem strRuns_of {P : (Nat × List Expr × Expr) → Expr → Prop} {p : Expr} : ∀ {sts : List (Nat × List Expr × Expr)}, (∀ st ∈ sts, P st p) → ∃ prs, StrCertRuns P sts prs
   | [], _ => ⟨_, .nil⟩
-  | st :: sts, h => let ⟨_, r⟩ := strRuns_of fun s hs => h s (.tail _ hs); ⟨_, .cons (h st (.head _)) r⟩
+  | st :: _sts, h => let ⟨_, r⟩ := strRuns_of fun s hs => h s (.tail _ hs); ⟨_, .cons (h st (.head _)) r⟩
 
 theorem str_len : ∀ st ∈ strCertStmts, (st.1 = 0 ∧ st.2.1.length = 0) ∨ (st.1 ≠ 0 ∧ (st.2.1.length = 1 ∨ st.2.1.length = 2)) := by decide +kernel
 

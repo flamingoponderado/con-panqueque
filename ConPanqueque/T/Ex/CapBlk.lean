@@ -119,7 +119,7 @@ theorem cinv_test (c : Nat) (hc : c = 0 ∨ ∃ e, c = 2 ^ e) (hlt : c < 2 ^ 64)
     simp only [BitVec.toNat_and, BitVec.toNat_ofNat]
     rw [Nat.mod_eq_of_lt hlt, Nat.mod_eq_of_lt (by omega), Nat.and_two_pow_sub_one_eq_mod, Nat.mod_self]
 
-theorem capA_inplace (C : Ctx) (o k : Nat) (h : C.HB.toNat + 8 * (o + 1 + k) < 2 ^ 64) :
+theorem capA_inplace (C : Ctx) (o k : Nat) (_h : C.HB.toNat + 8 * (o + 1 + k) < 2 ^ 64) :
     cellA C o + (BitVec.ofNat 64 k <<< 3 + 8#64) = cellA C (o + 1 + k) := by
   apply BitVec.eq_of_toNat_eq
   simp [cellA, BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
@@ -203,7 +203,7 @@ theorem pushCx_spec {α : Type} (C : Ctx) (hok : CtxOK C) (x : MlS) {H : List (B
     have hFlen : F.length = B.length := by rw [← hF, fillI_length]
     have hq2 : H2.length + 1 + xs.length < (ctxH C F).H.length := by show _ < F.length; omega
     refine specR_heapStoreI (ctxOK_H hok F) (vv lDst) (vv x) (H2.length + 1 + xs.length) hq2 xv (by simp +decide; rfl)
-      (by simp [sev, Env.get, hxd.1, hxd.2.1, hxd.2.2.1, hxd.2.2.2.1, hxd.2.2.2.2, hx]) ?_
+      (by simp [Env.get, hxd.1, hxd.2.1, hxd.2.2.1, hxd.2.2.2.1, hxd.2.2.2.2, hx]) ?_
     generalize hG : (ctxH C F).H.set (H2.length + 1 + xs.length) xv = G
     have hGlen : G.length = H2.length + (2 * xs.length + 2) := by
       rw [← hG]; show (F.set _ _).length = _; simp; omega
@@ -264,7 +264,7 @@ theorem pushCx_spec {α : Type} (C : Ctx) (hok : CtxOK C) (x : MlS) {H : List (B
     have hq : oy + 1 + xs.length < (ctxH C H).H.length := by show _ < H.length; omega
     refine specR_heapStoreI (ctxOK_H hok H) _ (vv x) (oy + 1 + xs.length) hq xv
       (by simp +decide [sev, hy]; exact capA_inplace C oy xs.length (by omega))
-      (by simp [sev, Env.get, hxd.1, hx]) ?_
+      (by simp [Env.get, hxd.1, hx]) ?_
     have hq1 : oy < (ctxH C ((ctxH C H).H.set (oy + 1 + xs.length) xv)).H.length := by
       show oy < (H.set _ _).length; simp; omega
     refine specR_heapStoreI (ctxOK_H hok _) (vv lY) (.op .add [vv lCn, .const 1]) oy hq1

@@ -109,7 +109,7 @@ theorem extMoreS_eq {σ : Type} (rc : Expr → Frame → NM.M σ Unit) (cv : CvS
       else pure false := by
   unfold extMoreS
   by_cases h : extGate env a = true ∨ extGate env b = true
-  · rw [if_pos h, if_pos h]
+  · rw [ite_eq_left h, ite_eq_left h]
     cases A with
     | none => rfl
     | some T =>
@@ -117,7 +117,7 @@ theorem extMoreS_eq {σ : Type} (rc : Expr → Frame → NM.M σ Unit) (cv : CvS
       congr 1
       funext w
       cases w <;> rfl
-  · rw [if_neg h, if_neg h]
+  · rw [ite_eq_right h, ite_eq_right h]
 
 /-- **The gate and `lam_rule` are L1's `extMoreS`.** -/
 theorem sim_extMore {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k n : Nat}
@@ -135,9 +135,9 @@ theorem sim_extMore {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k n : N
   rw [extGate2_spec hI0 hct ha, extGate2_spec hI0 hct hb]
   by_cases hg : extGate env X = true ∨ extGate env Y = true
   case neg =>
-    rw [if_neg hg, if_neg (by simpa [Bool.or_eq_true] using hg)]
+    rw [ite_eq_right hg, ite_eq_right (by simpa [Bool.or_eq_true] using hg)]
     exact Sim.pure fun _ _ _ => rfl
-  rw [if_pos hg, if_pos (by simpa [Bool.or_eq_true] using hg)]
+  rw [ite_eq_left hg, ite_eq_left (by simpa [Bool.or_eq_true] using hg)]
   cases A with
   | none =>
     obtain rfl : none = T := hA.2
@@ -151,11 +151,11 @@ theorem sim_extMore {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k n : N
     subst hs
     rw [VR.kind hI1 hw]
     by_cases h6 : (rowD s1' w).kind = 6
-    · rw [if_pos h6, if_pos h6]
+    · rw [ite_eq_left h6, ite_eq_left h6]
       exact (sim_extRule hops hk hcv hwh hap a b t X Y (absV s0 t)).pre (by
         rintro s - rfl
         exact ⟨ha.mono hI0.wf hle1, hb.mono hI0.wf hle1, ht.mono hI0.wf hle1⟩)
-    · rw [if_neg h6, if_neg h6]
+    · rw [ite_eq_right h6, ite_eq_right h6]
       exact Sim.pure fun _ _ _ => rfl
 
 /-! ## The chain -/

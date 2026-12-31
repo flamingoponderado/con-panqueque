@@ -21,7 +21,7 @@ def leNum : List UInt8 → Nat
 
 /-- Eight bytes to a word, little-endian; the last word may hold fewer. -/
 def packW (bs : List UInt8) : List (BitVec 64) :=
-  if h : bs = [] then [] else BitVec.ofNat 64 (leNum (bs.take 8)) :: packW (bs.drop 8)
+  if _h : bs = [] then [] else BitVec.ofNat 64 (leNum (bs.take 8)) :: packW (bs.drop 8)
 termination_by bs.length
 decreasing_by
   have : bs.length ≠ 0 := by simpa using h
@@ -34,7 +34,7 @@ theorem leNum_lt : ∀ bs : List UInt8, leNum bs < 256 ^ bs.length
     simp only [leNum, List.length_cons, Nat.pow_succ]; omega
 
 theorem leNum_byte : ∀ (bs : List UInt8) (k : Nat) (hk : k < bs.length), leNum bs / 256 ^ k % 256 = bs[k].toNat
-  | b :: bs, 0, _ => by have := b.toNat_lt; simp [leNum]; try omega
+  | b :: bs, 0, _ => by have := b.toNat_lt; simp [leNum]
   | b :: bs, k + 1, hk => by
     have ih := leNum_byte bs k (by simpa using hk)
     simp only [leNum, List.getElem_cons_succ, Nat.pow_succ]
@@ -62,7 +62,7 @@ theorem packW_get : ∀ (bs : List UInt8) (i : Nat) (hi : i < bs.length),
   | bs, i, hi => by
     rw [packW]
     have h : bs ≠ [] := by intro e; subst e; simp at hi
-    rw [dif_neg h]
+    rw [dite_eq_right h]
     by_cases hi8 : i < 8
     · refine ⟨_, by rw [show i / 8 = 0 by omega]; rfl, ?_⟩
       have hlt := leNum_lt (bs.take 8)

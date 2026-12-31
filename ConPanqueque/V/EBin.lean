@@ -64,7 +64,7 @@ theorem eBin2_gen (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs F
       u.locals.lookup (ofString "da") = some (.val (.word (st.derived a).toBitVec)) →
       ERes t L FLn FLl FLs FLe KB 2 st res (evaluateHOLFiniteState u rest))
     (hR : SRep t L FLn FLl FLs FLe st) (hS : SepK L FLn FLl FLs FLe KB 2 k)
-    (hkbd : t.memaddrs KB ∧ t.memaddrs (KB + 8)) (hkb8 : KB ≠ KB + 8)
+    (hkbd : t.memaddrs KB ∧ t.memaddrs (KB + 8)) (_hkb8 : KB ≠ KB + 8)
     (lkb : t.locals.lookup lKb = some (.val (.word KB)))
     (lef : t.locals.lookup lEf = some (.val (.word (Enc.idxW f))))
     (lea : t.locals.lookup lEa = some (.val (.word (Enc.idxW a))))
@@ -213,7 +213,7 @@ theorem eBin2_gen (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs F
     have hj2 : j < 2 := by simpa using hj
     rcases (by omega : j = 0 ∨ j = 1) with rfl | rfl
     · refine ⟨by rw [md12, KB0]; exact hkbd.1, ?_⟩
-      rw [mem12, KB0]; show (if KB = KB + 8 then _ else if KB = KB then _ else _) = _; simp [hkb8]
+      rw [mem12, KB0]; show (if KB = KB + 8 then _ else if KB = KB then _ else _) = _; simp
     · refine ⟨by rw [md12, KB1]; exact hkbd.2, ?_⟩
       rw [mem12, KB1]; show (if KB + 8 = KB + 8 then _ else _) = _; simp
   · intro c hc

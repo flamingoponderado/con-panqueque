@@ -79,7 +79,7 @@ theorem stPre_pins {s s' : AState} (h : s'.pins = s.pins) (P : Array IDeclaratio
 
 theorem kcH_agree (H : List (BitVec 64)) (r : Nat) (ws : List (BitVec 64)) (n : Nat) :
     Agree r (r + n) H (kcH H r ws n) :=
-  ⟨kcH_length _ _ _ _, fun c hc => by rw [kcH_get]; rw [if_neg (by omega)]⟩
+  ⟨kcH_length _ _ _ _, fun c hc => by rw [kcH_get]; rw [ite_eq_right (by omega)]⟩
 
 /-- The pin sets the twin folds at: the pin file's records decoded (`decodePinsI`), none if they
 do not decode. -/
@@ -183,12 +183,12 @@ theorem foldFC (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxO
 set_option maxRecDepth 200000 in
 set_option maxHeartbeats 2000000 in
 theorem main_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
-    (hok : CtxOK C) (hf : FrontOK C) (hsl : ScrLay C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
+    (hok : CtxOK C) (hf : FrontOK C) (_hsl : ScrLay C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
     (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
     (hcF : C.code.lookup fFeed = some (feedPs.map (fun p => (p, ShapeHOL.one)), prologue feedL feedCore, .one))
     (hEB : ∀ j, ecell C j = ecb j) {Cp : Ctx} (hHB : Cp.HB = C.HB) (hHN : Cp.HN = C.HN)
     (s : AState) (hst : StateOK s) (hoff : s.store.scratchOn = false) (hpo : PinsOK s)
-    (hpp : PersPins s) (hpins : PinsDenote s.store [] []) (hA : denoteN s.store.ns default = some .anonymous)
+    (hpp : PersPins s) (_hpins : PinsDenote s.store [] []) (hA : denoteN s.store.ns default = some .anonymous)
     (hb : PinBlock C.EH s.pins)
     (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ rest3Vars, x ∈ D)
     {F rb capD jN cap j0 capM : Nat} {b : ByteArray}
@@ -206,7 +206,7 @@ theorem main_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     (hRB : Γ.get kRB = some (cellA C rb)) (hCD : Γ.get kCapD = some (BitVec.ofNat 64 capD))
     (hZL : Γ.get kZL = some (Enc.idxW s.pins.zeroLevel)) (hRA : Γ.get kRA = some (cellA C j0))
     (hPA : Γ.get kPA = some (cellA C pJ)) (hPN : Γ.get kPN = some (BitVec.ofNat 64 bP.size))
-    (hal2 : (cellA C (j0 + 4096 + 1 + capD)).toNat % 8 = 0) (hbi : ConPanqueque.T.Decl.BasisInv C)
+    (hal2 : (cellA C (j0 + 4096 + 1 + capD)).toNat % 8 = 0) (_hbi : ConPanqueque.T.Decl.BasisInv C)
     {α : Type} (fcP : ProgHOL 64) (Tw : List INatOpPinSet → List IDeclaration → AM α)
     (Q : List INatOpPinSet → List IDeclaration → AState → α → BitVec 64 → AState → PState σ → Prop)
     (hFC : FCSpec (σ := σ) C D fcP Tw Q) :
@@ -259,7 +259,7 @@ theorem main_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
   refine capP_spec (C := ctxH (ctxH C H1) H2) (fun x hx => hD' x (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl <;> simp [rest3Vars])) capM preSize jN (by decide) hcapM1
-    (by have := hcapD8; omega) (by simp (config := {decide := true}) [Γ3, T.Env.get_cons])
+    (by have := hcapD8; omega) (by simp (config := {decide := true}) [T.Env.get_cons])
     (by rw [g3 _ (by decide) (by decide) (by decide) (by decide)]; exact hTN) (fun Γ4 hag4 hC4 hZn4 hTL4 hTE4 => ?_)
   let cap' := capOf capM preSize
   have hcap'1 : 1 ≤ cap' := by simp only [cap', capOf]; split <;> omega
@@ -281,7 +281,7 @@ theorem main_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hZb) hZn4
     (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hTN) hTL4 hTE4 hC4
     (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hBA)
-    (by rw [hag4 _ (by decide), hbs]; simp (config := {decide := true}) [Γ3, T.Env.get_cons])
+    (by rw [hag4 _ (by decide), hbs]; simp (config := {decide := true}) [T.Env.get_cons])
     (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hRB)
     (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hCD)
     (by rw [g4 _ (by decide) (by decide) (by decide) (by decide) (by decide), hp1]; exact hZL)
@@ -290,11 +290,11 @@ theorem main_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
   rw [ePre] at hrun2
   obtain ⟨stP, hrunP, est2⟩ := feedAll_withPre stQ.decls preBytes _ 0 (stInit s1) 0 s1 s2 st2 rfl
     (by rw [← stPre_eq, stPre_pins hp1]; exact hrun2)
-  have hsz2 : st2.decls.size = nq + stP.decls.size := by rw [est2]; simp [withPre, stInit, nq]
+  have hsz2 : st2.decls.size = nq + stP.decls.size := by rw [est2]; simp [nq]
   have g5 : ∀ y, y ≠ kZ → y ≠ kR0 → y ≠ kNQ → y ≠ kBN → y ∉ [fCap, kZn, fTL, fTE] → Γ5.get y = Γ.get y :=
     fun y h1 h2 h3 h4 h5 => (hag5 y h1 h2).trans (g4 y h1 h2 h3 h4 h5)
   have hNQ5 : Γ5.get kNQ = some (BitVec.ofNat 64 nq) := by
-    rw [hag5 _ (by decide) (by decide), hag4 _ (by decide)]; simp (config := {decide := true}) [Γ3, Γ2, T.Env.get_cons]
+    rw [hag5 _ (by decide) (by decide), hag4 _ (by decide)]; simp (config := {decide := true}) [Γ2, T.Env.get_cons]
   obtain ⟨hstep2, -, rP, -, hdenP⟩ := parse_twin hstep1.ok (by rw [hstep1.scratch]; exact hoff)
     (hpo.mono hstep1.ext hstep1.pins) (by rw [hbs]; exact Nat.lt_of_lt_of_le (by decide) USize.le_size) hrunP
   have hp2 : s2.pins = s.pins := hstep2.pins.trans hp1
@@ -340,7 +340,7 @@ theorem main_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     (by rw [g8 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hZb) hZn8
     (by rw [g8 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hTN)
     hTL8 hTE8 hC8
-    (by rw [hag8 _ (by decide)]; simp (config := {decide := true}) [T.Env.get_cons]; try rfl)
+    (by rw [hag8 _ (by decide)]; simp (config := {decide := true}) [T.Env.get_cons]; rfl)
     (by rw [hag8 _ (by decide)]; simp (config := {decide := true}) [T.Env.get_cons])
     (by rw [g8 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hRB)
     (by rw [g8 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hCD)
@@ -350,7 +350,7 @@ theorem main_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
   rw [ePre2] at hrun3
   obtain ⟨stP3, hrunP3, est3⟩ := feedAll_withPre st2.decls bP _ 0 (stInit s2) 0 s2 s3 st3 rfl
     (by rw [← stPre_eq, stPre_pins hp2]; exact hrun3)
-  have hdecls3 : st3.decls = st2.decls ++ stP3.decls := by rw [est3]; try simp [withPre, stInit]
+  have hdecls3 : st3.decls = st2.decls ++ stP3.decls := by rw [est3]
   have hbszP : bP.size < USize.size := by
     have := hbufPin.small; simp only [USize.size_eq_two_pow, hbufPin.plat.bits]; omega
   obtain ⟨hstep3, -, rP3, -, hden3⟩ := parse_twin hstep2.ok (by rw [hstep2.scratch, hstep1.scratch]; exact hoff)
@@ -407,7 +407,7 @@ theorem main_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
   have hpo3 : PinsOK s3 := hpo.mono hst13.ext hp3
   have hpp3 : PersPins s3 := hpp.mono hp3
   have hwf3 : StoreWF s3.store := hstep3.ok.wf
-  have hdecls2 : st2.decls = stQ.decls ++ stP.decls := by rw [est2]; try simp [withPre, stInit]
+  have hdecls2 : st2.decls = stQ.decls ++ stP.decls := by rw [est2]
   have htake : st2.decls.toList.take nq = stQ.decls.toList := by rw [hdecls2]; simp [nq]
   have hdrop : st2.decls.toList.drop nq = stP.decls.toList := by rw [hdecls2]; simp [nq]
   have hOW' : KeyW stP.decls.toList := by rw [← hdrop]; exact hOW
@@ -439,7 +439,7 @@ theorem main_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
   have hLd' : denoteDecls s3.store L'.toList = some (ConLeche.Frontend.hoistNatOpGround ConLeche.Declaration.usedConsts
       ((ConLeche.Frontend.frontSpec rP.decls.toList rc.decls.toList).1 ++
         (ConLeche.Frontend.frontSpec rP.decls.toList rc.decls.toList).2).toArray).1.toList := by
-    simp only [L', List.toList_toArray]; exact hoistI_denote hwf3 hpd (by simpa using hLd)
+    simp only [L']; exact hoistI_denote hwf3 hpd (by simpa using hLd)
   have hd : ∀ k (hk : k < L'.size), (denoteDecl s3.store L'[k]).isSome :=
     fun k hk => denoteDecls_isSome hLd' _ (by simp)
   have hlen : L'.size < 2 ^ 62 := by
@@ -525,10 +525,10 @@ theorem main_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     ⟨ps, by rw [hdrop3]; exact decSetsI_decode s3.store _ hA3 (denoteDecls_isSome hden3) ps hps⟩
   rw [hp3]
   have e : hoistI s3.store s3.pins.names (joinedI stQ.decls.size st2.decls) = L'.toList := by
-    simp only [L', List.toList_toArray, hp3]; rfl
+    simp only [L', hp3]; rfl
   refine specR_mono (specR_run hFC') (fun t ht => ht)
     (fun a w s4 t ⟨hm, hq⟩ => ⟨stQ, s1, st2, s2, st3, s3, hrun1, hrun2, hrun3, hOW,
-      fun d hd => hval d (by simp only [L', List.toList_toArray]; rw [← hp3]; exact hd), hdecI,
+      fun d hd => hval d (by simp only [L']; rw [← hp3]; exact hd), hdecI,
       by rw [e]; exact hm, by rw [e]; exact hq⟩)
 
 /-- **`main_spec3`**: the program with the fold's call, against the bracketed fold's twin. -/
@@ -581,7 +581,7 @@ def Verdict3 (b bP : ByteArray) : Prop :=
 
 /-- **From the twin's run to con-leche's verdict.** -/
 theorem post3_verdict {s : AState} (hst : StateOK s) (hoff : s.store.scratchOn = false) (hpo : PinsOK s)
-    (hpp : PersPins s) (hpins : PinsDenote s.store [] []) {b bP : ByteArray} (hsz : b.size < USize.size)
+    (hpp : PersPins s) (_hpins : PinsDenote s.store [] []) {b bP : ByteArray} (hsz : b.size < USize.size)
     (hszP : bP.size < USize.size)
     {a : IFEnv} {w : BitVec 64} {s4 : AState} {t : PState σ} (h : Post3 s b bP a w s4 t) : Verdict3 b bP := by
   obtain ⟨stQ, s1, st2, s2, st3, s3, hrun1, hrun2, hrun3, hOW, hval, -, hm, -⟩ := h
@@ -605,8 +605,8 @@ theorem post3_verdict {s : AState} (hst : StateOK s) (hoff : s.store.scratchOn =
   have hpo3 : PinsOK s3 := hpo.mono hst13.ext hp3
   have hwf3 : StoreWF s3.store := hstep3.ok.wf
   let nq := stQ.decls.size
-  have hdecls2 : st2.decls = stQ.decls ++ stP.decls := by rw [est2]; try simp [withPre, stInit]
-  have hdecls3 : st3.decls = st2.decls ++ stP3.decls := by rw [est3]; try simp [withPre, stInit]
+  have hdecls2 : st2.decls = stQ.decls ++ stP.decls := by rw [est2]
+  have hdecls3 : st3.decls = st2.decls ++ stP3.decls := by rw [est3]
   have hdrop3 : st3.decls.toList.drop st2.decls.size = stP3.decls.toList := by rw [hdecls3]; simp
   have htake : st2.decls.toList.take nq = stQ.decls.toList := by rw [hdecls2]; simp [nq]
   have hdrop : st2.decls.toList.drop nq = stP.decls.toList := by rw [hdecls2]; simp [nq]

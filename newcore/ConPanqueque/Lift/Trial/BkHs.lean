@@ -35,7 +35,7 @@ theorem st32_one {m : W → W} {a : W} (v : W) (h4 : a.toNat % 4 = 0) (hd : C.do
 
 theorem st64_one {m : W → W} {a : W} (v : W) (hd : C.dom a = true) :
     ∃ m', ConPanqueque.Lift.st64 C m a v = some m' ∧ m' a = v ∧ (∀ b : W, b.toNat % 4 = 0 → (align8 b).toNat ≠ a.toNat → ld32 C m' b = ld32 C m b) ∧ ∀ q : W, q.toNat ≠ a.toNat → m' q = m q :=
-  ⟨upd1 m a v, st64_dom hd, upd1_self m a v, fun b hb hn => ld32_congr hb (upd1_ne _ _ fun q => hn (congrArg _ q)), fun q hq => upd1_ne _ _ fun e => hq (congrArg _ e)⟩
+  ⟨upd1 m a v, st64_dom hd, upd1_self m a v, fun _b hb hn => ld32_congr hb (upd1_ne _ _ fun q => hn (congrArg _ q)), fun _q hq => upd1_ne _ _ fun e => hq (congrArg _ e)⟩
 
 section
 variable {a : W}
@@ -187,7 +187,7 @@ set_option maxHeartbeats 8000000 in
 /-- **The constructors of member `i`**, written out at the top `ou` of the state `x`. -/
 theorem Kx.Phs.mbDescs {x : Kx V G g0 s} (h : x.Phs pl B ns F cv p cap es) {i : Nat} (hi : i < B.tys.length) {a : Kx V G g0 s'} (xa : x.Le x.top NoW a) {ou : W} (a2 : ou.toNat = x.top) (a3 : ou.toNat + 16 * (gpu B.gm B.cts.length i).length ≤ a.top) {l : List W} {Q : SR → St σ → Prop}
     (hQ : ∀ s2 (z : Kx V G g0 s2), x.Le x.top NoW z → z.top = a.top → z.Dsc ou ((gpu B.gm B.cts.length i).map B.ctv) → Q (.norm (nw (gpu B.gm B.cts.length i).length :: ou :: nw (gpu B.gm B.cts.length i).length :: plP (pl + gpo B.gm B.cts.length i) :: l)) s2) :
-    wp (PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD 2 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 3 0 + x.getD 0 0 <<< (2 : Nat))) fun v => PM.ev (fun x => ld32 C x.mem (292066164736 + v <<< (6 : Nat) + 0)) fun v_12 => PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD 1 0 + x.getD 0 0 <<< (4 : Nat)) v_12) (PM.ev (fun x => ld32 C x.mem (292066164736 + v <<< (6 : Nat) + 4)) fun v_13 => PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD 1 0 + x.getD 0 0 <<< (4 : Nat) + 4) v_13) (PM.ev (fun x => ld32 C x.mem (292066164736 + v <<< (6 : Nat) + 8)) fun v => PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD 1 0 + x.getD 0 0 <<< (4 : Nat) + 8) v) (PM.ev (fun x => ld64 C x.mem 292057776176) fun v => PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD 1 0 + x.getD 0 0 <<< (4 : Nat) + 12) v) (PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))))))) (0 :: ou :: nw (gpu B.gm B.cts.length i).length :: plP (pl + gpo B.gm B.cts.length i) :: l)) Q X s' := by
+    wp (PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD 2 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 3 0 + x.getD 0 0 <<< (2 : Nat))) fun v => PM.ev (fun x => ld32 C x.mem (292066164736 + v <<< (6 : Nat) + 0)) fun v_12 => PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD 1 0 + x.getD 0 0 <<< (4 : Nat)) v_12) (PM.ev (fun x => ld32 C x.mem (292066164736 + v <<< (6 : Nat) + 4)) fun v_13 => PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD 1 0 + x.getD 0 0 <<< (4 : Nat) + 4) v_13) (PM.ev (fun x => ld32 C x.mem (292066164736 + v <<< (6 : Nat) + 8)) fun v => PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD 1 0 + x.getD 0 0 <<< (4 : Nat) + 8) v) (PM.ev (fun x => ld64 C x.mem 292057776176) fun v => PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD 1 0 + x.getD 0 0 <<< (4 : Nat) + 12) v) (PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))))))) (0 :: ou :: nw (gpu B.gm B.cts.length i).length :: plP (pl + gpo B.gm B.cts.length i) :: l)) Q X s' := by
   have hnc := h.tab.ncl
   have hbd := h.bd
   have x8 := x.t8; have xl := x.tl

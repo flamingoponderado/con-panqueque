@@ -67,7 +67,7 @@ theorem guards_sub : (ConLeche.natOpNames ++ ConLeche.natDivModNames ++ ConLeche
 
 theorem nameOK_of_notMem {n : ConLeche.Name} (h : n ∉ FN) : ConPanqueque.Pipeline.NameOK n := by
   have hs := guards_sub
-  simp only [List.all_eq_true, List.contains_iff_mem, List.mem_append, List.mem_cons, List.mem_singleton,
+  simp only [List.all_eq_true, List.contains_iff_mem, List.mem_append, List.mem_cons,
     List.not_mem_nil, or_false] at hs
   have nm2 : ∀ m, (m ∈ ConLeche.byteOpNames ∨ m ∈ ConLeche.ofListGateNames) → m ≠ n := by
     intro m hm e; subst e; exact h (hs m (Or.inr hm))

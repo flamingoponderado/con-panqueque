@@ -138,9 +138,9 @@ theorem sim_spArg {cv2 : Nat → Nat → Option Nat → K Bool} {cvS : CvS St} (
   by_cases e : a = b
   · subst e
     obtain rfl : X = Y := ha.2.symm.trans hb.2
-    rw [if_pos rfl, hr]
+    rw [ite_eq_left rfl, hr]
     exact (hcv a a none X X none).pre (by rintro s - rfl; exact ⟨ha, hb, OTR.none⟩)
-  · rw [if_neg e]
+  · rw [ite_eq_right e]
     show Sim env tr _ _ (Pure.pure D >>= fun D => cvS X Y (some D)) _
     refine Sim.bindF (hd.pre (by rintro s - rfl; exact h0)) fun d D' s1 hI1 hle1 hD => ?_
     exact (hcv a b (some d) X Y (some D')).pre (by rintro s - rfl; exact ⟨ha.mono hI0.wf hle1, hb.mono hI0.wf hle1, OTR.some hD⟩)
@@ -217,8 +217,8 @@ theorem sim_spTel {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat} 
     have eN := absN_le hI0.wf hle03 hpb
     have h1 : va < s.vals.size ∧ (absV s va = X ∨ (nmask (absN s0'.atoms s0'.nodes pb)).keep 0 = false) := by
       cases hbit : (nmask (absN s0'.atoms s0'.nodes pb)).keep 0 with
-      | true => rw [hbit, if_pos rfl] at hva; subst hva; exact ⟨(ha.mono hI0.wf hle03).1.2, .inl (ha.mono hI0.wf hle03).2⟩
-      | false => rw [hbit, if_neg (by decide)] at hva; subst hva; exact ⟨lt_of_get hI3.wf.v0, .inr rfl⟩
+      | true => rw [hbit, ite_eq_left rfl] at hva; subst hva; exact ⟨(ha.mono hI0.wf hle03).1.2, .inl (ha.mono hI0.wf hle03).2⟩
+      | false => rw [hbit, ite_eq_right (by decide)] at hva; subst hva; exact ⟨lt_of_get hI3.wf.v0, .inr rfl⟩
     have eT : trimFor (absN s0'.atoms s0'.nodes pb) (absFP s pf (P ++ [va])) = trimFor (absN s0'.atoms s0'.nodes pb) ⟨(absFP s0' pf P).inst, X :: (absFP s0' pf P).slots⟩ := by
       rw [eF]
       rcases h1.2 with h | h
@@ -313,7 +313,7 @@ theorem sim_spTy {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat} {
       dsimp only
       have hle14 := hle2.trans hle4
       by_cases he : as.isEmpty = true
-      · rw [if_pos he]
+      · rw [ite_eq_left he]
         obtain rfl := List.isEmpty_iff.mp he
         obtain rfl := List.length_eq_zero_iff.mp hl.symm
         obtain rfl := has.nil
@@ -321,7 +321,7 @@ theorem sim_spTy {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat} {
         refine Sim.bindF sim_snap fun _ _ s6 hI6 hle6 _ => ?_
         rw [spineTS]
         exact Sim.pure fun _ _ _ => rfl
-      rw [if_neg he]
+      rw [ite_eq_right he]
       refine Sim.bindLF (b := cod) (R := VR) ((sim_piCod hops hk hcb hcod).pre (by
         rintro s - rfl
         exact ⟨hnb.mono hI1.wf hle14, hf.mono hI1.wf hle14, hx1.mono hI1.wf hle14⟩))
@@ -359,13 +359,13 @@ theorem sim_spineP {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat}
       subst hs
       cases hst : spStop2 s0' pn P.length with
       | true =>
-        rw [if_pos rfl]
+        rw [ite_eq_left rfl]
         show Sim env tr _ _ (Pure.pure T >>= fun T => spineTS (rcS (Policy.trace tr)) cvS whS T (X :: As') (Y :: Bs')) _
         refine Sim.bindF ((sim_evalNP hops hk).pre (by rintro s - rfl; exact ht)) fun t T s1 hI1 hle1 ht1 => ?_
         exact (sim_spTy hops hk hcv hr hwh hl' fun S T => ih S T As' Bs').pre (by
           rintro s - rfl; exact ⟨ht1, ⟨hx.mono hI0.wf hle1, hy.mono hI0.wf hle1⟩, has.mono hI0.wf hle1, hbs.mono hI0.wf hle1⟩)
       | false =>
-        rw [if_neg (by decide)]
+        rw [ite_eq_right (by decide)]
         have hp := PndW.open_ hI0.wf ht hst
         have hkT : T.whnfTag = true := by
           obtain ⟨ty, b, G, -, rfl, -⟩ := hp.ev
@@ -410,9 +410,9 @@ theorem sim_appRuleP {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Na
   have hkb := VR.kind hI0 hb
   by_cases h7 : (rowD s0 a).kind = 7 ∧ (rowD s0 b).kind = 7
   case neg =>
-    rw [if_neg h7, appRuleS_other _ _ _ _ _ _ (by rw [hka, hkb]; exact h7)]
+    rw [ite_eq_right h7, appRuleS_other _ _ _ _ _ _ (by rw [hka, hkb]; exact h7)]
     exact Sim.pure fun _ _ _ => rfl
-  rw [if_pos h7]
+  rw [ite_eq_left h7]
   obtain ⟨eX, hhX, hasX⟩ := headArgs2_spec hI0 ha
   obtain ⟨eY, hhY, hasY⟩ := headArgs2_spec hI0 hb
   have hX := val_app_of_kind (hka.trans h7.1)
@@ -431,9 +431,9 @@ theorem sim_appRuleP {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Na
   simp only [List.length_map]
   by_cases hl : as.length = bs.length
   case neg =>
-    rw [if_neg hl, if_neg hl]
+    rw [ite_eq_right hl, ite_eq_right hl]
     exact Sim.pure fun _ _ _ => rfl
-  rw [if_pos hl, if_pos hl]
+  rw [ite_eq_left hl, ite_eq_left hl]
   unfold andThenS
   refine Sim.bindF ((hhd h h' _ _).pre (by rintro s - rfl; exact ⟨⟨hhX, rfl⟩, ⟨hhY, rfl⟩⟩))
     fun ok ok' s1 hI1 hle1 hok => ?_

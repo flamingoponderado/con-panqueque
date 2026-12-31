@@ -230,7 +230,7 @@ theorem ClsFree.withPr (h : ClsFree C T) (hd : ∀ a, AreaCt a → a.toNat % 8 =
 theorem ClsFree.withSub (h : ClsFree C T) (hd : ∀ a, AreaCt a → a.toNat % 8 = 0 → C.dom a = true) : ClsFree C (T.withSub C hD) where
   v hj hv hw hm := ⟨h.v hj.1 hv hw hm, by exact hj.2.frame hD fun q hq => hm q (fun c => by have := MemoA.nu c; have := SubOwn.num hq; omega)⟩
   c hj hw hs := ⟨h.c hj.1 hw hs, by exact hj.2.frame hD fun q hq => ct_out hd hw hs q (fun c => by have := AreaCt.nu c; have := SubOwn.num hq; omega)⟩
-theorem ClsFree.withMore (h : ClsFree C T) (hd : ∀ a, AreaCt a → a.toNat % 8 = 0 → C.dom a = true) : ClsFree C (T.withMore Lp) where
+theorem ClsFree.withMore (h : ClsFree C T) (_hd : ∀ a, AreaCt a → a.toNat % 8 = 0 → C.dom a = true) : ClsFree C (T.withMore Lp) where
   v hj hv hw hm := ⟨h.v hj.1 hv hw hm, by exact hj.2⟩
   c hj hw hs := ⟨h.c hj.1 hw hs, by exact hj.2⟩
 theorem ClsFree.withSip (h : ClsFree C T) (hd : ∀ a, AreaCt a → a.toNat % 8 = 0 → C.dom a = true) : ClsFree C (T.withSip l) where
@@ -270,7 +270,7 @@ theorem lspFree_tb (ch : W) (e : List Ent) : LspFree (tb (σ := σ) C hD S Lp Rl
   (LspFree.withCls (LspFree.withMore (LspFree.withCfg (LspFree.withCt (LspFree.withLeq (LspFree.withSub (LspFree.withCh (LspFree.withFy (LspFree.withPr (LspFree.withPf (LspFree.withMach lspFree_tyBase)))))))))))
 
 /-- **The tables of the engine are what conversion asks for**; the index is the stack of pairs under comparison. -/
-theorem cvTabs_of (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hXp : ∀ s, X (nm [69, 114, 114]) 11 s) (hV : EnvN (lvlSvc hctx hD hX slot S)) (hDb : Big.DomB C) (hBl : Blob.DomBl C) (hDs : Big.DomS C)
+theorem cvTabs_of (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (_hXp : ∀ s, X (nm [69, 114, 114]) 11 s) (hV : EnvN (lvlSvc hctx hD hX slot S)) (hDb : Big.DomB C) (hBl : Blob.DomBl C) (hDs : Big.DomS C)
     (hd : ∀ a, AreaCt a → a.toNat % 8 = 0 → C.dom a = true) :
     CvTabs hctx hD hX slot S Lp Rl cmp (fun (l : List (Nat × Nat)) e => (tb C hD S Lp Rl nn slot cmp 0 e).withSip l) (fun l ch => (tb C hD S Lp Rl nn slot cmp ch []).withSip l) nn where
   cmpOK := hcmp

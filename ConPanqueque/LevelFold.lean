@@ -124,7 +124,7 @@ first child (at offset 16). -/
 theorem fold_first {σ : Type} (s : PanSemStateFiniteExact 64 σ) (h : Heap) (p q tg : BitVec 64)
     (u : ConLeche.Level) (c : Nat)
     (hc : s.code.lookup fn = some ([(nU, .one)], foldBody fn cz cp gs gm gi, .one))
-    (hm : InMem s h) (h0 : h p = some (.word tg)) (h2 : h (p + 16) = some (.word q))
+    (hm : InMem s h) (_h0 : h p = some (.word tg)) (h2 : h (p + 16) = some (.word q))
     (hpu : s.locals.lookup nU = some (.val (.word p))) (hck : 1 + c ≤ s.clock)
     (ih : ∀ t : PanSemStateFiniteExact 64 σ,
       t.code.lookup fn = some ([(nU, .one)], foldBody fn cz cp gs gm gi, .one) → InMem t h →

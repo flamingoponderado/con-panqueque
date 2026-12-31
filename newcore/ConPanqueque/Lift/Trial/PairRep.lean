@@ -145,7 +145,7 @@ theorem pdA_nat {q : W} (hq : q.toNat < 268435456) : (pdA q).toNat = 15032385536
   rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, show (150323855360 : W).toNat = 150323855360 from rfl]; omega
 
 theorem bor_w {P Q : Prop} [Decidable P] [Decidable Q] : ((if P then (1 : W) else 0) ||| if Q then 1 else 0) = if (decide P || decide Q) = true then 1 else 0 := by
-  by_cases a : P <;> by_cases b : Q <;> simp only [a, b, ite_true, ite_false, decide_true, decide_false, Bool.or_true, Bool.or_false, Bool.true_or, Bool.false_eq_true] <;> decide
+  by_cases a : P <;> by_cases b : Q <;> simp only [a, b, ite_true, ite_false, decide_true, decide_false, Bool.or_true, Bool.or_false, Bool.false_eq_true] <;> decide
 
 set_option maxHeartbeats 1000000 in
 /-- **`pair_hit`** answers as the model's list does. -/
@@ -215,13 +215,13 @@ theorem pair_hit_wp (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) (hR :
     cases neg
     · refine wp_ite (fun _ => ?_) fun e => absurd rfl e
       refine wp_ite (fun a => wp_pure ⟨fin (q := true) rfl (by simp [a]), e1, e2⟩) fun a => ?_
-      refine wp_ite (fun a' => wp_pure ⟨fin (q := false) rfl (by rw [h0] at a'; simp only [decide_eq_false a, decide_eq_true a', ite_true, ite_false, Bool.false_eq_true, Bool.not_true, Bool.not_false, Bool.true_and, Bool.false_and, Bool.false_or, Bool.or_false, Bool.true_or, Bool.or_true]), e1, e2⟩) fun a' => wp_pure ?_
+      refine wp_ite (fun a' => wp_pure ⟨fin (q := false) rfl (by rw [h0] at a'; simp only [decide_eq_false a, decide_eq_true a', ite_false, Bool.false_eq_true, Bool.not_true, Bool.false_and, Bool.or_false, Bool.true_or]), e1, e2⟩) fun a' => wp_pure ?_
       rw [h0] at a'
-      exact rest (fun e => ⟨fin (q := true) rfl (by simp [a', e]), e1, e2⟩) fun e s' f1 f2 => ⟨fin rfl (by simp only [decide_eq_false a, decide_eq_false a', decide_eq_false e, ite_true, ite_false, Bool.false_eq_true, Bool.not_true, Bool.not_false, Bool.true_and, Bool.false_and, Bool.false_or, Bool.or_false, Bool.true_or, Bool.or_true]), f1, f2⟩
+      exact rest (fun e => ⟨fin (q := true) rfl (by simp [e]), e1, e2⟩) fun e s' f1 f2 => ⟨fin rfl (by simp only [decide_eq_false a, decide_eq_false a', decide_eq_false e, ite_false, Bool.false_eq_true, Bool.not_false, Bool.true_and, Bool.false_or, Bool.or_false]), f1, f2⟩
     · refine wp_ite (fun e => absurd (show (1 : W) = 0 from e) (by decide)) fun _ => ?_
       refine wp_ite (fun a' => wp_pure ⟨fin (q := true) rfl (by rw [h0] at a'; simp [a']), e1, e2⟩) fun a' => wp_pure ?_
       rw [h0] at a'
-      exact rest (fun e => ⟨fin (q := true) rfl (by simp [e]), e1, e2⟩) fun e s' f1 f2 => ⟨fin rfl (by simp only [decide_eq_false a', decide_eq_false e, ite_true, ite_false, Bool.false_eq_true, Bool.not_true, Bool.not_false, Bool.true_and, Bool.false_and, Bool.false_or, Bool.or_false, Bool.true_or, Bool.or_true]), f1, f2⟩
+      exact rest (fun e => ⟨fin (q := true) rfl (by simp [e]), e1, e2⟩) fun e s' f1 f2 => ⟨fin rfl (by simp only [decide_eq_false a', decide_eq_false e, ite_true, Bool.not_false, Bool.true_and, Bool.false_or, Bool.or_false]), f1, f2⟩
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.pair_hit_wp

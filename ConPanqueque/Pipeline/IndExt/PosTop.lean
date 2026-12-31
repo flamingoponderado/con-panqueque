@@ -63,7 +63,7 @@ theorem blockNestCtx_atF (p : BlockShape) (g : Name → Option ConstantInfo) {ct
       | none => simp [hn, throw, throwThe, MonadExceptOf.throw, Functor.map, Except.map] at h
       | some hs =>
         have hn' : nestHoles (p.nestCtx pq.1 g) = some hs := by rw [← hn]; rfl
-        simp only [hn, hn', pure_bind, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h ⊢
+        simp only [hn, hn', pure, Except.pure] at h ⊢
         obtain ⟨rfl, rfl⟩ := h
         exact ⟨rfl, rfl, hh, ⟨cvTa0, rest, rfl, pq.2, by rw [ho]; rfl⟩, hn⟩
 
@@ -80,7 +80,7 @@ theorem checkAbsCtorSorts_ext (hx : EnvExt A₁ A₂) (ctx : NestCtx) (g : Name 
     simp only [NestCtx.hiAt, Nat.add_zero] at h ⊢
     split at h
     · rename_i hl
-      simp only [hl, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h ⊢
+      simp only [hl, ↓reduceIte] at h ⊢
       try dsimp only at h ⊢
       cases hq : openPisAtFvars c.2 o.2 (ctx.nP + ctx.names.length) with
       | none => simp [hq] at h; kill h
@@ -158,11 +158,11 @@ theorem checkBlockPositivity_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A
   rw [nestUniform_atF]
   obtain ⟨u, hu, h⟩ := exceptBind_ok h
   rw [hu]
-  simp only [bind, Except.bind] at h ⊢
+  simp only at h ⊢
   obtain ⟨⟨outs, st⟩, h2, h⟩ := exceptBind_ok h
   obtain ⟨h2', hos⟩ := nestRoot_ext hc hx hf hp hh _ {} _ hC h2
   rw [h2']
-  simp only [bind, Except.bind] at h ⊢
+  simp only at h ⊢
   obtain ⟨u, hu, h⟩ := exceptBind_ok h
   rw [checkAbsCtorSortsAll_ext hx ctx A₂.find? _ _ hos hu]
   exact h
@@ -192,7 +192,7 @@ theorem nestSeeds_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {ctx :
     simp only [bind, Except.bind] at h ⊢
     obtain ⟨⟨k2, st1⟩, h2, h⟩ := exceptBind_ok h
     rw [nestContKey_ext hc hx hf (nestPos_ext hc hx hf _) [] 0 key.cname hn key.lvls hds nPc hcty st _ h2]
-    simp only [bind, Except.bind] at h ⊢
+    simp only at h ⊢
     exact nestSeeds_ext hc hx hf ks st1 r (fun k' h' => hk k' (List.mem_cons_of_mem _ h')) h
 
 end ConPanqueque.Pipeline.IndExt

@@ -29,13 +29,14 @@ def memoIns (tb : Tbl K Nat V) (k : K) (v : V) : Tbl K Nat V × Nat :=
 
 theorem getD_setIfInBounds_ne {W : Type} (xs : Array W) (i j : Nat) (v d : W) (h : i ≠ j) :
     (xs.setIfInBounds i v).getD j d = xs.getD j d := by
-  simp [Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds, h]
+  simp [Array.getD_eq_getD_getElem?, h]
 
 theorem getD_push_lt {W : Type} (xs : Array W) (j : Nat) (v d : W) (h : j < xs.size) :
     (xs.push v).getD j d = xs.getD j d := by
   rw [Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, Array.getElem?_push_lt h,
     Array.getElem?_eq_getElem h]
 
+omit [DecidableEq K] in
 theorem memoRel_empty : MemoRel (∅ : Std.HashMap K V) ⟨#[], #[], ∅⟩ := by
   intro k; simp [Tbl.find?]
 
@@ -95,7 +96,7 @@ theorem memoRel_insert (m : Std.HashMap K V) (tb : Tbl K Nat V) (rows : List K) 
     by_cases e : k = k'
     · subst e
       simp only [beq_self_eq_true, ↓reduceIte, Tbl.find?, Tbl.setDer, Tbl.push, Std.HashMap.getElem?_insert]
-      simp [Tbl.derAt, Array.set!, Array.getD, hder, hsz]
+      simp [Tbl.derAt, Array.set!, Array.getD, hder]
     · have hne : (k == k') = false := by simpa using e
       rw [hne]; simp only [Bool.false_eq_true, ↓reduceIte]
       rw [h k']

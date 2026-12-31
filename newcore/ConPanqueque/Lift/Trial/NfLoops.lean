@@ -20,7 +20,7 @@ variable {σ : Type}
 noncomputable def cpBody (C : Ctx) (kf : W → W) (i : Nat) : List W → PM σ SR :=
   fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 1 0 + 8)) fun v => PM.ev (fun s => ld32 C s.mem (x.getD 1 0)) fun v_1 => PM.popS List.tail ((if v_1 ≠ 4294967295
   then PM.ev (fun s => ld32 C s.mem (x.getD 1 0)) fun y => PM.ev (fun s => ld32 C s.mem (x.getD 1 0 + 4)) fun y_1 => (Nm.l_nf_add C (x.getD i 0) y (kf y_1) (x.getD 1 0
-  + 12) v).call (fun x_1 => PM.pure (SR.norm (v :: x))) PM.throw else PM.pure (SR.norm (v :: x))).seqS fun x => PM.pure (SR.norm (x.set 2 (x.getD 2 0 + 12 + x.getD 0 0
+  + 12) v).call (fun _x_1 => PM.pure (SR.norm (v :: x))) PM.throw else PM.pure (SR.norm (v :: x))).seqS fun x => PM.pure (SR.norm (x.set 2 (x.getD 2 0 + 12 + x.getD 0 0
   <<< (2 : Nat)))))
 
 noncomputable def mrgBody (C : Ctx) : List W → PM σ SR :=
@@ -37,17 +37,17 @@ noncomputable def mrgBody (C : Ctx) : List W → PM σ SR :=
 noncomputable def imtBody (C : Ctx) : List W → PM σ SR :=
   fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 1 0 + 8)) fun v => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 1 0)) fun v_2 => PM.popS (fun vs => vs.tail.tail) ((if
   v_2 ≠ 4294967295 then PM.ev (fun s => ld32 C s.mem (x.getD 1 0 + 4)) fun v_3 => PM.popS List.tail ((if v_3 = 0 then PM.pure (SR.norm (v_2 :: v_2 :: v :: x)) else
-  PM.pure (SR.norm (0 :: v_2 :: v :: x))).seqS fun x => PM.popS (fun vs => vs.tail.tail.tail.tail.tail.tail) ((PM.while (fun x1 x2 => some 1) (mrgBody C) (x.getD 5 0
+  PM.pure (SR.norm (0 :: v_2 :: v :: x))).seqS fun x => PM.popS (fun vs => vs.tail.tail.tail.tail.tail.tail) ((PM.while (fun _x1 _x2 => some 1) (mrgBody C) (x.getD 5 0
   :: 149250113536 :: (x.getD 9 0 + 12 + x.getD 7 0 <<< (2 : Nat)) :: (x.getD 9 0 + 12) :: (x.getD 4 0 + 12 + x.getD 2 0 <<< (2 : Nat)) :: (x.getD 4 0 + 12) :: x)).seqS
   fun x => PM.ev (fun s => ld32 C s.mem (x.getD 10 0 + 4)) fun y => (Nm.l_nf_add C (x.getD 16 0) (x.getD 7 0) y 149250113536 ((x.getD 1 0 - 149250113536) >>> (2 :
-  Nat))).call (fun x_1 => PM.pure (SR.norm x)) PM.throw)) else PM.pure (SR.norm (v_2 :: v :: x))).seqS fun x => PM.pure (SR.norm (x.set 3 (x.getD 3 0 + 12 + x.getD 1 0
+  Nat))).call (fun _x_1 => PM.pure (SR.norm x)) PM.throw)) else PM.pure (SR.norm (v_2 :: v :: x))).seqS fun x => PM.pure (SR.norm (x.set 3 (x.getD 3 0 + 12 + x.getD 1 0
   <<< (2 : Nat)))))
 
 noncomputable def imuBody (C : Ctx) : List W → PM σ SR :=
   fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 1 0 + 8)) fun v => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 1 0)) fun v_1 => PM.popS (fun vs => vs.tail.tail) ((if
   v_1 ≠ 4294967295 then PM.popS List.tail ((if v_1 = 0 then PM.pure (SR.norm (0 :: v_1 :: v :: x)) else PM.ev (fun s => ld32 C s.mem (x.getD 1 0 + 4)) fun y => if y =
   0 then PM.pure (SR.norm (v_1 :: v_1 :: v :: x)) else PM.pure (SR.norm (0 :: v_1 :: v :: x))).seqS fun x => PM.ev (fun s => ld32 C s.mem (x.getD 7 0)) fun v =>
-  PM.popS (fun vs => vs.tail.tail) (PM.while (fun x1 x2 => some (if x1.getD 1 0 < x1.getD 0 0 then 1 else 0)) (imtBody C) ((x.getD 7 0 + 4 + v) :: (x.getD 7 0 + 4) ::
+  PM.popS (fun vs => vs.tail.tail) (PM.while (fun x1 _x2 => some (if x1.getD 1 0 < x1.getD 0 0 then 1 else 0)) (imtBody C) ((x.getD 7 0 + 4 + v) :: (x.getD 7 0 + 4) ::
   x))) else PM.pure (SR.norm (v_1 :: v :: x))).seqS fun x => PM.pure (SR.norm (x.set 3 (x.getD 3 0 + 12 + x.getD 1 0 <<< (2 : Nat)))))
 
 /-! ### The state of the building -/

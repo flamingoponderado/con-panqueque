@@ -281,7 +281,7 @@ theorem qa_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       [vv kFu, vv kD, vv qaTf, vv qaE0, vv qaVa, .const 0, vv qaN] (spBody C)
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW tf, cellA C oe, cellA C ov, BitVec.ofNat 64 0,
         BitVec.ofNat 64 va.length] (by decide) rfl (by decide) hc.sp.self
-      ⟨by simp [h3], by simp [h4], by simp, by simp <;> rfl, by simp [h2], rfl, by simp, trivial⟩
+      ⟨by simp [h3], by simp [h4], by simp, by simp, by simp [h2], rfl, by simp, trivial⟩
       (PostK (ctxH C H3)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu spParams _ rfl hlk)
         (sp_spec ra mode n C hok hc.sp hI hW hD hDE d hdd va ov H hp hb hsa (va.length - 0) tf [] oe 0 H3 s2
@@ -319,13 +319,13 @@ theorem qa_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
         (ExG.gaa_spec C hok hc.gaa coreWalkFuel CV.coreWalkFuel_lt C.H e s))
       (fun va w s3 H3 hp3 ⟨o3, hw, hb3⟩ => ?_)
     subst hw
-    refine rest hd va o3 H3 s3 _ hp3 hb3 ?_ ?_ ?_ ?_ <;> first | (simp +decide [Env.get, kParams, ctxEnv]; done) | (simp; rfl) | simp +decide [Env.get, kParams, ctxEnv] <;> rfl
+    refine rest hd va o3 H3 s3 _ hp3 hb3 ?_ ?_ ?_ ?_ <;> first | (simp +decide [Env.get, kParams, ctxEnv]) | (simp; rfl) | simp +decide [Env.get, kParams, ctxEnv] <;> rfl
   · rw [ite_eq_right (show ¬ (e.tag == ETag.app) = true from ht)]
     refine specR_ifI _ 0 (by rw [hT]; simp [ht, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_assignI qaHd (vv kE) (Enc.idxW e) (by decide) (by simp +decide [Env.get, kParams, ctxEnv]) ?_
     simp only [pure_bind]
     refine specR_emptyBlk (C0 := C) hok (H := C.H) qaVa (by decide) (fun H3 oe hp3 hbe => ?_)
-    refine rest e [] oe H3 s _ hp3 (by simpa using hbe) ?_ ?_ ?_ ?_ <;> first | (simp +decide [Env.get, kParams, ctxEnv]; done) | (simp; rfl) | simp +decide [Env.get, kParams, ctxEnv] <;> rfl
+    refine rest e [] oe H3 s _ hp3 (by simpa using hbe) ?_ ?_ ?_ ?_ <;> first | (simp +decide [Env.get, kParams, ctxEnv]) | (simp; rfl) | simp +decide [Env.get, kParams, ctxEnv] <;> rfl
 
 end
 

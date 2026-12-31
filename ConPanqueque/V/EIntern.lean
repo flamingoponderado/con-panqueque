@@ -81,7 +81,7 @@ section
 variable {σ : Type}
 
 /-- Memory agrees on everything the store representation reads. -/
-def Agree (L : Layout) (FL : BitVec 64) (t u : PanSemStateFiniteExact 64 σ) (k tier : Nat) : Prop :=
+def Agree (L : Layout) (_FL : BitVec 64) (t u : PanSemStateFiniteExact 64 σ) (k tier : Nat) : Prop :=
   (∀ m, m < 8 → u.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)) =
     t.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m))) ∧
   (∀ c, inR (L.geo k tier) c → u.memory c = t.memory c)

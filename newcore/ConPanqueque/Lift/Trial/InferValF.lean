@@ -35,7 +35,7 @@ noncomputable def ivEnd (C : Ctx) (x : List W) : PM σ SR :=
               (Nm.l_og_store C
                     (x.getD 9 0 <<< (32 : Nat) ||| 4294967295)
                     (x.getD 4 0) (x.getD 3 0)).call
-                (fun x_1 => PM.pure (SR.norm x)) PM.throw).seqS
+                (fun _x_1 => PM.pure (SR.norm x)) PM.throw).seqS
           fun x =>
           PM.upd
             (fun x_1 => st64 C x_1 68719477760 (x.getD 4 0))

@@ -103,11 +103,11 @@ theorem oa_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, oaParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_alloc2I (ctxOK_H hok H) oaO (.const 0) (vv oaH) 0 (Enc.idxW h) (by decide) (fun _ => rfl)
-      (fun _ => by simp +decide [sev, Env.get, oaParams, ctxEnv]) (fun H2 ws hp2 hws => ?_)
+      (fun _ => by simp +decide [Env.get, oaParams, ctxEnv]) (fun H2 ws hp2 hws => ?_)
     obtain ⟨g0, g1⟩ := img2_get H2 ws 0 (Enc.idxW h) hws
     have hpre := img2_prefix H2 ws 0 (Enc.idxW h) hws
     have hp2' : H <+: H2 := hp2
-    exact specR_returnI _ (cellA C H2.length) (by simp +decide [Env.get] <;> rfl)
+    exact specR_returnI _ (cellA C H2.length) (by simp +decide [Env.get]; rfl)
       (fun t ht => ⟨_, hp2'.trans hpre, sr_of_eq ht.sr rfl rfl rfl rfl, (fun h => by cases h), fun fvs e' he => by
         simp only [Option.some.injEq, Prod.mk.injEq] at he
         obtain ⟨rfl, rfl⟩ := he
@@ -125,10 +125,10 @@ theorem oa_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, sr_of_eq ht.sr rfl rfl rfl rfl,
         fun _ => rfl, fun fvs e hr => by cases hr⟩)
     rw [ite_eq_left (show (h.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv oaH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, oaParams, ctxEnv]) ?_
-    refine Big.specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+    refine Big.specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]) (by decide) (fun v P hv htn _ => ?_)
     refine specR_congr (Big.view_bind_eq h v _ s hv) ?_
     have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
     obtain ⟨dom, b, rfl⟩ : ∃ dom b, v = .forallE dom b := by cases v <;> simp [ENodeView.tagN] at h6 ⊢
@@ -178,17 +178,17 @@ theorem oa_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (by simp +decide [sev, Env.get]; exact cellA_add8 C ob) ?_
     dsimp only
     refine specR_alloc2I (ctxOK_H hok H2) oaO (vv oaV) (vv oaL) (Enc.idxW fv) wl (by decide)
-      (fun _ => by simp +decide [sev, Env.get]) (fun _ => by simp +decide [sev, Env.get]) (fun H3 ws3 hp3 hws3 => ?_)
+      (fun _ => by simp +decide [Env.get]) (fun _ => by simp +decide [Env.get]) (fun H3 ws3 hp3 hws3 => ?_)
     obtain ⟨g0, g1⟩ := img2_get H3 ws3 (Enc.idxW fv) wl hws3
     have hpre3 := img2_prefix H3 ws3 (Enc.idxW fv) wl hws3
     have hp3' : H2 <+: H3 := hp3
     refine specR_alloc2I (ctxOK_H hok _) oaP (vv oaO) (vv oaQ) (cellA C H3.length) (Enc.idxW e2) (by decide)
-      (fun _ => by simp +decide [sev, Env.get]; rfl) (fun _ => by simp +decide [sev, Env.get]) (fun H4 ws4 hp4 hws4 => ?_)
+      (fun _ => by simp +decide [Env.get]; rfl) (fun _ => by simp +decide [Env.get]) (fun H4 ws4 hp4 hws4 => ?_)
     obtain ⟨g2, g3⟩ := img2_get H4 ws4 (cellA C H3.length) (Enc.idxW e2) hws4
     have hpre4 := img2_prefix H4 ws4 (cellA C H3.length) (Enc.idxW e2) hws4
     have hp4' : _ <+: H4 := hp4
     have hp34 := hpre3.trans (hp4'.trans hpre4)
-    exact specR_returnI _ (cellA C H4.length) (by simp +decide [Env.get] <;> rfl)
+    exact specR_returnI _ (cellA C H4.length) (by simp +decide [Env.get]; rfl)
       (fun t ht => ⟨_, hp2'.trans (hp3'.trans hp34), sr_of_eq ht.sr rfl rfl rfl rfl, (fun h => by cases h),
         fun fvs' e' he => by
           simp only [Option.some.injEq, Prod.mk.injEq] at he

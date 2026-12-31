@@ -307,7 +307,7 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
     simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hl1]
   simp only [hc1, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false]
   have hW0 := hW 0 (by omega)
-  simp only [Nat.mul_zero, BitVec.ofNat_eq_ofNat, BitVec.add_zero] at hW0
+  simp only [Nat.mul_zero, BitVec.add_zero] at hW0
   have hK : T.EV t (.load .one (.load .one (lastRowE gl))) =
       some (.val (.word (enc rows[rows.length - 1])[0])) :=
     (eval_load_word t _ _ ((eval_load_word t _ _ hRow hdR).trans (by rw [hmR])) hW0.1).trans (by rw [hW0.2])
@@ -352,14 +352,14 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
       rw [hsl6 j hj]
       by_cases e : j = jf
       · subst e
-        rw [if_pos rfl]
+        rw [ite_eq_left rfl]
         have hg : slots.getD j 0 = rows.length := by simp [List.getD_eq_getElem?_getD, hsd]
-        unfold curL; dsimp only; rw [hg, if_pos ⟨by omega, Nat.le_refl _⟩]; rfl
+        unfold curL; dsimp only; rw [hg, ite_eq_left ⟨by omega, Nat.le_refl _⟩]; rfl
       · have hne : gl.S + BitVec.ofNat 64 (8 * j) ≠ gl.S + BitVec.ofNat 64 (8 * jf) := by
           intro x; have := congrArg BitVec.toNat x
           rw [slot_toNat gl hS64 j hj, slot_toNat gl hS64 jf hjf] at this; omega
         obtain ⟨v, hv, _, _, hm⟩ := hT.slot j hj
-        rw [if_neg hne, hm]
+        rw [ite_eq_right hne, hm]
         have hvne : v ≠ rows.length := fun ev => e (hinv.uniq j jf (rows.length - 1)
           (by rw [hv, ev]; congr 1; omega) (by rw [hsd]; congr 1; omega))
         have hvle : v ≤ rows.length := by
@@ -367,9 +367,9 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
           | zero => omega
           | succ k => have := hinv.named j k hv; omega
         have hg : slots.getD j 0 = v := by simp [List.getD_eq_getElem?_getD, hv]
-        unfold curL; dsimp only; rw [hg, if_neg (by omega)]
+        unfold curL; dsimp only; rw [hg, ite_eq_right (by omega)]
     · have hc' : ∀ j, j < gl.n → c ≠ gl.S + BitVec.ofNat 64 (8 * j) := fun j hj e => hcs ⟨j, hj, e⟩
-      rw [hout6 c hc', if_neg (hc' jf hjf)]
+      rw [hout6 c hc', ite_eq_right (hc' jf hjf)]
   have hSjN : (gl.S + BitVec.ofNat 64 (8 * jf)).toNat = gl.S.toNat + 8 * jf := toNat_add_of_lt _ _ (by omega)
   have hCne : gl.C ≠ gl.S + BitVec.ofNat 64 (8 * jf) := fun e => by
     have := congrArg BitVec.toNat e; rw [hSjN] at this; omega
@@ -401,6 +401,6 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
     (fun i hi => ⟨fun e => hGout i hi (e ▸ hinC), fun e => hGout i hi (e ▸ hinS)⟩)
   · show (if gl.C = gl.C then _ else _) = _; simp only [↓reduceIte, hsub]
   · show (if gl.S + BitVec.ofNat 64 (8 * jf) = gl.C then _ else s6.memory _) = _
-    rw [if_neg (Ne.symm hCne), hmem6, if_pos rfl]
+    rw [ite_eq_right (Ne.symm hCne), hmem6, ite_eq_left rfl]
 
 end ConPanqueque.T

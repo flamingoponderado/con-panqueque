@@ -110,37 +110,37 @@ theorem cs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   simp only [pure_bind]
   unfold dispP divModCertStmtsAt
   refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_GCD]!))
-    (by simp +decide [sev, Env.get_cons, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
+    (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (eqb_w _ _ h)]
     exact br_gcd ra C hok hc s12 _ _ c ⟨by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt,
       by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt⟩
   rw [ite_eq_right (by simp [eqb_w' _ _ h])]
   refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_SHIFT_LEFT]!))
-    (by simp +decide [sev, Env.get_cons, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
+    (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (eqb_w _ _ h)]
     exact br_sl ra C hok hc s12 _ _ c ⟨by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt,
       by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt⟩
   rw [ite_eq_right (by simp [eqb_w' _ _ h])]
   refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_SHIFT_RIGHT]!))
-    (by simp +decide [sev, Env.get_cons, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
+    (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (eqb_w _ _ h)]
     exact br_sr ra C hok hc s12 _ _ c ⟨by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt,
       by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt⟩
   rw [ite_eq_right (by simp [eqb_w' _ _ h])]
   refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_LAND]!))
-    (by simp +decide [sev, Env.get_cons, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
+    (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (eqb_w _ _ h)]
     exact br_land ra C hok hc s12 _ _ c ⟨by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt,
       by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt⟩
   rw [ite_eq_right (by simp [eqb_w' _ _ h])]
   refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_LOR]!))
-    (by simp +decide [sev, Env.get_cons, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
+    (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (eqb_w _ _ h)]
     exact br_lor ra C hok hc s12 _ _ c ⟨by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt,
       by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt⟩
   rw [ite_eq_right (by simp [eqb_w' _ _ h])]
   refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_XOR]!))
-    (by simp +decide [sev, Env.get_cons, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
+    (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (eqb_w _ _ h)]
     exact br_xor ra C hok hc s12 _ _ c ⟨by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt,
       by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt, by sevt⟩

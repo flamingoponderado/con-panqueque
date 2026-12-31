@@ -193,10 +193,10 @@ def layout : Layout where
   geo k tier := if k = 13 ∧ tier = 0 then geoA (bOf tier) else geoAt (bandO (2 * k + tier)) (bOf tier)
   base k tier := (UInt32.ofNat tier).toUInt64.toBitVec * 2147483648 + tagW k
 
-theorem geo_app {k tier : Nat} (h : k = 13 ∧ tier = 0) : layout.geo k tier = geoA (bOf tier) := if_pos h
+theorem geo_app {k tier : Nat} (h : k = 13 ∧ tier = 0) : layout.geo k tier = geoA (bOf tier) := ite_eq_left h
 
 theorem geo_nar {k tier : Nat} (h : ¬ (k = 13 ∧ tier = 0)) :
-    layout.geo k tier = geoAt (bandO (2 * k + tier)) (bOf tier) := if_neg h
+    layout.geo k tier = geoAt (bandO (2 * k + tier)) (bOf tier) := ite_eq_right h
 
 theorem layout_DIR : layout.DIR = BitVec.ofNat 64 base := rfl
 
@@ -255,7 +255,7 @@ theorem inR_geoAt (o b0 a : Nat) (ho : o + TW ≤ 2 ^ 44) (ha : a < 2 ^ 64) :
     ConPanqueque.V.inR (geoAt o b0) (BitVec.ofNat 64 a) ↔ base + o ≤ a ∧ a < base + o + 24 + 8 * gN + 32 * gCap + 4096 + 8 * gKcap := by
   unfold ConPanqueque.V.inR geoAt
   simp only
-  rw [toNat_addr _ (by simp only [base, TW, gN, gB, gCap] at *; omega), toNat_addr _ ha,
+  rw [toNat_addr _ (by simp only [base, TW] at *; omega), toNat_addr _ ha,
     toNat_addr _ (by simp only [base, TW, gN, gB, gCap] at *; omega)]
 
 set_option hygiene false in
@@ -284,7 +284,7 @@ theorem geoOK_layout (k tier : Nat) (hk : k < 19) (ht : tier < 2) : ConPanqueque
 /-- Every memo region's geometry is a growable one. -/
 theorem geoOK_memo (i b0 : Nat) (hi : i < 38) : ConPanqueque.V.GeoOK (geoAt (bandO (38 + i)) b0) := by
   refine ⟨rfl, (by show gB ≤ 56; decide), (by show 2 * gCap ≤ gN; decide), ?_, ?_⟩ <;>
-  · simp only [geoAt, bandO, gN, gB, gCap, base, M0, T0, TW]
+  · simp only [geoAt, bandO, gN, gB, gCap, base, T0, TW]
     simp (disch := omega) only [toNat_addr]; omega
 
 theorem mbOf_le (i : Nat) : mbOf i ≤ gB := by
@@ -337,7 +337,7 @@ theorem ctxOK_ctxOf (code H saved St fe EH envM tblM pins PO)
     intro r r' c hne h1 h2
     have hne' : rIdx r % 38 ≠ rIdx r' % 38 := by
       rw [Nat.mod_eq_of_lt (rIdx_lt r), Nat.mod_eq_of_lt (rIdx_lt r')]; exact fun h => hne (rIdx_inj h)
-    simp only [ctxOf, inR, geoAt, bandO, gN, gB, gCap, gKcap, base, M0, T0, TW] at h1 h2
+    simp only [ctxOf, inR, geoAt, bandO, gN, gB, gCap, gKcap, base, T0, TW] at h1 h2
     have := rIdx_lt r; have := rIdx_lt r'
     simp (disch := omega) only [toNat_addr] at h1 h2
     omega

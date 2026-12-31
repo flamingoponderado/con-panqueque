@@ -35,7 +35,7 @@ noncomputable def ivOrg (C : Ctx) (x : List W) : PM σ SR :=
                         PM.popS List.tail
                           ((Nm.l_tab_put C 68719481792
                                 (x.getD 4 0 <<< (32 : Nat) ||| 4294967295) w_1).call
-                            (fun x_1 =>
+                            (fun _x_1 =>
                               PM.pure
                                 (SR.norm
                                   (w_1 :: w :: (x.getD 1 0 &&& 4294967295) :: x)))
@@ -67,7 +67,7 @@ theorem assoc_rev {κ ν : Type} [DecidableEq κ] {k : κ} {l : List (κ × ν)}
     | some x => rw [assoc_nodup hn (List.mem_reverse.mp (NM.assoc_mem h'))] at h; cases h
 
 /-- **The record of one subject is the record of another.** -/
-theorem OrgRep.share {C : Ctx} {m m' : W → W} {I : IdMap} {fs : State} {l : List Ent} (hD : DomL C) (hl : ∀ q ∈ l, EntOK I fs q) (inj : ∀ k k', FkOK fs k → FkOK fs k' → fkW I k = fkW I k' → k = k')
+theorem OrgRep.share {C : Ctx} {m m' : W → W} {I : IdMap} {fs : State} {l : List Ent} (_hD : DomL C) (hl : ∀ q ∈ l, EntOK I fs q) (inj : ∀ k k', FkOK fs k → FkOK fs k' → fkW I k = fkW I k' → k = k')
     {k k0 : TKey} (hf : FkOK fs k) (hk : NM.assoc k l = Option.none) {p : T2 × Pend2} (hk0 : NM.assoc k0 l = some p) {h : W → W} {cr cq : Nat}
     (h2 : ld64 C m LSRN = some (nw cr)) (h3 : ld64 C m LSQN = some (nw cq)) (h4 : 0 < cr) (h5 : cr ≤ 67108848) (h6 : cq ≤ 67108848)
     (h7 : ∀ x, h x ≠ 0 → ∃ key p, NM.assoc key l = some p ∧ x = fkW I key) (h8 : ∀ key p, NM.assoc key l = some p → RecAt C m I cr cq (h (fkW I key)) p.2)

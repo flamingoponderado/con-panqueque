@@ -78,7 +78,7 @@ theorem specR_exLineCall {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem}
   specR_protoCall x f linePs linePs_nodup L core es vs hl hx hC hes hL _
     (fun _ _ _ _ _ ⟨w', h1, h2⟩ => ⟨w', sr_of_eq h1 rfl rfl rfl rfl, h2⟩) hcore
     (fun st' _ _ H' => FrontSt C F rb capD jN jL jE cap bufJ b pX H' st')
-    (fun st' w s' t' ⟨w', hsr, hE, h1, h2, h3⟩ => ⟨_, frontSt_setE hfs i hi w' hE h1 h2 h3, hsr⟩) hk
+    (fun _st' _w _s' _t' ⟨w', hsr, hE, h1, h2, h3⟩ => ⟨_, frontSt_setE hfs i hi w' hE h1 h2 h3, hsr⟩) hk
 
 theorem specR_lvLineCall {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
     {k : StateD → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
@@ -97,7 +97,7 @@ theorem specR_lvLineCall {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem}
   specR_protoCall x f linePs linePs_nodup L core es vs hl hx hC hes hL _
     (fun _ _ _ _ _ ⟨w', h1, h2⟩ => ⟨w', sr_of_eq h1 rfl rfl rfl rfl, h2⟩) hcore
     (fun st' _ _ H' => FrontSt C F rb capD jN jL jE cap bufJ b pX H' st')
-    (fun st' w s' t' ⟨w', hsr, hL', h1, h2, h3⟩ => ⟨_, frontSt_setL hfs i hi w' hL' h1 h2 h3, hsr⟩) hk
+    (fun _st' _w _s' _t' ⟨w', hsr, hL', h1, h2, h3⟩ => ⟨_, frontSt_setL hfs i hi w' hL' h1 h2 h3, hsr⟩) hk
 
 theorem specR_nmLineCall {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
     {k : StateD → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
@@ -116,7 +116,7 @@ theorem specR_nmLineCall {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem}
   specR_protoCall x f linePs linePs_nodup L core es vs hl hx hC hes hL _
     (fun _ _ _ _ _ ⟨w', h1, h2⟩ => ⟨w', sr_of_eq h1 rfl rfl rfl rfl, h2⟩) hcore
     (fun st' _ _ H' => FrontSt C F rb capD jN jL jE cap bufJ b pX H' st')
-    (fun st' w s' t' ⟨w', hsr, hN, h1, h2, h3⟩ => ⟨_, frontSt_setN hfs i hi w' hN h1 h2 h3, hsr⟩) hk
+    (fun _st' _w _s' _t' ⟨w', hsr, hN, h1, h2, h3⟩ => ⟨_, frontSt_setN hfs i hi w' hN h1 h2 h3, hsr⟩) hk
 
 theorem specR_dcLineCall {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
     {k : StateD ⊕ RecordVerdict → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}

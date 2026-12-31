@@ -50,7 +50,7 @@ theorem specR_envBlkI {α : Type} {C : Ctx} (hok : CtxOK C)
   have hp1 : C.EH <+: C.EH ++ ws1 := List.prefix_append _ _
   have hj1 : C.EH.length < (ctxE C (C.EH ++ ws1)).EH.length := by show _ < (C.EH ++ ws1).length; simp; omega
   refine specR_envStoreI (ctxOK_E hok hp1) (vv x) (vv n) C.EH.length hj1 (BitVec.ofNat 64 xs.length)
-    (by simp [Env.get_cons] <;> rfl) (by simp [Env.get_cons, hnx, hn]) ?_
+    (by simp [Env.get_cons]; rfl) (by simp [Env.get_cons, hnx, hn]) ?_
   have hp2 : C.EH <+: (C.EH ++ ws1).set C.EH.length (BitVec.ofNat 64 xs.length) :=
     ConPanqueque.T.Big.prefix_set_ge hp1 C.EH.length (le_refl _) _
   have hE2len : ((C.EH ++ ws1).set C.EH.length (BitVec.ofNat 64 xs.length)).length = C.EH.length + (xs.length + 1) := by
@@ -81,7 +81,7 @@ theorem specR_envBlkI {α : Type} {C : Ctx} (hok : CtxOK C)
     · rw [List.getElem?_take, ite_eq_right hpl, List.getElem?_eq_none (by omega)]
   refine hk E3 w hp3 ⟨?_, fun j hj => h3 j hj (Nat.zero_le _)⟩
   rw [h2 _ (by omega), hE2]
-  simp [List.getElem?_set_self, hws1]
+  simp [hws1]
 
 theorem specR_envStoresI {α : Type} {C0 : Ctx} (hok : CtxOK C0) (x : MlS) (b : Nat)
     {s : AState} {Γ : Env} {D : List MlS} {rest : ProgHOL 64} {m : AM α}
@@ -117,7 +117,7 @@ theorem specR_envStoresI {α : Type} {C0 : Ctx} (hok : CtxOK C0) (x : MlS) (b : 
     · simp only [List.length_cons] at hpr
       rw [hpres p (by omega), List.getElem?_set_ne (by omega)]
     · rcases j with _ | j
-      · rw [hpres (b + i + 0) (by omega)]; simp [List.getElem?_set_self, show b + i < EH.length by omega]
+      · rw [hpres (b + i + 0) (by omega)]; simp [show b + i < EH.length by omega]
       · have := hvals j (by simp at hj; omega)
         rw [show b + (i + 1) + j = b + i + (j + 1) by omega] at this
         simpa using this
@@ -208,8 +208,8 @@ theorem cr_spec (C : Ctx) (hok : CtxOK C)
     (by decide) rfl (by decide)
     (fun w j hj hj' => by
       rcases j with _ | _ | _ | _ | _ | _ | _ | j <;>
-        first | rfl | (simp +decide [sev, Env.get, crParams, ctxEnv]; done) |
-          (simp +decide [sev, Env.get, crParams, ctxEnv]; rfl) | (simp at hj; omega))
+        first | rfl | (simp +decide [crParams, ctxEnv]; done) |
+          (simp +decide [crParams, ctxEnv]) | (simp at hj; omega))
     (fun EH2 hp2 hl2 hv2 => ?_)
   have hp12 : C.EH <+: EH2 := hp1.trans hp2
   have hE1 : (ctxE C EH1).EH.length = EH1.length := rfl
@@ -217,7 +217,7 @@ theorem cr_spec (C : Ctx) (hok : CtxOK C)
   have g : ∀ j (hj : j < 7), EH2[EH1.length + j]? = some ([4, Enc.idxW cv.name, ecell C C.EH.length,
       Enc.idxW cv.type, BitVec.ofNat 64 np, BitVec.ofNat 64 nf, Enc.idxW ind] : List (BitVec 64))[j] :=
     fun j hj => hv2 j (by simpa using hj)
-  exact specR_returnI _ (ecell C EH1.length) (by simp [Env.get] <;> rfl)
+  exact specR_returnI _ (ecell C EH1.length) (by simp [Env.get]; rfl)
     (fun t ht => ⟨rfl, EH2, EH1.length, hp12, hlen1, rfl, by
       refine ⟨⟨?_, ⟨ecell C C.EH.length, ?_, C.EH.length, rfl, eblk_mono heb1 hp2⟩, ?_⟩, ?_, ⟨?_, hnp⟩, ⟨?_, hnf⟩, ?_⟩
       · exact g 1 (by decide)
@@ -305,15 +305,15 @@ theorem cw_spec (C : Ctx) (hok : CtxOK C)
     (by decide) rfl (by decide)
     (fun w j hj hj' => by
       rcases j with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | j <;>
-        first | rfl | (simp +decide [sev, Env.get, cwParams, ctxEnv]; done) |
-          (simp +decide [sev, Env.get, cwParams, ctxEnv]; rfl) | (simp at hj; omega))
+        first | rfl | (simp +decide [cwParams, ctxEnv]; done) |
+          (simp +decide [cwParams, ctxEnv]) | (simp at hj; omega))
     (fun EH2 hp2 hl2 hv2 => ?_)
   have hp12 : C.EH <+: EH2 := hp1.trans hp2
   have hlen1 := hp1.length_le
   have g : ∀ j (hj : j < 10), EH2[EH1.length + j]? = some ([tg, Enc.idxW cv.name, ecell C C.EH.length,
       Enc.idxW cv.type, f4, f5, f6, f7, f8, f9] : List (BitVec 64))[j] :=
     fun j hj => hv2 j (by simpa using hj)
-  exact specR_returnI _ (ecell C EH1.length) (by simp [Env.get] <;> rfl)
+  exact specR_returnI _ (ecell C EH1.length) (by simp [Env.get]; rfl)
     (fun t ht => ⟨rfl, EH2, EH1.length, hp12, hlen1, rfl,
       ⟨g 1 (by decide), ⟨ecell C C.EH.length, g 2 (by decide), C.EH.length, rfl, eblk_mono heb1 hp2⟩, g 3 (by decide)⟩,
       g 0 (by decide),

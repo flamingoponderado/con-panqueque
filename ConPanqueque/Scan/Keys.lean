@@ -58,13 +58,13 @@ def keyTbl : KeyTbl := [
 
 theorem litsAt_1 (b : ByteArray) (j : USize) (c0 : UInt8) :
     litsAt b j [c0] 0 = lit1 b j c0 := by
-  simp only [litsAt, lit1, Bool.and_true, Bool.and_assoc]
+  simp only [litsAt, lit1, Bool.and_true]
   have : j + USize.ofNat 0 = j := by rw [show USize.ofNat 0 = 0 from rfl]; simp
   rw [this]; try rfl
 
 theorem litsAt_2 (b : ByteArray) (j : USize) (c0 c1 : UInt8) :
     litsAt b j [c0, c1] 0 = lit2 b j c0 c1 := by
-  simp only [litsAt, lit2, Bool.and_true, Bool.and_assoc]
+  simp only [litsAt, lit2, Bool.and_true]
   have : j + USize.ofNat 0 = j := by rw [show USize.ofNat 0 = 0 from rfl]; simp
   rw [this]; try rfl
 

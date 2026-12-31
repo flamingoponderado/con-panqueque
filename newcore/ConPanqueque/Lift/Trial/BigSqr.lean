@@ -433,7 +433,7 @@ theorem bg_sqr_wp (hctx : CtxOK C Nm.prog Nm.exns) (len : Nat) : ∀ {s : St σ}
       refine wp_pure ⟨dd, k, rfl, e5.trans (e4.trans (e3.trans (e2.trans e1))), fun q _ q2 => hT5.same q (by unfold InR at q2; omega), hT5.src, by omega, k1, ?_⟩
       rw [kv, hR2.vt, hR0.vt, hvs]
     rintro vs s5 ⟨dd, k, rfl, e5, o5, h5, l5, k5, v5⟩
-    simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
+    simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
     have h05 : Src C s5.mem pr out0 := h04.far o5 hS.al su.al rfl (by omega) (by unfold Dis; omega) (by unfold Dis; omega)
     have h15 : Src C s5.mem (pr + off4 (2 * h)) out1 := h14.far o5 hS.al su.al rfl (by omega) (by unfold Dis; omega) (by unfold Dis; omega)
     have tkl : (dd.take k).length = k := by rw [List.length_take]; omega
@@ -455,7 +455,7 @@ theorem bg_sqr_wp (hctx : CtxOK C Nm.prog Nm.exns) (len : Nat) : ∀ {s : St σ}
       refine wp_pure ⟨d2, k', rfl, e6.trans e5, fun q _ q2 => hT6.same q (by unfold InR at q2; omega), hT6.src, by omega, k1, kt, ?_⟩
       rw [kv, v5, hR1.vt]
     rintro vs s6 ⟨d2, k', rfl, e6, o6, h6, l6, k6, kt, v6⟩
-    simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
+    simp only [List.getD_cons_zero, List.getD_cons_succ]
     have h06 : Src C s6.mem pr out0 := h05.far o6 hS.al su.al rfl (by omega) (by unfold Dis; omega) (by unfold Dis; omega)
     have h16 : Src C s6.mem (pr + off4 (2 * h)) out1 := h15.far o6 hS.al su.al rfl (by omega) (by unfold Dis; omega) (by unfold Dis; omega)
     have hW : Src C s6.mem pr (out0 ++ out1) := h06.append' (by rw [l0]; exact h16) (by omega)

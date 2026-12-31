@@ -33,13 +33,13 @@ theorem reduceMember_ok {ops : CheckerOps CheckM} {env : Env} {ms : MemberShape}
     · rfl
   have e1 : declinedAtDefinition.contains ms.cvT.name = false := by rw [List.contains_eq_mem]; exact decide_eq_false h1
   unfold reduceMember
-  simp only [e0, e1, h2, h3, h4, bind, Except.bind, pure, Except.pure, if_true, Bool.false_eq_true, if_false, ite_true, ite_false]
+  simp only [e0, e1, h2, h3, h4, bind, Except.bind, pure, Except.pure, ite_true, Bool.false_eq_true, ite_false]
 
 /-- **A member that shows its telescope.** -/
 theorem reduceMember_sort {ops : CheckerOps CheckM} {env : Env} {ms : MemberShape} {nP : Nat} {u : Level} (h : ms.cvT.type.piResult = .sort u) : reduceMember ops env ms nP = .ok ms := by
   have e0 : formerDefHeaded ms.cvT = false := by unfold formerDefHeaded formerResSort; rw [h]; rfl
   unfold reduceMember
-  simp only [e0, Bool.false_eq_true, if_false, ite_false, pure, Except.pure]
+  simp only [e0, Bool.false_eq_true, ite_false, pure, Except.pure]
 end NM.Blk
 #print axioms NM.Blk.eqOk
 #print axioms NM.Blk.reduceMember_ok

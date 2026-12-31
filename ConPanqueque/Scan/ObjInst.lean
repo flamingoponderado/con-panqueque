@@ -39,7 +39,7 @@ theorem scanStrNameLoop_eq (b : ByteArray) :
         by_cases h1 : (wm && seen != 0) = true
         · simp [h1, srMap]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte, scanStrNameSpec]
-          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.str, SVal.bool, SVal.hint]
+          split <;> simp_all [srMap, SVal.nat, SVal.str]
       have n125 : (c == 125) = false := beq_eq_false_iff_ne.mpr h125
       simp only [n125, Bool.false_eq_true, ↓reduceIte]
       by_cases h44 : c = 44
@@ -123,7 +123,7 @@ theorem scanNumNameLoop_eq (b : ByteArray) :
         by_cases h1 : (wm && seen != 0) = true
         · simp [h1, srMap]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte, scanNumNameSpec]
-          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.str, SVal.bool, SVal.hint]
+          split <;> simp_all [srMap, SVal.nat]
       have n125 : (c == 125) = false := beq_eq_false_iff_ne.mpr h125
       simp only [n125, Bool.false_eq_true, ↓reduceIte]
       by_cases h44 : c = 44
@@ -246,7 +246,7 @@ theorem scanLamExprLoop_eq (b : ByteArray) :
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
               rw [ih _ (by omega) e false _ _ _ _ _ rfl]
-              simp only [applyUpd, List.set] <;> try rfl
+              simp only [applyUpd] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kBody =>
           split
@@ -274,7 +274,7 @@ theorem scanLamExprLoop_eq (b : ByteArray) :
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
             rw [ih _ (by omega) e false _ _ _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> try rfl
+            simp only [applyUpd] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kType =>
           split
@@ -358,7 +358,7 @@ theorem scanForallExprLoop_eq (b : ByteArray) :
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
               rw [ih _ (by omega) e false _ _ _ _ _ rfl]
-              simp only [applyUpd, List.set] <;> try rfl
+              simp only [applyUpd] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kBody =>
           split
@@ -386,7 +386,7 @@ theorem scanForallExprLoop_eq (b : ByteArray) :
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
             rw [ih _ (by omega) e false _ _ _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> try rfl
+            simp only [applyUpd] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kType =>
           split
@@ -484,7 +484,7 @@ theorem scanLetExprLoop_eq (b : ByteArray) :
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
             rw [ih _ (by omega) e false _ _ _ _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> try rfl
+            simp only [applyUpd] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kNondep =>
           split
@@ -498,7 +498,7 @@ theorem scanLetExprLoop_eq (b : ByteArray) :
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
               rw [ih _ (by omega) e false _ _ _ _ _ _ rfl]
-              simp only [applyUpd, List.set] <;> try rfl
+              simp only [applyUpd] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kType =>
           split
@@ -606,7 +606,7 @@ theorem scanConstExprLoop_eq (b : ByteArray) :
         by_cases h1 : (wm && seen != 0) = true
         · simp [h1, srMap]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte, scanConstExprSpec]
-          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.str, SVal.bool, SVal.hint]
+          split <;> simp_all [srMap, SVal.nat, SVal.list]
       have n125 : (c == 125) = false := beq_eq_false_iff_ne.mpr h125
       simp only [n125, Bool.false_eq_true, ↓reduceIte]
       by_cases h44 : c = 44
@@ -690,7 +690,7 @@ theorem scanProjExprLoop_eq (b : ByteArray) :
         by_cases h1 : (wm && seen != 0) = true
         · simp [h1, srMap]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte, scanProjExprSpec]
-          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.str, SVal.bool, SVal.hint]
+          split <;> simp_all [srMap, SVal.nat]
       have n125 : (c == 125) = false := beq_eq_false_iff_ne.mpr h125
       simp only [n125, Bool.false_eq_true, ↓reduceIte]
       by_cases h44 : c = 44
@@ -788,7 +788,7 @@ theorem scanDefDeclLoop_eq (b : ByteArray) :
         by_cases h1 : (wm && seen != 0) = true
         · simp [h1, srMap]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte, scanDefDeclSpec]
-          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.str, SVal.bool, SVal.hint]
+          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.str, SVal.hint]
       have n125 : (c == 125) = false := beq_eq_false_iff_ne.mpr h125
       simp only [n125, Bool.false_eq_true, ↓reduceIte]
       by_cases h44 : c = 44
@@ -827,7 +827,7 @@ theorem scanDefDeclLoop_eq (b : ByteArray) :
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
               rw [ih _ (by omega) e false _ _ _ _ _ _ _ rfl]
-              simp only [applyUpd, List.set] <;> rfl
+              simp only [applyUpd] <;> rfl
             · rw [dite_eq_right hie, dite_eq_right hie]; rfl
         case kHints =>
           split
@@ -942,7 +942,7 @@ theorem scanThmDeclLoop_eq (b : ByteArray) :
         by_cases h1 : (wm && seen != 0) = true
         · simp [h1, srMap]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte, scanThmDeclSpec]
-          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.str, SVal.bool, SVal.hint]
+          split <;> simp_all [srMap, SVal.nat, SVal.list]
       have n125 : (c == 125) = false := beq_eq_false_iff_ne.mpr h125
       simp only [n125, Bool.false_eq_true, ↓reduceIte]
       by_cases h44 : c = 44
@@ -981,7 +981,7 @@ theorem scanThmDeclLoop_eq (b : ByteArray) :
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
               rw [ih _ (by omega) e false _ _ _ _ _ rfl]
-              simp only [applyUpd, List.set] <;> rfl
+              simp only [applyUpd] <;> rfl
             · rw [dite_eq_right hie, dite_eq_right hie]; rfl
         case kLevelParams =>
           split
@@ -1068,7 +1068,7 @@ theorem scanOpaqueDeclLoop_eq (b : ByteArray) :
         by_cases h1 : (wm && seen != 0) = true
         · simp [h1, srMap]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte, scanOpaqueDeclSpec]
-          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.str, SVal.bool, SVal.hint]
+          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.bool]
       have n125 : (c == 125) = false := beq_eq_false_iff_ne.mpr h125
       simp only [n125, Bool.false_eq_true, ↓reduceIte]
       by_cases h44 : c = 44
@@ -1107,7 +1107,7 @@ theorem scanOpaqueDeclLoop_eq (b : ByteArray) :
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
               rw [ih _ (by omega) e false _ _ _ _ _ _ rfl]
-              simp only [applyUpd, List.set] <;> rfl
+              simp only [applyUpd] <;> rfl
             · rw [dite_eq_right hie, dite_eq_right hie]; rfl
         case kIsUnsafe =>
           split
@@ -1208,7 +1208,7 @@ theorem scanAxiomDeclLoop_eq (b : ByteArray) :
         by_cases h1 : (wm && seen != 0) = true
         · simp [h1, srMap]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte, scanAxiomDeclSpec]
-          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.str, SVal.bool, SVal.hint]
+          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.bool]
       have n125 : (c == 125) = false := beq_eq_false_iff_ne.mpr h125
       simp only [n125, Bool.false_eq_true, ↓reduceIte]
       by_cases h44 : c = 44

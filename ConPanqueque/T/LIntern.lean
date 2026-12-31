@@ -61,14 +61,14 @@ theorem LStore.intern_of_find' {st : LStore} {v : LNodeView} {h : LIdx}
 theorem internLNode_ok (s : AState) (v : LNodeView) (hcap : LCap s.store.ls v) :
     internLNode v s = .ok ((s.store.ls.intern v).2, { s with store := withL s.store (s.store.ls.intern v).1 }) := by
   unfold internLNode
-  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, StateT.pure, Except.bind,
+  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, Except.bind,
     Except.pure]
   cases hf : s.store.ls.find? v with
   | some h =>
-    simp only [hf]
+    simp only
     rw [LStore.intern_of_find' hf]; rfl
   | none =>
-    simp only [hf, ite_eq_left (hcap hf)]
+    simp only [ite_eq_left (hcap hf)]
     rfl
 
 variable {σ : Type}
@@ -129,7 +129,7 @@ theorem internLParam_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : 
 def fInternLZero := ofString "internLZero"
 def internLZeroBody : ProgHOL 64 := prologue zeroScratch (lZeroWith (rRest 3 0 lFll))
 
-theorem internLZero_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (s : AState)
+theorem internLZero_body_spec (_ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (s : AState)
      :
     SpecR (Pre (σ := σ) C s []) internLZeroBody s (internLNode (.zero)) (PostL C) := by
   refine specR_prologue (postL_locals C) (fun x hx => ?_) ?_

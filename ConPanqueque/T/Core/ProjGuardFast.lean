@@ -261,10 +261,10 @@ theorem pf_spec (C : Ctx) (hok : CtxOK C) (hc : PfCodes C) :
     · rw [ite_eq_right (show ¬ (h.tag == ETag.forallE) = true by simpa [ETag.forallE] using htg)]
       exact hnone
     rw [ite_eq_left (show (h.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv pfH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, pfParams, ctxEnv]) ?_
-    refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]) (by decide) (fun v P hv htn _ => ?_)
     refine specR_congr (view_bind_eq h v _ s hv) ?_
     have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
     obtain ⟨dom, b, rfl⟩ : ∃ dom b, v = .forallE dom b := by cases v <;> simp [ENodeView.tagN] at h6 ⊢
@@ -285,11 +285,11 @@ theorem pf_spec (C : Ctx) (hok : CtxOK C) (hc : PfCodes C) :
       (fun b w s1 H1 hp1 hw => ?_)
     subst hw
     cases b
-    · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
       simp only [Bool.false_eq_true, ↓reduceIte]
       exact specR_returnI _ (optW (some dom)) (by simp [sev, optW, optWG])
         (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-    · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [↓reduceIte]
       exact specR_returnI _ (optW none) (by simp [optW]; rfl)
         (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
@@ -302,10 +302,10 @@ theorem pf_spec (C : Ctx) (hok : CtxOK C) (hc : PfCodes C) :
     · rw [ite_eq_right (show ¬ (h.tag == ETag.forallE) = true by simpa [ETag.forallE] using htg)]
       exact hnone
     rw [ite_eq_left (show (h.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv pfH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, pfParams, ctxEnv]) ?_
-    refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]) (by decide) (fun v P hv htn _ => ?_)
     refine specR_congr (view_bind_eq h v _ s hv) ?_
     have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
     obtain ⟨dom, b, rfl⟩ : ∃ dom b, v = .forallE dom b := by cases v <;> simp [ENodeView.tagN] at h6 ⊢
@@ -327,7 +327,7 @@ theorem pf_spec (C : Ctx) (hok : CtxOK C) (hc : PfCodes C) :
       (fun c w s1 H1 hp1 hw => ?_)
     subst hw
     cases c
-    · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
       simp only [Bool.false_eq_true, ↓reduceIte]
       refine specR_congr (m' := projGuardFast k (j + 1) b >>= fun r => pure r) (by simp) ?_
       refine specR_callNIH (C := ctxH C H1) pfR fPf pfParams
@@ -342,7 +342,7 @@ theorem pf_spec (C : Ctx) (hok : CtxOK C) (hc : PfCodes C) :
       subst hw
       exact specR_returnI _ (optW r) (by simp)
         (fun t ht => ⟨H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-    · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [↓reduceIte]
       exact specR_returnI _ (optW none) (by simp [optW]; rfl)
         (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)

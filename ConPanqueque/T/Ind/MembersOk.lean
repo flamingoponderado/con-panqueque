@@ -97,25 +97,25 @@ theorem mok_spec (C : Ctx) (hok : CtxOK C) (hc : MOKCodes C) (ms : List MemberSh
     obtain ⟨⟨oc, hoc, hcv⟩, ⟨od, hod, hdv⟩, -, -⟩ := hrep
     refine UD.specR_heapLoadI' (C := C) mokMi _ (om + 1 + i) _ hmi (by decide)
       (by simp +decide [sev, Env.get, mokParams, ctxEnv]; exact cellA_mulIdx C om i (by omega)) ?_
-    refine UD.specR_heapLoadI' (C := C) mokOc (vv mokMi) mi _ hoc (by decide) (by simp [sev, Env.get_cons]) ?_
-    refine UD.specR_heapLoadI' (C := C) mokNm (vv mokOc) oc _ hcv.1 (by decide) (by simp [sev, Env.get_cons]) ?_
+    refine UD.specR_heapLoadI' (C := C) mokOc (vv mokMi) mi _ hoc (by decide) (by simp [Env.get_cons]) ?_
+    refine UD.specR_heapLoadI' (C := C) mokNm (vv mokOc) oc _ hcv.1 (by decide) (by simp [Env.get_cons]) ?_
     by_cases e1 : ms[i].cvT.name = bt
-    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, mokParams, ctxEnv,
+    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get, mokParams, ctxEnv,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e1]) (fun _ => specR_hangI) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by
-        simp +decide [sev, Env.get_cons, Env.get, mokParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+        simp +decide [sev, Env.get, mokParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
         exact fun h => e1 (Enc.idxW_inj h)) (fun h => absurd rfl h) (fun _ => ?_)
     by_cases e2 : ms[i].cvT.name = bf
-    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, mokParams, ctxEnv,
+    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get, mokParams, ctxEnv,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e2]) (fun _ => specR_hangI) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by
-        simp +decide [sev, Env.get_cons, Env.get, mokParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+        simp +decide [sev, Env.get, mokParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
         exact fun h => e2 (Enc.idxW_inj h)) (fun h => absurd rfl h) (fun _ => ?_)
     refine UD.specR_heapLoadI' (C := C) mokOd _ (mi + 1) _ hod (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C mi) ?_
-    refine UD.specR_heapLoadI' (C := C) mokDn (vv mokOd) od _ hdv.1 (by decide) (by simp [sev, Env.get_cons]) ?_
+    refine UD.specR_heapLoadI' (C := C) mokDn (vv mokOd) od _ hdv.1 (by decide) (by simp [Env.get_cons]) ?_
     refine specR_envFindI hok hc.g hc.p mokY (vv mokDn) ms[i].declared.name (by decide)
-      (by simp +decide [sev, Env.get_cons]) (by simp +decide [Env.get_cons, Env.get, mokParams, ctxEnv]) ?_
+      (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons, Env.get, mokParams, ctxEnv]) ?_
     have hrel := find_rel hok ms[i].declared.name
     revert hrel
     rcases hfn : C.fe.find? ms[i].declared.name with _ | ci0
@@ -134,11 +134,11 @@ theorem mok_spec (C : Ctx) (hok : CtxOK C) (hc : MOKCodes C) (ms : List MemberSh
     refine specR_callNIM mokR fMok mokParams [vv mokOm, .op .add [vv mokI, .const 1], vv mokN, vv mokBt, vv mokBf]
       (mokBody C) [cellA C om, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 ms.length, Enc.idxW bt, Enc.idxW bf]
       (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, mokParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, mokParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, mokParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, mokParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, mokParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, mokParams, ctxEnv],
+        by simp +decide [sev, Env.get, mokParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, mokParams, ctxEnv],
+        by simp +decide [Env.get, mokParams, ctxEnv],
+        by simp +decide [Env.get, mokParams, ctxEnv], trivial⟩
       (PostKF C s (MembersOk C.fe bt bf (ms.drop (i + 1)))) (fun _ _ _ _ h => h.2.2)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu mokParams _ rfl hlk) (ih (i + 1) s (by omega) (by omega)))
       (fun _ w s1 st ⟨hs1, hall, _⟩ => ?_)

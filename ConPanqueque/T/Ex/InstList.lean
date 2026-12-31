@@ -283,7 +283,7 @@ theorem projRestP_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
     (h : EIdx) (k d : Nat) (hk63 : k < 2 ^ 63) (hd : d < 2 ^ 63) (nm : NIdx) (i : Nat) (e : EIdx) (hi : i < 2 ^ 64)
     (hvs : Γ.get pVs = some (cellA C o)) (hn : Γ.get pVn = some (BitVec.ofNat 64 n))
     (hkk : Γ.get pVk = some (BitVec.ofNat 64 k)) (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n' + 1)))
-    (hh : Γ.get pH = some (Enc.idxW h)) (hdd : Γ.get pD = some (BitVec.ofNat 64 d))
+    (_hh : Γ.get pH = some (Enc.idxW h)) (hdd : Γ.get pD = some (BitVec.ofNat 64 d))
     (ha1 : Γ.get lA1 = some (Enc.idxW nm)) (ha2 : Γ.get lA2 = some (Enc.idxW e))
     (hb : Γ.get lB = some (BitVec.ofNat 64 i)) :
     SpecR (Inv (σ := σ) C s Γ M DI) projRestP s
@@ -367,7 +367,7 @@ def bvarTw (vs : Array EIdx) (n k n' : Nat) (h : EIdx) (d j : Nat) : AM EIdx :=
     else pure h
   else internBVarE (j - k)
 
-theorem word_sub_eq (a b : Nat) (hb : b ≤ a) (ha : a < 2 ^ 64) :
+theorem word_sub_eq (a b : Nat) (hb : b ≤ a) (_ha : a < 2 ^ 64) :
     BitVec.ofNat 64 a - BitVec.ofNat 64 b = BitVec.ofNat 64 (a - b) := by
   apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_sub]; omega
 
@@ -388,7 +388,7 @@ theorem Env.get_kill_of_not_mem (Γ : Env) (xs : List MlS) (y : MlS) (hy : y ∉
       · rfl
       · exact ih
 
-theorem addr_rev (C : Ctx) (o n j d : Nat) (h1 : j - d < n) (hn : n < 2 ^ 59) :
+theorem addr_rev (C : Ctx) (o n j d : Nat) (h1 : j - d < n) (_hn : n < 2 ^ 59) :
     cellA C o + (BitVec.ofNat 64 n - BitVec.ofNat 64 (j - d)) <<< 3 = cellA C (o + 1 + (n - 1 - (j - d))) := by
   apply BitVec.eq_of_toNat_eq
   simp [cellA, BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
@@ -434,7 +434,7 @@ theorem bvarRestP_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
       have h2 : ¬ BitVec.ofNat 64 vs.size < BitVec.ofNat 64 n :=
         fun x => absurd ((word_lt_iff _ n (by omega) (by omega)).mp x) (by omega)
       refine specR_ifI _ 1 (by
-          simp +decide [sev, hn, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, h1, h2,
+          simp +decide [sev, hn, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, h1,
             Nat.mod_eq_of_lt (show n < 18446744073709551616 by omega),
             Nat.mod_eq_of_lt (show vs.size < 18446744073709551616 by omega), g3.2])
         (fun _ => ?_) (fun hw => absurd hw (by decide))
@@ -603,7 +603,7 @@ theorem ilp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     intro _ k h d s _ _
     refine specR_prologue (postE_locals C) (params_noneP _ C) ?_
     refine specR_ifI _ _ (by simp +decide [sev, ctxEnv, ilpParams]; rfl) (fun _ => specR_hangI) (fun hw => ?_)
-    simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL] at hw
+    simp at hw
   | succ n' ih =>
     intro hf k h d s hk63 hd
     have ih' := ih (by omega)

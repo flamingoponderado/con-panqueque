@@ -21,7 +21,7 @@ variable {σ : Type}
 def pushIn (a : Atoms) (I : NM.Inst) : Atoms := { a with nin := a.nin + 1, inst := fun j => if j = a.nin then I else a.inst j }
 
 theorem pushIn_ext (a : Atoms) (I : NM.Inst) : a.Ext (pushIn a I) :=
-  ⟨Nat.le_refl _, fun _ _ => rfl, Nat.le_refl _, fun _ _ => rfl, Nat.le_succ _, fun j hj => ite_eq_right (Nat.ne_of_lt hj), rfl, fun _ _ h => ⟨h, rfl⟩⟩
+  ⟨Nat.le_refl _, fun _ _ => rfl, Nat.le_refl _, fun _ _ => rfl, Nat.le_succ _, fun _j hj => ite_eq_right (Nat.ne_of_lt hj), rfl, fun _ _ h => ⟨h, rfl⟩⟩
 
 /-- The id of an instance. -/
 def putInst (a : Atoms) (I : NM.Inst) : Nat × Atoms :=

@@ -106,8 +106,8 @@ theorem specR_assignGI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {
     (hg : ∀ u : PState σ, SR C s u → u.globals.lookup g = some (.val (.word v)))
     (h : SpecR (Inv C s ((x, v) :: Γ) M D) rest s m R) :
     SpecR (Inv C s Γ M D) (.seq (.assign .local x (.var .global g)) rest) s m R :=
-  specR_pre_assign x _ (fun _ => v) (fun t ht => eval_gv t g v (hg t ht.sr)) (fun t ht => ht.decl x hx)
-    (fun t ht => inv_set ht x v) h
+  specR_pre_assign x _ (fun _ => v) (fun t ht => eval_gv t g v (hg t ht.sr)) (fun _t ht => ht.decl x hx)
+    (fun _t ht => inv_set ht x v) h
 
 def lEo := ofString "meo"
 
@@ -128,7 +128,7 @@ def modeSetP (C : Ctx) (k : CacheK) (x : MlS) (eh ev : ExpHOL 64) (rest : ProgHO
 
 theorem sev_modeD {C : Ctx} (hok : CtxOK C) (k : CacheK) (Γ : Env) :
     sev ((lEo, C.eo) :: Γ) (modeD C k) = some (C.mG (.m C.side k)) := by
-  simp only [modeD, sev, Env.get, ite_eq_left rfl]
+  simp only [modeD, sev]
   rw [← mG_side hok k]; rfl
 
 theorem get_kb_eo {Γ : Env} {C : Ctx} (hkb : Γ.get lKb = some C.KB) : Env.get ((lEo, C.eo) :: Γ) lKb = some C.KB := by
@@ -157,7 +157,7 @@ theorem specR_modeGetI {β : Type} {C : Ctx} (hok : CtxOK C) (k : ModeKE) (getOp
     subst e; exact hM _ _ (by simp [encN])
   have hma := hsr.mode.2.1 k.toK
   rw [cacheAtM_sel] at hma
-  have G := memoGet_spec (σ := σ) (α := Unit) (C.mG (.m C.side k.toK)) C.KB (C.mg (.m C.side k.toK)) encN_inj
+  have G := memoGet_spec (σ := σ) (C.mG (.m C.side k.toK)) C.KB (C.mg (.m C.side k.toK)) encN_inj
     (k.sel s.caches.modeMemos) h s u hma hW (by simp [encN]) hsr.gkb h1 h2 (by rw [hsr.code]; exact hcodeP)
   refine specR_congr (hget h s) (specR_mono G (fun v hv => hv) (fun a w s' st hp => ?_))
   obtain ⟨hs, hw, hm, hd', hg, hc⟩ := hp

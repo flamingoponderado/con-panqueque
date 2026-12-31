@@ -42,7 +42,7 @@ structure BSACodes (C : Ctx) : Prop where
   bis : BISCodes C
   self : C.code.lookup fBsa = some (bsaParams.map (fun p => (p, ShapeHOL.one)), bsaBody, .one)
 
-theorem cellA_mul8 (C : Ctx) (o i : Nat) (hi : i < 2 ^ 61) :
+theorem cellA_mul8 (C : Ctx) (o i : Nat) (_hi : i < 2 ^ 61) :
     cellA C o + BitVec.ofNat 64 i * 8#64 = cellA C (o + i) := by
   apply BitVec.eq_of_toNat_eq
   simp only [cellA, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]; omega
@@ -99,9 +99,9 @@ theorem bsa_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     refine specR_callNIH (C := ctxH C H) bsaX fBis bisParams
       [.op .add [vv bsaMs, .panop .mul [vv bsaI, .const 8]], vv bsaNP, vv bsaSr] (bisBody C)
       [cellA C (om + i), BitVec.ofNat 64 p.nP, Enc.idxW p.resSort] (by decide) rfl (by decide) hc.bis.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, bsaParams, ctxEnv]; exact cellA_mul8 C om i (by omega),
-        by simp +decide [sev, Env.get_cons, Env.get, bsaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, bsaParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [sev, Env.get, bsaParams, ctxEnv]; exact cellA_mul8 C om i (by omega),
+        by simp +decide [Env.get, bsaParams, ctxEnv],
+        by simp +decide [Env.get, bsaParams, ctxEnv], trivial⟩
       (Decl.PostU (ctxH C H)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu bisParams _ rfl hlk)
         (bis_spec1 mode ra (ctxH C H) hok1 hs (by ctx_tr hk) (by ctx_tr hac) (by ctx_tr hc.bis) (fun H' => heqS H') p p.members[i] (om + i)
@@ -115,11 +115,11 @@ theorem bsa_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       [vv bsaMs, .op .add [vv bsaI, .const 1], vv bsaN, vv bsaNP, vv bsaSr] bsaBody
       [cellA C om, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 p.members.length, BitVec.ofNat 64 p.nP,
         Enc.idxW p.resSort] (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, bsaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, bsaParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, bsaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, bsaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, bsaParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, bsaParams, ctxEnv],
+        by simp +decide [sev, Env.get, bsaParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, bsaParams, ctxEnv],
+        by simp +decide [Env.get, bsaParams, ctxEnv],
+        by simp +decide [Env.get, bsaParams, ctxEnv], trivial⟩
       (Decl.PostU (ctxH C H2)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu bsaParams _ rfl hlk)
         (ih (i + 1) H2 s2 (by omega) (by omega) (hp.trans hp2')))

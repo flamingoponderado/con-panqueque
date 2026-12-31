@@ -64,8 +64,7 @@ theorem sev_lower (Γ : Env) (ei ec : ExpHOL 64) (i cap : Nat) (hei : sev Γ ei 
     sev Γ (.cmp .lower ei ec) = some (bw (i < cap)) := by
   simp only [sev, hei, hec, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
   congr 1
-  simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, bw, BitVec.ult, BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hc]
+  simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, bw]
   by_cases h : i < cap <;> simp [h] <;> omega
 
 theorem sev_eq0 (Γ : Env) (x : MlS) (w : BitVec 64) (hx : Γ.get x = some w) :
@@ -118,7 +117,7 @@ theorem specR_tblGetI {α : Type} {k : IdxKind} {C : Ctx} {s : AState} {Γ : Env
     refine specR_ifI _ _ (sev_eq0 _ x _ (Env.get_cons_self _ _ _)) (fun hw => ?_) (fun _ => ?_)
     · exact absurd (by simpa [bw] using hw) (tblW_some_ne h)
     · refine specR_assignI x _ (Enc.idxW h) hx ?_ (hk h hg)
-      simp [sev, Env.get_cons_self, tblW, BitVec.add_sub_cancel]
+      simp [sev, tblW, BitVec.add_sub_cancel]
 
 /-- Insist that index `ei` is unbound (and below the capacity). -/
 def tblFreshP (x : MlS) (eA ec ei : ExpHOL 64) (rest : ProgHOL 64) : ProgHOL 64 :=
@@ -174,7 +173,7 @@ theorem tblRel_insert {k : IdxKind} {H : List (BitVec 64)} {j cap : Nat} {tbl : 
       simp [hl, tblW]
     · have e' : ¬ i = i' := fun h => e h.symm
       have : j + i ≠ j + i' := by omega
-      simp [this, e, e', hrel.1 i' hi']
+      simp [e, e', hrel.1 i' hi']
   · rw [IdTable.get?_insert, ite_eq_right (by omega)]; exact hrel.2 i' hi'
 
 /-- Another table's cells are unchanged by a write outside them. -/

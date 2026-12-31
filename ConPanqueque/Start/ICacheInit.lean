@@ -30,7 +30,7 @@ theorem icacheAt_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 : 
   have z : ∀ a : BitVec 64, a.toNat % 8 = 0 → base + bandO (38 + 1) + 24 + 8 * gN ≤ a.toNat →
       a.toNat < base + bandO (38 + 1) + 24 + 8 * gN + 32 * gCap + 2048 → (tI t).memaddrs a ∧ (tI t).memory a = .word 0 :=
     fun a h0 h1 h2 => tI_out hm a h0
-      (by simp only [base, bandO, M0, TW, T0, gN, gB, gCap] at h1 ⊢; omega)
+      (by simp only [base, bandO, TW, T0, gN, gB] at h1 ⊢; omega)
       (by simp only [base, bandO, M0, TW, T0, gN, gB, gCap, SZ, H0, A0, E0, ENw, TWA, HNw] at h2 ⊢; omega)
       (fun p hp e => clear_icache p hp ⟨by rw [e]; exact h1, by rw [e]; exact h2⟩)
   have cN : gCap = 2 ^ 26 := rfl
@@ -78,7 +78,7 @@ theorem icacheAt_init37 {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 
   have z : ∀ a : BitVec 64, a.toNat % 8 = 0 → base + bandO (38 + 37) + 24 + 8 * gN ≤ a.toNat →
       a.toNat < base + bandO (38 + 37) + 24 + 8 * gN + 32 * gCap + 2048 → (tI t).memaddrs a ∧ (tI t).memory a = .word 0 :=
     fun a h0 h1 h2 => tI_out hm a h0
-      (by simp only [base, bandO, M0, TW, T0, gN, gB, gCap] at h1 ⊢; omega)
+      (by simp only [base, bandO, TW, T0, gN, gB] at h1 ⊢; omega)
       (by simp only [base, bandO, M0, TW, T0, gN, gB, gCap, SZ, H0, A0, E0, ENw, TWA, HNw] at h2 ⊢; omega)
       (fun p hp e => clear_ocache p hp ⟨by rw [e]; exact h1, by rw [e]; exact h2⟩)
   have cN : gCap = 2 ^ 26 := rfl
@@ -126,7 +126,7 @@ theorem icacheAt_init5 {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 :
   have z : ∀ a : BitVec 64, a.toNat % 8 = 0 → base + bandO (38 + 5) + 24 + 8 * gN ≤ a.toNat →
       a.toNat < base + bandO (38 + 5) + 24 + 8 * gN + 32 * gCap + 2048 → (tI t).memaddrs a ∧ (tI t).memory a = .word 0 :=
     fun a h0 h1 h2 => tI_out hm a h0
-      (by simp only [base, bandO, M0, TW, T0, gN, gB, gCap] at h1 ⊢; omega)
+      (by simp only [base, bandO, TW, T0, gN, gB] at h1 ⊢; omega)
       (by simp only [base, bandO, M0, TW, T0, gN, gB, gCap, SZ, H0, A0, E0, ENw, TWA, HNw] at h2 ⊢; omega)
       (fun p hp e => clear_lpcache p hp ⟨by rw [e]; exact h1, by rw [e]; exact h2⟩)
   have cN : gCap = 2 ^ 26 := rfl

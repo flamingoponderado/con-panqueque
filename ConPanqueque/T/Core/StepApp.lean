@@ -19,7 +19,7 @@ theorem spine_sizes : ∀ (fuel : Nat) (h : EIdx) (s s' : AState) (t : EIdx × A
     getAppSpineGo fuel h s = .ok (t, s') → t.2.1.size = t.2.2.size := by
   intro fuel
   induction fuel with
-  | zero => intro h s s' t hr; simp [getAppSpineGo, fail, throw, throwThe, MonadExceptOf.throw, StateT.lift] at hr
+  | zero => intro h s s' t hr; simp [getAppSpineGo, fail, throwThe, MonadExceptOf.throw, StateT.lift] at hr
   | succ f ih =>
     intro h s s' t hr
     rw [getAppSpineGo_succ] at hr
@@ -339,7 +339,7 @@ theorem wsa_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
   unfold wsaCore whnfCoreStepApp getAppSpine
   refine specR_callNIH sPp fGsp gspParams [.const (BitVec.ofNat 64 coreWalkFuel), vv sE] (gspBody C)
     [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e] (by decide) rfl (by decide) hcs
-    ⟨rfl, by simp +decide [sev, Env.get, apParams, ctxEnv], trivial⟩
+    ⟨rfl, by simp +decide [Env.get, apParams, ctxEnv], trivial⟩
     (fun r w s' st => getAppSpineGo coreWalkFuel e s = .ok (r, s') ∧ PostSp C s r w s' st)
     (fun r w s' H' => getAppSpineGo coreWalkFuel e s = .ok (r, s') ∧ s' = s ∧ ∃ o pa pn, w = cellA C o ∧
       H'[o]? = some (Enc.idxW r.1) ∧ H'[o + 1]? = some (cellA C pa) ∧ H'[o + 2]? = some (cellA C pn) ∧

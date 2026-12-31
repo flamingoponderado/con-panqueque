@@ -44,7 +44,7 @@ theorem gaa_spec (C : Ctx) (hok : CtxOK C)
   rw [← e]
   refine SW.spine_spec (ctxH C H) (ctxOK_H hok H) s _ pFu pH n h hn (by decide) (by decide)
     (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by simp +decide [ctxEnv] <;> rfl)
     (fun r H' o pn Γ' hrun hp _ gT' _ _ _ ba _ => ?_)
   refine specR_congr (m' := pure r.2.1.toList) (SW.getAppArgs_of_spine n h s r s hrun) ?_
   exact specR_returnI (vv SW.sT) (cellA (ctxH C H) (o + 3)) (by simp only [sev, vv]; exact gT')

@@ -64,7 +64,7 @@ theorem pt_spec (C : Ctx) (hok : CtxOK C)
     rw [piTele]
     refine specR_ifI _ _ rfl (fun hw => ?_) (fun _ => ?_)
     · have := ofNat_ne_zero (k + 1) (by omega) (by omega)
-      simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, ctxEnv] at hw; exact absurd hw this
+      simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL] at hw; exact absurd hw this
     obtain ⟨w, hw, hiff⟩ := sev_tagIs (ctxEnv (ctxH C H) ++ [(pFu, BitVec.ofNat 64 (k + 1)), (pH, Enc.idxW h)])
       pH h (by simp +decide [ctxEnv]) 6 (by omega) (by omega)
     by_cases ht : h.tag = UInt32.ofNat 6
@@ -73,9 +73,9 @@ theorem pt_spec (C : Ctx) (hok : CtxOK C)
       rw [hb]; simp only [Bool.false_eq_true, ite_false]
       refine specR_ifI _ w hw (fun e => absurd (hiff.mp e) ht) (fun _ => ?_)
       refine specR_alloc2I (ctxOK_H hok H) lW (.const 0) (vv pH) 0 (Enc.idxW h) (by decide) (fun _ => rfl)
-        (fun _ => by simp +decide [sev, ctxEnv]) (fun H2 ws hp2 hws => ?_)
+        (fun _ => by simp +decide [ctxEnv]) (fun H2 ws hp2 hws => ?_)
       obtain ⟨g0, g1⟩ := img2_get H2 ws (0 : BitVec 64) (Enc.idxW h) hws
-      exact specR_returnI _ _ (by simp +decide [sev] <;> rfl) (fun t ht' => ⟨_, hp2.trans (img2_prefix _ _ _ _ hws),
+      exact specR_returnI _ _ (by simp +decide <;> rfl) (fun t ht' => ⟨_, hp2.trans (img2_prefix _ _ _ _ hws),
         sr_of_eq ht'.sr rfl rfl rfl rfl, by simp, H2.length, rfl, by simpa using g0, g1⟩)
     have hb : (h.tag == ETag.forallE) = true := by simp [ht]; rfl
     rw [hb]; simp only [ite_true]
@@ -103,14 +103,14 @@ theorem pt_spec (C : Ctx) (hok : CtxOK C)
       (fun u hu _ hlk => fun w hw => by subst hw; exact ih' H s b _ (pre_of_lookups hu [pFu, pH] _ rfl hlk))
       (fun r wy s1 H1 hp1 ⟨hrk, ob, hwy, hc0, hc1⟩ => ?_)
     subst hwy
-    refine UD.specR_heapLoadI' (C := ctxH C H1) lA1 (vv lY) ob _ hc0 (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H1) lA1 (vv lY) ob _ hc0 (by decide) (by simp [Env.get_cons]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H1) lA2 _ (ob + 1) _ hc1 (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C ob) ?_
     refine specR_alloc2I (ctxOK_H hok H1) lW _ _ (BitVec.ofNat 64 (r.1 + 1)) (Enc.idxW r.2) (by decide)
       (fun _ => by simp +decide [sev, Env.get_cons]; exact word_add1_eq r.1)
-      (fun _ => by simp +decide [sev, Env.get_cons]) (fun H2 ws hp2 hws => ?_)
+      (fun _ => by simp +decide [Env.get_cons]) (fun H2 ws hp2 hws => ?_)
     obtain ⟨g0, g1⟩ := img2_get H2 ws (BitVec.ofNat 64 (r.1 + 1)) (Enc.idxW r.2) hws
-    exact specR_returnI _ _ (by simp +decide [sev] <;> rfl) (fun t ht' => ⟨_, (hp1.trans hp2).trans (img2_prefix _ _ _ _ hws),
+    exact specR_returnI _ _ (by simp +decide <;> rfl) (fun t ht' => ⟨_, (hp1.trans hp2).trans (img2_prefix _ _ _ _ hws),
       sr_of_eq ht'.sr rfl rfl rfl rfl, by simp; omega, H2.length, rfl, g0, g1⟩)
 
 end

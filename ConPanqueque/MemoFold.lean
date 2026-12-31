@@ -99,7 +99,7 @@ namespace ConPanqueque.MemoFold
 stored value, a miss computes, inserts and returns). -/
 def memoCost (n craw : Nat) : Nat := (n + 1) + 1 + craw + (n + 1)
 
-theorem memo_node {σ : Type} (fm fr : MlS) (Braw : ProgHOL 64) (h : Heap) (f : ConLeche.Expr → UInt64)
+theorem memo_node {σ : Type} (_fm fr : MlS) (Braw : ProgHOL 64) (h : Heap) (f : ConLeche.Expr → UInt64)
     (tb : BitVec 64) (n : Nat) (hn : 16 * n < 2 ^ 64) (p : BitVec 64) (e : ConLeche.Expr) (he : ExprAt h p e)
     (craw : Nat)
     (s : PanSemStateFiniteExact 64 σ)

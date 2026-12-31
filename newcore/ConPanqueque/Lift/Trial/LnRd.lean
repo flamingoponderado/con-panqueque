@@ -40,7 +40,7 @@ theorem RdOk.w (h : RdOk C p n) {q : W} {d : Nat} (hq : q = p + nw d) {c : W} (o
   have e : align8 (p + nw d) + nw o = align8 (p + nw (d + o)) := by rw [al_add ho (by omega), nw_add]
   rw [al_eq]
   unfold ld64 wd
-  rw [if_pos (by rw [e]; exact h.dom _ hd)]
+  rw [ite_eq_left (by rw [e]; exact h.dom _ hd)]
 
 theorem RdOk.w0 (h : RdOk C p n) {q : W} {d : Nat} (hq : q = p + nw d) (hd : d < n) : ld64 C m (q &&& 18446744073709551608) = some (wd m p d 0) := by
   have := h.w (m := m) hq (c := 0) 0 rfl rfl hd
@@ -62,7 +62,7 @@ end
 
 /-! ### Rules -/
 
-theorem wp_g {α : Type} {p : Prop} [Decidable p] {m n : PM σ α} {Q : α → St σ → Prop} {X : MlS → W → St σ → Prop} {s : St σ} (h : p) (h1 : wp m Q X s) : wp (if p then m else n) Q X s := by rwa [if_pos h]
+theorem wp_g {α : Type} {p : Prop} [Decidable p] {m n : PM σ α} {Q : α → St σ → Prop} {X : MlS → W → St σ → Prop} {s : St σ} (h : p) (h1 : wp m Q X s) : wp (if p then m else n) Q X s := by rwa [ite_eq_left h]
 
 /-- The guards of the two shifts. -/
 theorem wp_gg {α : Type} {q : W} {m : PM σ α} {n n' : PM σ α} {Q : α → St σ → Prop} {X : MlS → W → St σ → Prop} {s : St σ} (h1 : wp m Q X s) :

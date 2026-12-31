@@ -49,11 +49,11 @@ theorem firstEmpty_of (slots : List Nat) (n h d : Nat) :
     simp only [firstEmpty]
     by_cases e : k = d
     · subst e; simp [h3]
-    · rw [if_neg (h4 k (Nat.le_refl _) (by omega))]
+    · rw [ite_eq_right (h4 k (Nat.le_refl _) (by omega))]
       exact firstEmpty_of slots n h d fuel (k + 1) (by omega) (by omega) h3
         (fun d' a b => h4 d' (by omega) b)
 
-theorem at_mod (n h d : Nat) (hpos : 0 < n) : at_ n h (d % n) = at_ n h d := by
+theorem at_mod (n h d : Nat) (_hpos : 0 < n) : at_ n h (d % n) = at_ n h d := by
   simp only [at_]; rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]
 
 theorem at_succ (n h d : Nat) : (at_ n h d + 1) % n = at_ n h (d + 1) := by
@@ -61,7 +61,7 @@ theorem at_succ (n h d : Nat) : (at_ n h d + 1) % n = at_ n h (d + 1) := by
 
 theorem take_succ_eq {α : Type} (rows : List α) (i : Nat) (hi : i < rows.length) :
     rows.take (i + 1) = rows.take i ++ [rows[i]] := by
-  rw [List.take_succ, List.getElem?_eq_getElem hi]; rfl
+  rw [List.take_add_one, List.getElem?_eq_getElem hi]; rfl
 
 theorem not_mem_take {α : Type} (rows : List α) (i : Nat) (hi : i < rows.length) (hnd : rows.Nodup) :
     rows[i] ∉ rows.take i := by
@@ -191,7 +191,7 @@ def WQ (u : PanSemStateFiniteExact 64 σ) (n h : Nat) (sl : List Nat) (s : PanSe
 
 theorem walkLoop_spec (u : PanSemStateFiniteExact 64 σ) (S : BitVec 64) (n b h : Nat) (sl : List Nat)
     (W : Nat → BitVec 64) (hW0 : ∀ v, v < 2 ^ 32 → (W v = 0 ↔ v = 0))
-    (hn : n = 2 ^ b) (hb : b ≤ 56) (hsl : SlotsAt u S n sl W) (hS : S.toNat + 8 * n < 2 ^ 64)
+    (hn : n = 2 ^ b) (hb : b ≤ 56) (hsl : SlotsAt u S n sl W) (_hS : S.toNat + 8 * n < 2 ^ 64)
     (lS' : u.locals.lookup lS = some (.val (.word S)))
     (lM' : u.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (n - 1)))))
     (lGs' : u.locals.lookup lGs = some (.val (.word (BitVec.ofNat 64 (at_ n h 0)))))
@@ -356,7 +356,7 @@ def tmpG : List MlS := [lWh, lGs, lGv]
 /-- The re-insert loop's invariant over the state `b` at its start: rows below `i` re-inserted into the
 slots `sl` (live size `n`, home function at `b2` bits), memory outside the live slots as in `b`. -/
 def GI {α : Type} [DecidableEq α] (b : PanSemStateFiniteExact 64 σ) (S : BitVec 64) (n b2 : Nat)
-    (enc : α → List (BitVec 64)) (kh : α → BitVec 64) (rows : List α) (s : PanSemStateFiniteExact 64 σ) : Prop :=
+    (_enc : α → List (BitVec 64)) (kh : α → BitVec 64) (rows : List α) (s : PanSemStateFiniteExact 64 σ) : Prop :=
   s.memaddrs = b.memaddrs ∧ s.code = b.code ∧ s.globals = b.globals ∧ s.topAddr = b.topAddr ∧
   (∀ y, y ≠ lGj → y ∉ tmpG → s.locals.lookup y = b.locals.lookup y) ∧
   (∀ y, y ∈ tmpG → ∃ w, s.locals.lookup y = some (.val (.word w))) ∧
@@ -507,9 +507,9 @@ theorem reinsBody_spec {α : Type} [DecidableEq α] (b : PanSemStateFiniteExact 
       · rename_i e
         have := congrArg BitVec.toNat e
         rw [tn _ _ (by omega), tn _ _ (by omega)] at this
-        rw [if_pos (by omega)]
+        rw [ite_eq_left (by omega)]
       · rename_i e
-        rw [if_neg (fun x => e (by rw [x])), hmem8]
+        rw [ite_eq_right (fun x => e (by rw [x])), hmem8]
         exact (hsl j hj).2.1
     · rw [hgetD j]; split
       · omega
@@ -676,18 +676,18 @@ theorem maskStep_eval (u : PanSemStateFiniteExact 64 σ) (b' cap : Nat) (hb : b'
     have hw : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower (BitVec.ofNat 64 (2 ^ (b' + 1) - 1))
         (BitVec.ofNat 64 cap) = true := by simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e.mpr h]
     simp only [hw, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-    rw [ConsLoop.assign_local u lM _ _ _ e2 uM, gb, if_pos h]
+    rw [ConsLoop.assign_local u lM _ _ _ e2 uM, gb, ite_eq_left h]
   · have hw : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower (BitVec.ofNat 64 (2 ^ (b' + 1) - 1))
         (BitVec.ofNat 64 cap) = false := by
       have : ¬ BitVec.ofNat 64 (2 ^ (b' + 1) - 1) < BitVec.ofNat 64 cap := fun x => h (e.mp x)
       simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this]
     simp only [hw, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false]
-    rw [ConsLoop.assign_local u lM _ _ _ e1 uM, gb, if_neg h]
+    rw [ConsLoop.assign_local u lM _ _ _ e1 uM, gb, ite_eq_right h]
 
 theorem growV_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 σ) (g : VGeo)
     (enc : α → List (BitVec 64)) {kh : α → BitVec 64} (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu b' : Nat)
     (hT : VT t enc rows ders slots (g.live b') hu kh) (hinv : Inv (homeV kh b') rows slots (2 ^ b'))
-    (hgn : g.n = 2 ^ g.b) (hgb : g.b ≤ 56) (h2cap : 2 * g.cap ≤ g.n) (hbg : b' + 1 ≤ g.b)
+    (hgn : g.n = 2 ^ g.b) (_hgb : g.b ≤ 56) (h2cap : 2 * g.cap ≤ g.n) (hbg : b' + 1 ≤ g.b)
     (hlive : 2 ^ b' ≤ 2 * g.cap) (h3 : 3 * rows.length ≤ 2 * g.cap)
     (hroomN : ∀ j, j < g.n → t.memaddrs (g.S + BitVec.ofNat 64 (8 * j)))
     (hlaySN : g.S.toNat + 8 * g.n ≤ g.R.toNat) (hlayC : g.C.toNat + 24 ≤ g.S.toNat)
@@ -707,7 +707,7 @@ theorem growV_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 �
   have hbg2 : gb b' g.cap ≤ g.b ∧ b' < gb b' g.cap ∧ gb b' g.cap ≤ 32 := by
     unfold gb
     by_cases h : 2 ^ (b' + 1) ≤ g.cap
-    · rw [if_pos h]
+    · rw [ite_eq_left h]
       refine ⟨?_, by omega, ?_⟩
       · have hp2 : 2 ^ (b' + 2) = 2 * 2 ^ (b' + 1) := by rw [Nat.pow_succ]; omega
         rcases Nat.lt_or_ge (b' + 1) g.b with h' | h'
@@ -718,7 +718,7 @@ theorem growV_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 �
       · rcases Nat.lt_or_ge (b' + 1) 30 with h' | h'
         · omega
         · have := Nat.pow_le_pow_right (show 0 < 2 by decide) h'; omega
-    · rw [if_neg h]; exact ⟨hbg, by omega, by omega⟩
+    · rw [ite_eq_right h]; exact ⟨hbg, by omega, by omega⟩
   suffices H : Stop (evaluateHOLFiniteState t growV).1 ∨ ((evaluateHOLFiniteState t growV).1 = none ∧
       GPost t g enc kh rows ders hu (gb b' g.cap) [] (evaluateHOLFiniteState t growV).2) by
     rcases H with H | ⟨h1, h2⟩
@@ -821,7 +821,7 @@ theorem growV_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 �
   have hm4a : ∀ c, c ≠ g.C + 16 → (∀ j, j < 2 ^ b2 → c ≠ g.S + BitVec.ofNat 64 (8 * j)) →
       u4.memory c = ua.memory c := by
     intro c h1 h2
-    show u3.memory c = _; rw [hfr3 c h2]; show (if c = g.C + 16 then _ else _) = _; rw [if_neg h1]; rfl
+    show u3.memory c = _; rw [hfr3 c h2]; show (if c = g.C + 16 then _ else _) = _; rw [ite_eq_right h1]; rfl
   have hm4 : ∀ c, c ≠ g.C + 16 → (∀ j, j < 2 ^ b2 → c ≠ g.S + BitVec.ofNat 64 (8 * j)) →
       (∀ i, i < rows.length → c ≠ VGrowTag.xa g rows.length i) → u4.memory c = t.memory c := by
     intro c h1 h2 h3'

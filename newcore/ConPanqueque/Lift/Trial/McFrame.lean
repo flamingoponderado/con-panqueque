@@ -77,7 +77,7 @@ theorem SV.later {fs fs' : State} {t : ConLeche.Expr} {V : NM.Val} {k x : Nat} (
   · exact .inr h
 
 /-- A reference denotes something. -/
-theorem RefM.ne_dummy {C : Ctx} {σm : MSt} {mp : Nat} {ep sh : W} {m : W → W} {I : IdMap} {fs : State} (hW : MW C σm mp ep sh m I fs) (hwf : fs.WF) (hv0 : ∀ v, VOK fs v → absV fs v ≠ .dummy)
+theorem RefM.ne_dummy {C : Ctx} {σm : MSt} {mp : Nat} {ep sh : W} {m : W → W} {I : IdMap} {fs : State} (hW : MW C σm mp ep sh m I fs) (_hwf : fs.WF) (hv0 : ∀ v, VOK fs v → absV fs v ≠ .dummy)
     {r : W} {V : NM.Val} (h : RefM σm I fs r V) : V ≠ .dummy := by
   cases h with
   | lit => exact fun q => nomatch q

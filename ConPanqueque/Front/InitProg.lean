@@ -58,7 +58,7 @@ theorem initP_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState → 
   have hKg : ∀ c, K[c]? = if jN ≤ c ∧ c < jN + 3 * cap ∧ c < C.H.length then some 0 else C.H[c]? := by
     intro c; simp only [K]; rw [kcH_get]
     split
-    · rename_i h; simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, show c - jN < 3 * cap by omega]
+    · rename_i h; simp [List.getD_eq_getElem?_getD, show c - jN < 3 * cap by omega]
     · rfl
   have g : ∀ y, y ≠ kZ → Γ'.get y = Γ.get y := hag
   refine specR_heapStoreI (C := ctxH C K) (ctxOK_ctxH hok) (vv fTN) (.const 1) jN
@@ -79,12 +79,12 @@ theorem initP_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState → 
     intro c
     simp only [K3, K2, K1, List.getElem?_set, List.length_set, hKl]
     by_cases h1 : rb = c <;> by_cases h2 : jN + cap = c <;> by_cases h3 : jN = c <;>
-      simp [h1, h2, h3, eq_comm] <;> (try omega) <;> simp [show cap ≠ 0 by omega]
+      simp [h1, h2, h3, eq_comm] <;> (try omega); simp [show cap ≠ 0 by omega]
   refine hk Γ' K3 g ⟨⟨hfl, by omega, by omega, hcapN, hcap8, hcapD8⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · refine ⟨fun i hi => ?_, fun i hi => ?_⟩
     · rw [hK3, singleton_get]
       by_cases h0 : i = 0
-      · subst h0; simp [show jN ≠ rb by omega, show jN + 0 ≠ jN + cap by omega, show jN < C.H.length by omega,
+      · subst h0; simp [show jN ≠ rb by omega, show jN < C.H.length by omega,
           show cap ≠ 0 by omega, tblW, idxW_default]
       · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right h0, hKg, ite_eq_left ⟨by omega, by omega, by omega⟩]
         rfl

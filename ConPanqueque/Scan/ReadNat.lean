@@ -235,7 +235,7 @@ theorem rnFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List
     simp only at hn hres m0 d0 c0 g0 b0
     subst hn
     rw [seq_normal _ hu, evaluateHOLFiniteState_eq_evaluate_def r2 (.return _)]
-    simp [eval_vv r2 sA _ hres, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL,
+    simp [eval_vv r2 sA _ hres, shapeOfHOLExact,
       emptyLocalsHOLFinite, m0, d0, c0, g0, b0]
 
 /-- **`readNatSat` in Pancake is con-leche's `readNatAt`, capped at `natCap`**, on the digit run at

@@ -121,7 +121,7 @@ theorem specR_envBlkCopyI {α : Type} {C : Ctx} (hok : CtxOK C) {H : List (BitVe
         rest s m R) :
     SpecR (Inv (ctxH C H) s Γ M D) (envBlkCopyP C x src rest) s m R := by
   refine specR_envLoadI (C := ctxH C H) lCn (vv src) os (BitVec.ofNat 64 xs.length) hD.2.1
-    (by simp only [sev, sev_vv]; exact hsrc) (by show C.EH[os]? = _; rw [hb.1]) ?_
+    (by simp only [sev_vv]; exact hsrc) (by show C.EH[os]? = _; rw [hb.1]) ?_
   refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
   have hHN' : H.length ≤ C.HN := hHN
   have hlay := hok.heapLay
@@ -138,7 +138,7 @@ theorem specR_envBlkCopyI {α : Type} {C : Ctx} (hok : CtxOK C) {H : List (BitVe
   have hH12 := hp2'.length_le
   have hq0 : H2.length < (ctxH (ctxH C H) (H2 ++ ws)).H.length := by show H2.length < (H2 ++ ws).length; simp; omega
   refine specR_heapStoreI (ctxOK_H hok _) (vv x) (vv lCn) H2.length hq0 (BitVec.ofNat 64 k)
-    (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, hne.1.symm]; rfl) ?_
+    (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, hne.1.symm]; rfl) ?_
   change SpecR (Inv (ctxH C ((H2 ++ ws).set H2.length (BitVec.ofNat 64 k))) _ _ _ _) _ _ _ _
   generalize hB : (H2 ++ ws).set H2.length (BitVec.ofNat 64 k) = B
   have hBlen : B.length = H2.length + (k + 1) := by rw [← hB]; simp [hws]
@@ -194,7 +194,7 @@ theorem specR_ruleCopyI {α : Type} {C : Ctx} (hok : CtxOK C) {H : List (BitVec 
     refine specR_envLoadI (C := ctxH C H) ryT _ (oq + 2) (BitVec.ofNat 64 0) (hD _ (by simp [rySc]))
       (ldq Γ 2 hq) hfire ?_
     refine specR_envLoadI (C := ctxH C H) ryC (vv q) oq (Enc.idxW rl.ctor) (hD _ (by simp [rySc]))
-      (by simp only [sev, sev_vv, Env.get_cons, qT, ite_false]; exact hq) hc0 ?_
+      (by simp only [sev_vv, Env.get_cons, qT, ite_false]; exact hq) hc0 ?_
     refine specR_envLoadI (C := ctxH C H) ryN _ (oq + 1) (BitVec.ofNat 64 rl.nfields) (hD _ (by simp [rySc]))
       (ldq _ 1 (by simp only [Env.get_cons, qT, qC, ite_false]; exact hq)) hn0 ?_
     refine specR_envLoadI (C := ctxH C H) ryH _ (oq + 5) (Enc.idxW rl.rhs) (hD _ (by simp [rySc]))
@@ -203,8 +203,8 @@ theorem specR_ruleCopyI {α : Type} {C : Ctx} (hok : CtxOK C) {H : List (BitVec 
       (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_alloc6I (ctxOK_H hok H) x (vv ryC) (vv ryN) (.const 0) (.const 0) (.const 0) (vv ryH)
       (Enc.idxW rl.ctor) (BitVec.ofNat 64 rl.nfields) 0 0 0 (Enc.idxW rl.rhs) hDx
-      (fun _ => by simp +decide [sev, Env.get_cons, Ne.symm xC]) (fun _ => by simp +decide [sev, Env.get_cons, Ne.symm xN])
-      (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => by simp +decide [sev, Env.get_cons, Ne.symm xH])
+      (fun _ => by simp +decide [Env.get_cons, Ne.symm xC]) (fun _ => by simp +decide [Env.get_cons, Ne.symm xN])
+      (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => by simp +decide [Env.get_cons, Ne.symm xH])
       (fun H2 ws hp2 hws hroom => ?_)
     obtain ⟨g0, g1, g2, -, -, g5⟩ := img6_get H2 ws (Enc.idxW rl.ctor) (BitVec.ofNat 64 rl.nfields) 0 0 0
       (Enc.idxW rl.rhs) hws
@@ -218,7 +218,7 @@ theorem specR_ruleCopyI {α : Type} {C : Ctx} (hok : CtxOK C) {H : List (BitVec 
     refine specR_envLoadI (C := ctxH C H) ryT _ (oq + 2) (BitVec.ofNat 64 1) (hD _ (by simp [rySc]))
       (ldq Γ 2 hq) hfire.1 ?_
     refine specR_envLoadI (C := ctxH C H) ryC (vv q) oq (Enc.idxW rl.ctor) (hD _ (by simp [rySc]))
-      (by simp only [sev, sev_vv, Env.get_cons, qT, ite_false]; exact hq) hc0 ?_
+      (by simp only [sev_vv, Env.get_cons, qT, ite_false]; exact hq) hc0 ?_
     refine specR_envLoadI (C := ctxH C H) ryN _ (oq + 1) (BitVec.ofNat 64 rl.nfields) (hD _ (by simp [rySc]))
       (ldq _ 1 (by simp only [Env.get_cons, qT, qC, ite_false]; exact hq)) hn0 ?_
     refine specR_envLoadI (C := ctxH C H) ryH _ (oq + 5) (Enc.idxW rl.rhs) (hD _ (by simp [rySc]))
@@ -249,9 +249,9 @@ theorem specR_ruleCopyI {α : Type} {C : Ctx} (hok : CtxOK C) {H : List (BitVec 
     have hp4' : H3 <+: H4 := hp4
     refine specR_alloc6I (ctxOK_H hok H4) x (vv ryC) (vv ryN) (.const 1) (vv ryB1) (vv ryB2) (vv ryH)
       (Enc.idxW rl.ctor) (BitVec.ofNat 64 rl.nfields) 1 (cellA C o3) (cellA C o4) (Enc.idxW rl.rhs) hDx
-      (fun _ => by simp +decide [sev, Env.get_cons, Ne.symm xC]) (fun _ => by simp +decide [sev, Env.get_cons, Ne.symm xN])
-      (fun _ => rfl) (fun _ => by simp +decide [sev, Env.get_cons, Ne.symm xB1])
-      (fun _ => by simp +decide [sev, Env.get_cons, Ne.symm xB2]) (fun _ => by simp +decide [sev, Env.get_cons, Ne.symm xH])
+      (fun _ => by simp +decide [Env.get_cons, Ne.symm xC]) (fun _ => by simp +decide [Env.get_cons, Ne.symm xN])
+      (fun _ => rfl) (fun _ => by simp +decide [Env.get_cons, Ne.symm xB1])
+      (fun _ => by simp +decide [Env.get_cons, Ne.symm xB2]) (fun _ => by simp +decide [Env.get_cons, Ne.symm xH])
       (fun H5 ws hp5 hws hroom => ?_)
     obtain ⟨g0, g1, g2, g3, g4, g5⟩ := img6_get H5 ws (Enc.idxW rl.ctor) (BitVec.ofNat 64 rl.nfields) 1 (cellA C o3)
       (cellA C o4) (Enc.idxW rl.rhs) hws
@@ -272,7 +272,7 @@ theorem specR_ruleCopyI {α : Type} {C : Ctx} (hok : CtxOK C) {H : List (BitVec 
     refine specR_envLoadI (C := ctxH C H) ryT _ (oq + 2) (BitVec.ofNat 64 2) (hD _ (by simp [rySc]))
       (ldq Γ 2 hq) hfire.1 ?_
     refine specR_envLoadI (C := ctxH C H) ryC (vv q) oq (Enc.idxW rl.ctor) (hD _ (by simp [rySc]))
-      (by simp only [sev, sev_vv, Env.get_cons, qT, ite_false]; exact hq) hc0 ?_
+      (by simp only [sev_vv, Env.get_cons, qT, ite_false]; exact hq) hc0 ?_
     refine specR_envLoadI (C := ctxH C H) ryN _ (oq + 1) (BitVec.ofNat 64 rl.nfields) (hD _ (by simp [rySc]))
       (ldq _ 1 (by simp only [Env.get_cons, qT, qC, ite_false]; exact hq)) hn0 ?_
     refine specR_envLoadI (C := ctxH C H) ryH _ (oq + 5) (Enc.idxW rl.rhs) (hD _ (by simp [rySc]))
@@ -293,9 +293,9 @@ theorem specR_ruleCopyI {α : Type} {C : Ctx} (hok : CtxOK C) {H : List (BitVec 
       (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_alloc6I (ctxOK_H hok H3) x (vv ryC) (vv ryN) (.const 2) (vv ryB1) (.const 0) (vv ryH)
       (Enc.idxW rl.ctor) (BitVec.ofNat 64 rl.nfields) 2 (cellA C o3) 0 (Enc.idxW rl.rhs) hDx
-      (fun _ => by simp +decide [sev, Env.get_cons, Ne.symm xC]) (fun _ => by simp +decide [sev, Env.get_cons, Ne.symm xN])
-      (fun _ => rfl) (fun _ => by simp +decide [sev, Env.get_cons, Ne.symm xB1])
-      (fun _ => rfl) (fun _ => by simp +decide [sev, Env.get_cons, Ne.symm xH])
+      (fun _ => by simp +decide [Env.get_cons, Ne.symm xC]) (fun _ => by simp +decide [Env.get_cons, Ne.symm xN])
+      (fun _ => rfl) (fun _ => by simp +decide [Env.get_cons, Ne.symm xB1])
+      (fun _ => rfl) (fun _ => by simp +decide [Env.get_cons, Ne.symm xH])
       (fun H5 ws hp5 hws hroom => ?_)
     obtain ⟨g0, g1, g2, g3, -, g5⟩ := img6_get H5 ws (Enc.idxW rl.ctor) (BitVec.ofNat 64 rl.nfields) 2 (cellA C o3)
       0 (Enc.idxW rl.rhs) hws
@@ -455,8 +455,8 @@ theorem rd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     rw [hΓ1 y hyl, h]
   refine specR_pureBind (mI - rP) ?_
   refine rb_tsub (D := ctxLocals ++ rdLocals) C hc.iq.ts mI rP (by omega) (by omega) H1 s rdK (vv rdMI) (vv rdRP)
-    (by decide) (by simp only [sev, sev_vv]; exact g1 rdMI (by decide) _ gMI)
-    (by simp only [sev, sev_vv]; exact g1 rdRP (by decide) _ gRP) (fun H2 hp2 => ?_)
+    (by decide) (by simp only [sev_vv]; exact g1 rdMI (by decide) _ gMI)
+    (by simp only [sev_vv]; exact g1 rdRP (by decide) _ gRP) (fun H2 hp2 => ?_)
   have hp12 : H <+: H2 := hp1'.trans hp2
   obtain ⟨hc0, ⟨hn0, hnb⟩, hfire, hh0⟩ := hq
   refine specR_envLoadI (C := ctxH C H2) rdNF _ (oq + 1) (BitVec.ofNat 64 rl.nfields) (by decide)
@@ -473,9 +473,9 @@ theorem rd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   refine specR_callNIH (C := ctxH C H2) rdP1 fIotaPartsOf iqoParams [vv rdR, vv rdRP, vv rdK, vv rdI, vv rdNF]
     (iqoBody C) [cellA C ob, BitVec.ofNat 64 rP, BitVec.ofNat 64 (mI - rP), BitVec.ofNat 64 i,
       BitVec.ofNat 64 rl.nfields] (by decide) rfl (by decide) hc.iq.iqo
-    ⟨by simp only [sev, sev_vv]; exact g2 rdR (by decide) _ gR, by simp only [sev, sev_vv]; exact g2 rdRP (by decide) _ gRP,
-      by simp +decide [Γ2, sev, Env.get_cons], by simp only [sev, sev_vv]; exact g2 rdI (by decide) _ gI,
-      by simp [Γ2, sev, Env.get_cons], trivial⟩
+    ⟨by simp only [sev_vv]; exact g2 rdR (by decide) _ gR, by simp only [sev_vv]; exact g2 rdRP (by decide) _ gRP,
+      by simp +decide [Env.get_cons], by simp only [sev_vv]; exact g2 rdI (by decide) _ gI,
+      by simp [Env.get_cons], trivial⟩
     (PostIP (ctxH C H2))
     (fun o w _ H' => (o = none → w = 0) ∧ ∀ ip, o = some ip → ∃ ob', w = cellA C ob' ∧ PartsRep C H' ob' ip)
     (fun o w s' st ⟨H', hp', hs', h1, h2⟩ => ⟨H', hp', ⟨h1, h2⟩, hs'⟩)
@@ -507,7 +507,7 @@ theorem rd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     (fun h => absurd rfl h) (fun _ => ?_)
   simp only
   refine specR_envLoadI (C := ctxH C H3) rdCt (vv rdQ) oq (Enc.idxW rl.ctor) (by decide)
-    (by simp only [sev, sev_vv]; exact g3 rdQ (by decide) _ gQ) hc0 ?_
+    (by simp only [sev_vv]; exact g3 rdQ (by decide) _ gQ) hc0 ?_
   have hT3 : BTabAt C H3 ob0 es := btabAt_mono hT hp13
   generalize hb0 : fe.find? rl.ctor = r0
   have hr0 : bfLook es C.fe rl.ctor = r0 := by rw [← hb0, hfe]
@@ -519,8 +519,8 @@ theorem rd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         | none => pure false
       | _ => pure false) hok hc.pr.ae.cG hc.pr.ae.cP hc.pr.ae.cF
     rdE rdBt rdFk (vv rdCt) es ob0 rl.ctor r0 hr0 hT3 (by decide) (by decide) ?ht (by decide) ?hen (fun w hw => ?k)
-  case ht => simp +decide only [Γ3, Γ2, Env.get_cons, ite_false]; exact g1 rdBt (by decide) _ gBt
-  case hen => intro v; simp +decide [sev, Env.get_cons]
+  case ht => simp +decide only [Env.get_cons, ite_false]; exact g1 rdBt (by decide) _ gBt
+  case hen => intro v; simp +decide [Env.get_cons]
   obtain ⟨hw1, hw2⟩ := hw
   cases hfm : r0 with
   | none =>
@@ -561,7 +561,7 @@ theorem rd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩
         (by simp [Env.get_cons, hwlo]; rfl) hebL
         (by
-          simp +decide only [Γ3, Γ2, Env.get_cons, ite_false]
+          simp +decide only [Env.get_cons, ite_false]
           rw [hΓ1 lCz (by decide)]; exact vZ)
         (by decide) (by decide) (fun H4 oL hp4 hl4 hbL => ?_)
       have hp14 : H <+: H4 := hp13.trans hp4
@@ -599,16 +599,16 @@ theorem rd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         have hy2 : y ≠ lCi ∧ y ≠ lDst ∧ y ≠ lSrc ∧ y ≠ lCn := by
           simp only [rdParams, List.mem_cons, List.not_mem_nil, or_false] at hy
           rcases hy with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
-        rw [cnl (by decide) hyl, Env.get_cons, if_neg hy2.1, Env.get_cons, if_neg hy2.2.1, Env.get_cons, if_neg hy2.2.2.1,
-          cnl (by decide) hyl, Env.get_cons, if_neg hy2.2.2.2, cnl (by decide) hyl, cnl (by decide) hyl,
+        rw [cnl (by decide) hyl, Env.get_cons, ite_eq_right hy2.1, Env.get_cons, ite_eq_right hy2.2.1, Env.get_cons, ite_eq_right hy2.2.2.1,
+          cnl (by decide) hyl, Env.get_cons, ite_eq_right hy2.2.2.2, cnl (by decide) hyl, cnl (by decide) hyl,
           cnl (by decide) hyl, cnl (by decide) hyl, cnl (by decide) hyl, cnl (by decide) hyl]
         exact g3 y hy w' h
       refine specR_callNIH (C := ctxH C H4) rdP2 fIotaPartsAt apParams [vv rdX, vv rdL, vv rdTy, vv rdCn, vv rdMI, vv rdRP]
         (apBody C) [cellA C q1, cellA C oL, Enc.idxW cvj.type, BitVec.ofNat 64 cnP, BitVec.ofNat 64 mI,
           BitVec.ofNat 64 rP] (by decide) rfl (by decide) hc.apL
-        ⟨by simp only [sev, sev_vv]; exact gX4 _, by simp +decide [sev, Env.get_cons], by simp [sev, Env.get_cons],
-          by simp +decide [sev, Env.get_cons], by simp only [sev, sev_vv]; exact gP4 _ rdMI (by decide) _ gMI,
-          by simp only [sev, sev_vv]; exact gP4 _ rdRP (by decide) _ gRP, trivial⟩
+        ⟨by simp only [sev_vv]; exact gX4 _, by simp +decide [Env.get_cons], by simp [Env.get_cons],
+          by simp +decide [Env.get_cons], by simp only [sev_vv]; exact gP4 _ rdMI (by decide) _ gMI,
+          by simp only [sev_vv]; exact gP4 _ rdRP (by decide) _ gRP, trivial⟩
         (PostAB (ctxH C H4))
         (fun o w _ H' => (o = none → w = 0) ∧ ∀ ip pd, o = some (ip, pd) → ∃ ob, w = cellA C ob ∧ PartsRep C H' ob ip ∧
           ∃ o4, H'[ob + 4]? = some (cellA C o4) ∧ BlkAt H' o4 (pd.map Enc.idxW))
@@ -639,12 +639,12 @@ theorem rd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         [vv rdBt, vv rdCn, vv rdT, vv rdX, vv rdP1, vv rdP2, vv rdPd] prBody
         [cellA C ob0, BitVec.ofNat 64 cnP, Enc.idxW cv.type, cellA C q1, cellA C ob1, cellA C ob2, cellA C o4] (by decide) rfl
         (by decide) hc.prL
-        ⟨by simp only [sev, sev_vv, Env.get_cons]; simp +decide; exact gP4 (Enc.idxW cvj.type) rdBt (by decide) _ gBt,
-          by simp +decide [sev, Env.get_cons],
-          by simp only [sev, sev_vv, Env.get_cons]; simp +decide; exact gP4 (Enc.idxW cvj.type) rdT (by decide) _ gT,
-          by simp only [sev, sev_vv, Env.get_cons]; simp +decide; exact gX4 (Enc.idxW cvj.type),
-          by simp +decide [sev, Env.get_cons, Γ3], by simp +decide [sev, Env.get_cons],
-          by simp +decide [sev, Env.get_cons], trivial⟩
+        ⟨by simp only [sev_vv, Env.get_cons]; simp +decide; exact gP4 (Enc.idxW cvj.type) rdBt (by decide) _ gBt,
+          by simp +decide [Env.get_cons],
+          by simp only [sev_vv, Env.get_cons]; simp +decide; exact gP4 (Enc.idxW cvj.type) rdT (by decide) _ gT,
+          by simp only [sev_vv, Env.get_cons]; simp +decide; exact gX4 (Enc.idxW cvj.type),
+          by simp +decide [Env.get_cons], by simp +decide [Env.get_cons],
+          by simp +decide [Env.get_cons], trivial⟩
         (PostB (ctxH C H5)) (fun r w _ _ => w = boolW r) (fun r w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu prParams _ rfl hlk)
           (pr_spec ra C hok hf hc.pr hAn es ob0 fe hfe cnP hcn cv rl pp p pd q1 ob1 ob2 o4 H5
@@ -653,7 +653,7 @@ theorem rd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         (fun r w s3 H6 hp6 hw => ?_)
       subst hw
       have hp6' : H5 <+: H6 := hp6
-      exact specR_returnI _ _ (by simp [sev, Env.get_cons])
+      exact specR_returnI _ _ (by simp [Env.get_cons])
         (fun t ht => ⟨H6, hp15.trans hp6', rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     | _ =>
       obtain ⟨k, hk, hk1⟩ : ∃ k : Nat, C.EH[o]? = some (BitVec.ofNat 64 k) ∧ k ≠ 4 ∧ k < 16 := by

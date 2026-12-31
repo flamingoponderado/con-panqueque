@@ -515,7 +515,7 @@ theorem step_heapStoreKI {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : 
     omega
   refine ⟨(ht.mem a v ha').1, ?_⟩
   show (if a = cellA C j then _ else _) = _
-  rw [if_neg hne]; exact (ht.mem a v ha').2
+  rw [ite_eq_right hne]; exact (ht.mem a v ha').2
 
 theorem wordsAt_below {P B : BitVec 64} {xs : List (BitVec 64)} (h : P.toNat + 8 * xs.length ≤ B.toNat) :
     ∀ a v, (a, v) ∈ wordsAt P xs ++ [] → a.toNat < B.toNat := by
@@ -658,7 +658,7 @@ theorem lit_spec (C : Ctx) (hok : CtxOK C) (s : AState) (h : EIdx) (n : Nat)
     by_cases e7 : x = lDh
     · subst e7; simp at hx; subst hx; simp
     by_cases e8 : x = lDir
-    · subst e8; simp at hx; subst hx; simp [Env.get, ctxEnv]
+    · subst e8; simp at hx; subst hx; simp [ctxEnv]
     by_cases e9 : x = lRp
     · subst e9; simp at hx; subst hx; simp
     simp [e1, e2, e3, e4, e5, e6, e7, e8, e9, Env.get] at hx

@@ -63,14 +63,14 @@ theorem lview_of_denote (ls : LStore) (f : Nat) (h : LIdx) (l : ConLeche.Level) 
 theorem internNNode_view (s : AState) (rk : NIdx → Nat) (hw : NWFAt s.store.ns rk) (h : NIdx) (v : NNodeView)
     (hv : s.store.ns.view h = some v) : internNNode v s = .ok (h, s) := by
   unfold internNNode
-  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, StateT.pure, Except.bind,
+  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, Except.bind,
     Except.pure]
   rw [nfind_of_view _ rk hw h v hv]; rfl
 
 theorem internLNode_view (s : AState) (rk : LIdx → Nat) (hw : LWFAt s.store.ls rk) (h : LIdx) (v : LNodeView)
     (hv : s.store.ls.view h = some v) : internLNode v s = .ok (h, s) := by
   unfold internLNode
-  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, StateT.pure, Except.bind,
+  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, Except.bind,
     Except.pure]
   rw [lfind_of_view _ rk hw h v hv]; rfl
 

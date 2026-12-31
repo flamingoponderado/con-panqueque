@@ -183,13 +183,13 @@ theorem fieldSorts_ok {ops : CheckerOps CheckM} {env : Env} {isProp large : Bool
     have ih := fieldSorts_ok (ops := ops) (env := env) (isProp := isProp) (large := large) (s := s) (nP := nP) (fvs := fvs) (idx := idx) (n := n) fun j hj => h j (Nat.lt_succ_of_lt hj)
     unfold checkStructFieldSortsI
     cases isProp with
-    | false => simp only [h1, h2, h3, h4 rfl, ih, unwrapOr, bind, Except.bind, pure, Except.pure, Bool.not_false, if_true, ite_true]
+    | false => simp only [h1, h2, h3, h4 rfl, ih, unwrapOr, bind, Except.bind, pure, Except.pure, Bool.not_false, ite_true]
     | true =>
       cases large with
-      | false => simp only [h1, h2, h3, ih, unwrapOr, bind, Except.bind, pure, Except.pure, Bool.not_true, Bool.false_eq_true, if_false, ite_false]
+      | false => simp only [h1, h2, h3, ih, unwrapOr, bind, Except.bind, pure, Except.pure, Bool.not_true, Bool.false_eq_true, ite_false]
       | true =>
         have h5 : (Level.isEquiv u .zero || idx.contains fv) = true := by rw [Bool.or_eq_true]; exact h5 rfl rfl
-        simp only [h1, h2, h3, h5, ih, unwrapOr, bind, Except.bind, pure, Except.pure, Bool.not_true, Bool.false_eq_true, if_false, ite_false, if_true, ite_true]
+        simp only [h1, h2, h3, h5, ih, unwrapOr, bind, Except.bind, pure, Except.pure, Bool.not_true, Bool.false_eq_true, ite_false, ite_true]
 
 /-- **The answer of the record at a sort**, under the bounds that the program tests. -/
 theorem sortTest {env env' : Env} {M : Name → List Nat → V} {s u : Level} {d : Nat} {e fv : Expr} {idx : List Expr} {isProp large : Bool} (h : InfRow V env M env' d e (.sort u)) (h1 : isProp = false → Level.leq u s = true)
@@ -211,7 +211,7 @@ theorem sdomsAt_ok {ops : CheckerOps CheckM} {env : Env} {off : Nat} {ds doms : 
   | n + 1, h => by
     obtain ⟨a, b, h1, h2, h3⟩ := h n (Nat.lt_succ_self n)
     unfold checkStructDomsAt
-    simp only [h1, h2, h3, unwrapOr, bind, Except.bind, pure, Except.pure, if_true, ite_true]
+    simp only [h1, h2, h3, unwrapOr, bind, Except.bind, pure, Except.pure, ite_true]
     exact sdomsAt_ok fun j hj => h j (Nat.lt_succ_of_lt hj)
 
 /-- **One constructor.** -/
@@ -228,7 +228,7 @@ theorem sumCtor_ok {ops : CheckerOps CheckM} {env : Env} {T : Name} {lps : List 
   have g2 : (xv.all fun x => x.fvarTypeD.constsResolve env) = true := List.all_eq_true.2 fun x hx => (t3 x hx).2
   have g3 : ((xr.getAppArgs.drop nP).all fun e => e.constsResolve env) = true := List.all_eq_true.2 fun x hx => args_res t4 x (List.mem_of_mem_drop hx)
   unfold checkSumCtor
-  simp only [h1, h2, h3, h4, h5, h6, h7, g1, g2, g3, h8, unwrapOr, bind, Except.bind, pure, Except.pure, if_true, ite_true]
+  simp only [h1, h2, h3, h4, h5, h6, h7, g1, g2, g3, h8, unwrapOr, bind, Except.bind, pure, Except.pure, ite_true]
 
 theorem sumCtors_ok {ops : CheckerOps CheckM} {env : Env} {T : Name} {lps : List Name} {nP nIdx : Nat} {s : Level} {isProp large : Bool} {cvT : ConstantVal} : ∀ {l : List (ConstantVal × Nat)},
     (∀ c ∈ l, checkSumCtor ops env env T lps nP nIdx s isProp large c.1 c.2 cvT = .ok ()) → checkSumCtors ops env env T lps nP nIdx s isProp large cvT l = .ok ()

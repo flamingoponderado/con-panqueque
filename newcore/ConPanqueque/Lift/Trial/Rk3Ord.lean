@@ -19,7 +19,7 @@ section
 variable {C : Ctx} {M : W} {K : Nat} {X : MlS → W → St σ → Prop} {s0 s : St σ} {n nb : Nat} {A : Atoms} {B : Nat}
 
 /-- The ordering does not write in the rows of the nodes. -/
-theorem OrI.row (h : OrI C M K s0 s) (hD : DomAll C) {N a b c : W} {k : Nat} (r : Row C s0.mem B N k a b c) : Row C s.mem B N k a b c := by
+theorem OrI.row (h : OrI C M K s0 s) (_hD : DomAll C) {N a b c : W} {k : Nat} (r : Row C s0.mem B N k a b c) : Row C s.mem B N k a b c := by
   have e := node_ad r.hi
   have lo := r.lo; have hi := r.hi
   have nu : ∀ q : W, q.toNat < 68719476736 → s.mem q = s0.mem q := fun q hq => h.same q fun x => by have := x.num; omega

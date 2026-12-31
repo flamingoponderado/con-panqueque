@@ -69,7 +69,7 @@ theorem restNR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche
   have hlpd4 : Frontend.denoteNList s4.store.ns cv.levelParams = some ks :=
     denoteNList_of_get _ _ hkl (fun j hj => denoteN_ext (hks j hj) hfl4)
   refine specR_callNIH (C := ctxH C H5) kqUs fParamLevels plParams [vv kqRL] (plBody C) [cellA C ol] (by decide) rfl
-    (hD _ (by simp [kqLocals])) hc.pl ⟨by simp only [sev, sev_vv, hRL7], trivial⟩
+    (hD _ (by simp [kqLocals])) hc.pl ⟨by simp only [sev_vv, hRL7], trivial⟩
     (fun a w s' st => paramLevels cv.levelParams s4 = .ok (a, s') ∧ PostLsH (ctxH C H5) a w s' st)
     (fun a w s' H' => paramLevels cv.levelParams s4 = .ok (a, s') ∧ w = Enc.idxW a)
     (fun a w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hr, hw⟩, hsr⟩)
@@ -92,9 +92,9 @@ theorem restNR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche
     [.const (BitVec.ofNat 64 coreWalkFuel), vv qT, vv qL, vv kqUs] (ilpfBody C)
     [BitVec.ofNat 64 coreWalkFuel, Enc.idxW p2.toConstantVal.type, cellA C op2, Enc.idxW us2] (by decide) rfl
     (hD _ (by simp [kqLocals])) hc.ilpf
-    ⟨rfl, by simp only [sev, sev_vv, hg6 qT (by simp)]; exact hPT2,
-      by simp only [sev, sev_vv, hg6 qL (by simp)]; exact hPL2,
-      by simp only [sev, sev_vv, Env.get_cons, ite_true], trivial⟩
+    ⟨rfl, by simp only [sev_vv, hg6 qT (by simp)]; exact hPT2,
+      by simp only [sev_vv, hg6 qL (by simp)]; exact hPL2,
+      by simp only [sev_vv, Env.get_cons, ite_true], trivial⟩
     (fun a w s' st => instLPFast coreWalkFuel p2.toConstantVal.levelParams us2 p2.toConstantVal.type s5 =
       .ok (a, s') ∧ PostILP (ctxH C H6) a w s' st)
     (fun a w s' _ => instLPFast coreWalkFuel p2.toConstantVal.levelParams us2 p2.toConstantVal.type s5 =
@@ -114,9 +114,9 @@ theorem restNR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche
     simp +decide only [Env.get_cons, ite_false]; exact hPN2
   refine specR_alloc3I (C := ctxH C H7) hok7 kqR (vv qN) (vv kqRL) (vv kqTy) (Enc.idxW p2.toConstantVal.name)
     (cellA C ol) (Enc.idxW ty2) (hD _ (by simp [kqLocals]))
-    (fun v => by simp +decide only [sev, sev_vv, Env.get_cons, ite_false]; exact hPN2)
-    (fun v => by simp +decide only [sev, sev_vv, Env.get_cons, ite_false]; exact hRL7)
-    (fun v => by simp +decide only [sev, sev_vv, Env.get_cons, ite_false, ite_true])
+    (fun v => by simp +decide only [sev_vv, Env.get_cons, ite_false]; exact hPN2)
+    (fun v => by simp +decide only [sev_vv, Env.get_cons, ite_false]; exact hRL7)
+    (fun v => by simp +decide only [sev_vv, Env.get_cons, ite_false, ite_true])
     (fun H8 ws hp8 hws => ?_)
   obtain ⟨g0, g1, g2⟩ := img3_get H8 ws (Enc.idxW p2.toConstantVal.name) (cellA C ol) (Enc.idxW ty2) hws
   have hp8' : H7 <+: _ := hp8.trans (img3_prefix H8 ws (Enc.idxW p2.toConstantVal.name) (cellA C ol) (Enc.idxW ty2) hws)
@@ -126,7 +126,7 @@ theorem restNR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche
   have hp0r : C.H <+: Hr := hp07.trans hp8'
   show SpecR (Inv (ctxH C Hr) _ _ _ _) (envFindP (ctxH C Hr) kqF (vv qN) _) _ _ _
   refine specR_envFindI hokr hc.d.k.g hc.d.k.p kqF (vv qN) p2.toConstantVal.name (hD _ (by simp [kqLocals]))
-    (by simp +decide only [sev, sev_vv, Env.get_cons, ite_false]; exact hPN2)
+    (by simp +decide only [sev_vv, Env.get_cons, ite_false]; exact hPN2)
     (by simp +decide only [Env.get_cons, ite_false]; exact hB7.2) ?_
   have hrel := find_rel hokr p2.toConstantVal.name
   revert hrel
@@ -168,7 +168,7 @@ theorem restNR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche
       (fun ws1 hws1 hroom1 => ?_)
     have hj1 : C.EH.length < (C.EH ++ ws1).length := by simp; omega
     refine specR_envStoreI (C := ctxE (ctxH C Hr) (C.EH ++ ws1)) (ctxOK_E hokr (List.prefix_append _ _)) (vv kqE)
-      (.const 0) C.EH.length hj1 0 (by simp only [sev, sev_vv, Env.get_cons, ite_true]; rfl) rfl ?_
+      (.const 0) C.EH.length hj1 0 (by simp only [sev_vv, Env.get_cons, ite_true]; rfl) rfl ?_
     have hz : ((C.EH ++ ws1).set C.EH.length 0)[C.EH.length]? = some 0 := List.getElem?_set_self hj1
     show SpecR (Inv (ctxE (ctxH C Hr) ((C.EH ++ ws1).set C.EH.length 0)) _ _ _ _) _ _ _ _
     refine instQcall_spec mode C hok hc hpl hg hF hL Hr _ hp0r (prefix_set_ge (List.prefix_append _ _) _ (le_refl _) _)
@@ -176,9 +176,9 @@ theorem restNR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche
       (by show cv.levelParams.length < 2 ^ 60; omega)
       [.const 3, vv kqR, .const 0, vv kqE, .const 0, .const 0, vv kqE, .const 0] 3 0 (ecell C C.EH.length)
       0 0 (ecell C C.EH.length) 0
-      ⟨rfl, by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false]; rfl, rfl,
-        by simp only [sev, sev_vv, Env.get_cons, ite_true]; rfl, rfl, rfl,
-        by simp only [sev, sev_vv, Env.get_cons, ite_true]; rfl, rfl, trivial⟩
+      ⟨rfl, by simp +decide only [sev_vv, Env.get_cons, ite_true, ite_false]; rfl, rfl,
+        by simp only [sev_vv, Env.get_cons, ite_true]; rfl, rfl, rfl,
+        by simp only [sev_vv, Env.get_cons, ite_true]; rfl, rfl, trivial⟩
       (fun EH ox b hpE hlay => ?_) hnew hden (fun _ _ _ _ _ e => by cases e) T hT Gt hGt
     obtain ⟨h1, h2, h3, hw, hbl⟩ := hlay
     have hz' : EH[C.EH.length]? = some 0 := get_prefix hz hpE
@@ -194,8 +194,8 @@ theorem restNR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche
       s6 _ (.ctorInfo ⟨p2.toConstantVal.name, cv.levelParams, ty2⟩ 2 1 t) H8.length ol g0 g1 g2 hblk
       (by show cv.levelParams.length < 2 ^ 60; omega)
       [.const 4, vv kqR, .const 2, .const 1, vv qX, .const 0, .const 0, .const 0] 4 2 1 (Enc.idxW t) 0 0 0
-      ⟨rfl, by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false]; rfl, rfl, rfl,
-        by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false]; exact hx2, rfl, rfl, rfl, trivial⟩
+      ⟨rfl, by simp +decide only [sev_vv, Env.get_cons, ite_true, ite_false]; rfl, rfl, rfl,
+        by simp +decide only [sev_vv, Env.get_cons, ite_false]; exact hx2, rfl, rfl, rfl, trivial⟩
       (fun EH ox b hpE hlay => ?_) hnew hden (fun _ _ _ _ _ e => by cases e) T hT Gt hGt
     obtain ⟨h1, h2, h3, hw, hbl⟩ := hlay
     exact ⟨⟨h1, ⟨ecell C b, h2, b, rfl, hbl⟩, h3⟩, hw 0 (by simp), ⟨hw 4 (by simp), by decide⟩,
@@ -206,7 +206,7 @@ theorem restNR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche
       s6 _ (.axiomInfo ⟨p2.toConstantVal.name, cv.levelParams, ty2⟩) H8.length ol g0 g1 g2 hblk
       (by show cv.levelParams.length < 2 ^ 60; omega)
       [.const 0, vv kqR, .const 0, .const 0, .const 0, .const 0, .const 0, .const 0] 0 0 0 0 0 0 0
-      ⟨rfl, by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false]; rfl, rfl, rfl, rfl, rfl, rfl,
+      ⟨rfl, by simp +decide only [sev_vv, Env.get_cons, ite_true, ite_false]; rfl, rfl, rfl, rfl, rfl, rfl,
         rfl, trivial⟩
       (fun EH ox b hpE hlay => ?_) hnew hden (fun _ _ _ _ _ e => by cases e) T hT Gt hGt
     obtain ⟨h1, h2, h3, hw, hbl⟩ := hlay
@@ -231,14 +231,14 @@ theorem preds_spec {mode : ConLeche.CheckMode} {C : Ctx} (hok : CtxOK C) (hc : Q
     have e : predB (ctxH C H4) .type = true := hfind
     rw [e]
     refine hrest _ (base_cons (base_cons hB4 (by decide) (by decide) _) (by decide) (by decide) _)
-      (by simp +decide only [Env.get_cons, ite_true, ite_false])
+      (by simp +decide only [Env.get_cons, ite_false])
   · show SpecR _ (predGuard (ctxH C H4) PIN_QUOT _) _ _ _
     refine specR_predGuardI hok4 hc.d.k.g hc.d.k.p PIN_QUOT (by decide) (hD _ (by simp [kqLocals])) hB4.2
       (fun w w' hfind => ?_)
     have e : predB (ctxH C H4) .ctor = true := hfind
     rw [e]
     refine hrest _ (base_cons (base_cons hB4 (by decide) (by decide) _) (by decide) (by decide) _)
-      (by simp +decide only [Env.get_cons, ite_true, ite_false])
+      (by simp +decide only [Env.get_cons, ite_false])
   · show SpecR _ (predGuard (ctxH C H4) PIN_EQ (predGuard (ctxH C H4) PIN_QUOT (predGuard (ctxH C H4) PIN_QUOT_MK _)))
       _ _ _
     refine specR_predGuardI hok4 hc.d.k.g hc.d.k.p PIN_EQ (by decide) (hD _ (by simp [kqLocals])) hB4.2
@@ -253,7 +253,7 @@ theorem preds_spec {mode : ConLeche.CheckMode} {C : Ctx} (hok : CtxOK C) (hc : Q
     refine hrest _ (base_cons (base_cons (base_cons (base_cons (base_cons (base_cons hB4 (by decide) (by decide) _)
       (by decide) (by decide) _) (by decide) (by decide) _) (by decide) (by decide) _) (by decide) (by decide) _)
       (by decide) (by decide) _)
-      (by simp +decide only [Env.get_cons, ite_true, ite_false])
+      (by simp +decide only [Env.get_cons, ite_false])
   · show SpecR _ (predGuard (ctxH C H4) PIN_EQ (predGuard (ctxH C H4) PIN_QUOT (predGuard (ctxH C H4) PIN_QUOT_MK _)))
       _ _ _
     refine specR_predGuardI hok4 hc.d.k.g hc.d.k.p PIN_EQ (by decide) (hD _ (by simp [kqLocals])) hB4.2
@@ -268,7 +268,7 @@ theorem preds_spec {mode : ConLeche.CheckMode} {C : Ctx} (hok : CtxOK C) (hc : Q
     refine hrest _ (base_cons (base_cons (base_cons (base_cons (base_cons (base_cons hB4 (by decide) (by decide) _)
       (by decide) (by decide) _) (by decide) (by decide) _) (by decide) (by decide) _) (by decide) (by decide) _)
       (by decide) (by decide) _)
-      (by simp +decide only [Env.get_cons, ite_true, ite_false])
+      (by simp +decide only [Env.get_cons, ite_false])
   · show SpecR _ (predGuard (ctxH C H4) PIN_QUOT (predGuard (ctxH C H4) PIN_QUOT_MK _)) _ _ _
     refine specR_predGuardI hok4 hc.d.k.g hc.d.k.p PIN_QUOT (by decide) (hD _ (by simp [kqLocals])) hB4.2
       (fun w w' h2 => ?_)
@@ -279,7 +279,7 @@ theorem preds_spec {mode : ConLeche.CheckMode} {C : Ctx} (hok : CtxOK C) (hc : Q
     rw [e]
     refine hrest _ (base_cons (base_cons (base_cons (base_cons hB4 (by decide) (by decide) _)
       (by decide) (by decide) _) (by decide) (by decide) _) (by decide) (by decide) _)
-      (by simp +decide only [Env.get_cons, ite_true, ite_false])
+      (by simp +decide only [Env.get_cons, ite_false])
 
 /-- The twin's `checkQuotRecord` past `quotFormOk`. -/
 def formCont (fe : IFEnv) (k : ConLeche.QuotKind) (cv : IConstantVal) (b : Bool) : AM IFEnv := do
@@ -507,7 +507,7 @@ set_option maxHeartbeats 4000000 in
 /-- **`checkDecl` at the `Quot.sound` axiom record**: kind word `5`, the soundness slot. -/
 theorem kqSound_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode)
     (pins : List INatOpPinSet) (C : Ctx) (hok : CtxOK C) (hc : QCodes mode C)
-    (hs : C.side = false) (hpl : C.saved = none) (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
+    (_hs : C.side = false) (hpl : C.saved = none) (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
     (hf : ConPanqueque.Front.FrontOK C) (hA : denoteN C.St.ns default = some .anonymous)
     (cv : IConstantVal) (hq : cv.name = C.pins.names[PIN_QUOT_SOUND]!) (q : Nat) (hrc : RecCVQ C q cv)
     (hns : cv.name ≠ C.pins.names[PIN_STRING]!) (s : AState) :

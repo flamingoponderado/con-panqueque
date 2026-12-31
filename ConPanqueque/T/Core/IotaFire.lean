@@ -169,7 +169,7 @@ theorem fi_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     have hvals : iotaVals (List.take (mI + 1) sargs).toArray pp margs.toArray qq =
         (sargs.take pp ++ margs.drop qq).toArray := by
       rw [iotaVals_eq]
-      simp only [List.toList_toArray, List.take_take]
+      simp only [List.take_take]
       rw [show min pp (mI + 1) = pp by rw [hpp]; split <;> omega]
     rw [hvals]
     refine specR_callPG (C := ctxH C H3) ioV fIv ivParams [vv iA, vv ioP, vv ioMa, vv ioQq] (ivBody C)
@@ -195,7 +195,7 @@ theorem fi_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     have hvals : iotaValsAt pn (List.take (mI + 1) sargs).toArray pp margs.toArray qq =
         (pn :: (sargs.take pp ++ margs.drop qq)).toArray := by
       rw [iotaValsAt_eq]
-      simp only [List.toList_toArray, List.take_take]
+      simp only [List.take_take]
       rw [show min pp (mI + 1) = pp by rw [hpp]; split <;> omega]
     rw [hvals]
     refine specR_callPG (C := ctxH C H3) ioV fIva ivaParams [vv fiP, vv iA, vv ioP, vv ioMa, vv ioQq] (ivaBody C)

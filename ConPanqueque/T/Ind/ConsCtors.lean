@@ -105,13 +105,13 @@ theorem csc_spec (C : Ctx) (hc : CSCCodes C) (nP : Nat) (hnP : nP < 2 ^ 63) (T :
     have hjl : j < cs.length := by omega
     refine specR_prologue (postEnv_locals _) (csc_none _ _) ?_
     have hlw := ConPanqueque.T.Decl.nd_lt_iff j cs.length (by omega) (by omega)
-    refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, cscParams, ctxEnv,
+    refine specR_ifI _ 1 (by simp only [sev, sev_vv]; simp +decide [Env.get, cscParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hjl]) (fun _ => ?_) (fun h => absurd h (by decide))
     obtain ⟨oc, hoc, hcv, hnfe⟩ := hcr.2 j hjl
     refine UD.specR_heapLoadI' (C := ctxNew C fe EH envM H) cscO _ (oq + 1 + 2 * j) _ (get_prefix hoc hpH) (by decide)
       (by simp +decide [sev, Env.get, cscParams, ctxEnv]; exact cellA_pair1 C oq j (by omega)) ?_
     refine UD.specR_heapLoadI' (C := ctxNew C fe EH envM H) cscF _ (oq + 2 + 2 * j) _ (get_prefix hnfe.1 hpH)
-      (by decide) (by simp +decide [sev, Env.get_cons, Env.get, cscParams, ctxEnv]; exact cellA_pair2 C oq j (by omega)) ?_
+      (by decide) (by simp +decide [sev, Env.get, cscParams, ctxEnv]; exact cellA_pair2 C oq j (by omega)) ?_
     have hdj := hden cs[j] (List.getElem_mem hjl)
     set ci : IConstantInfo := .ctorInfo cs[j].1 nP cs[j].2 T with hci
     rw [consSumCtors_drop nP T cs j hjl fe]
@@ -131,12 +131,12 @@ theorem csc_spec (C : Ctx) (hc : CSCCodes C) (nP : Nat) (hnP : nP < 2 ^ 63) (T :
         (cw_spec (ctxNew C fe EH envM H) hok (by ctx_tr hc.cp) cs[j].1 oc (cvRep_mono hpH hcv)
           (by have := hdj.2.2; omega) 4 _ _ _ 0 0 0 s))
       (fun _ w s3 C3 ⟨hs3, EH2, ox, eC, hpE2, hw, hcie⟩ => ?_)
-    · exact ⟨by simp +decide [sev, Env.get_cons], rfl, by simp +decide [sev, Env.get_cons, Env.get, cscParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, cscParams, ctxEnv],
+    · exact ⟨by simp +decide [Env.get_cons], rfl, by simp +decide [Env.get, cscParams, ctxEnv],
+        by simp +decide [Env.get_cons], by simp +decide [Env.get, cscParams, ctxEnv],
         rfl, rfl, rfl, trivial⟩
     subst eC hw s3
     refine UD.specR_heapLoadI' (C := ctxE (ctxNew C fe EH envM H) EH2) cscNm (vv cscO) oc _ (get_prefix hcv.1 hpH)
-      (by decide) (by simp +decide [sev, Env.get_cons]; rfl) ?_
+      (by decide) (by simp +decide [Env.get_cons]; rfl) ?_
     refine specR_atEntry fun t5 ht5 => ?_
     have hd5 : CVDen cs[j].1 s.store := cvDen_ext hdj ht5.sr.floor
     have hnj : fe.find? cs[j].1.name = none := hnew _ (by rw [List.drop_eq_getElem_cons hjl]; exact List.mem_cons_self)
@@ -144,8 +144,8 @@ theorem csc_spec (C : Ctx) (hc : CSCCodes C) (nP : Nat) (hnP : nP < 2 ^ 63) (T :
       refine ⟨hd5.1, hd5.2.1, hd5.2.2, fun _ _ _ h => (by simp [hci] at h), fun _ _ h => (by simp [hci] at h)⟩
     refine specR_idxInsI (C := ctxNew C fe EH envM H) hok hc.k.s hc.k.i hg ci hnj
       (fun _ _ _ _ _ h => by simp [hci] at h) EH2 ox hpE2 hdn (vv cscNm) (vv cscX) cscRi (by decide)
-      (by simp +decide [sev, Env.get_cons]; rfl)
-      (fun v hv => by simp +decide [sev, Env.get_cons] at hv; exact hv.symm) (by simp +decide [sev, Env.get_cons]; rfl)
+      (by simp +decide [Env.get_cons]; rfl)
+      (fun v hv => by simp +decide [Env.get_cons] at hv; exact hv.symm) (by simp +decide [Env.get_cons]; rfl)
       (by simp +decide [Env.get_cons, Env.get, cscParams, ctxEnv]) (fun wr2 => ?_)
     have hokI := ctxOK_ins hok hpE2 hcie (pushOld_find fe ci) (pushOld_findTable hg ci hnj)
     have hfP : ∀ n, (fe.push ci).find? n = (ctxIns (ctxNew C fe EH envM H) ((fe.push ci).setFlags fe.natLit fe.strLit)
@@ -178,7 +178,7 @@ theorem csc_spec (C : Ctx) (hc : CSCCodes C) (nP : Nat) (hnP : nP < 2 ^ 63) (T :
       rw [List.drop_eq_getElem_cons hjl, List.map_cons, List.nodup_cons] at hndj
       have hne : cs[j].1.name ≠ c.1.name := fun h => hndj.1 (List.mem_map.mpr ⟨c, hcm, h.symm⟩)
       have hne' : (ci.name == c.1.name) = false := by show (cs[j].1.name == c.1.name) = false; simpa using hne
-      rw [if_neg (by simp [hne'])]
+      rw [ite_eq_right (by simp [hne'])]
       exact hnew c (by rw [List.drop_eq_getElem_cons hjl]; exact List.mem_cons_of_mem _ hcm)
     refine specR_congr (m' := (pure (consSumCtors nP T (cs.drop (j + 1)) (fe.push ci)) : AM IFEnv) >>= fun r => pure r)
       (by simp only [bind_pure]) ?_
@@ -194,11 +194,11 @@ theorem csc_spec (C : Ctx) (hc : CSCCodes C) (nP : Nat) (hnP : nP < 2 ^ 63) (T :
         (ih (j + 1) (fe.push ci) EH2 (envM.insert ci.name (ecell C ox)) H6 s (by omega) (by omega) (hpH.trans hp6)
           (hpE.trans hpE2) hokF (hg.push ci) (hF.push ci) (by unfold LitsPinned; rw [IFEnv.push_base]; exact hL) hnew'))
       (fun r w s6 C6 ⟨EH7, envM7, H7, eC, h1, h2, h3, h4⟩ => ?_)
-    · exact ⟨by simp +decide [sev, Env.get_cons, Env.get, cscParams, ctxEnv] <;> rfl,
-        by simp +decide [sev, Env.get_cons, Env.get, cscParams, ctxEnv]; exact e_succ j,
-        by simp +decide [sev, Env.get_cons, Env.get, cscParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cscParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cscParams, ctxEnv], trivial⟩
+    · exact ⟨by simp +decide [Env.get, cscParams, ctxEnv],
+        by simp +decide [sev, Env.get, cscParams, ctxEnv]; exact e_succ j,
+        by simp +decide [Env.get, cscParams, ctxEnv],
+        by simp +decide [Env.get, cscParams, ctxEnv],
+        by simp +decide [Env.get, cscParams, ctxEnv], trivial⟩
     subst eC
     exact specR_returnI _ 0 rfl (fun t ht => ⟨EH7, envM7, H7, h1, h2, h3, sr_of_eq ht.sr rfl rfl rfl rfl, h4⟩)
 

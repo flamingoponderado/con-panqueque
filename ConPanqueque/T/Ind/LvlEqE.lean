@@ -206,8 +206,8 @@ theorem veCall_spec {β : Type} (C : Ctx) (hc : VECodes C) (n : Nat) (ih : RecVE
   specR_callNIH (C := ctxH C H) x fLvlEqE veParams [.op .sub [vv pFu, .const 1], vv a, vv b] veBody
     [BitVec.ofNat 64 n, Enc.idxW ea, Enc.idxW eb] (by decide) rfl hx hc.ve
     ⟨by show sev Γ _ = _
-        rw [sev_sub2 _ _ _ _ _ (by simp only [sev, sev_vv]; exact hFu) rfl]; congr 1; exact ofNat_succ_sub_one n,
-      by simp only [sev, sev_vv]; exact ha, by simp only [sev, sev_vv]; exact hb, trivial⟩
+        rw [sev_sub2 _ _ _ _ _ (by simp only [sev_vv]; exact hFu) rfl]; congr 1; exact ofNat_succ_sub_one n,
+      by simp only [sev_vv]; exact ha, by simp only [sev_vv]; exact hb, trivial⟩
     (PostB (ctxH C H)) (fun r w _ _ => w = boolW r) (fun r w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu veParams _ rfl hlk) (ih H ea eb s))
     (fun r w s1 H1 hp1 hw => by subst hw; exact hk r s1 H1 hp1)
@@ -237,7 +237,7 @@ theorem veTwo_spec (C : Ctx) (hc : VECodes C) (n : Nat) (ih : RecVE (σ := σ) C
   refine specR_congr (m' := lvlEq n x2 y2 >>= fun r => pure r) (by rw [bind_pure]) ?_
   refine veCall_spec C hc n ih veR veX2 veY2 x2 y2 (by decide) (by simp +decide [Env.get_cons, hFu])
     (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]) (fun r2 s2 H2 hp2 => ?_)
-  exact specR_returnI _ _ (by simp [sev, Env.get_cons])
+  exact specR_returnI _ _ (by simp [Env.get_cons])
     (fun t ht => ⟨H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 
@@ -280,7 +280,7 @@ theorem veLet_spec (C : Ctx) (hc : VECodes C) (n : Nat) (ih : RecVE (σ := σ) C
   refine specR_congr (m' := lvlEq n x3 y3 >>= fun r => pure r) (by rw [bind_pure]) ?_
   refine veCall_spec C hc n ih veR veX3 veY3 x3 y3 (by decide) (by simp +decide [Env.get_cons, hFu])
     (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]) (fun r3 s3 H3 hp3 => ?_)
-  exact specR_returnI _ _ (by simp [sev, Env.get_cons])
+  exact specR_returnI _ _ (by simp [Env.get_cons])
     (fun t ht => ⟨H3, (hp1.trans hp2).trans hp3, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 
@@ -365,7 +365,7 @@ theorem veProj_spec (C : Ctx) (hc : VECodes C) (n : Nat) (ih : RecVE (σ := σ) 
       refine specR_congr (m' := lvlEq n x y >>= fun r => pure r) (by rw [bind_pure]) ?_
       refine veCall_spec C hc n ih veR veX2 veY2 x y (by decide) (by simp +decide [Env.get_cons, hFu])
         (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]) (fun r s1 H1 hp1 => ?_)
-      exact specR_returnI _ _ (by simp [sev, Env.get_cons])
+      exact specR_returnI _ _ (by simp [Env.get_cons])
         (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     · have hne : BitVec.ofNat 64 i ≠ BitVec.ofNat 64 i' := (ofNat_eq_iff hi hi').not.mpr hii
       refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne])
@@ -395,7 +395,7 @@ theorem veSort_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) (H : List (BitVec
     (by simp +decide [sev, Env.get_cons, hPb]) rfl m2 ?_
   refine specR_congr (m' := pure (Level.isEquiv lu lu') >>= fun o => pure o) (by simp) ?_
   refine specR_callNIH (C := ctxH C H) veR fEqv [pLa, pLb] [vv veX1, vv veY1] eqvBody [Enc.idxW u, Enc.idxW u']
-    (by decide) rfl (by decide) hc.cV ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
+    (by decide) rfl (by decide) hc.cV ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], trivial⟩
     (LLeq.PostLB (ctxH C H)) (fun o w _ _ => w = obW o) (fun o w s' st ⟨hw, hsr⟩ => ⟨H, List.prefix_refl _, hw, hsr⟩)
     (fun v hv _ hlk => Knot.specR_of_pre v (pre_of_lookups hv [pLa, pLb] _ rfl hlk)
       (eqv_spec C hok hc.cS hc.cN hc.cM hc.cZ hc.cC hc.cB hc.cI hc.cR hc.cE hc.cT hc.cL hc.cX H lu lu' _ _ s
@@ -404,7 +404,7 @@ theorem veSort_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) (H : List (BitVec
   subst hw
   exact specR_returnI _ (boolW o) (by
       simp only [veEqC]
-      rw [sev_cmp2 _ _ _ _ (obW (some o)) (BitVec.ofNat 64 2) (by simp [sev, Env.get_cons]) rfl]
+      rw [sev_cmp2 _ _ _ _ (obW (some o)) (BitVec.ofNat 64 2) (by simp [Env.get_cons]) rfl]
       cases o <;> rfl)
     (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -427,7 +427,7 @@ theorem veConst_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) (H : List (BitVe
     (by simp) ?_
   refine specR_callNIH (C := ctxH C H) veR fLsGo lsParams [vv veX2, vv veY2, .const 0] lsGoBody
     [Enc.idxW us, Enc.idxW us', BitVec.ofNat 64 0]
-    (by decide) rfl (by decide) hc.cG ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], rfl,
+    (by decide) rfl (by decide) hc.cG ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], rfl,
       trivial⟩
     (LLeq.PostLB (ctxH C H)) (fun o w _ _ => w = obW o) (fun o w s' st ⟨hw, hsr⟩ => ⟨H, List.prefix_refl _, hw, hsr⟩)
     (fun v hv _ hlk => Knot.specR_of_pre v (pre_of_lookups hv lsParams _ rfl hlk)
@@ -437,7 +437,7 @@ theorem veConst_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) (H : List (BitVe
   subst hw
   exact specR_returnI _ (boolW o) (by
       simp only [veEqC]
-      rw [sev_cmp2 _ _ _ _ (obW (some o)) (BitVec.ofNat 64 2) (by simp [sev, Env.get_cons]) rfl]
+      rw [sev_cmp2 _ _ _ _ (obW (some o)) (BitVec.ofNat 64 2) (by simp [Env.get_cons]) rfl]
       cases o <;> rfl)
     (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -449,7 +449,7 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
     intro _ H a b s
     refine specR_prologue (postB_locals _) (ve_none _ _) ?_
     refine specR_ifI _ _ rfl (fun _ => specR_hangI) (fun hw => ?_)
-    simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, sev, Env.get, veParams, ctxEnv] at hw
+    simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL] at hw
   | succ n ih =>
     intro hf H a b s
     have ih' := ih (by omega)
@@ -459,7 +459,7 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
     have gA : Γ0.get veA = some (Enc.idxW a) := by simp +decide [Γ0, Env.get, veParams, ctxEnv]
     have gB : Γ0.get veB = some (Enc.idxW b) := by simp +decide [Γ0, Env.get, veParams, ctxEnv]
     refine specR_ifI _ 0 (by
-        rw [sev_cmp2 _ _ _ _ _ _ (by simp only [sev, sev_vv]; exact gFu) rfl]
+        rw [sev_cmp2 _ _ _ _ _ _ (by simp only [sev_vv]; exact gFu) rfl]
         have := ofNat_ne_zero (n + 1) (by omega) (by omega)
         simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact this)
       (fun hw => absurd rfl hw) (fun _ => ?_)
@@ -467,30 +467,30 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
     by_cases hab : a = b
     · subst hab
       refine specR_ifI _ 1 (by
-          rw [sev_cmp2 _ _ _ _ _ _ (by simp only [sev, sev_vv]; exact gA) (by simp only [sev, sev_vv]; exact gA)]
+          rw [sev_cmp2 _ _ _ _ _ _ (by simp only [sev_vv]; exact gA) (by simp only [sev_vv]; exact gA)]
           simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [beq_self_eq_true, ite_true]
       exact specR_returnI _ 1 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     have hne : Enc.idxW a ≠ Enc.idxW b := fun e => hab (Enc.idxW_inj e)
     refine specR_ifI _ 0 (by
-        rw [sev_cmp2 _ _ _ _ _ _ (by simp only [sev, sev_vv]; exact gA) (by simp only [sev, sev_vv]; exact gB)]
+        rw [sev_cmp2 _ _ _ _ _ _ (by simp only [sev_vv]; exact gA) (by simp only [sev_vv]; exact gB)]
         simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne]) (fun hw => absurd rfl hw) (fun _ => ?_)
     have hab' : (a == b) = false := by simpa using hab
     simp only [hab', Bool.false_eq_true, ite_false]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get_cons, Env.get, veParams, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, veParams, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv veA) (Enc.idxW a) (by decide)
-      (by simp only [sev, sev_vv, Env.get_cons]; simp +decide; exact gA) ?_
-    refine ConPanqueque.T.Big.specR_viewP a (by simp) (by simp +decide [Env.get_cons] <;> rfl)
-      (by simp +decide [Env.get_cons, Env.get, veParams, ctxEnv] <;> rfl) (by decide) (fun va Pa hva htna hlena => ?_)
-    refine specR_assignI veTa (vv lDg) (BitVec.ofNat 64 va.tagN) (by decide) (by simp [sev, Env.get_cons]) ?_
-    refine specR_assignI vePa (vv lRp) Pa (by decide) (by simp +decide [sev, Env.get_cons]) ?_
+      (by simp only [sev_vv, Env.get_cons]; simp +decide; exact gA) ?_
+    refine ConPanqueque.T.Big.specR_viewP a (by simp) (by simp +decide [Env.get_cons]; rfl)
+      (by simp +decide [Env.get_cons, Env.get, veParams, ctxEnv]) (by decide) (fun va Pa hva htna hlena => ?_)
+    refine specR_assignI veTa (vv lDg) (BitVec.ofNat 64 va.tagN) (by decide) (by simp [Env.get_cons]) ?_
+    refine specR_assignI vePa (vv lRp) Pa (by decide) (by simp +decide [Env.get_cons]) ?_
     refine specR_assignI veNa (vv lRn) (BitVec.ofNat 64 (encEView va).length) (by decide)
-      (by simp +decide [sev, Env.get_cons]) ?_
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get_cons, Env.get, veParams, ctxEnv] <;> rfl) ?_
+      (by simp +decide [Env.get_cons]) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, veParams, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv veB) (Enc.idxW b) (by decide)
-      (by simp only [sev, sev_vv, Env.get_cons]; simp +decide; exact gB) ?_
-    refine ConPanqueque.T.Big.specR_viewP b (by simp) (by simp +decide [Env.get_cons] <;> rfl)
-      (by simp +decide [Env.get_cons, Env.get, veParams, ctxEnv] <;> rfl) (by decide) (fun vb Pb hvb htnb hlenb => ?_)
+      (by simp only [sev_vv, Env.get_cons]; simp +decide; exact gB) ?_
+    refine ConPanqueque.T.Big.specR_viewP b (by simp) (by simp +decide [Env.get_cons]; rfl)
+      (by simp +decide [Env.get_cons, Env.get, veParams, ctxEnv]) (by decide) (fun vb Pb hvb htnb hlenb => ?_)
     have hta : va.tagN < 16 := ConPanqueque.T.Big.tagN_lt va
     have htb : vb.tagN < 16 := ConPanqueque.T.Big.tagN_lt vb
     have tagEq : (a.tag == b.tag) = (va.tagN == vb.tagN) := by
@@ -501,8 +501,8 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
           intro h; have := congrArg UInt32.toNat h; simp at this; omega
         simp [e, this]
     refine specR_ifI _ (boolW (va.tagN == vb.tagN)) (by
-        rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 va.tagN) (BitVec.ofNat 64 vb.tagN) (by simp +decide [sev, Env.get_cons])
-          (by simp +decide [sev, Env.get_cons])]
+        rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 va.tagN) (BitVec.ofNat 64 vb.tagN) (by simp +decide [Env.get_cons])
+          (by simp +decide [Env.get_cons])]
         by_cases e : va.tagN = vb.tagN
         · simp [e, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
         · simp [e, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, ofNat_eq_iff (a := va.tagN) (b := vb.tagN)
@@ -524,7 +524,7 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
         (lDt, BitVec.ofNat 64 a.tier.toNat) :: (lDg, BitVec.ofNat 64 va.tagN) :: (lDi, BitVec.ofNat 64 a.idxNat) ::
         (lDh, Enc.idxW a) :: (lFl, C.FLe) :: Γ0) (veEqC lDg k) = some (boolW (va.tagN == k)) := fun k hk => by
       rw [hEq]; unfold veEqC
-      rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 vb.tagN) (BitVec.ofNat 64 k) (by simp [sev, Env.get_cons]) rfl,
+      rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 vb.tagN) (BitVec.ofNat 64 k) (by simp [Env.get_cons]) rfl,
         wcE' _ _ (by omega) (by omega)]
       by_cases h : vb.tagN = k <;> simp [h, boolW]
     have no : ∀ k, (va.tagN == k) = false → boolW (va.tagN == k) = 0 := fun k e => by simp [e, boolW]
@@ -542,7 +542,7 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
       refine specR_ifI _ _ (gDg 6 (by decide)) (fun hw => absurd (no 6 rfl) hw) (fun _ => ?_)
       refine specR_ifI _ _ (gDg 7 (by decide)) (fun hw => absurd (no 7 rfl) hw) (fun _ => ?_)
       refine specR_ifI _ _ (gDg 9 (by decide)) (fun hw => absurd (no 9 rfl) hw) (fun _ => ?_)
-      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false, Bool.or_self, Bool.false_eq_true]
+      simp +decide only [hat, ENodeView.tagN, ite_false]
       exact ret0 _ _
     | fvar idx ty =>
       refine specR_ifI _ _ (gDg 2 (by decide)) (fun hw => absurd (no 2 rfl) hw) (fun _ => ?_)
@@ -552,7 +552,7 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
       refine specR_ifI _ _ (gDg 6 (by decide)) (fun hw => absurd (no 6 rfl) hw) (fun _ => ?_)
       refine specR_ifI _ _ (gDg 7 (by decide)) (fun hw => absurd (no 7 rfl) hw) (fun _ => ?_)
       refine specR_ifI _ _ (gDg 9 (by decide)) (fun hw => absurd (no 9 rfl) hw) (fun _ => ?_)
-      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false, Bool.or_self, Bool.false_eq_true]
+      simp +decide only [hat, ENodeView.tagN, ite_false]
       exact ret0 _ _
     | lit l =>
       refine specR_ifI _ _ (gDg 2 (by decide)) (fun hw => absurd (no 2 rfl) hw) (fun _ => ?_)
@@ -562,12 +562,12 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
       refine specR_ifI _ _ (gDg 6 (by decide)) (fun hw => absurd (no 6 rfl) hw) (fun _ => ?_)
       refine specR_ifI _ _ (gDg 7 (by decide)) (fun hw => absurd (no 7 rfl) hw) (fun _ => ?_)
       refine specR_ifI _ _ (gDg 9 (by decide)) (fun hw => absurd (no 9 rfl) hw) (fun _ => ?_)
-      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false, Bool.or_self, Bool.false_eq_true]
+      simp +decide only [hat, ENodeView.tagN, ite_false]
       exact ret0 _ _
     | sort u =>
       refine specR_ifI _ _ (gDg 2 (by decide)) (fun _ => ?_) (fun hw => absurd hw (yes 2 rfl))
       rcases vb with _ | _ | u' | _ | _ | _ | _ | _ | _ | _ <;> simp [ENodeView.tagN] at hEq
-      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false, Bool.or_self, Bool.false_eq_true]
+      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false]
       have hta : a.tag = ETag.sort := by rw [hat]; rfl
       have htb : b.tag = ETag.sort := by rw [tag_of_tagN htnb]; rfl
       refine specR_runBind (show viewSort a s = .ok (some u, s) by
@@ -587,7 +587,7 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
       refine specR_ifI _ _ (gDg 2 (by decide)) (fun hw => absurd (no 2 rfl) hw) (fun _ => ?_)
       refine specR_ifI _ _ (gDg 3 (by decide)) (fun _ => ?_) (fun hw => absurd hw (yes 3 rfl))
       rcases vb with _ | _ | _ | ⟨nm', us'⟩ | _ | _ | _ | _ | _ | _ <;> simp [ENodeView.tagN] at hEq
-      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false, Bool.or_self, Bool.false_eq_true]
+      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false]
       have hta : a.tag = ETag.const := by rw [hat]; rfl
       have htb : b.tag = ETag.const := by rw [tag_of_tagN htnb]; rfl
       refine specR_runBind (show viewConst a s = .ok (some (nm, us), s) by
@@ -636,7 +636,7 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
       refine specR_ifI _ _ (gDg 3 (by decide)) (fun hw => absurd (no 3 rfl) hw) (fun _ => ?_)
       refine specR_ifI _ _ (gDg 4 (by decide)) (fun _ => ?_) (fun hw => absurd hw (yes 4 rfl))
       rcases vb with _ | _ | _ | _ | ⟨g, y⟩ | _ | _ | _ | _ | _ <;> simp [ENodeView.tagN] at hEq
-      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false, Bool.or_self, Bool.false_eq_true]
+      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false]
       have hta : a.tag = ETag.app := by rw [hat]; rfl
       have htb : b.tag = ETag.app := by rw [tag_of_tagN htnb]; rfl
       refine specR_runBind (show viewApp a s = .ok (some (f, x), s) by
@@ -655,8 +655,7 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
       refine specR_ifI _ _ (gDg 4 (by decide)) (fun hw => absurd (no 4 rfl) hw) (fun _ => ?_)
       refine specR_ifI _ _ (gDg 5 (by decide)) (fun _ => ?_) (fun hw => absurd hw (yes 5 rfl))
       rcases vb with _ | _ | _ | _ | _ | ⟨ty', y⟩ | _ | _ | _ | _ <;> simp [ENodeView.tagN] at hEq
-      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false, Bool.or_self, Bool.false_eq_true, Bool.or_true,
-        Bool.true_or]
+      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false]
       have hta : a.tag = ETag.lam := by rw [hat]; rfl
       have htb : b.tag = ETag.lam := by rw [tag_of_tagN htnb]; rfl
       refine specR_runBind (show viewBind a s = .ok (some (ty, x), s) by
@@ -676,8 +675,7 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
       refine specR_ifI _ _ (gDg 5 (by decide)) (fun hw => absurd (no 5 rfl) hw) (fun _ => ?_)
       refine specR_ifI _ _ (gDg 6 (by decide)) (fun _ => ?_) (fun hw => absurd hw (yes 6 rfl))
       rcases vb with _ | _ | _ | _ | _ | _ | ⟨ty', y⟩ | _ | _ | _ <;> simp [ENodeView.tagN] at hEq
-      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false, Bool.or_self, Bool.false_eq_true, Bool.or_true,
-        Bool.true_or]
+      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false]
       have hta : a.tag = ETag.forallE := by rw [hat]; rfl
       have htb : b.tag = ETag.forallE := by rw [tag_of_tagN htnb]; rfl
       refine specR_runBind (show viewBind a s = .ok (some (ty, x), s) by
@@ -698,7 +696,7 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
       refine specR_ifI _ _ (gDg 6 (by decide)) (fun hw => absurd (no 6 rfl) hw) (fun _ => ?_)
       refine specR_ifI _ _ (gDg 7 (by decide)) (fun _ => ?_) (fun hw => absurd hw (yes 7 rfl))
       rcases vb with _ | _ | _ | _ | _ | _ | _ | ⟨ty', v', y⟩ | _ | _ <;> simp [ENodeView.tagN] at hEq
-      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false, Bool.or_self, Bool.false_eq_true]
+      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false]
       have hta : a.tag = 7 := by rw [hat]; rfl
       have htb : b.tag = 7 := by rw [tag_of_tagN htnb]; rfl
       refine specR_runBind (show viewLet a s = .ok (some (ty, v, x), s) by
@@ -724,7 +722,7 @@ theorem ve_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) : ∀ n, n < 2 ^ 63 �
       refine specR_ifI _ _ (gDg 7 (by decide)) (fun hw => absurd (no 7 rfl) hw) (fun _ => ?_)
       refine specR_ifI _ _ (gDg 9 (by decide)) (fun _ => ?_) (fun hw => absurd hw (yes 9 rfl))
       rcases vb with _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨sn', i', y⟩ <;> simp [ENodeView.tagN] at hEq
-      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false, Bool.or_self, Bool.false_eq_true]
+      simp +decide only [hat, ENodeView.tagN, ite_true, ite_false]
       have hta : a.tag = 9 := by rw [hat]; rfl
       have htb : b.tag = 9 := by rw [tag_of_tagN htnb]; rfl
       refine specR_runBind (show viewProj a s = .ok (some (sn, i, x), s) by

@@ -853,16 +853,16 @@ theorem ht_spec (C : Ctx) (hok : CtxOK C) (hc : HtCodes C) (fuel : Nat) (hf : fu
   intro H root d h n hpH hd hn
   refine specR_prologue (postSA_locals _ s) (Knot.params_none _ htLocals htParams _ (by decide) (by decide)) ?_
   unfold headTypePW
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
   refine specR_assignI lDh (vv htH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, htParams, ctxEnv]) ?_
-  refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+  refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]) (by decide)
     (fun v P hv htn hl => ?_)
   refine specR_congr (Big.view_bind_eq h v _ s hv) ?_
   rcases v with i | ⟨i, ty⟩ | u1 | ⟨I, us⟩ | ⟨f1, x1⟩ | ⟨t1, b1⟩ | ⟨t1, b1⟩ | ⟨t1, v1, b1⟩ | l1 | ⟨sn1, pi1, pe1⟩
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
+    dsimp only
     have er : encEView (.bvar i) = limbs i := rfl
     have hl58 : (limbs i).length < 2 ^ 61 := by rw [← er]; exact hl
     rcases (by omega : (limbs i).length = 0 ∨ (limbs i).length = 1 ∨ 2 ≤ (limbs i).length) with hz | h1 | h2
@@ -893,12 +893,12 @@ theorem ht_spec (C : Ctx) (hok : CtxOK C) (hc : HtCodes C) (fuel : Nat) (hf : fu
       subst s0; subst hw0
       rcases od with _ | D
       · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-        try dsimp only
+        dsimp only
         exact specR_returnI _ 0 rfl (fun t ht => ⟨rdStep_refl hrd, H0, hp0, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne D) (fun h => absurd rfl h) (fun _ => ?_)
       show SpecR _ _ _ (peelPisW C.fe fuel n D >>= fun res => residualPW res) _
       refine specR_callNIH (C := ctxH C H0) htV fPv pvParams [vv htF, vv htN, .op .sub [vv htX, .const 1]] (pvBody C) [BitVec.ofNat 64 fuel, BitVec.ofNat 64 n, Enc.idxW D]
-        (by decide) rfl (by decide) hc.pv.self ⟨by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [sev, Env.get, htParams, ctxEnv, optWG] <;> first | rfl | exact BitVec.add_sub_cancel _ _, trivial⟩
+        (by decide) rfl (by decide) hc.pv.self ⟨by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [sev, Env.get, htParams, ctxEnv, optWG]; first | rfl | exact BitVec.add_sub_cancel _ _, trivial⟩
         (fun r_ w s' st => peelPisW C.fe fuel n D s = .ok (r_, s') ∧ UD.PostO (ctxH C H0) r_ w s' st)
         (fun r_ w s' H' => w = optW r_ ∧ peelPisW C.fe fuel n D s = .ok (r_, s'))
         (fun r_ w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hw, hr⟩, hsr⟩)
@@ -947,12 +947,12 @@ theorem ht_spec (C : Ctx) (hok : CtxOK C) (hc : HtCodes C) (fuel : Nat) (hf : fu
       subst s0; subst hw0
       rcases od with _ | D
       · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-        try dsimp only
+        dsimp only
         exact specR_returnI _ 0 rfl (fun t ht => ⟨rdStep_refl hrd, H0, hp0, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne D) (fun h => absurd rfl h) (fun _ => ?_)
       show SpecR _ _ _ (peelPisW C.fe fuel n D >>= fun res => residualPW res) _
       refine specR_callNIH (C := ctxH C H0) htV fPv pvParams [vv htF, vv htN, .op .sub [vv htX, .const 1]] (pvBody C) [BitVec.ofNat 64 fuel, BitVec.ofNat 64 n, Enc.idxW D]
-        (by decide) rfl (by decide) hc.pv.self ⟨by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [sev, Env.get, htParams, ctxEnv, optWG] <;> first | rfl | exact BitVec.add_sub_cancel _ _, trivial⟩
+        (by decide) rfl (by decide) hc.pv.self ⟨by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [sev, Env.get, htParams, ctxEnv, optWG]; first | rfl | exact BitVec.add_sub_cancel _ _, trivial⟩
         (fun r_ w s' st => peelPisW C.fe fuel n D s = .ok (r_, s') ∧ UD.PostO (ctxH C H0) r_ w s' st)
         (fun r_ w s' H' => w = optW r_ ∧ peelPisW C.fe fuel n D s = .ok (r_, s'))
         (fun r_ w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hw, hr⟩, hsr⟩)
@@ -980,12 +980,12 @@ theorem ht_spec (C : Ctx) (hok : CtxOK C) (hc : HtCodes C) (fuel : Nat) (hf : fu
 
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
+    dsimp only
     refine specR_loadI' htT (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW ty) (by decide) (by simp) (by simp)
       (by simpa [encEView, Enc.encFVar] using wordsAt_mem0 P (Enc.idxW ty) (limbs i) []) ?_
     refine specR_dropM ?_
     refine specR_callNIH (C := ctxH C H) htV fPv pvParams [vv htF, vv htN, vv htT] (pvBody C) [BitVec.ofNat 64 fuel, BitVec.ofNat 64 n, Enc.idxW ty]
-      (by decide) rfl (by decide) hc.pv.self ⟨by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [sev, Env.get, htParams, ctxEnv, optWG] <;> first | rfl | exact BitVec.add_sub_cancel _ _, trivial⟩
+      (by decide) rfl (by decide) hc.pv.self ⟨by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [Env.get, htParams, ctxEnv], trivial⟩
       (fun r_ w s' st => peelPisW C.fe fuel n ty s = .ok (r_, s') ∧ UD.PostO (ctxH C H) r_ w s' st)
       (fun r_ w s' H' => w = optW r_ ∧ peelPisW C.fe fuel n ty s = .ok (r_, s'))
       (fun r_ w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hw, hr⟩, hsr⟩)
@@ -1006,18 +1006,18 @@ theorem ht_spec (C : Ctx) (hok : CtxOK C) (hc : HtCodes C) (fuel : Nat) (hf : fu
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     exact specR_returnI _ 0 rfl (fun t ht => ⟨rdStep_refl hrd, H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
   · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
+    dsimp only
     refine specR_loadI' htI (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW I) (by decide) (by simp) (by simp)
       (by simpa [encEView, Enc.encConst] using wordsAt_mem0 P (Enc.idxW I) [Enc.idxW us] []) ?_
     refine specR_loadI' htU _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW us) (by decide) (by simp +decide [sev]) rfl
       (by simpa [encEView, Enc.encConst] using wordsAt_mem1 P (Enc.idxW I) (Enc.idxW us) [] []) ?_
-    refine specR_envFindI (C := ctxH C H) (ctxOK_H hok H) hc.mg hc.mp htP (vv htI) I (by decide) (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_envFindI (C := ctxH C H) (ctxOK_H hok H) hc.mg hc.mp htP (vv htI) I (by decide) (by simp) (by simp +decide [Env.get, ctxEnv]) ?_
     have hrel := find_rel hok I
-    try rw [show (ctxH C H).envM = C.envM from rfl]
+    rw [show (ctxH C H).envM = C.envM from rfl]
     revert hrel
     rcases hfind : C.fe.find? I with _ | ci
     · intro hrel; simp only at hrel; rw [hrel]
@@ -1040,9 +1040,9 @@ theorem ht_spec (C : Ctx) (hok : CtxOK C) (hc : HtCodes C) (fuel : Nat) (hf : fu
       (by simp +decide [sev, Env.get, htParams, ctxEnv, ecell_ctxH]; simpa using ecell_add C o 3)
       (by rw [show o + 3 = o + 1 + 2 by omega]; exact hty) ?_
     have hlp : ci.toConstantVal.levelParams.length < 2 ^ 60 := hLPl I ci hfind
-    refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv htU) (Enc.idxW us) (by decide) (by simp) ?_
-    refine specR_lsviewPI (C := ctxH C H) us (by simp) (by simp <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+    refine specR_lsviewPI (C := ctxH C H) us (by simp) (by simp; rfl) (by simp +decide [Env.get, ctxEnv]) (by decide)
       (fun vl Pl hvl _ hvll => ?_)
     refine specR_runBind (viewLsLen_run us s vl hvl) ?_
     dsimp only
@@ -1058,7 +1058,7 @@ theorem ht_spec (C : Ctx) (hok : CtxOK C) (hc : HtCodes C) (fuel : Nat) (hf : fu
     refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlen]) (fun h => absurd rfl h) (fun _ => ?_)
     rw [ite_eq_left hlen]
     refine specR_callNIH (C := ctxH C H) htV fPv pvParams [vv htF, vv htN, vv htT] (pvBody C) [BitVec.ofNat 64 fuel, BitVec.ofNat 64 n, Enc.idxW ci.toConstantVal.type]
-      (by decide) rfl (by decide) hc.pv.self ⟨by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [sev, Env.get, htParams, ctxEnv, optWG] <;> first | rfl | exact BitVec.add_sub_cancel _ _, trivial⟩
+      (by decide) rfl (by decide) hc.pv.self ⟨by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [Env.get, htParams, ctxEnv], by simp +decide [Env.get, htParams, ctxEnv, optWG], trivial⟩
       (fun r_ w s' st => peelPisW C.fe fuel n ci.toConstantVal.type s = .ok (r_, s') ∧ UD.PostO (ctxH C H) r_ w s' st)
       (fun r_ w s' H' => w = optW r_ ∧ peelPisW C.fe fuel n ci.toConstantVal.type s = .ok (r_, s'))
       (fun r_ w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hw, hr⟩, hsr⟩)
@@ -1076,7 +1076,7 @@ theorem ht_spec (C : Ctx) (hok : CtxOK C) (hc : HtCodes C) (fuel : Nat) (hf : fu
     rcases pw' with _ | pw
     · simp only [optPW] at hw2; subst hw2
       refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-      try dsimp only
+      dsimp only
       exact specR_returnI _ 0 rfl (fun t ht => ⟨rdStep_refl hrd, H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     simp only [optPW] at hw2
     refine specR_atEntry fun t ht => ?_
@@ -1085,7 +1085,7 @@ theorem ht_spec (C : Ctx) (hok : CtxOK C) (hc : HtCodes C) (fuel : Nat) (hf : fu
       | never => simp only [pwEnc] at hw2; subst hw2; decide
       | ifAllZero ps => obtain ⟨o', ns, rfl, hb', _⟩ := hw2; exact (cellA_big hok ht.sr (blkAt_lt hb')).1
     refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hw0) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     obtain ⟨ks, hks⟩ := hLP I ci hfind
     obtain ⟨vs, hdl, hvl2, hvd⟩ := hLS us vl hvl
     refine specR_congr (m' := substPWAt ci.toConstantVal.levelParams us pw >>= fun r => pure r) (by simp) ?_
@@ -1105,37 +1105,37 @@ theorem ht_spec (C : Ctx) (hok : CtxOK C) (hc : HtCodes C) (fuel : Nat) (hf : fu
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     exact specR_returnI _ 0 rfl (fun t ht => ⟨rdStep_refl hrd, H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     exact specR_returnI _ 0 rfl (fun t ht => ⟨rdStep_refl hrd, H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     exact specR_returnI _ 0 rfl (fun t ht => ⟨rdStep_refl hrd, H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     exact specR_returnI _ 0 rfl (fun t ht => ⟨rdStep_refl hrd, H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     exact specR_returnI _ 0 rfl (fun t ht => ⟨rdStep_refl hrd, H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     exact specR_returnI _ 0 rfl (fun t ht => ⟨rdStep_refl hrd, H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 

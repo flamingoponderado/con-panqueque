@@ -172,7 +172,7 @@ theorem Lists.reindex {C : Ctx} {m m' : W → W} {a : Atoms} {r : Nat → LsK} {
 def pushLs (a : Atoms) (V : List Level) : Atoms := { a with nls := a.nls + 1, lvls := fun j => if j = a.nls then V else a.lvls j }
 
 theorem pushLs_ext (a : Atoms) (V : List Level) : a.Ext (pushLs a V) :=
-  ⟨Nat.le_refl _, fun _ _ => rfl, Nat.le_succ _, fun j hj => ite_eq_right (Nat.ne_of_lt hj), Nat.le_refl _, fun _ _ => rfl, rfl, fun _ _ h => ⟨h, rfl⟩⟩
+  ⟨Nat.le_refl _, fun _ _ => rfl, Nat.le_succ _, fun _j hj => ite_eq_right (Nat.ne_of_lt hj), Nat.le_refl _, fun _ _ => rfl, rfl, fun _ _ h => ⟨h, rfl⟩⟩
 
 theorem bitL_snoc (Ls : List Level) (L : Level) : bitL (Ls ++ [L]) = bitL Ls ||| bitP L := by
   unfold bitL bitP
@@ -317,7 +317,7 @@ theorem ll_mk_wpN {C : Ctx} {X : MlS → W → St σ → Prop} (hD : DomL C) (hX
   have hp1' : ArgsAt C m1 p (l.map nw) := hp.congr fun q q1 q2 q3 => ld32_congr q1 (hm1 _ (by
     rw [List.length_map] at q3
     have := align8_toNat q; exact pw _ (by omega) (by omega)))
-  simp only [List.getD_cons_zero, List.getD_cons_succ]
+  simp only [List.getD_cons_zero]
   have hsh : (BitVec.ofNat 64 (64 - bits)).toNat = 64 - bits := by rw [BitVec.toNat_ofNat]; omega
   refine wp_ev ((hL.rd0 m1).trans (congrArg some hR.desc.d0)) (wp_ev ((hL.rd m1 (k := 8) (by decide) (by decide)).trans (congrArg some hR.desc.d1)) ?_)
   refine wp_ite (fun _ => ?_) fun hn => absurd (by rw [hsh]; omega) hn
@@ -363,7 +363,7 @@ theorem ll_mk_wpN {C : Ctx} {X : MlS → W → St σ → Prop} (hD : DomL C) (hX
     have hj := T8.lt_len hR ho
     obtain ⟨-, nd1⟩ := hR.sides.slot hL (j := j) (by omega)
     refine ⟨1, rfl, fun e => absurd e (by decide), fun _ => ?_⟩
-    simp only [List.getD_cons_zero, List.getD_cons_succ]
+    simp only [List.getD_cons_zero]
     refine wp_ev (a := T8.sw o) (by show ld64 C m2 (T8.s8 b j) = _; rw [ld64, ite_eq_left nd1]; exact congrArg some (hR.key j o ho)) (wp_popS ?_)
     cases o with
     | none =>

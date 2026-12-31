@@ -117,7 +117,7 @@ theorem skip_wp (hr : RdOk C p n) (hz : Bt s.mem p z = 0) (hzn : z < n) {d : Nat
     have hc : skC C j ((p + nw d + 10) :: (nw (Bt s.mem p d) - 49) :: R.set j (p + nw (d + (k + 1)))) s1 = some (if nw (Bt s.mem p (d + (k + 1))) - 48 < 10 then 1 else 0) := by
       unfold skC; rw [e, hl]; rfl
     refine ⟨if nw (Bt s.mem p (d + (k + 1))) - 48 < 10 then 1 else 0, hc, fun c => ?_, fun c => ?_⟩
-    · have c : ¬ nw (Bt s.mem p (d + (k + 1))) - 48 < 10 := fun h => by rw [if_pos h] at c; exact absurd c (by decide)
+    · have c : ¬ nw (Bt s.mem p (d + (k + 1))) - 48 < 10 := fun h => by rw [ite_eq_left h] at c; exact absurd c (by decide)
       show wp _ _ _ _
       rw [e]
       refine wp_ite (fun _ => hb' _ _) fun c2 => wp_pure ?_
@@ -126,7 +126,7 @@ theorem skip_wp (hr : RdOk C p n) (hz : Bt s.mem p z = 0) (hzn : z < n) {d : Nat
         rw [show p + nw d + 10 = p + nw (d + 10) from nw_add p d 10, BitVec.le_def, off_nat (k := d + 10) (by omega), off_nat (k := d + (k + 1)) (by omega)] at c2
         omega
       exact hK s1 (k + 1) _ _ m1 f1 (by omega) (dl_len _ _ _) (dl_int hB hk d0') (dl_ats hB _ _)
-    · have c : nw (Bt s.mem p (d + (k + 1))) - 48 < 10 := Decidable.not_not.mp fun h => c (if_neg h)
+    · have c : nw (Bt s.mem p (d + (k + 1))) - 48 < 10 := Decidable.not_not.mp fun h => c (ite_eq_right h)
       refine wp_pure ⟨k + 1, m1, f1, ?_, fun i hi => ?_⟩
       · rw [e]
         show _ :: _ :: (R.set j _).set j _ = _
@@ -233,7 +233,7 @@ theorem tab_ex {C : Ctx} (hA : DomAll C) (m : W → W) (T : W) (hT : 2 ^ 30 ≤ 
   have e : (T + nw j <<< (2 : Nat)).toNat = T.toNat + 4 * j := by
     rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, nw_toNat (by omega), Nat.shiftLeft_eq]; omega
   have h8 := align8_toNat (T + nw j <<< (2 : Nat))
-  rw [ld32_eq C m (by omega), if_pos (hA _ (by omega) (by omega) (by omega))]
+  rw [ld32_eq C m (by omega), ite_eq_left (hA _ (by omega) (by omega) (by omega))]
   exact ⟨_, rfl⟩
 
 /-- Through the scopes and the sequences. -/

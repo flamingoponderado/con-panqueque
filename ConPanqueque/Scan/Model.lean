@@ -26,7 +26,7 @@ theorem Plat.lt_iff {b : ByteArray} (h : Plat b) (i : USize) : i < b.usize ↔ i
 
 theorem uget_eq (b : ByteArray) (i : USize) (h : i.toNat < b.size) (h' : i < b.usize) :
     b.uget i (ConLeche.Frontend.usizeInBounds b i h') = b.data.toList[i.toNat]'(by simpa using h) := by
-  simp [ByteArray.uget, ByteArray.get, Array.getElem_toList]
+  simp [ByteArray.uget, Array.getElem_toList]
 
 def isWsN (c : Nat) : Bool := c == 32 || c == 9 || c == 13
 
@@ -487,7 +487,7 @@ theorem keyEnd_eq {b : ByteArray} (hp : Plat b) :
 theorem usize_add_toNat (h64 : System.Platform.numBits = 64) (a : USize) (k : Nat) (h : a.toNat + k < 2 ^ 64) :
     (a + USize.ofNat k).toNat = a.toNat + k := by
   rw [USize.toNat_add, USize.toNat_ofNat']
-  simp only [USize.size_eq_two_pow, h64]
+  simp only [h64]
   rw [Nat.mod_eq_of_lt (by omega : k < 2 ^ 64)]; exact Nat.mod_eq_of_lt h
 
 theorem strClose_lt {b : ByteArray} (hp : Plat b) :
@@ -625,7 +625,7 @@ theorem numEnd_eqU {b : ByteArray} (hp : Plat b) (i : USize) (hi : i.toNat ≤ b
   apply USize.toNat_inj.mp
   rw [e]
   refine numEnd_eq hp i hi (fun hs => h (USize.toNat_inj.mp ?_))
-  rw [e, numEndL, if_pos hs]
+  rw [e, numEndL, ite_eq_left hs]
 
 theorem keyEndU_eq {b : ByteArray} (hp : Plat b) (j : USize) :
     (keyEndU b j).toNat = keyEndL b.data.toList j.toNat := by
@@ -648,7 +648,7 @@ theorem keyEnd_eqU {b : ByteArray} (hp : Plat b) (j : USize) (h : keyEndU b j �
   rw [e]
   refine keyEnd_eq hp _ j rfl ?_
   refine Decidable.byContradiction (fun hq => h (USize.toNat_inj.mp ?_))
-  rw [e]; simp only [keyEndL]; rw [if_neg hq]; rfl
+  rw [e]; simp only [keyEndL]; rw [ite_eq_right hq]; rfl
 
 /-- `valueAt`, on a list: past the colon after the key's closing quote `ke`, whitespace skipped on
 both sides; `i` when the colon is missing. -/

@@ -84,7 +84,7 @@ theorem cvRefl_convTS {P : Policy} {O : OracleS St} (n : Nat) : CvRefl (convTS P
   intro X A
   cases n with
   | zero => rw [convTS, convTS]
-  | succ n => rw [convTS, convTS, if_pos rfl, if_pos rfl]
+  | succ n => rw [convTS, convTS, ite_eq_left rfl, ite_eq_left rfl]
 
 theorem lzArms_ok (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK) (hlo : lo.OK)
     (hcmp : cmp.OK) (ho : o.OK env tr O) (hSb : Sb.OK env tr O) (hA : A.OK env tr O) :
@@ -144,7 +144,7 @@ theorem neverZero2_eq {s : State} (h : CtOK env s) (c : Nat) :
     neverZero2 s c = recNeverZero env (s.atoms.name c) := by
   unfold neverZero2 recNeverZero
   by_cases hk : (s.ct c).kind = 6
-  · rw [if_pos hk]
+  · rw [ite_eq_left hk]
     obtain ⟨cv, mI, rP, isK, rules, hf⟩ := kindOf_eq_six.mp ((h.kind c).symm.trans hk)
     have hr := (h.recr c cv mI rP isK rules hf).2.2.2.2.2
     rw [hf]
@@ -163,29 +163,29 @@ theorem neverZero2_eq {s : State} (h : CtOK env s) (c : Nat) :
         obtain ⟨⟨hn, -⟩, -⟩ := hr
         dsimp only [rulesNeverZero]
         by_cases h5 : (s.ct re.ctor).kind = 5
-        · rw [if_pos h5]
+        · rw [ite_eq_left h5]
           obtain ⟨cv', np, nf, T, hfc⟩ := kindOf_eq_five.mp ((h.kind re.ctor).symm.trans h5)
           have hT := h.induct re.ctor cv' np nf T hfc
           rw [← hn, hfc]
           dsimp only [ctorFamily]
           by_cases h4 : (s.ct (s.ct re.ctor).induct).kind = 4
-          · rw [if_pos h4]
+          · rw [ite_eq_left h4]
             obtain ⟨cvT, caps, hfi⟩ := kindOf_eq_four.mp ((h.kind _).symm.trans h4)
             rw [← hT, hfi]
             exact h.nz _ cvT caps hfi
-          · rw [if_neg h4]
+          · rw [ite_eq_right h4]
             have h4' : kindOf (env.find? T) ≠ 4 := by rw [← hT, ← h.kind]; exact h4
             cases hfT : env.find? T with
             | none => rfl
             | some ci =>
               cases ci <;> first | rfl | exact absurd (by rw [hfT]; rfl) h4'
-        · rw [if_neg h5]
+        · rw [ite_eq_right h5]
           have h5' : kindOf (env.find? rl.ctor) ≠ 5 := by rw [← hn, ← h.kind]; exact h5
           cases hfc : env.find? rl.ctor with
           | none => rfl
           | some ci =>
             cases ci <;> first | rfl | exact absurd (by rw [hfc]; rfl) h5'
-  · rw [if_neg hk]
+  · rw [ite_eq_right hk]
     have h6 : kindOf (env.find? (s.atoms.name c)) ≠ 6 := by rw [← h.kind]; exact hk
     cases hf : env.find? (s.atoms.name c) with
     | none => rfl
@@ -247,20 +247,20 @@ noncomputable def armsOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlO
 theorem armsOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {cmp : LvlCmp}
     {k : Nat} (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
     (hlo : lo.OK) (hcmp : cmp.OK) (o : Orc6) (O : OracleS St)
-    (ho : o.OK env tr O) (hSb : (subOf ops io li cmp k o).OK env tr O) :
+    (_ho : o.OK env tr O) (hSb : (subOf ops io li cmp k o).OK env tr O) :
     (armsOf ops io li lo cmp k o).OK env tr O where
-  valP := fun m infp2 infpS infn2 infnS chk2 chkS infio2 infioS hp hn hc hv v X _ =>
+  valP := fun m _infp2 _infpS _infn2 _infnS _chk2 _chkS _infio2 _infioS hp hn hc hv v X _ =>
     have hkn := knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k m
     sim_valP hops hk hio hlo hcmp hkn.2.2.red hp hv
       (fun v X h7 => sim_appV hops hk hkn.2.2.red hp hn hc v X h7) v X
-  ioVal := fun m infio2 infioS hinf v X _ =>
+  ioVal := fun m _infio2 _infioS hinf v X _ =>
     have hkn := knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k m
     sim_ioVal hops hk hio hlo hcmp (hkn.2.1 true).red hkn.2.2.red hinf v X
-  proj := fun m infn2 infnS infv2 infvS chkS hn hv n f sn i x fr hcv =>
+  proj := fun m _infn2 _infnS _infv2 infvS chkS hn hv n f sn i x fr hcv =>
     have hwh := (knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k m).2.2.red
     sim_projN hops hk hio hwh (sim_guard hops hk hio hcmp hwh hv) hn _ chkS infvS rfl n f sn i x
       fr hcv
-  ioProj := fun m infn2 infnS infv2 infvS hn hv n f sn i x fr hcv =>
+  ioProj := fun m _infn2 _infnS _infv2 infvS hn hv n f sn i x fr hcv =>
     have hwh := (knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k m).2.2.red
     sim_ioProj hops hk hio hwh (sim_guard hops hk hio hcmp hwh hv) hn _ infvS rfl n f sn i x fr
       hcv
@@ -305,13 +305,13 @@ theorem partsOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {c
     (partsOf ops io li lo cmp k).OK env tr where
   sub := subOf_ok hops hk hio hli hcmp
   arms := armsOf_ok hops hk hio hli hlo hcmp
-  cva := fun o O ho hSb hA =>
+  cva := fun _o _O ho hSb hA =>
     cvArms_ok hops hk hio hli hlo hcmp ho hSb hA
-  isProof := fun o O ho hSb hA n => isProofOf_ok hops hk hio hli hlo hcmp ho hSb hA n
-  case3 := fun o O ho hSb n isK c ls N us =>
+  isProof := fun _o _O ho hSb hA n => isProofOf_ok hops hk hio hli hlo hcmp ho hSb hA n
+  case3 := fun _o O _ho hSb n isK c ls N us =>
     sim_case3 hops hk hio hcmp
       (knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k n).2.2.red isK c ls N us
-  majorIsProof := fun o O ho hSb hA n =>
+  majorIsProof := fun _o _O ho hSb hA n =>
     sim_majorIsProof (isProofOf_ok hops hk hio hli hlo hcmp ho hSb hA n)
 
 end

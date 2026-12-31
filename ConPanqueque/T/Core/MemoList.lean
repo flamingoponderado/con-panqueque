@@ -77,13 +77,13 @@ def MNodes (C : Ctx) (H : List (BitVec 64)) : BitVec 64 → List ((BitVec 64 × 
 theorem mnodes_mono {C : Ctx} {H H' : List (BitVec 64)} (hp : H <+: H') :
     ∀ (p : BitVec 64) (xs : List ((BitVec 64 × BitVec 64) × Bool)), MNodes C H p xs → MNodes C H' p xs
   | _, [], h => h
-  | p, ((a, b), v) :: xs, ⟨o, nx, h1, h0, h2, h3, h4, h5, h6⟩ =>
+  | _p, ((_a, _b), _v) :: xs, ⟨o, nx, h1, h0, h2, h3, h4, h5, h6⟩ =>
     ⟨o, nx, h1, h0, pfx_get hp h2, pfx_get hp h3, pfx_get hp h4, pfx_get hp h5, mnodes_mono hp nx xs h6⟩
 
 theorem mnodes_H {C : Ctx} {H H' : List (BitVec 64)} :
     ∀ {p : BitVec 64} {xs : List ((BitVec 64 × BitVec 64) × Bool)}, MNodes (ctxH C H') H p xs → MNodes C H p xs
   | _, [], h => h
-  | _, ((_, _), _) :: xs, ⟨o, nx, h1, h0, h2, h3, h4, h5, h6⟩ => ⟨o, nx, h1, h0, h2, h3, h4, h5, mnodes_H h6⟩
+  | _, ((_, _), _) :: _xs, ⟨o, nx, h1, h0, h2, h3, h4, h5, h6⟩ => ⟨o, nx, h1, h0, h2, h3, h4, h5, mnodes_H h6⟩
 
 def mlParams : List MlS := [mlP, mlA, mlB]
 def mlLocals : List MlS := [mlX, mlY, mlR]
@@ -220,7 +220,7 @@ theorem specR_mlInsI {α : Type} {C : Ctx} (hok : CtxOK C) {H : List (BitVec 64)
   have hL := hp1'.length_le
   change SpecR (Inv (ctxH C (H1 ++ ws)) s ((x, cellA C H1.length) :: Γ) _ _) _ _ _ _
   refine specR_heapStoreI (ctxOK_H hok _) (vv x) ea H1.length (by show _ < (H1 ++ ws).length; simp; omega) a
-    (by simp <;> rfl) (hea _) ?_
+    (by simp; rfl) (hea _) ?_
   change SpecR (Inv (ctxH C ((H1 ++ ws).set H1.length a)) _ _ _ _) _ _ _ _
   refine specR_heapStoreI (ctxOK_H hok _) (.op .add [vv x, .const 8]) eb (H1.length + 1)
     (by show _ < ((H1 ++ ws).set _ _).length; simp; omega) b (by simp +decide [sev]; exact cellA_add8 C _) (heb _) ?_
@@ -238,13 +238,13 @@ theorem specR_mlInsI {α : Type} {C : Ctx} (hok : CtxOK C) {H : List (BitVec 64)
   change SpecR (Inv (ctxH C (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (boolW v)).set
     (H1.length + 3) pw)) s ((x, cellA C H1.length) :: Γ) _ _) _ _ _ _
   have g0 : (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (boolW v)).set
-      (H1.length + 3) pw)[H1.length]? = some a := by simp [List.getElem?_set, hws]
+      (H1.length + 3) pw)[H1.length]? = some a := by simp [hws]
   have g1 : (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (boolW v)).set
-      (H1.length + 3) pw)[H1.length + 1]? = some b := by simp [List.getElem?_set, hws]
+      (H1.length + 3) pw)[H1.length + 1]? = some b := by simp [hws]
   have g2 : (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (boolW v)).set
-      (H1.length + 3) pw)[H1.length + 2]? = some (boolW v) := by simp [List.getElem?_set, hws]
+      (H1.length + 3) pw)[H1.length + 2]? = some (boolW v) := by simp [hws]
   have g3 : (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (boolW v)).set
-      (H1.length + 3) pw)[H1.length + 3]? = some pw := by simp [List.getElem?_set, hws]
+      (H1.length + 3) pw)[H1.length + 3]? = some pw := by simp [hws]
   generalize hB4 : ((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (boolW v)).set
     (H1.length + 3) pw = B4 at g0 g1 g2 g3
   have hlen4 : B4.length = H1.length + 4 := by rw [← hB4]; simp [hws]
@@ -266,7 +266,7 @@ theorem wsRep_mono {C : Ctx} {H H' : List (BitVec 64)} (hp : H <+: H') {p : BitV
     {memo : Std.HashMap (EIdx × Nat) Bool} (h : WsRep C H p memo) : WsRep C H' p memo :=
   let ⟨xs, hm, he⟩ := h; ⟨xs, mnodes_mono hp p xs hm, he⟩
 
-theorem wsRep_insert {C : Ctx} {H : List (BitVec 64)} {p p' : BitVec 64} {memo : Std.HashMap (EIdx × Nat) Bool}
+theorem wsRep_insert {C : Ctx} {H : List (BitVec 64)} {_p p' : BitVec 64} {memo : Std.HashMap (EIdx × Nat) Bool}
     {xs : List ((BitVec 64 × BitVec 64) × Bool)} (he : ∀ (h : EIdx) (d : Nat), d < 2 ^ 63 → memo[(h, d)]? =
       xs.lookup (Enc.idxW h, BitVec.ofNat 64 d)) (h : EIdx) (d : Nat) (hd : d < 2 ^ 63) (r : Bool)
     (hm : MNodes C H p' (((Enc.idxW h, BitVec.ofNat 64 d), r) :: xs)) :
@@ -289,7 +289,7 @@ theorem wsRep_insert {C : Ctx} {H : List (BitVec 64)} {p p' : BitVec 64} {memo :
 theorem mnodes_toH {C : Ctx} {H H' : List (BitVec 64)} :
     ∀ {p : BitVec 64} {xs : List ((BitVec 64 × BitVec 64) × Bool)}, MNodes C H p xs → MNodes (ctxH C H') H p xs
   | _, [], h => h
-  | _, ((_, _), _) :: xs, ⟨o, nx, h1, h0, h2, h3, h4, h5, h6⟩ => ⟨o, nx, h1, h0, h2, h3, h4, h5, mnodes_toH h6⟩
+  | _, ((_, _), _) :: _xs, ⟨o, nx, h1, h0, h2, h3, h4, h5, h6⟩ => ⟨o, nx, h1, h0, h2, h3, h4, h5, mnodes_toH h6⟩
 
 theorem wsRep_toH {C : Ctx} {H H' : List (BitVec 64)} {p : BitVec 64} {memo : Std.HashMap (EIdx × Nat) Bool}
     (h : WsRep C H p memo) : WsRep (ctxH C H') H p memo :=

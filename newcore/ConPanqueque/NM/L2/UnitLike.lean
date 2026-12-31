@@ -324,7 +324,7 @@ theorem unitHead_spec {s : State} (hI : Inv s) (hct : CtOK env s) {w : Nat} {W :
     rw [hU]
     cases (s.ct S).tbl with
     | none => rfl
-    | some x => obtain ⟨tc, np, nf, nl⟩ := x; exact if_neg fun h => h4 h.1
+    | some x => obtain ⟨tc, np, nf, nl⟩ := x; exact ite_eq_right fun h => h4 h.1
   have hkind := hct.kind S
   have htbl := hct.tbl S
   cases hf : env.find? (s.atoms.name S) with
@@ -358,19 +358,19 @@ theorem unitHead_spec {s : State} (hI : Inv s) (hct : CtOK env s) {w : Nat} {W :
           case neg =>
             refine .inr ⟨?_, ?_⟩
             · rw [hU]
-              exact if_neg fun h => hA ⟨heta ▸ h.2.1, hnlps ▸ h.2.2.1, h.2.2.2.1⟩
+              exact ite_eq_right fun h => hA ⟨heta ▸ h.2.1, hnlps ▸ h.2.2.1, h.2.2.2.1⟩
             · unfold unitShapeM; rw [eW]
-              simp only [hf, hft, List.length_map, if_neg hA]
+              simp only [hf, hft, List.length_map, ite_eq_right hA]
           cases hfc : env.find? t.ctor with
           | none =>
             refine .inr ⟨?_, ?_⟩
             · rw [hU]
-              refine if_neg fun h => ?_
+              refine ite_eq_right fun h => ?_
               have h5 := h.2.2.2.2.1
               rw [hkc, hfc] at h5
               exact absurd h5 (by simp [kindOf])
             · unfold unitShapeM; rw [eW]
-              simp only [hf, hft, List.length_map, if_pos hA, hfc]
+              simp only [hf, hft, List.length_map, ite_eq_left hA, hfc]
           | some cc =>
             cases cc with
             | ctorInfo cvC cnp cnf cind =>
@@ -382,16 +382,16 @@ theorem unitHead_spec {s : State} (hI : Inv s) (hct : CtOK env s) {w : Nat} {W :
               case neg =>
                 refine .inr ⟨?_, ?_⟩
                 · rw [hU]
-                  exact if_neg fun h => hB (hcn ▸ h.2.2.2.2.2)
+                  exact ite_eq_right fun h => hB (hcn ▸ h.2.2.2.2.2)
                 · unfold unitShapeM; rw [eW]
-                  simp only [hf, hft, List.length_map, if_pos hA, hfc, if_neg hB]
+                  simp only [hf, hft, List.length_map, ite_eq_left hA, hfc, ite_eq_right hB]
               have hcond : (s.ct S).kind = 4 ∧ (s.ct S).eta = true ∧
                   (s.atoms.lvls ls).length = (s.ct S).nlps ∧
                   (headArgs2 s w).2.length = t.numParams ∧ (s.ct tc).kind = 5 ∧
                   (s.atoms.lvls ls).length = (s.ct tc).nlps :=
                 ⟨by rw [hkind, hf]; rfl, by rw [heta]; exact hA.1, by rw [hnlps]; exact hA.2.1,
                   hA.2.2, by rw [hkc, hfc]; rfl, by rw [hcn]; exact hB⟩
-              rw [if_pos hcond] at hU
+              rw [ite_eq_left hcond] at hU
               rcases peelN_spec hI t.numParams (s.ct tc).ty cvC.type ⟨hty, htyN⟩ with
                 ⟨n', e', hp2, hp1, hNR⟩ | ⟨hp2, hp1⟩
               · obtain ⟨-, -, -, hcl, -, -⟩ := hct.wf.consts _ (Env.find?_mem hfc)
@@ -401,19 +401,19 @@ theorem unitHead_spec {s : State} (hI : Inv s) (hct : CtOK env s) {w : Nat} {W :
                 refine .inl ⟨n', (s.ct tc).lps, ls, t.numFields, _, e', by rw [hU, hp2]; rfl, hls,
                   htas, hNR, by rw [hA.2.2]; exact hbb, ?_⟩
                 unfold unitShapeM; rw [eW]
-                simp only [hf, hft, List.length_map, if_pos hA, hfc, if_pos hB, hp1, hclps]
+                simp only [hf, hft, List.length_map, ite_eq_left hA, hfc, ite_eq_left hB, hp1, hclps]
               · refine .inr ⟨by rw [hU, hp2]; rfl, ?_⟩
                 unfold unitShapeM; rw [eW]
-                simp only [hf, hft, List.length_map, if_pos hA, hfc, if_pos hB, hp1]
+                simp only [hf, hft, List.length_map, ite_eq_left hA, hfc, ite_eq_left hB, hp1]
             | _ =>
               refine .inr ⟨?_, ?_⟩
               · rw [hU]
-                refine if_neg fun h => ?_
+                refine ite_eq_right fun h => ?_
                 have h5 := h.2.2.2.2.1
                 rw [hkc, hfc] at h5
                 exact absurd h5 (by simp [kindOf])
               · unfold unitShapeM; rw [eW]
-                simp only [hf, hft, List.length_map, if_pos hA, hfc]
+                simp only [hf, hft, List.length_map, ite_eq_left hA, hfc]
     | _ =>
       exact .inr ⟨hno (by rw [hkind, hf]; simp [kindOf]), by
         unfold unitShapeM; rw [eW]; simp only [hf]⟩
@@ -642,10 +642,10 @@ theorem sim_unitRule {ul2 : Nat → K Bool} {ulS : Val → NM.M St Bool}
       unfold unitPreS
       rw [neut2_spec hI0 ha]
       by_cases hn : X.neutTag = true
-      · rw [if_pos hn, if_pos hn]
+      · rw [ite_eq_left hn, ite_eq_left hn]
         exact Sim.bind ((hio a X).pre (by rintro s - rfl; exact ha)) fun t Tt =>
           (hul t Tt).pre fun s _ h => h.1
-      · rw [if_neg hn, if_neg hn]
+      · rw [ite_eq_right hn, ite_eq_right hn]
         exact Sim.pure fun _ _ _ => rfl
     refine Sim.bindF hpre fun p p' s1 hI1 hle1 hp => ?_
     subst hp

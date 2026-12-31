@@ -255,7 +255,7 @@ theorem feedCore_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (F rb capD jN 
             (ih _ (by omega) (ctxH C H') j st' (n + 1) s' rfl (by omega) (ctxOK_ctxH hok) (frontOK_ctxH hf) (frontCodes_ctxH fc) hcF (frontSt_ctxH H' hf'))
             (fun _ _ _ H'' => FrontSt C F rb capD jN jL jE cap bufJ b pX H'' _)
             (fun a w s'' t ⟨H'', h1, h2⟩ => ⟨H'', frontSt_of_ctxH h2, h1⟩)
-            (fun a w s'' H'' hq => specR_returnI (vv kR1) w (by simp [sev, vv, Env.get_cons])
+            (fun a w s'' H'' hq => specR_returnI (vv kR1) w (by simp [sev, vv])
               (fun t ht => ⟨H'', sr_of_eq ht.sr rfl rfl rfl rfl, hq⟩))
           simp only [EvAll, feedVs, sev, vv]
           refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hnx, ?_, trivial⟩

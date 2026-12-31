@@ -73,15 +73,15 @@ theorem img5_blk (H2 ws : List (BitVec 64)) (w1 w2 w3 w4 : BitVec 64) (h : ws.le
     rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3) with rfl | rfl | rfl | rfl
     · simp only [img5]
       rw [List.getElem?_set_ne (by omega), List.getElem?_set_ne (by omega), List.getElem?_set_ne (by omega),
-        List.getElem?_set_self (by simp [hl]; omega)]; rfl
+        List.getElem?_set_self (by simp; omega)]; rfl
     · simp only [img5]
       rw [show H2.length + 1 + 1 = H2.length + 2 by omega, List.getElem?_set_ne (by omega),
-        List.getElem?_set_ne (by omega), List.getElem?_set_self (by simp [hl]; omega)]; rfl
+        List.getElem?_set_ne (by omega), List.getElem?_set_self (by simp; omega)]; rfl
     · simp only [img5]
       rw [show H2.length + 1 + 2 = H2.length + 3 by omega, List.getElem?_set_ne (by omega),
-        List.getElem?_set_self (by simp [hl]; omega)]; rfl
+        List.getElem?_set_self (by simp; omega)]; rfl
     · simp only [img5]
-      rw [show H2.length + 1 + 3 = H2.length + 4 by omega, List.getElem?_set_self (by simp [hl]; omega)]; rfl
+      rw [show H2.length + 1 + 3 = H2.length + 4 by omega, List.getElem?_set_self (by simp; omega)]; rfl
 
 end
 

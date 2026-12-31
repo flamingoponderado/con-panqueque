@@ -100,7 +100,7 @@ theorem ERes_unpin_wp {sp : Nat} {pl : W → W} {k : PM σ SR} {P : W → Nat �
     (hp : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * ty.sp → pl a = ty.pool a)
     (h : wp k (retQ fun x s' => ERes L T nn (ty.pin sp pl) b s.mem s.ffi I fs (P x) s') X s) :
     wp k (retQ fun x s' => ERes L T nn ty b s.mem s.ffi I fs (P x) s') X s :=
-  h.imp (fun r s' hr => match r, hr with
+  h.imp (fun r _s' hr => match r, hr with
     | .retv _, hr => ERes.unpin hs hp hr) fun _ _ _ x => x
 
 set_option maxHeartbeats 4000000 in

@@ -200,8 +200,8 @@ theorem tpg_spec (C : Ctx) (hok : CtxOK C) (hc : TpgCodes C) (s : AState) (n : N
       (PostB C) := by
   refine specR_prologue (postB_locals C) (tpg_none C _) ?_
   unfold typePinGuard typePinStored
-  refine specR_envFindI hok hc.mg hc.mp tpW (vv tpN) n (by decide) (by simp +decide [sev, Env.get, ctxEnv, tpgParams])
-    (by simp +decide [Env.get, ctxEnv]; try rfl) ?_
+  refine specR_envFindI hok hc.mg hc.mp tpW (vv tpN) n (by decide) (by simp +decide [Env.get, ctxEnv, tpgParams])
+    (by simp +decide [Env.get, ctxEnv]) ?_
   have hrel := find_rel hok n
   revert hrel
   rcases hfind : C.fe.find? n with _ | ci
@@ -279,13 +279,13 @@ theorem tpgs_spec (C : Ctx) (hok : CtxOK C) (hc : TpgCodes C) :
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
       (fun h => absurd rfl h) (fun _ => ?_)
     refine UD.specR_heapLoadI' (C := ctxH C H) sbA (vv eqW) o _ h0 (by decide)
-      (by simp +decide [sev, Env.get, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) sbB _ (o + 1) _ h1 (by decide)
       (by simp +decide [sev, Env.get, ctxEnv]; exact cellA_add8 C o) ?_
     simp only [typePinsGuard]
     refine specR_boolCall (C := ctxH C H) sbX fTpg tpgParams [vv sbA, vv sbB] (tpgBody (ctxH C H))
       [Enc.idxW n, Enc.idxW t] (by decide) rfl (by decide) hc.tpg
-      ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get], trivial⟩
+      ⟨by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩
       (tpg_spec (ctxH C H) hokH (by ctx_tr hc) s n t) (fun b s1 H1 hp1 => ?_)
     cases b
     · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
@@ -296,13 +296,13 @@ theorem tpgs_spec (C : Ctx) (hok : CtxOK C) (hc : TpgCodes C) :
       (by simp +decide [sev, Env.get, ctxEnv]; exact cellA_add_ofNat C o 2) ?_
     refine specR_congr (m' := typePinsGuard C.fe L >>= fun x => pure x) (by simp) ?_
     refine specR_callNIH (C := ctxH C H1) sbX fTpgs [eqW] [vv sbZ] tpgsBody [w'] (by decide) rfl (by decide) hc.tpgs
-      ⟨by simp +decide [sev, Env.get], trivial⟩ (PostB (ctxH C H1)) (fun b w _ _ => w = boolW b)
+      ⟨by simp +decide [Env.get], trivial⟩ (PostB (ctxH C H1)) (fun b w _ _ => w = boolW b)
       (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [eqW] _ rfl hlk)
         (tpgs_spec C hok hc L w' H1 s1 (hp.trans hp1) (tpList_mono hp1 L w' hL)))
       (fun b w s2 H2 hp2 hw => ?_)
     subst hw
-    exact specR_returnI _ _ (by simp +decide [sev, Env.get]) (fun t ht => ⟨H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ _ (by simp +decide [Env.get]) (fun t ht => ⟨H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

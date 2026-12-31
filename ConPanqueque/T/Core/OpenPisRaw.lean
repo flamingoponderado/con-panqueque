@@ -475,18 +475,18 @@ theorem op_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     have hL := hp1'.length_le
     change SpecR (Inv (ctxH C (H1 ++ ws)) s ((opO, cellA C H1.length) :: _) _ _) _ _ _ _
     refine specR_heapStoreI (ctxOK_H hok _) (vv opO) (vv opA) H1.length (by show _ < (H1 ++ ws).length; simp; omega)
-      (cellA C oa) (by simp <;> rfl) (by simp +decide [Env.get, opParams, ctxEnv] <;> rfl) ?_
+      (cellA C oa) (by simp; rfl) (by simp +decide [Env.get, opParams, ctxEnv]) ?_
     change SpecR (Inv (ctxH C ((H1 ++ ws).set H1.length (cellA C oa))) _ _ _ _) _ _ _ _
     refine specR_heapStoreI (ctxOK_H hok _) (.op .add [vv opO, .const 8]) (vv opH) (H1.length + 1)
       (by show _ < ((H1 ++ ws).set _ _).length; simp; omega) (Enc.idxW h) (by simp +decide [sev]; exact cellA_add8 C _)
       (by simp +decide [Env.get, opParams, ctxEnv]) ?_
     have g0 : (((H1 ++ ws).set H1.length (cellA C oa)).set (H1.length + 1) (Enc.idxW h))[H1.length]? =
-        some (cellA C oa) := by simp [List.getElem?_set, hws]
+        some (cellA C oa) := by simp [hws]
     have g1 : (((H1 ++ ws).set H1.length (cellA C oa)).set (H1.length + 1) (Enc.idxW h))[H1.length + 1]? =
-        some (Enc.idxW h) := by simp [List.getElem?_set, hws]
+        some (Enc.idxW h) := by simp [hws]
     have hpre : H <+: ((H1 ++ ws).set H1.length (cellA C oa)).set (H1.length + 1) (Enc.idxW h) :=
       prefix_set_ge (prefix_set_ge (hp1'.trans (List.prefix_append _ _)) _ (by omega) _) _ (by omega) _
-    exact specR_returnI _ (cellA C H1.length) (by simp +decide [Env.get] <;> rfl)
+    exact specR_returnI _ (cellA C H1.length) (by simp +decide [Env.get])
       (fun t ht => ⟨_, hLH.trans hpre, sr_of_eq ht.sr rfl rfl rfl rfl, (fun h => by cases h), fun fvs acc' r hr => by
         cases hr; exact ⟨H1.length, oa, rfl, g0, g1, by simpa using blkAt_mono hba hpre, by simp; omega⟩⟩)
   | succ n ih =>
@@ -504,10 +504,10 @@ theorem op_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H, hLH, sr_of_eq ht.sr rfl rfl rfl rfl,
         fun _ => rfl, fun fvs acc r hr => by cases hr⟩)
     rw [ite_eq_left (show (h.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv opH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, opParams, ctxEnv]) ?_
-    refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]) (by decide) (fun v P hv htn _ => ?_)
     refine specR_congr (view_bind_eq h v _ s hv) ?_
     have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
     obtain ⟨dom, b, rfl⟩ : ∃ dom b, v = .forallE dom b := by cases v <;> simp [ENodeView.tagN] at h6 ⊢
@@ -519,20 +519,20 @@ theorem op_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_dropM ?_
     obtain ⟨hlo, hlv0⟩ := blkAt_get0 hba
     refine UD.specR_heapLoadI' (C := ctxH C H) opL (vv opA) oa (BitVec.ofNat 64 acc.length)
-      (by show H[oa]? = _; rw [List.getElem?_eq_getElem hlo, hlv0]; simp) (by decide) (by simp +decide [Env.get, opParams, ctxEnv] <;> rfl) ?_
-    simp only [instantiateListFast, List.size_toArray, bind_assoc]
+      (by show H[oa]? = _; rw [List.getElem?_eq_getElem hlo, hlv0]; simp) (by decide) (by simp +decide [Env.get, opParams, ctxEnv]; rfl) ?_
+    simp only [instantiateListFast, List.size_toArray]
     refine ILP.callE_spec (C := ctxH C H) opD ExQ.fIrr ExQ.irrParams
       [vv opA, .const 0, vv opL, .const (BitVec.ofNat 64 coreWalkFuel), vv opDm, .const 0] (ExQ.irrBody C)
       [cellA C oa, BitVec.ofNat 64 0, BitVec.ofNat 64 acc.length, BitVec.ofNat 64 coreWalkFuel, Enc.idxW dom,
         BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.irr
-      ⟨by simp +decide [Env.get, opParams, ctxEnv] <;> rfl, rfl, by simp, rfl, by simp, rfl, trivial⟩
+      ⟨by simp +decide [Env.get, opParams, ctxEnv], rfl, by simp, rfl, by simp, rfl, trivial⟩
       (ExQ.irr_spec ra (ctxH C H) (ctxOK_H hok H) (codesQ_H hc.q H) acc.toArray oa
         (show BlkAt H oa (acc.toArray.toList.map Enc.idxW) by simpa using hba) (by simp; omega) s
         coreWalkFuel 0 acc.length 0 dom CV.coreWalkFuel_lt (by decide) (by omega) (by decide)) (fun d s1 => ?_)
     refine ILP.specR_internFVarI (C := ctxH C H) ra (ctxOK_H hok H) hc.fv opV (vv opD) (vv opI) d i
       (by omega) (by decide) (by simp) (by simp +decide [Env.get, opParams, ctxEnv]) (fun fv s2 => ?_)
     refine ExPre.specR_callPC (C := ctxH C H) (ctxOK_H hok H) hc.pc opA2 (vv opA) (vv opV) HL.length oa c
-      (acc.map Enc.idxW) (Enc.idxW fv) (by decide) hLH.length_le hcap (by simp +decide [Env.get, opParams, ctxEnv] <;> rfl)
+      (acc.map Enc.idxW) (Enc.idxW fv) (by decide) hLH.length_le hcap (by simp +decide [Env.get, opParams, ctxEnv]; rfl)
       (by simp) (fun H1 o1 c1 hl1 hf1 _ hb1 => ?_)
     have hb1' : CapAt H1 HL.length o1 ((acc ++ [fv]).map Enc.idxW) c1 := by simpa using hb1
     have hLH1 : HL <+: H1 := prefix_frame hLH (Nat.le_refl _) hl1
@@ -541,7 +541,7 @@ theorem op_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_callNIA (C := ctxH C H1) opR fOp opParams
       [vv opA2, .op .sub [vv opN, .const 1], vv opB, .op .add [vv opI, .const 1]] (opBody C)
       [cellA C o1, BitVec.ofNat 64 n, Enc.idxW b, BitVec.ofNat 64 (i + 1)] (by decide) rfl (by decide) hc.self
-      ⟨by simp <;> rfl, by simp +decide [sev, Env.get, opParams, ctxEnv]; exact Ex.ofNat_succ_sub_one _, by simp,
+      ⟨by simp; rfl, by simp +decide [sev, Env.get, opParams, ctxEnv]; exact Ex.ofNat_succ_sub_one _, by simp,
         by simp +decide [sev, Env.get, opParams, ctxEnv]; exact word_add1_eq i, trivial⟩
       (PostOp (ctxH C HL))
       (fun r w _ H' => HL <+: H' ∧ (r = none → w = 0) ∧ ∀ fvs acc r', r = some (fvs, acc, r') → ∃ ob oa, w = cellA C ob ∧

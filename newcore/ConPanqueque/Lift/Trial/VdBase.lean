@@ -46,7 +46,7 @@ theorem Sme.dec {s s' : St σ} (h : Sme s s') : Sme s s'.dec := h
 /-! ### Names -/
 
 theorem TabL.get {m : W → W} {T : W} : ∀ {us : List Nat} {vs : List W}, TabL C m T us vs → ∀ j (h : j < us.length), ∃ w, vs[j]? = some w ∧ ld32 C m (T + nw us[j] <<< (2 : Nat)) = some w
-  | _, _, .nil, j, h => absurd h (Nat.not_lt_zero _)
+  | _, _, .nil, _j, h => absurd h (Nat.not_lt_zero _)
   | _, _, .cons a _, 0, _ => ⟨_, rfl, a⟩
   | _, _, .cons _ b, j + 1, h => b.get j (Nat.lt_of_succ_lt_succ h)
 

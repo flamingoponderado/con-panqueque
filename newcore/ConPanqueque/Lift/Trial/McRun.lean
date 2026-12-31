@@ -818,7 +818,7 @@ theorem runRef_wp (K : RC) {r tr n e : W} {s1 : St σ} (h : RI tr 1 n e s1) {Q :
   have hzz : i + z ≤ mp := hzz
   have hhi := hW.hi
   have em : (265214230528 : W) + (r &&& 1073741823) <<< (3 : Nat) = MA i 0 := by rw [ew]; exact madr hi
-  simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_succ, List.set_cons_zero]
+  simp only [List.getD_cons_zero, List.set_cons_succ, List.set_cons_zero]
   rw [em, MA4 hi, MA8 hi, MA16 hi, MA20 hi]
   rcases hob with ⟨-, ⟨k, x, y, rr, nd, ii, l, v1, v2, v3, v4, v5, v6, v7, v8, v9⟩⟩ | ⟨c, ls, rr, as, Es, v1, v2, v3, v4, v5, v6, hc, hls, hls', hz, hRE, v7, -⟩
   · have hk2 : k ≠ 2 := by

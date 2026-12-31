@@ -24,8 +24,8 @@ theorem sev_isApp (Γ : Env) (x : MlS) (w : BitVec 64) (hx : Γ.get x = some w) 
     sev Γ (isAppE (vv x)) = some (isAppW w) := by
   simp only [isAppE, isAppW, sev, vv, hx, bw]
   by_cases h : (w >>> (26 : BitVec 64).toNat) &&& 31 = 4
-  · simp [h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-  · simp [h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+  · simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+  · simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
 
 theorem post_locals' (C : Ctx) (s : AState) : ∀ (a : EIdx) w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
     Post C s a w s' st → Post C s a w s' { st with locals := L } := post_locals C s

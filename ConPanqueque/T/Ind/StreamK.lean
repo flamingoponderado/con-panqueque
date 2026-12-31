@@ -54,21 +54,21 @@ theorem kx_spec (C : Ctx) (hok : CtxOK C)
     SpecR (σ := σ) (Pre C s (kxParams.zip [cellA C osh, cellA C oq])) kxBody s (pure (recKExpected p m))
       (PostKX C s) := by
   refine specR_prologue (fun a w s' st L ⟨h0, h1, h2⟩ => ⟨h0, h1, sr_of_eq h2 rfl rfl rfl rfl⟩) (kx_none C _) ?_
-  refine UD.specR_heapLoadI' (C := C) kxN _ oq _ hcr.1 (by decide) (by simp +decide [sev, Env.get, kxParams, ctxEnv]) ?_
+  refine UD.specR_heapLoadI' (C := C) kxN _ oq _ hcr.1 (by decide) (by simp +decide [Env.get, kxParams, ctxEnv]) ?_
   have hret : ∀ (Γ : Env) (b : Bool) (v : BitVec 64), recKExpected p m = b → v = boolW b →
       SpecR (σ := σ) (Inv C s Γ [] (ctxLocals ++ kxLocals)) (.return (.const v)) s (pure (recKExpected p m)) (PostKX C s) :=
     fun Γ b v hb hv => specR_returnI _ v rfl (fun t ht => ⟨rfl, by rw [hb, hv], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   rcases hcs : m.ctors with _ | ⟨c0, _ | ⟨c1, cs⟩⟩
   · have : recKExpected p m = false := by simp [recKExpected, hmm, hcs]
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, hcs, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
       (fun _ => hret _ false 0 this rfl)
   · rw [hcs] at hcr
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
       (fun h => absurd h (by decide))
     refine specR_callFgaI hok hfg C.H kxW (vv kxSh) (.const 0) p osh hsh 0 hne hni (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, kxParams, ctxEnv]) rfl ?_
+      (by simp +decide [Env.get, kxParams, ctxEnv]) rfl ?_
     refine specR_ifI _ (boolW (p.flagsAt 0).isK)
-      (sev_flagT (by simp +decide [sev, Env.get_cons] <;> rfl) (by decide) (flagW_isK _)) (fun h1 => ?_) (fun h0 => ?_)
+      (sev_flagT (by simp +decide [Env.get_cons]) (by decide) (flagW_isK _)) (fun h1 => ?_) (fun h0 => ?_)
     swap
     · have hk : (p.flagsAt 0).isK = false := by
         cases hh : (p.flagsAt 0).isK
@@ -81,7 +81,7 @@ theorem kx_spec (C : Ctx) (hok : CtxOK C)
       · rfl
     obtain ⟨oc, -, -, ⟨hnf, hnfb⟩⟩ := hcr.2 0 (by simp)
     refine UD.specR_heapLoadI' (C := ctxH C C.H) kxF _ (oq + 2 + 2 * 0) _ hnf (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, kxParams, ctxEnv]; exact cellA_add_ofNat C oq 2) ?_
+      (by simp +decide [sev, Env.get, kxParams, ctxEnv]; exact cellA_add_ofNat C oq 2) ?_
     simp only [List.getElem_cons_zero] at hnfb ⊢
     by_cases h0 : c0.2 = 0
     · have : recKExpected p m = true := by simp [recKExpected, hmm, hcs, hk, h0]
@@ -94,7 +94,7 @@ theorem kx_spec (C : Ctx) (hok : CtxOK C)
   · have : recKExpected p m = false := by simp [recKExpected, hmm, hcs]
     have hne : BitVec.ofNat 64 (c0 :: c1 :: cs).length ≠ 1#64 := fun e => by
       have := congrArg BitVec.toNat e; rw [hcs] at hcsl; simp at this hcsl; omega
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, hcs, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
       (fun h => absurd rfl h) (fun _ => hret _ false 0 this rfl)
 
 end

@@ -389,10 +389,10 @@ theorem fq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (fun _ => ?_) (fun h => absurd h (by decide))
     refine Knot.specR_tagIteV fqW w 2 (by decide) (by decide) (by simp) (fun htg => ?_) (fun htg => ?_)
     · rw [ite_eq_left (show (w.tag == ETag.sort) = true by simp [htg, ETag.sort])]
-      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
       refine specR_assignI lDh (vv fqW) (Enc.idxW w) (by decide) (by simp) ?_
-      refine specR_viewP (C := ctxH C H1) w (by simp) (by simp +decide [Env.get] <;> rfl)
-        (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+      refine specR_viewP (C := ctxH C H1) w (by simp) (by simp +decide [Env.get]; rfl)
+        (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun v P hv htn _ => ?_)
       have h2 : v.tagN = 2 := by rw [htn, htg]; rfl
       obtain ⟨u, rfl⟩ : ∃ u, v = .sort u := by cases v <;> simp [ENodeView.tagN] at h2 ⊢
       have hvs : s1.store.viewSort w = some u := viewSort_of_view (by rw [htg]; rfl) hv
@@ -422,10 +422,10 @@ theorem fq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (fun h => absurd rfl h) (fun _ => ?_)
     refine Knot.specR_tagIteV fqW w 6 (by decide) (by decide) (by simp) (fun htg => ?_) (fun htg => ?_)
     · rw [ite_eq_left (show (w.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
       refine specR_assignI lDh (vv fqW) (Enc.idxW w) (by decide) (by simp) ?_
-      refine specR_viewP (C := ctxH C H1) w (by simp) (by simp +decide [Env.get] <;> rfl)
-        (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+      refine specR_viewP (C := ctxH C H1) w (by simp) (by simp +decide [Env.get]; rfl)
+        (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun v P hv htn _ => ?_)
       have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
       obtain ⟨ty, b, rfl⟩ : ∃ ty b, v = .forallE ty b := by
         cases v <;> simp [ENodeView.tagN] at h6 ⊢

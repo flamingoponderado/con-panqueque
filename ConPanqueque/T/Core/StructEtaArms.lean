@@ -2337,15 +2337,15 @@ theorem yb_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : SetCodes C
     (hW : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW e'] (whnfE C fWB) s1 ((knot mode C n).whnf d' e')
       (PostK (ctxH C H)))
-    (hD : ∀ (H : List (BitVec 64)) s1 d' a b, C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) dParams
+    (_hD : ∀ (H : List (BitVec 64)) s1 d' a b, C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) dParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW a, Enc.idxW b] (dE C) s1 ((knot mode C n).defeq d' a b)
       (PostB (ctxH C H)))
     (hSW : ∀ (H : List (BitVec 64)) s1 d' a b w, C.H <+: H → d' < 2 ^ 63 → SpecR (σ := σ) (Pre (ctxH C H) s1 (swParams.zip
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW a, Enc.idxW b, Enc.idxW w])) (swBody C) s1
       (structEtaCertWith (knot mode C n) C.fe d' a b w) (PostB (ctxH C H)))
-    (hES : ∀ (H : List (BitVec 64)) s1 a, C.H <+: H → SpecR (σ := σ) (Pre (ctxH C H) s1 (esParams.zip [Enc.idxW a]))
+    (_hES : ∀ (H : List (BitVec 64)) s1 a, C.H <+: H → SpecR (σ := σ) (Pre (ctxH C H) s1 (esParams.zip [Enc.idxW a]))
       (esBody C) s1 (etaCtorShape C.fe a) (PostB (ctxH C H)))
-    (hEP : ∀ (H : List (BitVec 64)) s1 a, C.H <+: H → SpecR (σ := σ) (Pre (ctxH C H) s1 (epParams.zip [Enc.idxW a]))
+    (_hEP : ∀ (H : List (BitVec 64)) s1 a, C.H <+: H → SpecR (σ := σ) (Pre (ctxH C H) s1 (epParams.zip [Enc.idxW a]))
       (epBody C) s1 (etaCtorPartial C.fe a) (PostONat (ctxH C H))) :
     ∀ (H : List (BitVec 64)) (s : AState) (d : Nat) (a b : EIdx), C.H <+: H → d < 2 ^ 63 →
       SpecR (σ := σ) (Pre (ctxH C H) s (ybParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b]))
@@ -2472,10 +2472,10 @@ theorem sx_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     · rw [ite_eq_right (show ¬ (ta.tag == ETag.forallE) = true by simpa [ETag.forallE] using htg)]
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     rw [ite_eq_left (show (ta.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv sxT) (Enc.idxW ta) (by decide) (by simp +decide [Env.get, sxParams, ctxEnv]) ?_
-    refine specR_viewP (C := ctxH C H) ta (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H) ta (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]) (by decide) (fun v P hv htn _ => ?_)
     have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
     obtain ⟨dom, body, rfl⟩ : ∃ dom b, v = .forallE dom b := by cases v <;> simp [ENodeView.tagN] at h6 ⊢
     have hvb : s.store.viewBind ta = some (dom, body) := viewBind_of_view_forallE (by rw [htg]; rfl) hv
@@ -2623,13 +2623,13 @@ theorem cc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     subst hw2
     rcases ok with _ | k
     · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-      try dsimp only
+      dsimp only
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     have hk1 := hb2 k rfl
     have hne : BitVec.ofNat 64 k + 1 ≠ 0 := by
       intro e; have := congrArg BitVec.toNat e; simp [BitVec.toNat_add] at this; omega
     refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     refine specR_congr (m' := structEtaCertPartial (knot mode C n) C.fe d k a b >>= fun r => pure r) (by simp) ?_
     refine specR_callNIH (C := ctxH C H2) ccR fScp cpParams [vv kFu, vv kD, .op .sub [vv ccY, .const 1], vv ccA, vv ccB] cpBody
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, BitVec.ofNat 64 k, Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.scp

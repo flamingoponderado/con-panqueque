@@ -138,7 +138,7 @@ theorem const_ls {m : W → W} {r : Nat → LsK} {P : Nat} (hP : ParC C m A B) (
     obtain ⟨w, -, e⟩ := List.mem_map.1 (key _ q)
     exact hp _ e
 
-theorem lea_add {o k : Nat} (hk : o + k < 2 ^ 28) : 92341796864 + (nw o + nw k) <<< (2 : Nat) = LEA (o + k) := by
+theorem lea_add {o k : Nat} (_hk : o + k < 2 ^ 28) : 92341796864 + (nw o + nw k) <<< (2 : Nat) = LEA (o + k) := by
   rw [show nw o + nw k = nw (o + k) by unfold nw; bv_omega]; rfl
 
 /-- The term `t` at the record's parameters for the pin's. -/

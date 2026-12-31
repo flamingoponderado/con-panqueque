@@ -263,7 +263,7 @@ theorem step_storeFreeI {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M M' 
     fun b v hb => ?_, ht.decl⟩
   rcases hM' b v hb with ⟨rfl, rfl⟩ | ⟨hm, hne⟩
   · exact ⟨hdom, by simp⟩
-  · exact ⟨(ht.mem b v hm).1, by simp only [if_neg hne]; exact (ht.mem b v hm).2⟩
+  · exact ⟨(ht.mem b v hm).1, by simp only [ite_eq_right hne]; exact (ht.mem b v hm).2⟩
 
 /-- A heap store keeps the memory facts inside the stores (the heap lies apart from them). -/
 theorem step_heapStoreOI {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {D : List MlS}
@@ -279,7 +279,7 @@ theorem step_heapStoreOI {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : 
   have hne : a ≠ cellA C j := fun e => hok.heapOut j hjN (by have := hM a v ha'; rw [e] at this; exact this)
   refine ⟨(ht.mem a v ha').1, ?_⟩
   show (if a = cellA C j then _ else _) = _
-  rw [if_neg hne]; exact (ht.mem a v ha').2
+  rw [ite_eq_right hne]; exact (ht.mem a v ha').2
 
 theorem specR_heapStoreOI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {D : List MlS}
     {rest : ProgHOL 64} {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (ea ev : ExpHOL 64) (j : Nat)
@@ -308,8 +308,8 @@ theorem specR_hangIfI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D
     SpecR (Inv C s Γ M D) (.seq (.ite e hang .skip) rest) s m R := by
   intro t ht
   by_cases hv : v ≠ 0
-  · exact Or.inl (seq_stop _ _ _ (by rw [ite_word t _ _ _ v (inv_ev ht hev), if_pos hv]; exact hang_stop t))
-  · rw [seq_normal _ (by rw [ite_word t _ _ _ v (inv_ev ht hev), if_neg hv]; exact skip_evalV t)]
+  · exact Or.inl (seq_stop _ _ _ (by rw [ite_word t _ _ _ v (inv_ev ht hev), ite_eq_left hv]; exact hang_stop t))
+  · rw [seq_normal _ (by rw [ite_word t _ _ _ v (inv_ev ht hev), ite_eq_right hv]; exact skip_evalV t)]
     exact h (by simpa using hv) t ht
 
 /-- A counted loop whose memory facts vary with the count. -/
@@ -402,7 +402,7 @@ theorem specR_copyHashKI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ 
     simp only [G, List.take_zero]; rfl
   have hGn : G us.length = (lCi, BitVec.ofNat 64 us.length) :: (lDst, KH + BitVec.ofNat 64 (8 * (k0 + us.length))) ::
       (lSrc, cellA C (os + us.length)) :: (lFw, 0) :: (lNh, (foldW us).toBitVec) :: Γ := by
-    simp only [G, ← hwl, List.take_length]; rw [hwl, List.take_length]
+    simp only [G, ← hwl]; rw [hwl, List.take_length]
   have hM00 : MM 0 = M0 := rfl
   rw [← hG0, ← hM00]
   rw [← hGn] at hr
@@ -426,7 +426,7 @@ theorem specR_copyHashKI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ 
     have := hsrc i hi
     rw [List.getElem?_eq_getElem hsi] at this; exact Option.some.inj this
   refine step_seq (step_heapLoadI (C := C) lCz (vv lSrc) (os + i) hsi hD.2.2.2.1
-    (by simp +decide [G, cellA, ctxH, sev, vv, Env.get])) ?_
+    (by simp +decide [G, cellA, sev, vv, Env.get])) ?_
   rw [hvi]
   refine step_seq (step_storeFreeI hok tier htier K (M' := MM (i + 1)) (List.mem_append_right _ hKm) (vv lDst) (vv lCz)
     (KH + BitVec.ofNat 64 (8 * (k0 + i))) us[i].toBitVec

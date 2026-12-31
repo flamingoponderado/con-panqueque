@@ -34,7 +34,7 @@ theorem clA_nat {b : Nat} (h : b < 256) : (136366260224 + nw b : W).toNat = 1363
 
 theorem cls_wp0 (hA : DomAll C) {s : St σ} (hz : ∀ q : W, q.toNat % 8 = 0 → 136366260224 ≤ q.toNat → q.toNat < 136366260480 → s.mem q = 0) {k : List W → PM σ SR} {Q : SR → St σ → Prop}
     (hK : ∀ s', s'.ffi = s.ffi → ClsT C s'.mem → (∀ q : W, ¬ (136366260224 ≤ q.toNat ∧ q.toNat < 136366260480) → s'.mem q = s.mem q) → wp (k []) Q X s') :
-    wp ((PM.popS List.tail ((PM.while (fun x1 x2 => some (if x1.getD 0 0 < 128 then 1 else 0))
+    wp ((PM.popS List.tail ((PM.while (fun x1 _x2 => some (if x1.getD 0 0 < 128 then 1 else 0))
       (fun x => PM.upd (fun x_1 => st8 C x_1 (136366260224 + x.getD 0 0) 1) (PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1))))) (32 :: [])).seqS
         fun x => PM.upd (fun x => st8 C x (136366260224 + 34) 0) (PM.upd (fun x => st8 C x (136366260224 + 92) 0) (PM.pure (SR.norm x))))).seqS k) Q X s := by
   have dm : ∀ b, b < 256 → C.dom (align8 (136366260224 + nw b)) = true := fun b hb => by

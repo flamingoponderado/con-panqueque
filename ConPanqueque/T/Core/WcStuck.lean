@@ -1047,7 +1047,7 @@ theorem wst_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   have hdone : ∀ {s' : AState} {Γ : Env} {M : Mem} {D : List MlS} {H' : List (BitVec 64)}, C.H <+: H' →
       Γ.get sE = some (Enc.idxW e) →
       SpecR (σ := σ) (Inv (ctxH C H') s' Γ M D) wstDone s' (pure (WhnfStep.done e)) (PostWS C) :=
-    fun hp hE => specR_returnI _ (encWS (.done e)) (by simp [wstDone, sev, vv, hE, encWS]) (fun t ht =>
+    fun hp hE => specR_returnI _ (encWS (.done e)) (by simp [sev, vv, hE, encWS]) (fun t ht =>
       ⟨_, hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   refine Knot.specR_tagIteV sH h 3 (by decide) (by decide) (by simp +decide [Env.get, stParams, ctxEnv])
     (fun htg => ?_) (fun htg => ?_)
@@ -1119,7 +1119,7 @@ theorem wst_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       refine specR_dropM ?_
       refine specR_callNIH tA ExG.fGaa [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv sE] (ExG.gaaBody C)
         [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e] (by decide) rfl (by decide) hcg
-        ⟨rfl, by simp +decide [sev, Env.get, stParams, ctxEnv], trivial⟩
+        ⟨rfl, by simp +decide [Env.get, stParams, ctxEnv], trivial⟩
         (PostA C) (fun a w _ H2 => ∃ o2, w = cellA C o2 ∧ BlkAt H2 o2 (a.map Enc.idxW))
         (fun a w s' st ⟨H2, o2, hp, hw, hb, hsr⟩ => ⟨H2, hp, ⟨o2, hw, hb⟩, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [pFu, pH] _ rfl hlk)

@@ -1263,7 +1263,7 @@ theorem gw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       BitVec.ofNat_add_ofNat]; rw [Nat.mod_eq_of_lt (show tbl.numParams + i < 18446744073709551616 by omega)]; omega)
     (fun _ => ?_) (fun h => absurd h (by decide))
   refine specR_envFindI hok hc.mg hc.mp gwP (vv gwC) tbl.ctor (by decide) (by simp)
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    (by simp +decide [Env.get, ctxEnv]) ?_
   have hrel := find_rel hok tbl.ctor
   revert hrel
   unfold projGuardRows
@@ -1299,7 +1299,7 @@ theorem gw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   refine specR_emptyBlk (C0 := C) hok (H := H1) gwE0 (by decide) (fun H2 oe hp2 hbe => ?_)
   refine specR_callNIH (C := ctxH C H2) gwO fOp opParams [vv gwE0, vv gwNp, vv gwCt, .const 0] (opBody C)
     [cellA C oe, BitVec.ofNat 64 tbl.numParams, Enc.idxW ct, BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.op.self
-    ⟨by simp <;> rfl, by simp +decide [Env.get, gwParams, ctxEnv], by simp, rfl, trivial⟩
+    ⟨by simp, by simp +decide [Env.get, gwParams, ctxEnv], by simp, rfl, trivial⟩
     (PostOp (ctxH C H2)) (fun r w _ H' => (r = none → w = 0) ∧ ∀ fvs acc r', r = some (fvs, acc, r') → ∃ ob oa, w = cellA C ob ∧
         H'[ob]? = some (cellA C oa) ∧ H'[ob + 1]? = some (Enc.idxW r') ∧ BlkAt H' oa (acc.toList.map Enc.idxW) ∧
         acc.size < 2 ^ 58)
@@ -1350,12 +1350,12 @@ theorem gw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (fun _ => ?_)
     dsimp only
     refine UD.specR_heapLoadI' (C := ctxH C H4) gwLa (vv gwA) oa _ hla (by decide) (by simp; rfl) ?_
-    simp only [instantiateListFast, List.size_toArray]
+    simp only [instantiateListFast]
     refine ILP.callE_spec (C := ctxH C H4) gwR2 ExQ.fIrr ExQ.irrParams
       [vv gwA, .const 0, vv gwLa, .const (BitVec.ofNat 64 coreWalkFuel), vv gwR, .const 0] (ExQ.irrBody C)
       [cellA C oa, BitVec.ofNat 64 0, BitVec.ofNat 64 acc.size, BitVec.ofNat 64 coreWalkFuel, Enc.idxW r,
         BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.op.irr
-      ⟨by simp <;> rfl, rfl, by simp, rfl, by simp, rfl, trivial⟩
+      ⟨by simp, rfl, by simp, rfl, by simp, rfl, trivial⟩
       (ExQ.irr_spec ra (ctxH C H4) (ctxOK_H hok H4) (codesQ_H hc.op.q H4) acc oa hba4 (by omega) s3
         coreWalkFuel 0 acc.size 0 r CV.coreWalkFuel_lt (by decide) (by omega) (by decide)) (fun r2 s4 => ?_)
     refine specR_emptyBlk (C0 := C) hok (H := H4) gwE2 (by decide) (fun H5 oe2 hp5 hbe2 => ?_)
@@ -1363,7 +1363,7 @@ theorem gw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (by simp) ?_
     refine specR_callNIH (C := ctxH C H5) gwQ fGq gqParams [vv gwI, vv gwNp, vv gwR2, vv gwE2] gqBody
       [BitVec.ofNat 64 i, BitVec.ofNat 64 tbl.numParams, Enc.idxW r2, cellA C oe2] (by decide) rfl (by decide)
-      hc.gq.self ⟨by simp +decide [Env.get, gwParams, ctxEnv], by simp +decide [Env.get, gwParams, ctxEnv], by simp, by simp <;> rfl, trivial⟩
+      hc.gq.self ⟨by simp +decide [Env.get, gwParams, ctxEnv], by simp +decide [Env.get, gwParams, ctxEnv], by simp, by simp, trivial⟩
       (PostRows (ctxH C H5)) (fun r w _ H' => (r = none → w = 0) ∧ ∀ rows, r = some rows → ∃ ob, w = cellA C ob ∧
           BlkAt H' ob (rowsW rows.toList) ∧ (∀ p ∈ rows.toList, p.1 < 2 ^ 63) ∧ rows.size < 2 ^ 58)
       (fun r w s' st ⟨H', hp', hsr, h1, h2⟩ => ⟨H', hp', ⟨h1, h2⟩, hsr⟩)
@@ -1378,21 +1378,21 @@ theorem gw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     dsimp only
     refine specR_assignI gwDm _ (Enc.idxW dom) (by decide) (by simp [sev, optW, optWG]; exact BitVec.add_sub_cancel _ _) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H4) gwLa (vv gwA) oa _ hla (by decide) (by simp; rfl) ?_
-    simp only [instantiateListFast, List.size_toArray]
+    simp only [instantiateListFast]
     refine ILP.callE_spec (C := ctxH C H4) gwD ExQ.fIrr ExQ.irrParams
       [vv gwA, .const 0, vv gwLa, .const (BitVec.ofNat 64 coreWalkFuel), vv gwDm, vv gwI] (ExQ.irrBody C)
       [cellA C oa, BitVec.ofNat 64 0, BitVec.ofNat 64 acc.size, BitVec.ofNat 64 coreWalkFuel, Enc.idxW dom,
         BitVec.ofNat 64 i] (by decide) rfl (by decide) hc.op.irr
-      ⟨by simp <;> rfl, rfl, by simp, rfl, by simp, by simp +decide [Env.get, gwParams, ctxEnv], trivial⟩
+      ⟨by simp, rfl, by simp, rfl, by simp, by simp +decide [Env.get, gwParams, ctxEnv], trivial⟩
       (ExQ.irr_spec ra (ctxH C H4) (ctxOK_H hok H4) (codesQ_H hc.op.q H4) acc oa hba4 (by omega) s3
         coreWalkFuel 0 acc.size i dom CV.coreWalkFuel_lt (by decide) (by omega) (by omega)) (fun d s4 => ?_)
     refine specR_emptyBlk (C0 := C) hok (H := H4) gwE1 (by decide) (fun H5 oe1 hp5 hbe1 => ?_)
     refine specR_assignI gwX _ (BitVec.ofNat 64 (tbl.numParams + i)) (by decide)
       (by simp +decide [sev, Env.get, gwParams, ctxEnv]; exact BitVec.ofNat_add_ofNat ..) ?_
     refine ExPre.specR_callApp (C := ctxH C H5) (ctxOK_H hok H5) hc.op.app gwB1 (vv gwE1) (vv gwX) oe1 []
-      (BitVec.ofNat 64 (tbl.numParams + i)) (by decide) hbe1 (by simp <;> rfl) (by simp) (fun H6 o6 hp6 hb6 => ?_)
+      (BitVec.ofNat 64 (tbl.numParams + i)) (by decide) hbe1 (by simp; rfl) (by simp) (fun H6 o6 hp6 hb6 => ?_)
     refine ExPre.specR_callApp (C := ctxH C H6) (ctxOK_H hok H6) hc.op.app gwB2 (vv gwB1) (vv gwD) o6
-      [BitVec.ofNat 64 (tbl.numParams + i)] (Enc.idxW d) (by decide) (show BlkAt H6 o6 [_] by simpa using hb6) (by simp <;> rfl) (by simp)
+      [BitVec.ofNat 64 (tbl.numParams + i)] (Enc.idxW d) (by decide) (show BlkAt H6 o6 [_] by simpa using hb6) (by simp; rfl) (by simp)
       (fun H7 o7 hp7 hb7 => ?_)
     exact specR_returnI _ (cellA C o7) (by simp; rfl) (fun t ht => ⟨H7,
       hp1.trans (hp2.trans (hp3.trans (hp4.trans (hp5.trans (hp6.trans hp7))))), sr_of_eq ht.sr rfl rfl rfl rfl,

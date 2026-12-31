@@ -510,11 +510,11 @@ theorem succArg_spec {s : State} (hI : Inv s) {v : Nat} {X : Val} (h : VR s v X)
     | [y], hX, hargs =>
       dsimp only
       by_cases hN : N = natSuccName
-      · rw [if_pos hN]
+      · rw [ite_eq_left hN]
         refine ⟨fun x hx => ?_, fun hx => nomatch hx⟩
         obtain rfl := Option.some.inj hx
         exact ⟨by rw [hX, hN]; rfl, hargs _ List.mem_cons_self⟩
-      · rw [if_neg hN]
+      · rw [ite_eq_right hN]
         refine ⟨fun x hx => (nomatch hx), fun _ x hx => ?_⟩
         rw [hX] at hx
         simp only [Val.app.injEq, Val.const.injEq] at hx
@@ -579,8 +579,8 @@ theorem sim_natRule {lo : LitOps} (hlo : lo.OK) {cv2 : Nat → Nat → Option Na
         dsimp only
         rw [natRuleS_zeroR]
         by_cases hz : isZeroC s0 a = true
-        · rw [if_pos hz, if_pos (hza.mp hz)]; exact Sim.pure fun _ _ _ => rfl
-        · rw [if_neg hz, if_neg (mt hza.mpr hz)]; exact Sim.pure fun _ _ _ => rfl
+        · rw [ite_eq_left hz, ite_eq_left (hza.mp hz)]; exact Sim.pure fun _ _ _ => rfl
+        · rw [ite_eq_right hz, ite_eq_right (mt hza.mpr hz)]; exact Sim.pure fun _ _ _ => rfl
       | succ k =>
         dsimp only
         cases hs : succArg s0 a with
@@ -611,8 +611,8 @@ theorem sim_natRule {lo : LitOps} (hlo : lo.OK) {cv2 : Nat → Nat → Option Na
         dsimp only
         rw [natRuleS_zeroL]
         by_cases hz : isZeroC s0 b = true
-        · rw [if_pos hz, if_pos (hzb.mp hz)]; exact Sim.pure fun _ _ _ => rfl
-        · rw [if_neg hz, if_neg (mt hzb.mpr hz)]; exact Sim.pure fun _ _ _ => rfl
+        · rw [ite_eq_left hz, ite_eq_left (hzb.mp hz)]; exact Sim.pure fun _ _ _ => rfl
+        · rw [ite_eq_right hz, ite_eq_right (mt hzb.mpr hz)]; exact Sim.pure fun _ _ _ => rfl
       | succ k =>
         dsimp only
         refine Sim.bindLF (R := VR) ((sim_mkNatV hlo k).pre (fun _ _ _ => trivial))
@@ -655,9 +655,9 @@ theorem sim_natClosed {O : OracleS St} {n : Nat} {lit2 : Nat → K (Option Nat)}
   rw [hv.vd]
   unfold natClosedS
   by_cases h0 : X.vd = 0
-  · rw [if_pos h0, if_pos h0]
+  · rw [ite_eq_left h0, ite_eq_left h0]
     exact (hlit v X).pre (by rintro s - rfl; exact hv)
-  · rw [if_neg h0, if_neg h0]
+  · rw [ite_eq_right h0, ite_eq_right h0]
     exact Sim.pure fun _ _ _ => optR_none
 
 /-! ## One round -/
@@ -705,16 +705,16 @@ theorem lazyStepS_eq {σ : Type} (pk : NM.M σ Nat) (rc : Expr → Frame → NM.
         (deltaPhaseS pk env loop stuck app wh wc wcf unf) a b A := by
   unfold lazyStepS
   by_cases h : a = b
-  · rw [if_pos h, if_pos h]
-  · rw [if_neg h, if_neg h]
+  · rw [ite_eq_left h, ite_eq_left h]
+  · rw [ite_eq_right h, ite_eq_right h]
     congr 1; funext stop
     by_cases hg : stop ≠ 0
-    · rw [if_pos hg, if_pos hg]
-    · rw [if_neg hg, if_neg hg]
+    · rw [ite_eq_left hg, ite_eq_left hg]
+    · rw [ite_eq_right hg, ite_eq_right hg]
       congr 1; funext e
       by_cases he : e ≠ 0
-      · rw [if_pos he, if_pos he]
-      · rw [if_neg he, if_neg he]
+      · rw [ite_eq_left he, ite_eq_left he]
+      · rw [ite_eq_right he, ite_eq_right he]
         cases a <;> cases b <;> rfl
 
 /-- The verdict of two sort rows. -/
@@ -844,36 +844,36 @@ theorem sim_lazyStep {cmp : LvlCmp} (hcmp : cmp.OK) {cvPi2 : Nat → Nat → K B
     rw [← ha.2, ← hb.2]; exact absV_eq_iff hI1.wf hI1.inj ha.1.2 hb.1.2
   dsimp only
   by_cases h : a = b
-  · rw [if_pos h, if_pos (hab.mpr h)]; exact Sim.pure fun _ _ _ => rfl
-  rw [if_neg h, if_neg (mt hab.mp h)]
+  · rw [ite_eq_left h, ite_eq_left (hab.mpr h)]; exact Sim.pure fun _ _ _ => rfl
+  rw [ite_eq_right h, ite_eq_right (mt hab.mp h)]
   refine Sim.pick fun stop => ?_
   by_cases hg : stop ≠ 0
-  · rw [if_pos hg, if_pos hg]; exact Sim.pure fun _ _ _ => rfl
-  rw [if_neg hg, if_neg hg]
+  · rw [ite_eq_left hg, ite_eq_left hg]; exact Sim.pure fun _ _ _ => rfl
+  rw [ite_eq_right hg, ite_eq_right hg]
   refine Sim.pick fun e => ?_
   by_cases he : e ≠ 0
-  · rw [if_pos he, if_pos he]
+  · rw [ite_eq_left he, ite_eq_left he]
     exact (hfin a b A X Y T).pre (by rintro s - rfl; exact ⟨ha, hb, hA⟩)
-  rw [if_neg he, if_neg he]
+  rw [ite_eq_right he, ite_eq_right he]
   refine Sim.readL fun s1' _ hs => ?_
   subst hs
   dsimp only
   rw [VR.kind hI1 ha, VR.kind hI1 hb]
   by_cases h1 : (rowD s1' a).kind = 1 ∧ (rowD s1' b).kind = 1
-  · rw [if_pos h1, if_pos h1, sortEq2_spec hcmp hI1 ha hb h1.1 h1.2]
+  · rw [ite_eq_left h1, ite_eq_left h1, sortEq2_spec hcmp hI1 ha hb h1.1 h1.2]
     exact Sim.pure fun _ _ _ => rfl
-  rw [if_neg h1, if_neg h1]
+  rw [ite_eq_right h1, ite_eq_right h1]
   by_cases h6 : (rowD s1' a).kind = 6 ∧ (rowD s1' b).kind = 6
-  · rw [if_pos h6, if_pos h6]
+  · rw [ite_eq_left h6, ite_eq_left h6]
     exact (hpi a b X Y).pre (by rintro s - rfl; exact ⟨ha, hb⟩)
-  rw [if_neg h6, if_neg h6]
+  rw [ite_eq_right h6, ite_eq_right h6]
   by_cases h5 : (rowD s1' a).kind = 5 ∧ (rowD s1' b).kind = 5
-  · rw [if_pos h5, if_pos h5]
+  · rw [ite_eq_left h5, ite_eq_left h5]
     exact (hlam a b A X Y T).pre (by rintro s - rfl; exact ⟨ha, hb, hA⟩)
-  rw [if_neg h5, if_neg h5]
+  rw [ite_eq_right h5, ite_eq_right h5]
   by_cases h2 : (rowD s1' a).kind = 2 ∧ (rowD s1' b).kind = 2
-  · rw [if_pos h2, if_pos h2]; exact Sim.pure fun _ _ _ => rfl
-  rw [if_neg h2, if_neg h2]
+  · rw [ite_eq_left h2, ite_eq_left h2]; exact Sim.pure fun _ _ _ => rfl
+  rw [ite_eq_right h2, ite_eq_right h2]
   exact (hrest a b A X Y T).pre (by rintro s - rfl; exact ⟨ha, hb, hA⟩)
 
 /-! ## δ -/
@@ -909,12 +909,12 @@ theorem unfHead2_spec {s : State} (hI : Inv s) (hct : CtOK env s) {v : Nat} {X :
       obtain ⟨-, hn, -, -⟩ := hct.defn c cv value hint hf
       obtain ⟨hrk, hrg⟩ := hct.hint c cv value hint hf
       by_cases hl : (s.atoms.lvls ls).length = cv.levelParams.length
-      · rw [if_pos hl, if_pos ⟨hk2, by rw [hn, hl]⟩]
+      · rw [ite_eq_left hl, ite_eq_left ⟨hk2, by rw [hn, hl]⟩]
         simp only [Option.map_some, hrk, hrg]
         cases hint <;> rfl
-      · rw [if_neg hl, if_neg (fun h => hl (by rw [← hn]; exact h.2.symm))]
+      · rw [ite_eq_right hl, ite_eq_right (fun h => hl (by rw [← hn]; exact h.2.symm))]
         rfl
-    · rw [if_neg (fun h => hk2 h.1)]
+    · rw [ite_eq_right (fun h => hk2 h.1)]
       cases hf : env.find? (s.atoms.name c) with
       | none => rfl
       | some ci =>
@@ -1048,28 +1048,28 @@ theorem sim_oneSided {str : Nat → Nat → K (Option Nat)} {wcf2 : Nat → K Na
   cases hsl : strLitV X with
   | true =>
     obtain ⟨l, rfl⟩ := strLitV_true hsl
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     exact (hstr s u l Y).pre (by rintro st - rfl; exact ⟨hs, hu⟩)
   | false =>
-    rw [if_neg (by decide), oneSidedS_proj Y hsl]
+    rw [ite_eq_right (by decide), oneSidedS_proj Y hsl]
     obtain ⟨hha, hh, -⟩ := headArgs2_spec hI0 hs
     have hk : kindV X.headArgs.1 = (rowD s0 (headArgs2 s0 s).1).kind := by
       rw [hha]; exact VR.kind hI0 ⟨hh, rfl⟩
     rw [hk]
     by_cases h8 : (rowD s0 (headArgs2 s0 s).1).kind = 8
-    · rw [if_pos h8, if_pos h8]
+    · rw [ite_eq_left h8, ite_eq_left h8]
       refine Sim.bindF ((hwcf s X).pre (by rintro st - rfl; exact hs))
         fun s₂ S₂ s1 hI1 hle1 hs2 => ?_
       have hs1 := hs.mono hI0.wf hle1
       have heq : S₂ = X ↔ s₂ = s := by
         rw [← hs2.2, ← hs1.2]; exact absV_eq_iff hI1.wf hI1.inj hs2.1.2 hs1.1.2
       by_cases he : s₂ = s
-      · rw [if_pos he, if_pos (heq.mpr he)]; exact Sim.pure fun _ _ _ => optR_none
-      · rw [if_neg he, if_neg (mt heq.mp he)]
+      · rw [ite_eq_left he, ite_eq_left (heq.mpr he)]; exact Sim.pure fun _ _ _ => optR_none
+      · rw [ite_eq_right he, ite_eq_right (mt heq.mp he)]
         exact Sim.pure (by
           rintro st - rfl
           exact ⟨by rw [Option.map_some, hs2.2], fun r hr => by cases hr; exact hs2.1⟩)
-    · rw [if_neg h8, if_neg h8]
+    · rw [ite_eq_right h8, ite_eq_right h8]
       exact Sim.pure fun _ _ _ => optR_none
 
 /-- A side unfolded as many times as is told. -/
@@ -1116,8 +1116,8 @@ theorem sim_go {uw2 wh2 : Nat → K Nat} {uwS whS : Val → NM.M St Val} (h : Re
   unfold go2 goS
   refine Sim.pick fun c => ?_
   by_cases hc : c = 0
-  · rw [if_pos hc, if_pos hc]; exact h v X
-  · rw [if_neg hc, if_neg hc]; exact hw v X
+  · rw [ite_eq_left hc, ite_eq_left hc]; exact h v X
+  · rw [ite_eq_right hc, ite_eq_right hc]; exact hw v X
 
 /-- **The δ phase** (`cv_lazy` of `14_cv.pk`, after the literal steps): neither side unfolds:
 the stuck phase; one side: `one_sided` of the other, else `unfold`, or `whnf`; both: the test
@@ -1217,16 +1217,16 @@ theorem sim_deltaPhase {stuck2 loop2 : Nat → Nat → Option Nat → K Bool}
       refine Sim.pre (pre' := CP a b A X Y T) ?_ (by rintro s - rfl; exact hP)
       refine sim_orElse CP.mono ((sim_meet hunfw a b X Y).pre fun s _ h => ⟨h.1, h.2.1⟩) ?_
       by_cases h1 : rankGt ra rb = true
-      · rw [if_pos h1, if_pos h1]; exact left hunfw
-      rw [if_neg h1, if_neg h1]
+      · rw [ite_eq_left h1, ite_eq_left h1]; exact left hunfw
+      rw [ite_eq_right h1, ite_eq_right h1]
       by_cases h2 : rankGt rb ra = true
-      · rw [if_pos h2, if_pos h2]; exact right hunfw
-      rw [if_neg h2, if_neg h2]
+      · rw [ite_eq_left h2, ite_eq_left h2]; exact right hunfw
+      rw [ite_eq_right h2, ite_eq_right h2]
       refine sim_orElse CP.mono ?_ ?_
       · by_cases hc : ca = cb
-        · rw [if_pos hc, if_pos (hcc.mpr hc)]
+        · rw [ite_eq_left hc, ite_eq_left (hcc.mpr hc)]
           exact (happ a b X Y).pre fun s _ h => ⟨h.1, h.2.1⟩
-        · rw [if_neg hc, if_neg (mt hcc.mp hc)]
+        · rw [ite_eq_right hc, ite_eq_right (mt hcc.mp hc)]
           exact Sim.pure fun _ _ _ => rfl
       · refine Sim.bindM CP.mono ((hunfw a X).pre fun s _ h => h.1) fun a₂ A₂ => ?_
         have hm : Mono fun s => VR s a₂ A₂ ∧ CP a b A X Y T s := fun s s' hI hle h =>
@@ -1255,7 +1255,7 @@ theorem headOkS_other {σ : Type} (pj : Name → Nat → Val → Val → NM.M σ
     (h3 : ¬(kindV X = 3 ∧ kindV Y = 3)) (h8 : ¬(kindV X = 8 ∧ kindV Y = 8)) :
     headOkS pj X Y = pure false := by
   unfold headOkS
-  rw [if_neg hne]
+  rw [ite_eq_right hne]
   cases X <;> cases Y <;>
     first | rfl | exact absurd ⟨rfl, rfl⟩ h3 | exact absurd ⟨rfl, rfl⟩ h8
 
@@ -1290,11 +1290,11 @@ theorem sim_headOk {cmp : LvlCmp} (hcmp : cmp.OK) {pj2 : Nat → Nat → Nat →
   have hab : X = Y ↔ a = b := by
     rw [← ha.2, ← hb.2]; exact absV_eq_iff hI0.wf hI0.inj ha.1.2 hb.1.2
   by_cases h : a = b
-  · rw [if_pos h]
+  · rw [ite_eq_left h]
     unfold headOkS
-    rw [if_pos (hab.mpr h)]
+    rw [ite_eq_left (hab.mpr h)]
     exact Sim.pure fun _ _ _ => rfl
-  rw [if_neg h]
+  rw [ite_eq_right h]
   have hne : X ≠ Y := mt hab.mp h
   refine Sim.readL fun s1 hI1 hs => ?_
   subst hs
@@ -1314,7 +1314,7 @@ theorem sim_headOk {cmp : LvlCmp} (hcmp : cmp.OK) {pj2 : Nat → Nat → Nat →
     subst hX
     subst hY
     unfold headOkS
-    rw [if_neg hne]
+    rw [ite_eq_right hne]
     dsimp only
     have e1 : decide (s1.atoms.name c = s1.atoms.name c') = decide (c = c') :=
       decide_eq_decide.mpr ⟨hI1.inj.name c c', fun h => by rw [h]⟩
@@ -1332,16 +1332,16 @@ theorem sim_headOk {cmp : LvlCmp} (hcmp : cmp.OK) {pj2 : Nat → Nat → Nat →
     have hx := hI1.wf.rows a _ hra
     have hx' := hI1.wf.rows b _ hrb
     unfold headOkS
-    rw [if_neg hne]
+    rw [ite_eq_right hne]
     dsimp only
     by_cases hc : sn = sn' ∧ i = i'
-    · rw [if_pos hc, if_pos ⟨by rw [hc.1], hc.2⟩]
+    · rw [ite_eq_left hc, ite_eq_left ⟨by rw [hc.1], hc.2⟩]
       dsimp only
       exact (hpj sn i x x' _ _ _).pre (by
         rintro s - rfl
         exact ⟨rfl, ⟨⟨hx.1, Nat.lt_trans hx.2 ha.1.2⟩, rfl⟩,
           ⟨⟨hx'.1, Nat.lt_trans hx'.2 hb.1.2⟩, rfl⟩⟩)
-    · rw [if_neg hc, if_neg (fun h => hc ⟨hI1.inj.name _ _ h.1, h.2⟩)]
+    · rw [ite_eq_right hc, ite_eq_right (fun h => hc ⟨hI1.inj.name _ _ h.1, h.2⟩)]
       exact Sim.pure fun _ _ _ => rfl
   · rw [headOkS_other pjS hne (by rw [hka, hkb]; exact h3) (by rw [hka, hkb]; exact h8)]
     cases ra <;> cases rb <;>
@@ -1378,9 +1378,9 @@ theorem sim_end {app2 : Nat → Nat → K Bool} {lam2 more2 : Nat → Nat → Op
   unfold etaRuleS
   rw [he]
   by_cases hk : etaK (rowD s0 a).kind (rowD s0 b).kind = true
-  · rw [if_pos hk, if_pos hk]
+  · rw [ite_eq_left hk, ite_eq_left hk]
     exact (hlam a b A X Y T).pre (by rintro s - rfl; exact hP)
-  · rw [if_neg hk, if_neg hk]
+  · rw [ite_eq_right hk, ite_eq_right hk]
     exact Sim.pure fun _ _ _ => rfl
 
 /-- **The stuck phase** (`cv_lazy` of `14_cv.pk`, after the loop): `head_ok`; `whnf_core_full`
@@ -1415,9 +1415,9 @@ theorem sim_stuck {hd2 : Nat → Nat → K Bool} {wcf2 : Nat → K Nat}
   have e2 : B₂ = Y ↔ b₂ = b := by
     rw [← hb2.2, ← hb3.2]; exact absV_eq_iff hI3.wf hI3.inj hb2.1.2 hb3.1.2
   by_cases hc : a₂ = a ∧ b₂ = b
-  · rw [if_pos hc, if_pos ⟨e1.mpr hc.1, e2.mpr hc.2⟩]
+  · rw [ite_eq_left hc, ite_eq_left ⟨e1.mpr hc.1, e2.mpr hc.2⟩]
     exact (hfin a b A X Y T).pre (by rintro s - rfl; exact ⟨ha3, hb3, hA3⟩)
-  · rw [if_neg hc, if_neg (fun h => hc ⟨e1.mp h.1, e2.mp h.2⟩)]
+  · rw [ite_eq_right hc, ite_eq_right (fun h => hc ⟨e1.mp h.1, e2.mp h.2⟩)]
     exact (hcv a₂ b₂ A A₂ B₂ T).pre (by rintro s - rfl; exact ⟨ha23, hb2, hA3⟩)
 
 /-! ## Two projections of the same field -/
@@ -1491,8 +1491,8 @@ theorem sim_projLoop (sn i a₀ b₀ : Nat) (N : Name) (X₀ Y₀ : Val) : ∀ n
     have hab : A₁ = B₁ ↔ a₁ = b₁ := by
       rw [← ha1.2, ← hb1.2]; exact absV_eq_iff hI2.wf hI2.inj ha1.1.2 hb1.1.2
     by_cases h : a₁ = b₁
-    · rw [if_pos h, if_pos (hab.mpr h)]; exact Sim.pure fun _ _ _ => rfl
-    rw [if_neg h, if_neg (mt hab.mp h)]
+    · rw [ite_eq_left h, ite_eq_left (hab.mpr h)]; exact Sim.pure fun _ _ _ => rfl
+    rw [ite_eq_right h, ite_eq_right (mt hab.mp h)]
     refine Sim.bindLF ((hpr sn i a₁ N A₁).pre (by rintro s - rfl; exact ⟨h2.1.1, ha1⟩))
       fun o s3 hI3 hle3 ho => ?_
     have h3 := PjP.mono _ _ hI2 hle3 h2
@@ -1524,8 +1524,8 @@ theorem sim_projLoop (sn i a₀ b₀ : Nat) (N : Name) (X₀ Y₀ : Val) : ∀ n
     have hab : A₁ = B₁ ↔ a₁ = b₁ := by
       rw [← ha1.2, ← hb1.2]; exact absV_eq_iff hI2.wf hI2.inj ha1.1.2 hb1.1.2
     by_cases h : a₁ = b₁
-    · rw [if_pos h, if_pos (hab.mpr h)]; exact Sim.pure fun _ _ _ => rfl
-    rw [if_neg h, if_neg (mt hab.mp h)]
+    · rw [ite_eq_left h, ite_eq_left (hab.mpr h)]; exact Sim.pure fun _ _ _ => rfl
+    rw [ite_eq_right h, ite_eq_right (mt hab.mp h)]
     refine Sim.pre (pre' := PjP sn a₀ b₀ a₁ b₁ N X₀ Y₀ A₁ B₁) ?_
       (by rintro s - rfl; exact ⟨h2.1, ha1, hb1⟩)
     refine sim_orElse PjP.mono (sim_try ((happ a₁ b₁ A₁ B₁).pre fun s _ h => h.2)) ?_
@@ -1533,16 +1533,16 @@ theorem sim_projLoop (sn i a₀ b₀ : Nat) (N : Name) (X₀ Y₀ : Val) : ∀ n
     have ua : Sim env tr (PjP sn a₀ b₀ a₁ b₁ N X₀ Y₀ A₁ B₁) (if c = 1 then pure a₁ else unf2 a₁)
         (if c = 1 then pure A₁ else unfS A₁) VR := by
       by_cases hc : c = 1
-      · rw [if_pos hc, if_pos hc]; exact Sim.pure fun s _ h => h.2.1
-      · rw [if_neg hc, if_neg hc]; exact (hunf a₁ A₁).pre fun s _ h => h.2.1
+      · rw [ite_eq_left hc, ite_eq_left hc]; exact Sim.pure fun s _ h => h.2.1
+      · rw [ite_eq_right hc, ite_eq_right hc]; exact (hunf a₁ A₁).pre fun s _ h => h.2.1
     refine Sim.bindM PjP.mono ua fun a₂ A₂ => ?_
     have hm : Mono fun s => VR s a₂ A₂ ∧ PjP sn a₀ b₀ a₁ b₁ N X₀ Y₀ A₁ B₁ s := fun s s' hI hle h =>
       ⟨h.1.mono hI.wf hle, PjP.mono s s' hI hle h.2⟩
     have ub : Sim env tr (fun s => VR s a₂ A₂ ∧ PjP sn a₀ b₀ a₁ b₁ N X₀ Y₀ A₁ B₁ s)
         (if c = 0 then pure b₁ else unf2 b₁) (if c = 0 then pure B₁ else unfS B₁) VR := by
       by_cases hc : c = 0
-      · rw [if_pos hc, if_pos hc]; exact Sim.pure fun s _ h => h.2.2.2
-      · rw [if_neg hc, if_neg hc]; exact (hunf b₁ B₁).pre fun s _ h => h.2.2.2
+      · rw [ite_eq_left hc, ite_eq_left hc]; exact Sim.pure fun s _ h => h.2.2.2
+      · rw [ite_eq_right hc, ite_eq_right hc]; exact (hunf b₁ B₁).pre fun s _ h => h.2.2.2
     refine Sim.bindM hm ub fun b₂ B₂ => ?_
     exact (ih a₂ b₂ A₂ B₂).pre fun s _ h => ⟨h.2.2.1, h.2.1, h.1⟩
 

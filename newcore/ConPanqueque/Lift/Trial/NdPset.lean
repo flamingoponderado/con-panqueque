@@ -115,7 +115,7 @@ theorem ps_intern_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop
   rintro vs ⟨m1, c1, f1⟩ ⟨z, rfl, e1, e2⟩
   obtain rfl : m1 = s.mem := e1
   obtain rfl : f1 = s.ffi := e2
-  simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
+  simp only [List.getD_cons_zero, List.set_cons_zero]
   generalize (z ^^^ z >>> (29 : Nat)) * 1609587929392839161 = z1
   have hhl := shr_lt z1
   generalize z1 >>> (32 : Nat) = hh at hhl
@@ -155,7 +155,7 @@ theorem ps_intern_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop
       tab := ⟨ib, b, nb, bits, slots, hR, Nat.le_of_lt hld, hen⟩ }
     have := align8_toNat q; omega
   have hp1 : ArgsAt C m1 p L := hp.congr fun q q1 q2 q3 => ld32_congr q1 (o1 _ (by have := align8_toNat q; omega))
-  simp only [List.getD_cons_zero, List.getD_cons_succ]
+  simp only [List.getD_cons_zero]
   have hsh : (BitVec.ofNat 64 (64 - bits)).toNat = 64 - bits := by rw [BitVec.toNat_ofNat]; omega
   refine wp_ev ((hL.rd0 m1).trans (congrArg some hR.desc.d0)) (wp_ev ((hL.rd m1 (k := 8) (by decide) (by decide)).trans (congrArg some hR.desc.d1)) ?_)
   refine wp_ite (fun _ => ?_) fun hn => absurd (by rw [hsh]; omega) hn
@@ -180,7 +180,7 @@ theorem ps_intern_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop
     have hj := T8.lt_len hR ho
     obtain ⟨-, nd1⟩ := hR.sides.slot hL (j := j) (by omega)
     refine ⟨1, rfl, fun e => absurd e (by decide), fun _ => ?_⟩
-    simp only [List.getD_cons_zero, List.getD_cons_succ]
+    simp only [List.getD_cons_zero]
     refine wp_ev (a := T8.sw o) (by show ld64 C m2 (T8.s8 b j) = _; rw [ld64, ite_eq_left nd1]; exact congrArg some (hR.key j o ho)) (wp_popS ?_)
     cases o with
     | none =>

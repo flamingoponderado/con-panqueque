@@ -2976,7 +2976,7 @@ theorem mulCore_spec (C : Ctx) (hok : CtxOK C) (s : AState) (x y : Nat) (oa ob :
     by_cases e8 : z = mY
     · subst e8; simp at hz; subst hz; simp +decide [Env.get, mulParams, ctxEnv]
     simp [e1, e2, e3, e4, e5, e6, e7, e8, Env.get] at hz
-  refine mul_zero hok N B0 H'.length (by rw [hB0]; omega) (by omega) (by decide) (by simp [mulGz, Γ0]) ?_
+  refine mul_zero hok N B0 H'.length (by rw [hB0]; omega) (by omega) (by decide) (by simp [Γ0]) ?_
   have ez := fillI_eq_setR B0 (List.replicate N (0 : BitVec 64)) (H'.length + 1) (by simp; rw [hB0]; omega)
   rw [List.length_replicate] at ez
   rw [ez, ← Rl_init x y N]
@@ -3015,7 +3015,7 @@ theorem mulCore_spec (C : Ctx) (hok : CtxOK C) (s : AState) (x y : Nat) (oa ob :
   exact TrimDown.trim_ret hok mL mK mR mO (vv mN) Bf (x * y) N H'.length
     (setR_prefix (hpre.trans (List.prefix_append _ _)) (by omega)) hpl (by rw [hlf, hB0]; omega) hWf hxy (by omega)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by simp [mulGout, Γ0]) (by simp [mulGout, Γ0, sev])
+    (by simp [mulGout, Γ0]) (by simp [mulGout, Γ0])
 
 end
 

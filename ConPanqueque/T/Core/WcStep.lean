@@ -741,7 +741,7 @@ theorem wpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Brpc : ProgHOL
   refine specR_prologue (postWS_locals C) (wpr_none C _) ?_
   unfold whnfCoreStepProj
   cases cheap
-  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, prParams, ctxEnv, boolW]) (fun h => absurd rfl h)
+  · refine specR_ifI _ 0 (by simp +decide [Env.get, prParams, ctxEnv, boolW]) (fun h => absurd rfl h)
       (fun _ => ?_)
     simp only [Bool.false_eq_true, ite_false]
     refine Big.specR_callKC zX2 fW kParams [vv kFu, vv kD, vv sP] (whnfE C fWB)
@@ -752,7 +752,7 @@ theorem wpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Brpc : ProgHOL
       (by simp +decide [Env.get, prParams, ctxEnv]) (by simp +decide [Env.get, prParams, ctxEnv])
       (by simp +decide [Env.get, prParams, ctxEnv]) (by simp +decide [Env.get, prParams, ctxEnv]) (by simp)
       (by simp +decide [Env.get, prParams, ctxEnv]) (by decide)
-  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, prParams, ctxEnv, boolW]) (fun _ => ?_)
+  · refine specR_ifI _ 1 (by simp +decide [Env.get, prParams, ctxEnv, boolW]) (fun _ => ?_)
       (fun h => absurd h (by decide))
     simp only [ite_true]
     refine Big.specR_callKC zX2 fWC wcParams [vv kFu, .const 1, vv kD, vv sP] wcE

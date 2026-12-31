@@ -48,7 +48,7 @@ theorem tyChk_of {env env' : Env} {M : Name → List Nat → V} {q q' : QCtx} {T
     unfold recTyOpened
     simp only [k1, k2, bind, Except.bind, pure, Except.pure, ite_true]
   unfold recTyCheck
-  simp only [hc, hf, hf', r1, r2, mkFEnv_env, e1, e2, o1, Option.bind_some, instMax_at, o2, k3, Bool.not_false, Bool.and_true, Bool.and_self, bind, Except.bind, pure, Except.pure, ite_true]
+  simp only [hc, hf, hf', r1, r2, mkFEnv_env, e1, e2, o1, Option.bind_some, instMax_at, o2, k3, Bool.not_false, Bool.and_self, bind, Except.bind, ite_true]
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 2000000 in

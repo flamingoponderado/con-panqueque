@@ -913,10 +913,10 @@ theorem qfo_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   · rw [ite_eq_right (show ¬ (hh.tag == ETag.sort) = true by simpa [ETag.sort] using htg)]
     exact specR_hangI
   rw [ite_eq_left (show (hh.tag == ETag.sort) = true by simp [htg, ETag.sort])]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lDh (vv qfoH) (Enc.idxW hh) (by decide) (by simp) ?_
-  refine specR_viewP (C := ctxH C H2) hh (by simp) (by simp +decide [Env.get] <;> rfl)
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vw P hv htn _ => ?_)
+  refine specR_viewP (C := ctxH C H2) hh (by simp) (by simp +decide [Env.get]; rfl)
+    (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun vw P hv htn _ => ?_)
   refine specR_congr (view_bind_eq hh vw _ s2 hv) ?_
   have h2 : vw.tagN = 2 := by rw [htn, htg]; rfl
   obtain ⟨u, rfl⟩ : ∃ u, vw = .sort u := by cases vw <;> simp [ENodeView.tagN] at h2 ⊢
@@ -946,10 +946,10 @@ theorem qfo_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   · rw [ite_eq_right (show ¬ (w.tag == ETag.sort) = true by simpa [ETag.sort] using htg2)]
     exact specR_hangI
   rw [ite_eq_left (show (w.tag == ETag.sort) = true by simp [htg2, ETag.sort])]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lDh (vv qfoW) (Enc.idxW w) (by decide) (by simp) ?_
-  refine specR_viewP (C := ctxH C H4) w (by simp) (by simp +decide [Env.get] <;> rfl)
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vw2 P2 hv2 htn2 _ => ?_)
+  refine specR_viewP (C := ctxH C H4) w (by simp) (by simp +decide [Env.get]; rfl)
+    (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun vw2 P2 hv2 htn2 _ => ?_)
   simp only [bind_assoc]
   refine specR_congr (view_bind_eq w vw2 _ s6 hv2) ?_
   have h2' : vw2.tagN = 2 := by rw [htn2, htg2]; rfl

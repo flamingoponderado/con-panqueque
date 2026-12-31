@@ -346,7 +346,7 @@ theorem deps_ok_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomAll C) (hK : LitK A
     exact wp_pure ⟨rfl, st1, hS1, fun h => absurd rfl h⟩
 
 /-- The first word of a row. -/
-theorem Row.word0 (hD : DomAll C) {m : W → W} {N a b c : W} {k : Nat} (r : Row C m B N k a b c) :
+theorem Row.word0 (_hD : DomAll C) {m : W → W} {N a b c : W} {k : Nat} (r : Row C m B N k a b c) :
     ∃ w, ld64 C m (N <<< (4 : Nat)) = some w ∧ w &&& 4294967295 = a ∧ w >>> (32 : Nat) = b := by
   have e := (node_ad r.hi).1
   obtain ⟨w, h1, h2, h3⟩ := ld64_halves (by omega) r.a r.b

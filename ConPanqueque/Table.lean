@@ -362,7 +362,7 @@ theorem find?_ins (k v : BitVec 64) (hk : k ≠ 0) :
       cases h
       refine ⟨by simp [find?, List.find?], fun k' hk' hk0 => ?_⟩
       rcases hc with rfl | rfl
-      · simp [find?, List.find?, Ne.symm hk', hk']
+      · simp [find?, List.find?, Ne.symm hk']
       · simp [find?, List.find?, Ne.symm hk', show ¬ (0#64 = k') from fun e => hk0 e.symm]
     · rename_i hc
       simp only [not_or] at hc
@@ -488,7 +488,7 @@ theorem insBody_step {σ : Type} (u : PanSemStateFiniteExact 64 σ) (t k v : Bit
         (OrOp.or (if slots[i].1 = 0#64 then 1#64 else 0#64) 0#64) ≠ 0 := by
       rcases hk with e | e
       · simp only [e, ite_true]; split <;> decide
-      · simp only [e, ite_true]; split <;> decide
+      · simp only [e]; split <;> decide
     unfold insBody
     rw [ite_word u _ _ _ 0 (by simp [evalHOLExact, vv, lj, ll, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hend, ne])]
     simp only [ne_eq, not_true_eq_false, ite_false]

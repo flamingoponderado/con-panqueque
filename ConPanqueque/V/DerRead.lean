@@ -175,7 +175,7 @@ theorem derRead_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
 
 
 theorem derReadC_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) {kh : α → BitVec 64} (dW : δ → BitVec 64 × BitVec 64)
-    (hdef : dW default = (0, 0)) (g : VGeo) (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64))
+    (_hdef : dW default = (0, 0)) (g : VGeo) (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64))
     (slots : List Nat) (hu : Nat) (mkI : Nat → ι) (G base : BitVec 64) (gn : MlS) (i : Nat)
     (hR : TierRepV t enc dW g tb rows ders slots hu mkI kh) (hd : DescV t G g base) (hcap : g.cap < 2 ^ 30)
     (hg : t.locals.lookup gn = some (.val (.word G))) (hgn : gn ≠ lDc ∧ gn ≠ lDd)

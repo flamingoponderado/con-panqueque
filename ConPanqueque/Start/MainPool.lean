@@ -45,8 +45,7 @@ theorem poolFC (ra : ConPanqueque.Hash.RuntimeAssumptions) : ∀ C : Ctx, CtxOK 
     ConPanqueque.T.Decl.BasisInv C → C.code = codeTP → C.HB = Cprog.HB → C.HN = Cprog.HN →
     ConPanqueque.Prelude.FCSpec (σ := σ) C mainLocals3 (poolCallP Cprog (vv ConPanqueque.Prelude.kPS))
       (fun _ _ => (pure () : AM Unit)) (fun pins L s => PoolQ pins L s) := by
-  intro C hok hf hsl _ hjc hs hpl hfe hbi _ hHB hHN
-  intro pins H s3 Γ7 st F rb capD jN jL jE cap bufJ b pX wPS pinsP hfs hd hlen hRB7 hPS hA3 hpo3 hpp3 hpinsD hrep
+  intro C hok hf hsl _ hjc hs hpl hfe hbi _ hHB hHN pins H s3 Γ7 st F rb capD jN jL jE cap bufJ b pX wPS pinsP hfs hd hlen hRB7 hPS hA3 hpo3 hpp3 hpinsD hrep
   exact poolCall_spec pins ra (ctxH C H) (ctxOK_ctxH hok) (jobsCodes_H hjc H) (frontOK_ctxH hf)
     ⟨hsl.sep, hsl.fld, hsl.flm⟩ (by show C.HB.toNat % 8 = 0; rw [hHB]; exact Cprog_HB_al) hs hpl hfe s3 hA3 Γ7
     mainLocals3 (fun x hx => by

@@ -137,7 +137,7 @@ theorem bta_empty_spec (C : Ctx) (hok : CtxOK C) {s : AState} {Γ : Env} {M : Me
   refine specR_alloc1I hok lW (.const 0) 0 (by decide) (fun _ => rfl) (fun H2 ws hp2 hws => ?_)
   have hg : ((H2 ++ ws).set H2.length (0 : BitVec 64))[H2.length]? = some 0 := List.getElem?_set_self (by simp [hws])
   have hpr' : H2 <+: (H2 ++ ws).set H2.length (0 : BitVec 64) := prefix_set (List.prefix_append _ _) (Nat.le_refl _) _
-  exact specR_returnI _ (cellA C H2.length) (by simp [sev, Env.get_cons]) (fun t ht => ⟨[], _, H2.length, rfl,
+  exact specR_returnI _ (cellA C H2.length) (by simp [Env.get_cons]) (fun t ht => ⟨[], _, H2.length, rfl,
     (hp2 : C.H <+: H2).trans hpr', rfl, ⟨[], rfl, ⟨by simpa using hg, fun i hi => absurd hi (by simp)⟩,
       fun i hi => absurd hi (by simp)⟩, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -149,7 +149,7 @@ theorem pRep_len {α : Type} {C : Ctx} {H : List (BitVec 64)} {o : Nat} {Rep : L
 theorem ofNat_ne_zero_of_ne_nil {α : Type} {xs : List α} (h : xs ≠ []) (hl : xs.length < 2 ^ 64) :
     BitVec.ofNat 64 xs.length ≠ 0#64 := fun e => h (by
   have := congrArg BitVec.toNat e
-  simp only [BitVec.toNat_ofNat, BitVec.toNat_zero] at this
+  simp only [BitVec.toNat_ofNat] at this
   exact List.eq_nil_of_length_eq_zero (by omega))
 
 set_option maxHeartbeats 32000000 in
@@ -186,25 +186,25 @@ theorem bta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     have hok1 := ctxOK_H hok H
     refine specR_callFgaI hok hc.fga H btaF (vv btaS) (vv btaI) p osh (shapeRep_mono hp hsh) i hin
       (fun ms hm => hni ms (List.mem_of_getElem? hm)) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv])
-      (by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv]) ?_
+      (by simp +decide [Env.get, btaParams, ctxEnv])
+      (by simp +decide [Env.get, btaParams, ctxEnv]) ?_
     rw [List.drop_eq_getElem_cons hin]
     simp only [projMembersFrom, BlockShape.projAllowed]
-    refine specR_ifB (sev_notB (sev_flagT (w := flagW (p.flagsAt i)) (by simp +decide [sev, Env.get_cons]) (by decide)
+    refine specR_ifB (sev_notB (sev_flagT (w := flagW (p.flagsAt i)) (by simp +decide [Env.get_cons]) (by decide)
       (flagW_proj _))) (fun hpj => ?_) (fun hpj => ?_)
     · have hpj' : (p.flagsAt i).hasProjections = false := by simpa using hpj
-      simp only [hpj', Bool.false_eq_true, if_false]
+      simp only [hpj', Bool.false_eq_true, ite_false]
       refine specR_congr (m' := blockTables p (projMembersFrom p (i + 1) (p.members.drop (i + 1))) >>= fun r => pure r)
         (by rw [bind_pure]) ?_
       refine specR_callNIH (C := ctxH C H) btaR fBta btaParams
         [vv btaO, .op .add [vv btaI, .const 1], vv btaN, vv btaNp, vv btaS] (btaBody C)
         [cellA C om, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 p.members.length, BitVec.ofNat 64 p.nP, cellA C osh]
         (by decide) rfl (by decide) (by ctx_tr hc.self)
-        ⟨by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv]; exact word_add1_eq i,
-          by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv], trivial⟩
+        ⟨by simp +decide [Env.get, btaParams, ctxEnv],
+          by simp +decide [sev, Env.get, btaParams, ctxEnv]; exact word_add1_eq i,
+          by simp +decide [Env.get, btaParams, ctxEnv],
+          by simp +decide [Env.get, btaParams, ctxEnv],
+          by simp +decide [Env.get, btaParams, ctxEnv], trivial⟩
         (PostBTb (ctxH C H))
         (fun o w _ H' => ∃ Q ob, o = some Q ∧ w = cellA C ob ∧ PRep C H' ob (fun H o t => TblVRep C H o t) Q)
         (fun a w s' st ⟨Q, H', ob, h1, h2, h3, h4, h5⟩ => ⟨H', h2, ⟨Q, ob, h1, h3, h4⟩, h5⟩)
@@ -212,18 +212,18 @@ theorem bta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
           (ih (i + 1) H s (by omega) (by omega) hp))
         (fun o w s1 H1 hp1 ⟨Q, ob, eo, ew, hq⟩ => ?_)
       subst eo ew
-      exact specR_returnI _ (cellA C ob) (by simp +decide [sev, Env.get_cons]) (fun t ht => ⟨Q, H1, ob, rfl,
+      exact specR_returnI _ (cellA C ob) (by simp +decide [Env.get_cons]) (fun t ht => ⟨Q, H1, ob, rfl,
         hp1, rfl, hq, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     have hpj' : (p.flagsAt i).hasProjections = true := by simpa using hpj
-    simp only [hpj', if_true]
+    simp only [hpj', ite_true]
     obtain ⟨oi, hoi, hrep⟩ := hM.2 i hin
     refine UD.specR_heapLoadI' (C := ctxH C H) btaMr _ (om + 1 + i) _ (get_prefix hoi hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv]; exact cellA_mulIdx C om i (by omega)) ?_
+      (by simp +decide [sev, Env.get, btaParams, ctxEnv]; exact cellA_mulIdx C om i (by omega)) ?_
     rw [blockTables_cons]
     have hmem : p.members[i] ∈ p.members := List.getElem_mem _
     refine specR_callNIH (C := ctxH C H) btaB fBt btParams [vv btaMr, vv btaNp] (btBody C)
       [cellA C oi, BitVec.ofNat 64 p.nP] (by decide) rfl (by decide) (by ctx_tr hc.bt.self)
-      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get, btaParams, ctxEnv], trivial⟩
       (fun a w s' st => blockTables p [p.members[i]] s = .ok (a, s') ∧ PostBTb (ctxH C H) a w s' st)
       (fun o w s' H' => blockTables p [p.members[i]] s = .ok (o, s') ∧ ∃ Q ob, o = some Q ∧ w = cellA C ob ∧
         PRep C H' ob (fun H o t => TblVRep C H o t) Q)
@@ -239,11 +239,11 @@ theorem bta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       [vv btaO, .op .add [vv btaI, .const 1], vv btaN, vv btaNp, vv btaS] (btaBody C)
       [cellA C om, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 p.members.length, BitVec.ofNat 64 p.nP, cellA C osh]
       (by decide) rfl (by decide) (by ctx_tr hc.self)
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, btaParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, btaParams, ctxEnv],
+        by simp +decide [sev, Env.get, btaParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, btaParams, ctxEnv],
+        by simp +decide [Env.get, btaParams, ctxEnv],
+        by simp +decide [Env.get, btaParams, ctxEnv], trivial⟩
       (fun a w s' st => blockTables p (projMembersFrom p (i + 1) (p.members.drop (i + 1))) s1 = .ok (a, s') ∧ PostBTb (ctxH C H1) a w s' st)
       (fun o w s' H' => blockTables p (projMembersFrom p (i + 1) (p.members.drop (i + 1))) s1 = .ok (o, s') ∧ ∃ Q ob, o = some Q ∧
         w = cellA C ob ∧ PRep C H' ob (fun H o t => TblVRep C H o t) Q)
@@ -259,23 +259,23 @@ theorem bta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     simp only [Option.map_some]
     have hq1' := pRep_mono hp2' (fun _ _ h => tblVRep_mono hp2' h) hq1
     refine UD.specR_heapLoadI' (C := ctxH C H2) btaNb (vv btaB) ob _ (pRep_len hq1') (by decide)
-      (by simp [sev, Env.get_cons]; rfl) ?_
+      (by simp [Env.get_cons]; rfl) ?_
     by_cases h1 : Q1 = []
     · subst h1
       refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
         (fun _ => ?_) (fun h => absurd h (by decide))
-      exact specR_returnI _ (cellA C ob2) (by simp +decide [sev, Env.get_cons]) (fun t ht => ⟨Q2, H2, ob2, by simp,
+      exact specR_returnI _ (cellA C ob2) (by simp +decide [Env.get_cons]) (fun t ht => ⟨Q2, H2, ob2, by simp,
         hp1'.trans hp2', rfl, hq2, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     have hw1 : BitVec.ofNat 64 Q1.length ≠ 0#64 := ofNat_ne_zero_of_ne_nil h1 (by omega)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hw1])
       (fun h => absurd rfl h) (fun _ => ?_)
     refine UD.specR_heapLoadI' (C := ctxH C H2) btaNr (vv btaR) ob2 _ (pRep_len hq2) (by decide)
-      (by simp [sev, Env.get_cons]; rfl) ?_
+      (by simp [Env.get_cons]; rfl) ?_
     by_cases h2 : Q2 = []
     · subst h2
       refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
         (fun _ => ?_) (fun h => absurd h (by decide))
-      exact specR_returnI _ (cellA C ob) (by simp +decide [sev, Env.get_cons]) (fun t ht => ⟨Q1, H2, ob, by simp,
+      exact specR_returnI _ (cellA C ob) (by simp +decide [Env.get_cons]) (fun t ht => ⟨Q1, H2, ob, by simp,
         hp1'.trans hp2', rfl, hq1', sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     have hw2 : BitVec.ofNat 64 Q2.length ≠ 0#64 := ofNat_ne_zero_of_ne_nil h2 (by omega)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hw2])
@@ -285,7 +285,7 @@ theorem bta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_pureBind ((os1.map (cellA C)) ++ (os2.map (cellA C)).drop 0) ?_
     refine specR_callNIH (C := ctxH C H2) lW fCat catParams [vv btaB, vv btaR, .const 0] catBody
       [cellA C ob, cellA C ob2, BitVec.ofNat 64 0] (by decide) rfl (by decide) (by ctx_tr hc.cat.self)
-      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], rfl, trivial⟩
+      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], rfl, trivial⟩
       (fun r w s' st => (pure ((os1.map (cellA C)) ++ (os2.map (cellA C)).drop 0) : AM (List (BitVec 64))) s2 = .ok (r, s') ∧
         ∃ H' o, H2 <+: H' ∧ s' = s2 ∧ w = cellA C o ∧ BlkAt H' o r ∧ SR (ctxH C H') s' st)
       (fun r w s' H' => (pure ((os1.map (cellA C)) ++ (os2.map (cellA C)).drop 0) : AM (List (BitVec 64))) s2 = .ok (r, s') ∧
@@ -299,7 +299,7 @@ theorem bta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     obtain ⟨hr3, -⟩ := hrun3
     subst hw3 hr3
     have hp3' : H2 <+: H3 := hp3
-    refine specR_returnI _ (cellA C o3) (by simp [sev, Env.get_cons]) (fun t ht => ?_)
+    refine specR_returnI _ (cellA C o3) (by simp [Env.get_cons]) (fun t ht => ?_)
     refine ⟨Q1 ++ Q2, H3, o3, by simp, (hp1'.trans hp2').trans hp3', rfl, ⟨os1 ++ os2, by simp [hl1, hl2], ?_, ?_⟩,
       sr_of_eq ht.sr rfl rfl rfl rfl⟩
     · rw [List.map_append]; exact hb3

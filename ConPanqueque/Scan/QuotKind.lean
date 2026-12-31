@@ -61,7 +61,7 @@ theorem litStr_sound {b : ByteArray} (hp : Plat b) (p : USize) (str : String) (c
     have := (List.getElem?_eq_some_iff.mp h).1
     simp at this; omega
   have hE : (USize.ofNat (p.toNat + cs.length + 1)).toNat = p.toNat + cs.length + 1 := by
-    rw [USize.toNat_ofNat']; simp only [USize.size_eq_two_pow, hp.bits]; exact Nat.mod_eq_of_lt (by omega)
+    rw [USize.toNat_ofNat']; simp only [hp.bits]; exact Nat.mod_eq_of_lt (by omega)
   obtain ⟨s, hs1, hs2⟩ := scanString_plain hp p (USize.ofNat (p.toNat + cs.length + 1)) (by omega) (by rw [hE]; omega)
     (by rw [hE]; omega)
     (getElem_of_some (by have := gb 0 (by omega); simpa using this) _)

@@ -80,7 +80,7 @@ first, all at structures of `R`) pushed on both sides of an extension: fresh `Na
 pushed `X₁` side well formed, its new recursors' rules and new tables naming stored constructors. -/
 theorem envExt_prepend {X₁ X₂ : Env} (R : List ConstantInfo) (Qr : List ProjTable)
     (hx : EnvExt X₁ X₂) (ht2 : TablesStored X₂)
-    (hQ : ∀ t ∈ Qr, t.structName ∈ R.map (·.name))
+    (_hQ : ∀ t ∈ Qr, t.structName ∈ R.map (·.name))
     (hfr : ∀ c ∈ R, NameOK c.name ∧ X₂.find? c.name = none)
     (hwE : EnvWF ⟨R ++ X₁.consts, Qr ++ X₁.tables⟩)
     (hrc : ∀ c ∈ R, ∀ cv mI rP isK rules, c = .recInfo cv mI rP isK rules → ∀ r ∈ rules,

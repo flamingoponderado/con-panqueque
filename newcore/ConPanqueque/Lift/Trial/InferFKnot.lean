@@ -52,7 +52,7 @@ theorem towCk_val {fs fs' : State} {ta v : Nat} {r : Bool} (h : Runs (fun i => t
   · unfold towCk; rw [check2_succ, ite_eq_left e]; rfl
   · rw [towCk_succ slot cmp i _ _ e]; rfl
 
-theorem towF_hit : HitN (towF slot cmp) := fun fs n f0 f r p hwf hr hs ht ha =>
+theorem towF_hit : HitN (towF slot cmp) := fun fs n f0 _f _r _p hwf hr hs ht ha =>
   Runs.succ ((runs_nf_node hr hs (ht.frFor hwf) (runs_tyf_hit ha)).eq fun i => congrFun (towF_succ slot cmp i.1 i.2 n f0) fs)
 end
 

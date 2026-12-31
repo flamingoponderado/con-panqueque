@@ -29,7 +29,7 @@ theorem conv_u_wp (H : ChkCtx hctx hD hX slot S T nn Cv0 In Ck N) (hG : ∀ {g m
   dsimp only [Nm.l_conv_u, Nm.s_conv_u]
   refine wp_ite (fun q => ?_) fun q => ?_
   · obtain rfl := h.V_inj hu hv q
-    exact wp_pure ⟨true, fs, I, ty, ⟨(Runs.pure true fs).eq fun k => by unfold convUStep2; rw [if_pos rfl], rfl⟩, .refl h⟩
+    exact wp_pure ⟨true, fs, I, ty, ⟨(Runs.pure true fs).eq fun k => by unfold convUStep2; rw [ite_eq_left rfl], rfl⟩, .refl h⟩
   have hne : u ≠ v := fun e => q (by rw [e])
   -- the two types
   refine wp_retS (wp_seqM (fun vs s1 => ∃ Ta fs1 I1 ty1, vs = [0, tyW I1 Ta, I.V u, I.V v] ∧ s1.clock ≤ N ∧ Runs (fun k => dropP2 (InP k) u) fs Ta fs1 ∧ TyR I1 fs1 Ta ∧

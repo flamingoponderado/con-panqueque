@@ -47,7 +47,7 @@ theorem tag_23 {k : Key} {a : LActP} (hm : (k, a) ∈ lineTblP) (ht : a.tag = 23
     first | rfl | (simp [LActP.tag] at ht)
 
 theorem indCore (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
-    (hcL : C.code.lookup fCtorLoop = some (ctorPs.map (fun p => (p, ShapeHOL.one)), prologue ctorL (ctorCore C), .one))
+    (_hcL : C.code.lookup fCtorLoop = some (ctorPs.map (fun p => (p, ShapeHOL.one)), prologue ctorL (ctorCore C), .one))
     (hrL : C.code.lookup fRuleLoop = some (rulePs.map (fun p => (p, ShapeHOL.one)), prologue ruleL (ruleCore C), .one))
     (s : AState) (st : StateD) (F rb capD jN jL jE cap bufJ : Nat) (b : ByteArray)
     (hreln : TblRel C.H jN cap st.names) (hrele : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)

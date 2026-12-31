@@ -141,7 +141,7 @@ theorem recr_txt {RU : List (List UInt8)} {rs : List RuleRec} (hU : Ints U us) (
     revert hj1
     generalize (.arr (ps.map fun u => .num (u : Nat)) : Json) = Jhj1
     intro hj1
-    simp [hj0, hj1, er, decodeObject, readMembers, fieldOf, Field.of, Field.check, Field.opt, decodeIndRec, indRecFields, nat?_num, Json.bool?, List.find?]
+    simp [hj0, hj1, er, decodeObject, readMembers, fieldOf, Field.of, decodeIndRec, indRecFields, nat?_num, Json.bool?, List.find?]
 
 /-- A flag as a member, if it is there. -/
 def flJ (k : String) : Option Bool → List (String × Json)
@@ -243,7 +243,7 @@ theorem type_txt (hU : Ints U us) (hW : Ints W ws) (f0 f1 f2 f3 f4 rf : Option B
     unfold decodeIndType decodeObject
     dsimp only
     have hk := type_keys f3.isSome f4.isSome f2.isSome f0.isSome f1.isSome rf.isSome
-    rw [if_pos (by
+    rw [ite_eq_left (by
       simp only [List.map_cons, List.map_append, flJ_keys, List.map_nil]; exact hk)]
     rw [rdT_all, hj0, Option.bind_some, rdT_ctors, hj2, Option.bind_some, rdT_hasEta, rdT_hasLargeElim, rdT_hasProjections, rdT_isImpredicative, rdT_isK, rdT_isRec, Option.bind_some, rdT_isReflexive, rdT_isUnsafe, Option.bind_some, rdT_levelParams, hj1, Option.bind_some,
       rdT_name, nat?_num, Option.bind_some, rdT_numIndices, nat?_num, Option.bind_some, rdT_numNested, nat?_num, Option.bind_some, rdT_numParams, nat?_num, Option.bind_some, rdT_type, nat?_num, Option.bind_some]

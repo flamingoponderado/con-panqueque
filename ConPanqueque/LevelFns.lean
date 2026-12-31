@@ -211,7 +211,7 @@ theorem lhp_spec {σ : Type} (h : Heap) {p : BitVec 64} {lv : ConLeche.Level} (h
       ite_word s1 _ _ _ 1 (by simp [evalHOLExact, vT, lt, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])]
     rw [evaluateHOLFiniteState_eq_evaluate_def]
     refine ⟨_, by simp [evalHOLExact, shapeOfHOLExact, bit, ConLeche.levelHasParam] <;> rfl, ?_⟩
-    simp [Post, s1, setVarHOLFinite, emptyLocalsHOLFinite, evalHOLExact, shapeOfHOLExact, cost]
+    simp [Post, s1, setVarHOLFinite, emptyLocalsHOLFinite, cost]
   | param hp h0 h1 h2 hn =>
     intro s hc hm hu hck
     obtain ⟨d0, m0⟩ := hm _ _ h0
@@ -223,7 +223,7 @@ theorem lhp_spec {σ : Type} (h : Heap) {p : BitVec 64} {lv : ConLeche.Level} (h
     rw [hdec, ite_word s1 _ _ _ 1 (by simp [evalHOLExact, vT, lt, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])]
     rw [evaluateHOLFiniteState_eq_evaluate_def]
     refine ⟨_, by simp [evalHOLExact, shapeOfHOLExact, bit, ConLeche.levelHasParam] <;> rfl, ?_⟩
-    simp [Post, s1, setVarHOLFinite, emptyLocalsHOLFinite, evalHOLExact, shapeOfHOLExact, cost]
+    simp [Post, s1, setVarHOLFinite, emptyLocalsHOLFinite, cost]
   | @succ p q u hp h0 h1 h2 hu ih =>
     intro s hc hm hpu hck
     obtain ⟨d0, m0⟩ := hm _ _ h0

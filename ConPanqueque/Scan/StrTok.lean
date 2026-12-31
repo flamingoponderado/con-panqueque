@@ -114,16 +114,16 @@ theorem Tok.tokL_ne {bs : List UInt8} {j k : Nat} {o : List UInt8} (h : Tok bs j
   cases h with
   | ch k hk h0 =>
     have c92 : bAtL bs j ≠ 92 := fun e => by have := stepL_92 e; omega
-    rw [tokL_six (fun h => c92 h.1.1)]; unfold tokN; rw [if_neg c92]; show stepL bs j ≠ 0; omega
+    rw [tokL_six (fun h => c92 h.1.1)]; unfold tokN; rw [ite_eq_right c92]; show stepL bs j ≠ 0; omega
   | esc h92 hs =>
-    rw [tokL_six (fun h => hs (by rw [h.1.2.1]; decide))]; unfold tokN; rw [if_pos h92, if_pos hs]; simp
+    rw [tokL_six (fun h => hs (by rw [h.1.2.1]; decide))]; unfold tokN; rw [ite_eq_left h92, ite_eq_left hs]; simp
   | uni h92 hu hx hs =>
     have hv : hex4N bs (j + 2) = hexN (bAtL bs (j + 2)) * 4096 + hexN (bAtL bs (j + 3)) * 256 +
         hexN (bAtL bs (j + 4)) * 16 + hexN (bAtL bs (j + 5)) := rfl
     have hs1 : ¬ simpN (bAtL bs (j + 1)) ≠ 0 := by rw [hu]; decide
     rw [tokL_six (fun h => by have := h.2.1; omega)]
     unfold tokN
-    rw [if_pos h92, if_neg hs1, if_pos ⟨hu, hx.1, hx.2.1, hx.2.2.1, hx.2.2.2⟩, ← hv, if_pos hs]; simp
+    rw [ite_eq_left h92, ite_eq_right hs1, ite_eq_left ⟨hu, hx.1, hx.2.1, hx.2.2.1, hx.2.2.2⟩, ← hv, ite_eq_left hs]; simp
   | pair hP => rw [tokL_pair hP]; simp
 
 theorem Tok.tokL {bs : List UInt8} {j k : Nat} {o : List UInt8} (h : Tok bs j k o) :
@@ -153,7 +153,7 @@ termination_by k
 decreasing_by omega
 
 theorem wpos_zero (bs : List UInt8) (j : Nat) : wpos bs j 0 = (j, 0) := by
-  rw [wpos.eq_def, dif_neg (by omega)]
+  rw [wpos.eq_def, dite_eq_right (by omega)]
 
 theorem wpos_succ (bs : List UInt8) : ∀ k j, (tokL bs (wpos bs j k).1).1 ≠ 0 →
     (wpos bs j k).2 < (tokL bs (wpos bs j k).1).2.1 →
@@ -165,19 +165,19 @@ theorem wpos_succ (bs : List UInt8) : ∀ k j, (tokL bs (wpos bs j k).1).1 ≠ 0
     intro j h1 h2
     by_cases hc : (tokL bs j).1 ≠ 0 ∧ 0 < (tokL bs j).2.1 ∧ (tokL bs j).2.1 ≤ k
     · have e1 : wpos bs j k = wpos bs (j + (tokL bs j).1) (k - (tokL bs j).2.1) := by
-        rw [wpos.eq_def, dif_pos hc]
+        rw [wpos.eq_def, dite_eq_left hc]
       have e2 : wpos bs j (k + 1) = wpos bs (j + (tokL bs j).1) (k + 1 - (tokL bs j).2.1) := by
-        rw [wpos.eq_def, dif_pos ⟨hc.1, hc.2.1, by omega⟩]
+        rw [wpos.eq_def, dite_eq_left ⟨hc.1, hc.2.1, by omega⟩]
       rw [e1] at h1 h2 ⊢
       rw [e2, show k + 1 - (tokL bs j).2.1 = k - (tokL bs j).2.1 + 1 by omega]
       exact ih _ (by omega) _ h1 h2
-    · have e1 : wpos bs j k = (j, k) := by rw [wpos.eq_def, dif_neg hc]
+    · have e1 : wpos bs j k = (j, k) := by rw [wpos.eq_def, dite_eq_right hc]
       rw [e1] at h1 h2 ⊢
       simp only at h1 h2 ⊢
       by_cases he : k + 1 = (tokL bs j).2.1
-      · rw [if_pos he, wpos.eq_def, dif_pos ⟨h1, by omega, by omega⟩, show k + 1 - (tokL bs j).2.1 = 0 by omega,
+      · rw [ite_eq_left he, wpos.eq_def, dite_eq_left ⟨h1, by omega, by omega⟩, show k + 1 - (tokL bs j).2.1 = 0 by omega,
           wpos_zero]
-      · rw [if_neg he, wpos.eq_def, dif_neg (by omega)]
+      · rw [ite_eq_right he, wpos.eq_def, dite_eq_right (by omega)]
 
 /-- Along a walk, `wpos` names the token and the byte. -/
 theorem wpos_walk {bs : List UInt8} {a e : Nat} {out : List UInt8} (hw : Walk bs a e out) :
@@ -195,12 +195,12 @@ theorem wpos_walk {bs : List UInt8} {a e : Nat} {out : List UInt8} (hw : Walk bs
     have hle := hw.le
     simp only [List.length_append] at hk
     by_cases hc : k < o.length
-    · have e1 : wpos bs a k = (a, k) := by rw [wpos.eq_def, dif_neg (by omega)]
+    · have e1 : wpos bs a k = (a, k) := by rw [wpos.eq_def, dite_eq_right (by omega)]
       rw [e1]; dsimp only
       refine ⟨by omega, by omega, by omega, ?_⟩
       rw [List.getElem_append_left hc]; exact t3 k hc
     · have e1 : wpos bs a k = wpos bs (a + k0) (k - o.length) := by
-        rw [wpos.eq_def, dif_pos ⟨by omega, by omega, by omega⟩, t1, t2]
+        rw [wpos.eq_def, dite_eq_left ⟨by omega, by omega, by omega⟩, t1, t2]
       obtain ⟨i1, i2, i3, i4⟩ := ih (k - o.length) (by omega)
       rw [e1]
       refine ⟨i1, i2, i3, ?_⟩

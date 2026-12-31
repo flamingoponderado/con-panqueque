@@ -296,13 +296,13 @@ theorem hvr_sound (u0 : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteA
   unfold RetP
   rw [evaluateHOLFiniteState_eq_evaluate_def u9 (.return _)]
   refine Or.inr ⟨_, ?_, ⟨.regular (readNatAt b vv' e), q + 1, ?_, rfl, by simp [hintN]; unfold natCap at hlt; omega⟩, ?_⟩
-  · simp [hret, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
+  · simp [hret, shapeOfHOLExact]
   · have h34 : (byteAt b v == 34) = false := by rw [hbyte]; rfl
     have h123 : (byteAt b v == 123) = true := by rw [hbyte]; rfl
     simp only [scanHints, h34, h123, Bool.false_eq_true, ↓reduceIte, ← hpd, bne_false_of hb34, hkE, hke0,
       hkr, ← hvd, beq_false_of_toNat hvp, hnE, beq_false_of_toNat hev, ← hqd, hb125]
     rfl
-  · simp [hret, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite] <;>
+  · simp [hret, shapeOfHOLExact, emptyLocalsHOLFinite] <;>
       exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 
@@ -349,8 +349,8 @@ theorem retP_return_const (u : PanSemStateFiniteExact 64 σ) (c : BitVec 64) (P 
   unfold RetP
   rw [evaluateHOLFiniteState_eq_evaluate_def u (.return _)]
   refine Or.inr ⟨c, ?_, hP, ?_⟩
-  · simp [evalHOLExact, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
-  · simp [evalHOLExact, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite] <;>
+  · simp [evalHOLExact, shapeOfHOLExact]
+  · simp [evalHOLExact, shapeOfHOLExact, emptyLocalsHOLFinite] <;>
       exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 /-- **The hint's value in Pancake is `hintN` of con-leche's hint**. -/

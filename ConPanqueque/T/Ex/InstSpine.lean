@@ -89,7 +89,7 @@ theorem params_noneIS (vals : List (BitVec 64)) (C : Ctx) :
       · rename_i e; simp only [e, ite_false]; exact ih hA
   exact happ _ _ hc (hz _ _ hnot)
 
-theorem cellA_idxS (C : Ctx) (o i : Nat) (h : C.HB.toNat + 8 * (o + 1 + i) < 2 ^ 64) :
+theorem cellA_idxS (C : Ctx) (o i : Nat) (_h : C.HB.toNat + 8 * (o + 1 + i) < 2 ^ 64) :
     cellA C o + (BitVec.ofNat 64 i <<< 3 + 8#64) = cellA C (o + 1 + i) := by
   apply BitVec.eq_of_toNat_eq
   simp [cellA, BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]

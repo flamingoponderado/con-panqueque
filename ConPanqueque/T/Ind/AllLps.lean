@@ -121,13 +121,13 @@ theorem al_spec (C : Ctx) (hc : C.code.lookup fAllLps = some (alParams.map (fun 
           (pure (((blk.drop (j + 1)).take (n - (j + 1))).all (lpsOk lps0 chk nP))) (PostB (ctxH C H)) := by
       intro H1 s1 Γ hp1 hΓ
       have g : ∀ y v, y ∈ alParams → Env.get Γ0 y = some v → sev Γ (vv y) = some v := fun y v hy h => by
-        simp only [sev, sev_vv, hΓ y hy, h]
+        simp only [sev_vv, hΓ y hy, h]
       refine specR_congr (m' := (pure (((blk.drop (j + 1)).take (n - (j + 1))).all (lpsOk lps0 chk nP)) : AM Bool) >>=
         fun b => pure b) (by simp) ?_
       refine specR_callNIH (C := ctxH C H1) alR fAllLps alParams
         [vv alP, .op .add [vv alJ, .const 1], vv alN, vv alL, vv alC, vv alNP] alBody
         [cellA C ob, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 n, cellA C ol, (if chk then 1 else 0), BitVec.ofNat 64 nP]
-        (by decide) rfl (by simp +decide [ctxLocals, alLocals]) hc
+        (by decide) rfl (by simp +decide) hc
         ⟨g alP _ (by decide) (by simp +decide [Γ0, Env.get, alParams, ctxEnv]),
           by have := g alJ (BitVec.ofNat 64 j) (by decide) (by simp +decide [Γ0, Env.get, alParams, ctxEnv])
              simp only [sev] at this ⊢; rw [this]; simp; exact word_add1_eq j,
@@ -148,8 +148,8 @@ theorem al_spec (C : Ctx) (hc : C.code.lookup fAllLps = some (alParams.map (fun 
         else pure false)
       (by cases h : (blk[j].toConstantVal.levelParams == lps0) <;> simp [lpsOk, h]) ?_
     refine specR_callNIH (C := ctxH C H) alR fLpsEq leParams [vv alW, vv alL] leBody [cellA C olj, cellA C ol]
-      (by decide) rfl (by simp +decide [ctxLocals, alLocals]) hce
-      ⟨by simp [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, alParams, ctxEnv], trivial⟩
+      (by decide) rfl (by simp +decide) hce
+      ⟨by simp [Env.get_cons], by simp +decide [Env.get, alParams, ctxEnv], trivial⟩
       (PostB (ctxH C H)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw', hsr⟩ => ⟨H', hp', hw', hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu leParams _ rfl hlk)
         (le_spec C hcg hce _ lps0 olj ol (hlp j hjl) hl0 H s hp heb hl))
@@ -174,7 +174,7 @@ theorem al_spec (C : Ctx) (hc : C.code.lookup fAllLps = some (alParams.map (fun 
         (fun h => absurd rfl h) (fun _ => ?_)
       simp only [ite_true]
       have gC : sev Γb (vv alC) = some (if chk then 1 else 0) := by
-        simp only [sev, sev_vv, hΓb alC (by decide)]; simp +decide [Γ0, Env.get, alParams, ctxEnv]
+        simp only [sev_vv, hΓb alC (by decide)]; simp +decide [Γ0, Env.get, alParams, ctxEnv]
       cases chk with
       | false =>
         refine specR_ifI _ 1 (by
@@ -196,12 +196,12 @@ theorem al_spec (C : Ctx) (hc : C.code.lookup fAllLps = some (alParams.map (fun 
           obtain ⟨-, -, ⟨hnp, hnp63⟩, -⟩ := hci1
           have hnp' : (ctxH C H1).H[os[j] + 4]? = some (BitVec.ofNat 64 np) := get_prefix hnp hpH
           refine UD.specR_heapLoadI' (C := ctxH C H1) alW _ (os[j] + 4) _ hnp' (by decide)
-            (by simp +decide only [sev, sev_vv, Env.get_cons, Γb]; simp; exact cellA_plus C _ 4) ?_
+            (by simp +decide only [sev, sev_vv, Env.get_cons]; simp; exact cellA_plus C _ 4) ?_
           have gNP : sev ((alW, BitVec.ofNat 64 np) :: Γb) (vv alNP) = some (BitVec.ofNat 64 nP) := by
-            simp only [sev, sev_vv, Env.get_cons, ite_eq_right (show alNP ≠ alW by decide), hΓb alNP (by decide)]
+            simp only [sev_vv, Env.get_cons, ite_eq_right (show alNP ≠ alW by decide), hΓb alNP (by decide)]
             simp +decide [Γ0, Env.get, alParams, ctxEnv]
           refine specR_ifI _ _ (ConPanqueque.T.WC.sev_eqNatB (x := np) (y := nP) (by omega) (by omega)
-            (by simp [sev, Env.get_cons]) gNP) (fun h => ?_) (fun h => ?_)
+            (by simp [Env.get_cons]) gNP) (fun h => ?_) (fun h => ?_)
           · have he : np = nP := by by_cases c : np = nP; exact c; simp [boolW, c] at h
             simp only [ctorT, he, beq_self_eq_true, Bool.not_true, Bool.false_or, Bool.true_and]
             exact cont H1 s1 _ hpH (fun y hy => by

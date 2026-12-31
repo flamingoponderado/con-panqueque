@@ -194,9 +194,9 @@ theorem fga_spec (C : Ctx) (hok : CtxOK C) (p : BlockShape) (osh : Nat) (hsh : S
       (fun _ => ?_) (fun h => absurd h (by decide))
     obtain ⟨oi, h1, h2⟩ := hcell i (by omega)
     refine UD.specR_heapLoadI' (C := C) fgaB _ (osh + 8) _ hbw (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, fgaParams, ctxEnv]; exact cellA_add_ofNat C osh 8) ?_
+      (by simp +decide [sev, Env.get, fgaParams, ctxEnv]; exact cellA_add_ofNat C osh 8) ?_
     refine UD.specR_heapLoadI' (C := C) fgaQ _ (ob + 1 + i) _ h1 (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, fgaParams, ctxEnv]; exact cellA_mulIdx C ob i (by omega)) ?_
+      (by simp +decide [sev, Env.get, fgaParams, ctxEnv]; exact cellA_mulIdx C ob i (by omega)) ?_
     refine UD.specR_heapLoadI' (C := C) fgaW _ (oi + 10) _ h2 (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oi 10) ?_
     have he : p.flagsAt i = fl[i]'(by omega) := by
@@ -213,19 +213,19 @@ theorem fga_spec (C : Ctx) (hok : CtxOK C) (p : BlockShape) (osh : Nat) (hsh : S
     have hcl := ctors_len hcr hHN' (by have := hok.heapLay; omega)
     have hnii := hni _ (List.getElem?_eq_getElem hi)
     refine UD.specR_heapLoadI' (C := C) fgaP _ (osh + 6) _ hip (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, fgaParams, ctxEnv]; exact cellA_add_ofNat C osh 6) ?_
+      (by simp +decide [sev, Env.get, fgaParams, ctxEnv]; exact cellA_add_ofNat C osh 6) ?_
     refine UD.specR_heapLoadI' (C := C) fgaL _ (osh + 5) _ hlg (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, fgaParams, ctxEnv]; exact cellA_add_ofNat C osh 5) ?_
+      (by simp +decide [sev, Env.get, fgaParams, ctxEnv]; exact cellA_add_ofNat C osh 5) ?_
     refine UD.specR_heapLoadI' (C := C) fgaM _ osh _ hom (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, fgaParams, ctxEnv]) ?_
-    refine UD.specR_heapLoadI' (C := C) fgaK (vv fgaM) om _ hM.1 (by decide) (by simp [sev, Env.get_cons]) ?_
+      (by simp +decide [Env.get, fgaParams, ctxEnv]) ?_
+    refine UD.specR_heapLoadI' (C := C) fgaK (vv fgaM) om _ hM.1 (by decide) (by simp [Env.get_cons]) ?_
     refine UD.specR_heapLoadI' (C := C) fgaQ _ (om + 1 + i) _ h1 (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, fgaParams, ctxEnv]; exact cellA_mulIdx C om i (by omega)) ?_
+      (by simp +decide [sev, Env.get, fgaParams, ctxEnv]; exact cellA_mulIdx C om i (by omega)) ?_
     refine UD.specR_heapLoadI' (C := C) fgaNi _ (oi + 2) _ h3 (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oi 2) ?_
     refine UD.specR_heapLoadI' (C := C) fgaC _ (oi + 3) _ h4 (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oi 3) ?_
-    refine UD.specR_heapLoadI' (C := C) fgaN (vv fgaC) ol _ hcr.1 (by decide) (by simp [sev, Env.get_cons]) ?_
+    refine UD.specR_heapLoadI' (C := C) fgaN (vv fgaC) ol _ hcr.1 (by decide) (by simp [Env.get_cons]) ?_
     have hfa : p.flagsAt i = p.derivedFlags i := by simp only [BlockShape.flagsAt, hpf]
     rw [hfa]
     have hmi : p.members[i]? = some p.members[i] := List.getElem?_eq_getElem hi
@@ -234,7 +234,7 @@ theorem fga_spec (C : Ctx) (hok : CtxOK C) (p : BlockShape) (osh : Nat) (hsh : S
         match hh : p.members[i].ctors, hc1 with
         | [c], _ => exact ⟨c, rfl⟩
       refine specR_ifI _ 1 ((sev_eqNatB (x := p.members[i].ctors.length) (y := 1) (by omega) (by decide)
-          (by simp [sev, Env.get_cons]) rfl).trans (by simp [hc1, boolW])) (fun _ => ?_) (fun h => absurd h (by decide))
+          (by simp [Env.get_cons]) rfl).trans (by simp [hc1, boolW])) (fun _ => ?_) (fun h => absurd h (by decide))
       obtain ⟨occ, -, -, hnf, hnfb⟩ := hcr.2 0 (by omega)
       refine UD.specR_heapLoadI' (C := C) fgaNf _ (ol + 2 + 2 * 0) _ hnf (by decide)
         (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C ol 2) ?_
@@ -248,15 +248,15 @@ theorem fga_spec (C : Ctx) (hok : CtxOK C) (p : BlockShape) (osh : Nat) (hsh : S
       refine specR_returnI _ _ ?_ (fun t ht => ⟨rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
       rw [← flagW_full]
       have hnf0 : BitVec.ofNat 64 (p.members[i].ctors[0]'(by omega)).2 = BitVec.ofNat 64 c.2 := by rw [hc0]
-      refine sev_addE (sev_addE (sev_addE rfl (sev_mulE (by simp +decide [sev, Env.get_cons]) rfl))
-        (sev_mulE (by simp +decide [sev, Env.get_cons]) rfl)) (sev_addE (sev_mulE (sev_andE (sev_andE
-          (sev_eqNatB (x := p.members.length) (y := 1) (by omega) (by decide) (by simp +decide [sev, Env.get_cons]) rfl)
-          (by simp +decide [sev, Env.get_cons])) (sev_eqNatB (x := c.2) (y := 0) (by omega) (by decide)
-            (by simp +decide [sev, Env.get_cons, hc]) rfl)) rfl)
+      refine sev_addE (sev_addE (sev_addE rfl (sev_mulE (by simp +decide [Env.get_cons]) rfl))
+        (sev_mulE (by simp +decide [Env.get_cons]) rfl)) (sev_addE (sev_mulE (sev_andE (sev_andE
+          (sev_eqNatB (x := p.members.length) (y := 1) (by omega) (by decide) (by simp +decide [Env.get_cons]) rfl)
+          (by simp +decide [Env.get_cons])) (sev_eqNatB (x := c.2) (y := 0) (by omega) (by decide)
+            (by simp +decide [Env.get_cons, hc]) rfl)) rfl)
         (sev_mulE (sev_eqNatB (x := p.members[i].nIdx) (y := 0) (by omega) (by decide)
-          (by simp +decide [sev, Env.get_cons]) rfl) rfl))
+          (by simp +decide [Env.get_cons]) rfl) rfl))
     · refine specR_ifI _ 0 ((sev_eqNatB (x := p.members[i].ctors.length) (y := 1) (by omega) (by decide)
-          (by simp [sev, Env.get_cons]) rfl).trans (by simp [hc1, boolW])) (fun h => absurd rfl h) (fun _ => ?_)
+          (by simp [Env.get_cons]) rfl).trans (by simp [hc1, boolW])) (fun h => absurd rfl h) (fun _ => ?_)
       have hd : p.derivedFlags i = ⟨p.isProp, false, false, false, p.large⟩ := by
         simp only [BlockShape.derivedFlags, hmi]
         rcases hh : p.members[i].ctors with _ | ⟨c, _ | ⟨c', cs⟩⟩
@@ -264,8 +264,8 @@ theorem fga_spec (C : Ctx) (hok : CtxOK C) (p : BlockShape) (osh : Nat) (hsh : S
         · rw [hh] at hc1; simp at hc1
         · simp
       rw [hd]
-      exact specR_returnI _ _ (sev_addE (sev_addE rfl (sev_mulE (by simp +decide [sev, Env.get_cons]) rfl))
-        (sev_mulE (by simp +decide [sev, Env.get_cons]) rfl))
+      exact specR_returnI _ _ (sev_addE (sev_addE rfl (sev_mulE (by simp +decide [Env.get_cons]) rfl))
+        (sev_mulE (by simp +decide [Env.get_cons]) rfl))
         (fun t ht => ⟨rfl, flagW_base _ _, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 /-- A call of a read-only procedure whose answer is the word `v`: the heap, the state and the memory stay. -/
@@ -349,18 +349,18 @@ theorem bdp_spec (C : Ctx) (hok : CtxOK C) (hc : BDPCodes C) (p : BlockShape) (o
   have hlg := hsh.2.2.2.2.2.1
   have hip := hsh.2.2.2.2.2.2.1
   refine UD.specR_heapLoadI' (C := C) bdpP _ (osh + 6) _ hip (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, bdpParams, ctxEnv]; exact cellA_add_ofNat C osh 6) ?_
+    (by simp +decide [sev, Env.get, bdpParams, ctxEnv]; exact cellA_add_ofNat C osh 6) ?_
   refine UD.specR_heapLoadI' (C := C) bdpL _ (osh + 5) _ hlg (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, bdpParams, ctxEnv]; exact cellA_add_ofNat C osh 5) ?_
+    (by simp +decide [sev, Env.get, bdpParams, ctxEnv]; exact cellA_add_ofNat C osh 5) ?_
   refine specR_callFgaI hok hc.fga C.H bdpF (vv bdpS) (.const 0) p osh hsh 0 hne hni (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, bdpParams, ctxEnv]) rfl ?_
+    (by simp +decide [Env.get, bdpParams, ctxEnv]) rfl ?_
   refine specR_returnI _ (boolW p.boundedProp) ?_ (fun t ht => ⟨rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   have hb : p.boundedProp = ((p.isProp && !p.large) && !(p.flagsAt 0).isImpredicative) := by
     unfold BlockShape.boundedProp
     cases p.isProp <;> cases p.large <;> cases (p.flagsAt 0).isImpredicative <;> rfl
   rw [hb]
-  exact sev_andB (sev_andB (by simp +decide [sev, Env.get_cons]) (sev_notB (by simp +decide [sev, Env.get_cons])))
-    (sev_flagF (w := flagW (p.flagsAt 0)) (by simp +decide [sev, Env.get_cons]) (by decide) (flagW_imp _))
+  exact sev_andB (sev_andB (by simp +decide [Env.get_cons]) (sev_notB (by simp +decide [Env.get_cons])))
+    (sev_flagF (w := flagW (p.flagsAt 0)) (by simp +decide [Env.get_cons]) (by decide) (flagW_imp _))
 
 /-- The call of `boundedProp`. -/
 theorem specR_callBdpI {β : Type} {C : Ctx} (hok : CtxOK C) (hc : BDPCodes C)

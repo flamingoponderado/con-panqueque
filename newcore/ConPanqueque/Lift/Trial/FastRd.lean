@@ -137,7 +137,7 @@ theorem nwi {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : nw a = nw b) : 
   have h := congrArg BitVec.toNat h
   simp only [nw, BitVec.toNat_ofNat] at h; omega
 
-theorem nw_pred {n : Nat} (h : n + 1 < 2 ^ 64) : nw (n + 1) - 1 = nw n := by
+theorem nw_pred {n : Nat} (_h : n + 1 < 2 ^ 64) : nw (n + 1) - 1 = nw n := by
   apply BitVec.eq_of_toNat_eq
   simp only [nw, BitVec.toNat_sub, BitVec.toNat_ofNat, show (1 : W).toNat = 1 from rfl]; omega
 

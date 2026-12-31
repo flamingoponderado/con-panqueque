@@ -24,7 +24,7 @@ variable {hctx : CtxOK C Nm.prog Nm.exns} {hA : DomAll C} {hX : ∀ s, X (nm [69
   {Lp : Nat → Nat} {Rl : Nat → W} {nn : Nat} {ty : Gh} {b : W} {s s' : St σ} {I : IdMap} {fs g : State} {l : List (Nat × Nat)} {c0 : Lsp}
 
 /-- **What a record of the quotient leaves.** -/
-def QrPost (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (cmp : LvlCmp) (nnm : Nat) (env : Env) (S : SPar) (nn : Nat) (b : W) (s : St σ) (I : IdMap) (fs g : State) (l : List (Nat × Nat)) (c0 : Lsp)
+def QrPost (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (cmp : LvlCmp) (nnm : Nat) (env : Env) (_S : SPar) (nn : Nat) (b : W) (s : St σ) (I : IdMap) (fs g : State) (l : List (Nat × Nat)) (c0 : Lsp)
     (k : Nat) (cv : ConstantVal) (s' : St σ) : Prop :=
   SameF s.ffi s'.ffi ∧ (∀ q, ¬ QuW q → ¬ InW q → s'.mem q = s.mem q) ∧ ∃ env', Semantics.DeclQuotRun env (qkd k) cv env' ∧
     ∃ slot' B' S' Lp' Rl' nn' ty' I' fs', nn ≤ nn' ∧ (∀ n, n < nn → I'.N n = I.N n) ∧ fs'.atoms.name = fs.atoms.name ∧ (∀ n, n < nn → absN fs'.atoms fs'.nodes n = absN fs.atoms fs.nodes n) ∧

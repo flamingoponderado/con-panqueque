@@ -89,47 +89,47 @@ theorem inferBody_ok_res (r : CoreFns) (env : Env)
     (h : inferBody r env d e = .ok t) : Res env e := by
   unfold inferBody at h
   cases e with
-  | bvar i => simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+  | bvar i => simp [throw, throwThe, MonadExceptOf.throw] at h
   | sort u => exact res_sort
   | fvar i ty => exact res_fvar.mpr hf
   | const n us =>
     simp only [bind, Except.bind] at h
     split at h
-    · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+    · simp [throw, throwThe, MonadExceptOf.throw] at h
     · rename_i ci hci
       show (env.find? n).isSome = true
       rw [hci]; rfl
   | lit l =>
     cases l with
     | natVal k =>
-      simp only [bind, Except.bind] at h
+      simp only at h
       split at h
       · rename_i hs
         simp only [natLitStored, Bool.and_eq_true] at hs
         simp [Res, Expr.constsResolve, hs.1.1, hs.1.2, hs.2]
-      · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+      · simp [throw, throwThe, MonadExceptOf.throw] at h
     | strVal s =>
-      simp only [bind, Except.bind] at h
+      simp only at h
       split at h
       · rename_i hs
         simp only [Bool.and_eq_true] at hs
         simp [Res, Expr.constsResolve, hs.1]
-      · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+      · simp [throw, throwThe, MonadExceptOf.throw] at h
     | byteArrayVal b =>
-      simp only [bind, Except.bind] at h
+      simp only at h
       split at h
       · rename_i hs
         first
           | (simp only [Bool.and_eq_true] at hs; simp [Res, Expr.constsResolve, hs.1])
           | simp [Res, Expr.constsResolve, hs]
-      · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+      · simp [throw, throwThe, MonadExceptOf.throw] at h
   | app f a =>
     obtain ⟨tf, hf1, h⟩ := exceptBind_ok h
     obtain ⟨w, -, h⟩ := exceptBind_ok h
     split at h
     · obtain ⟨ta, ha, -⟩ := exceptBind_ok h
       exact res_app.mpr ⟨hk _ _ _ hf1 hf.1, hk _ _ _ ha hf.2⟩
-    · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+    · simp [throw, throwThe, MonadExceptOf.throw] at h
   | forallE ty b =>
     obtain ⟨tt, ht, h⟩ := exceptBind_ok h
     have rty := hk _ _ _ ht hf.1
@@ -138,7 +138,7 @@ theorem inferBody_ok_res (r : CoreFns) (env : Env)
     · obtain ⟨tb, hb, -⟩ := exceptBind_ok h
       have := hk _ _ _ hb (fvRes_instantiate1 (env := env) (v := .fvar d ty) rty b 0 hf.2)
       exact res_forall.mpr ⟨rty, res_of_instantiate1 b 0 this⟩
-    · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+    · simp [throw, throwThe, MonadExceptOf.throw] at h
   | lam ty b =>
     obtain ⟨tt, ht, h⟩ := exceptBind_ok h
     have rty := hk _ _ _ ht hf.1
@@ -147,7 +147,7 @@ theorem inferBody_ok_res (r : CoreFns) (env : Env)
     · obtain ⟨tb, hb, -⟩ := exceptBind_ok h
       have := hk _ _ _ hb (fvRes_instantiate1 (env := env) (v := .fvar d ty) rty b 0 hf.2)
       exact res_lam.mpr ⟨rty, res_of_instantiate1 b 0 this⟩
-    · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+    · simp [throw, throwThe, MonadExceptOf.throw] at h
   | letE ty v b =>
     obtain ⟨tt, ht, h⟩ := exceptBind_ok h
     have rty := hk _ _ _ ht hf.1
@@ -170,9 +170,9 @@ theorem inferBody_ok_res (r : CoreFns) (env : Env)
         · rename_i hc
           obtain ⟨rfl, -⟩ := hc
           exact res_proj.mpr ⟨findProj_isSome he, rp⟩
-        · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
-      · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
-    · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+        · simp [throw, throwThe, MonadExceptOf.throw] at h
+      · simp [throw, throwThe, MonadExceptOf.throw] at h
+    · simp [throw, throwThe, MonadExceptOf.throw] at h
 
 /-- **An accepting full-grade inference saw every constant.** -/
 theorem infer_ok_res (mode : CheckMode) (eager : Bool) (env : Env) (d : Nat) (e t : Expr) (hf : FvRes env e)

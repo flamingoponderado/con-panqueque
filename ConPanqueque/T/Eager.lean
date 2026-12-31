@@ -149,7 +149,7 @@ theorem eo_none {C : Ctx} (h : C.saved = none) : C.eo = 0 := by simp [Ctx.eo, h]
 theorem eo_some {C : Ctx} {mm : ModeMemos} (h : C.saved = some mm) : C.eo = C.EO := by simp [Ctx.eo, h]
 
 /-- `enterEager false` from plain mode: the context now saves the plain memos. -/
-theorem specR_enterPlainI {β : Type} {C : Ctx} (hok : CtxOK C) (hsv : C.saved = none) {s : AState} {Γ : Env}
+theorem specR_enterPlainI {β : Type} {C : Ctx} (_hok : CtxOK C) (hsv : C.saved = none) {s : AState} {Γ : Env}
     {M : Mem} {D : List MlS} {rest : ProgHOL 64} {k : Option ModeMemos → AM β}
     {R : β → BitVec 64 → AState → PState σ → Prop} (x : MlS) (hx : x ∈ D) (heo : lEo ∈ D)
     (hk : SpecR (Inv { C with saved := some s.caches.modeMemos } (eagerIn s) ((x, 1) :: (lEo, 0) :: Γ) M D) rest
@@ -163,7 +163,7 @@ theorem specR_enterPlainI {β : Type} {C : Ctx} (hok : CtxOK C) (hsv : C.saved =
     rw [ConsLoop.assign_local t lEo _ 0 w0 (eval_gv t gEo 0 g) h0]
     exact Or.inr ⟨rfl, inv_set ht lEo 0⟩
   intro t ht
-  rw [ite_word t (vv lEo) _ _ 0 (inv_ev ht (by simp [sev, Env.get])), ite_eq_right (by simp)]
+  rw [ite_word t (vv lEo) _ _ 0 (inv_ev ht (by simp [Env.get])), ite_eq_right (by simp)]
   refine step_seq (step_setEo (s := s) (s' := eagerIn s) (some s.caches.modeMemos) C.EO rfl rfl rfl ⟨rfl, rfl, rfl⟩ (fun h => cachesOK_congr h rfl ⟨rfl, rfl, rfl, rfl, rfl⟩) (fun u hu => ?_))
     (step_assignI x (.const 1) 1 hx rfl) t ht
   obtain ⟨_, h1, h2⟩ := modeAt_none hsv hu.mode
@@ -185,11 +185,11 @@ theorem specR_enterEagerI {β : Type} {C : Ctx} (hok : CtxOK C) {mm : ModeMemos}
     rw [ConsLoop.assign_local t lEo _ C.EO w0 (eval_gv t gEo _ g) h0]
     exact Or.inr ⟨rfl, inv_set ht lEo C.EO⟩
   intro t ht
-  rw [ite_word t (vv lEo) _ _ C.EO (inv_ev ht (by simp [sev, Env.get])), ite_eq_left hok.eoNe]
+  rw [ite_word t (vv lEo) _ _ C.EO (inv_ev ht (by simp [Env.get])), ite_eq_left hok.eoNe]
   exact step_assignI x (.const 0) 0 hx rfl t ht
 
 /-- `leaveEager (some mm)` back to plain mode. -/
-theorem specR_leaveSomeI {β : Type} {C : Ctx} (hok : CtxOK C) {mm : ModeMemos} (hsv : C.saved = some mm)
+theorem specR_leaveSomeI {β : Type} {C : Ctx} (_hok : CtxOK C) {mm : ModeMemos} (hsv : C.saved = some mm)
     {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64} {k : Unit → AM β}
     {R : β → BitVec 64 → AState → PState σ → Prop} (e : ExpHOL 64) (w : BitVec 64) (he : sev Γ e = some w)
     (hw : w ≠ 0)

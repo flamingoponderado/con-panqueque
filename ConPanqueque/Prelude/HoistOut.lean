@@ -252,7 +252,7 @@ theorem moveP_step {C0 : Ctx} (hok : CtxOK C0) {s : AState} {F r2 capD ℓ : Nat
       have htk : tgt k = some p := codeOf_eq_dbl.mp hcode
       have hfk : fp k = true := by simp [fp, htk]
       have hrw : (List.range (k + 1)).filter fp = (List.range k).filter fp ++ [k] := by
-        rw [filter_range_succ, if_pos hfk]
+        rw [filter_range_succ, ite_eq_left hfk]
       obtain ⟨o, hoo, -⟩ := regAt hdr k (by omega)
       have hcp : H'[a + ℓ + k]? = some (cellA C0 o) := by rw [ho'.cp k hlt]; exact hoo
       refine step_seq (step_loadW (C := ctxH C0 H') hzV (slotE hzCb hzK 0) (a + ℓ + k) _ hcp (hD _ (by simp [hzVars]))
@@ -286,7 +286,7 @@ theorem moveP_step {C0 : Ctx} (hok : CtxOK C0) {s : AState} {F r2 capD ℓ : Nat
         · simp only [fp, beq_iff_eq] at e
           exact absurd (codeOf_eq_dbl.mpr e) (fun h => ite10_eq he (by rw [h]))
       have hrw : (List.range (k + 1)).filter fp = (List.range k).filter fp := by
-        rw [filter_range_succ, if_neg (by simp [hfk])]; simp
+        rw [filter_range_succ, ite_eq_right (by simp [hfk])]; simp
       refine fun t ht => (step_skipI t ht).imp id (fun ⟨hn, hq⟩ => ⟨hn, H', _, by rw [hrw]; exact ho',
         by rw [get_cons_ne _ _ _ _ (by decide)]; exact gK, by rw [hrw, get_cons_ne _ _ _ _ (by decide)]; exact gW,
         fun z hz' => by rw [get_cons_ne _ _ _ _ (fun e => hz' (by simp [e, moveMods]))]; exact hag z hz', hq⟩)
@@ -369,7 +369,7 @@ theorem outBody_step {C0 : Ctx} {s : AState} {F r2 capD ℓ : Nat} {L : Array ID
     have hname := name_of_val hrpH (by rw [hdp]; rfl)
     rw [show valName L[p]! = cv.name by rw [hdp]; rfl] at hname
     refine step_seq (step_loadW (C := ctxH C0 H) hzNm (offE hzD 1) (op + 1) _ hname (hD _ (by simp [hzVars]))
-      (sev_off _ _ hzD op 1 (by simp (config := {decide := true}) [Γ1, T.Env.get_cons]; rfl))) ?_
+      (sev_off _ _ hzD op 1 (by simp (config := {decide := true}) [T.Env.get_cons]; rfl))) ?_
     refine fun t ht => (opTestP_step (C := ctxH C0 H) hD (fun j => hz.hEB j) hz.hb hz.h63 cv.name opTable (fun og h => h)
       ((hzNm, Enc.idxW cv.name) :: Γ1) false
       (by simp (config := {decide := true}) [T.Env.get_cons]) (by simp (config := {decide := true}) [Γ1, T.Env.get_cons]) t ht).imp id
@@ -437,14 +437,14 @@ theorem outBody_step {C0 : Ctx} {s : AState} {F r2 capD ℓ : Nat} {L : Array ID
         (fun h0 => ?_) (fun h0 => ?_)) ?_
     · have hc0 : codeOf (tgt p) = 0 := (bv_eq_iff (by omega) (by omega)).mp (ite10_ne h0)
       have htp : tgt p = none := codeOf_eq_zero.mp hc0
-      rw [hseg, if_pos htp]
+      rw [hseg, ite_eq_left htp]
       have hcpp : H3[a + ℓ + p]? = some (cellA C0 op) := by rw [ho3.cp p hp]; exact hop0
       refine step_seq (step_loadW (C := ctxH C0 H3) hzV (slotE hzCb hzP 0) (a + ℓ + p) _ hcpp (hD _ (by simp [hzVars]))
         (by rw [sev_slot _ _ hzCb hzP (a + ℓ) p 0 (by rw [get_cons_ne _ _ _ _ (by decide)]; exact hfx3.cb)
           (by rw [get_cons_ne _ _ _ _ (by decide)]; exact gP3) (by omega)]; rfl)) ?_
       have hwl : (A ++ (List.range ℓ).filter fp).length < ℓ := by
         have := (hpref _ (show (List.range ℓ).filter fp ++ [p] <+: segOf tgt ℓ p by
-          simp only [segOf, if_pos htp]; exact List.prefix_refl _)).length_le
+          simp only [segOf, ite_eq_left htp]; exact List.prefix_refl _)).length_le
         rw [hlen] at this; simp at this ⊢; omega
       refine step_seq (T.step_heapStoreI (ctxOK_ctxH hz.hok) (slotE kRB hzW 1) (vv hzV) (r2 + 1 + (A ++ (List.range ℓ).filter fp).length)
         (by show _ < H3.length; have := ho3.len; have := ho3.base; omega) (cellA C0 op)
@@ -460,7 +460,7 @@ theorem outBody_step {C0 : Ctx} {s : AState} {F r2 capD ℓ : Nat} {L : Array ID
               get_cons_ne _ _ _ _ (fun e => hz' (by simp [e, m2]))]; exact hag3 z hz', hq⟩)
     · have hc0 : codeOf (tgt p) ≠ 0 := fun e => ite10_eq h0 (by rw [e])
       have htp : tgt p ≠ none := fun e => hc0 (codeOf_eq_zero.mpr e)
-      rw [hseg, if_neg htp, List.append_nil]
+      rw [hseg, ite_eq_right htp, List.append_nil]
       refine fun t ht => (step_skipI t ht).imp id (fun ⟨hn, hq⟩ => ⟨hn, H3, _, ho3,
         by rw [get_cons_ne _ _ _ _ (by decide)]; exact gW3,
         fun z hz' => by rw [get_cons_ne _ _ _ _ (fun e => hz' (by simp [e, m2]))]; exact hag3 z hz', hq⟩)

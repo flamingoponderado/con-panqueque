@@ -71,7 +71,7 @@ theorem genRules_out_one {mode : ConLeche.CheckMode} {fe : IFEnv} {p : BlockShap
   unfold gprM at h1
   obtain ⟨_, s5, -, h6⟩ := AM.bind_ok h1
   simp only [List.zip_cons_cons, List.zip_nil_right, classRecsRulesOk, hcls, targetMajorAt, List.getElem?_cons_zero,
-    pure_bind, bind_assoc] at h6
+    pure_bind] at h6
   obtain ⟨rhss, s7, -, h8⟩ := AM.bind_ok h6
   obtain ⟨rfl, -⟩ := AM.pure_ok h8
   exact ⟨rhss, rfl⟩
@@ -183,7 +183,7 @@ theorem gb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     [vv gbOpp, vv gbOsl, vv gbNsl, vv gbNp, vv gbCss, vv gbFts, vv gbEl, vv gbOms] (pbBody C)
     [cellA C opp, cellA C osl, BitVec.ofNat 64 g0.slots.length, BitVec.ofNat 64 g0.nP, cellA C ocss, cellA C fts,
       Enc.idxW g0.elim, cellA C oms] (by decide) rfl (by decide) hc.pb.self
-    ⟨by simp +decide [sev, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get, gbParams, ctxEnv], trivial⟩
+    ⟨by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get, gbParams, ctxEnv], trivial⟩
     (fun o w s' st => g0.prefixBinders s = .ok (o, s') ∧ PostSL C o w s' st)
     (fun o w s' H' => g0.prefixBinders s = .ok (o, s') ∧ ∃ ds ob, o = some ds ∧ w = cellA C ob ∧ BlkAt H' ob (ds.map Enc.idxW))
     (fun o w s' st ⟨hpbr, ds, H', ob, h0, hp', hw, hb, hsr⟩ => ⟨H', hp', ⟨hpbr, ds, ob, h0, hw, hb⟩, hsr⟩)
@@ -194,7 +194,7 @@ theorem gb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
   have hp1' : C.H <+: H1 := hp1
   simp only
   have hprl0 : H1[opr]? = some (BitVec.ofNat 64 pre.length) := by simpa using hpr.1
-  refine UD.specR_heapLoadI' (C := ctxH C H1) gbPl (vv gbPr) opr _ hprl0 (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H1) gbPl (vv gbPr) opr _ hprl0 (by decide) (by simp [Env.get_cons]; rfl) ?_
   refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
   have hHN' : H1.length ≤ C.HN := hHN
   have hlay := hok.heapLay
@@ -212,9 +212,9 @@ theorem gb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
   refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; rw [Nat.mod_eq_of_lt (by omega)]; omega)
     (fun _ => ?_) (fun h => absurd h (by decide))
   refine specR_assignI gbN0 _ (BitVec.ofNat 64 (g0.nP + g0.slots.length)) (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv]; rw [BitVec.ofNat_add]) ?_
+    (by simp +decide [sev, Env.get, gbParams, ctxEnv]; rw [BitVec.ofNat_add]) ?_
   refine UD.specR_heapLoadI' (C := ctxH C H1) gbNr (vv gbOrl) orl _ (get_prefix hR.1 hp1') (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv]; rfl) ?_
+    (by simp +decide [Env.get, gbParams, ctxEnv]; rfl) ?_
   have hok1 := ctxOK_H hok H1
   refine specR_callNIH (C := ctxH C H1) gbCs fCrs crsParams
     [vv gbOrl, .const 0, vv gbNr, vv gbOrc, vv gbN0, vv gbPr, vv gbPl, vv gbNp, vv gbOms, vv gbFts, vv gbOsl, vv gbK]
@@ -222,12 +222,12 @@ theorem gb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     [cellA C orl, BitVec.ofNat 64 0, BitVec.ofNat 64 p.recs.length, cellA C orc,
       BitVec.ofNat 64 (g0.nP + g0.slots.length), cellA C opr, BitVec.ofNat 64 pre.length, BitVec.ofNat 64 g0.nP,
       cellA C oms, cellA C fts, cellA C osl, BitVec.ofNat 64 p.k] (by decide) rfl (by decide) hc.crs.self
-    ⟨by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], rfl, by simp +decide [sev, Env.get_cons],
-      by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get_cons],
-      by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
-      by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv],
-      by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv],
-      by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], trivial⟩
+    ⟨by simp +decide [Env.get, gbParams, ctxEnv], rfl, by simp +decide [Env.get_cons],
+      by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get_cons],
+      by simp +decide [Env.get_cons], by simp +decide [Env.get_cons],
+      by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get, gbParams, ctxEnv],
+      by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get, gbParams, ctxEnv],
+      by simp +decide [Env.get, gbParams, ctxEnv], trivial⟩
     (fun a w s' st => classRecTysOk mode C.fe { g0 with pre := pre } p.k p.recs (p.recs.map (·.cvR)) recCls s1 = .ok (a, s') ∧
       PostCVGs (ctxH C H1) a w s' st)
     (fun cvs w s' H' => classRecTysOk mode C.fe { g0 with pre := pre } p.k p.recs (p.recs.map (·.cvR)) recCls s1 = .ok (cvs, s') ∧
@@ -278,12 +278,12 @@ theorem gb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     [cellA C oq0, cellA C orl, cellA C orc, cellA C ocss, cellA C oms, BitVec.ofNat 64 pre.length, BitVec.ofNat 64 g0.nP,
       cellA C opp, cellA C osl, cellA C opr, BitVec.ofNat 64 (g0.nP + g0.slots.length)] (by decide) rfl (by decide)
     hc.cfk.self
-    ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv],
-      by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv],
-      by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get_cons],
-      by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv],
-      by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get_cons],
-      by simp +decide [sev, Env.get_cons], trivial⟩
+    ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get, gbParams, ctxEnv],
+      by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get, gbParams, ctxEnv],
+      by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get_cons],
+      by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get, gbParams, ctxEnv],
+      by simp +decide [Env.get, gbParams, ctxEnv], by simp +decide [Env.get_cons],
+      by simp +decide [Env.get_cons], trivial⟩
     (fun r w s' st => genRules mode C.fe p { g0 with pre := pre } recCls cvs s2 = .ok (r, s') ∧
       PostGRK (ctxSt (ctxH C H2) s2.store) r w s' st)
     (fun r w s' C' => ∃ EH envM H o, C' = ctxNew (ctxSt (ctxH C H2) s2.store) r.1 EH envM H ∧
@@ -305,7 +305,7 @@ theorem gb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
         (tmBlkR_mono hpC2 hT) (blkAt_mono hpp hpC2) (slotBlk_mono hpC2 hsb) (blkAt_mono hpr hp2') s2)))
     (fun r w s3 C3 ⟨EH, envM, H, o, eC, h1, h2, h3, h4, h5, h6, h7, h8, hrun, hw, hout⟩ => ?_)
   subst eC hw
-  exact specR_returnI _ _ (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨EH, envM, H, o, h1, h2, h3,
+  exact specR_returnI _ _ (by simp [Env.get_cons]; rfl) (fun t ht => ⟨EH, envM, H, o, h1, h2, h3,
     sr_of_eq ht.sr rfl rfl rfl rfl, h4, h5, h6, h7, h8, rfl, hout⟩)
 
 end

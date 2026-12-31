@@ -142,12 +142,12 @@ theorem lf_bv_wp {op : W} {Φ : Nat → Expr → Expr → Prop} (hop : (op = 1 �
       rw [e4, Fd_ndmk G.hctx]
       refine wp_call ((h.dec.bvar (by omega)).imp (fun w3 s6 g7 => wp_pure (.inr ⟨g7.ne0 (.head _), _, ?_, g7⟩)) fun _ _ _ x => wp_throw x)
       show _ = Expr.instantiateLift _ _ _
-      rw [Expr.instantiateLift, ite_eq_right (by omega), dif_neg (by omega)]
+      rw [Expr.instantiateLift, ite_eq_right (by omega), dite_eq_right (by omega)]
     · have j1 : i - c.toNat % 4096 < vs.length := Nat.lt_of_not_le fun x => j1 (eq.2 x)
       obtain ⟨w, w1, w2⟩ := a4 _ j1
       have ea : nw i - (c &&& 4095) = nw (i - c.toNat % 4096) := BitVec.eq_of_toNat_eq (by rw [esub, nw_toNat (by omega)])
       have ew : Expr.instantiateLift (.bvar i) vs (c.toNat % 4096) = Expr.liftLooseBVars (c.toNat % 4096) 0 vs[i - c.toNat % 4096] := by
-        rw [Expr.instantiateLift, ite_eq_right (by omega), dif_pos j1]
+        rw [Expr.instantiateLift, ite_eq_right (by omega), dite_eq_left j1]
       have hw := hx w _ w2
       obtain ⟨-, rg, -, r2, -, -, hb⟩ := hw.inf (.head _)
       refine wp_ev ld1 (wp_ev (by rw [ea]; exact w1) (wp_ite (fun k0 => wp_pure (.inr ⟨hw.ne0 (.head _), _, ?_, hw⟩)) fun k0 => wp_ev r2 (wp_ite (fun k1 => wp_pure (.inr ⟨hw.ne0 (.head _), _, ?_, hw⟩)) fun k1 => wp_popS ?_)))

@@ -72,8 +72,8 @@ theorem sev_narrowAppE (Γ : Env) (h : EIdx) (hx : Γ.get lDh = some (Enc.idxW h
   simp only [narrowAppE, sev, vv, hx, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
     show (26 : BitVec 64).toNat < 64 from by decide, ↓reduceIte, Option.map_some]
   by_cases e : (Enc.idxW h >>> (26 : Nat)) &&& 31 = 4
-  · simp [e, bw, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-  · simp [e, bw, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+  · simp [bw, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+  · simp [bw, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
 
 theorem bw_wide {h : EIdx} (hw : bw (h.isWide = true) ≠ 0) : h.isWide = true := by
   cases c : h.isWide
@@ -125,7 +125,7 @@ def Fr (Γ' Γ : Env) : Prop := ∀ y, y ∉ spLocals → Γ'.get y = Γ.get y
 
 theorem fr_cons {Γ' Γ : Env} (x : MlS) (v : BitVec 64) (hx : x ∈ spLocals) (h : Fr Γ' Γ) : Fr ((x, v) :: Γ') Γ :=
   fun y hy => by
-    rw [Env.get_cons, if_neg (by intro e; subst e; exact hy hx)]; exact h y hy
+    rw [Env.get_cons, ite_eq_right (by intro e; subst e; exact hy hx)]; exact h y hy
 
 theorem fr_kill {Γ' Γ : Env} (h : Fr Γ' Γ) : Fr (Γ'.kill awOut) Γ :=
   fun y hy => by
@@ -167,7 +167,7 @@ theorem count_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState → 
   rintro t ⟨f, a, P, hv, ht⟩
   let Γv : Env := (lRp, P) :: pΓ.kill awOut
   have gk : ∀ y, y ∉ awOut → y ≠ lRp → Γv.get y = pΓ.get y := by
-    intro y h1 h2; simp only [Γv, Env.get, if_neg h2]; exact Env.get_kill_of _ _ _ h1
+    intro y h1 h2; simp only [Γv, Env.get, ite_eq_right h2]; exact Env.get_kill_of _ _ _ h1
   let Γa : Env := (lDh, Enc.idxW f) :: Γv
   let Γb : Env := (lGk, BitVec.ofNat 64 (fuel - (k + 1))) :: Γa
   have s1 := step_loadI (C := C) (s := s) (Γ := Γv) (M := (P, Enc.idxW f) :: (P + 8, Enc.idxW a) :: [])
@@ -285,7 +285,7 @@ theorem fill_specS {α : Type} {m : AM α} {R : α → BitVec 64 → AState → 
     let Γb : Env := (sB, Enc.idxW f) :: Γa
     have gb : ∀ y, y ∉ awOut → y ≠ lRp → y ≠ sA → y ≠ sB → Γb.get y = pΓ.get y := by
       intro y h1 h2 h3 h4
-      simp only [Γb, Γa, Γv, Env.get_cons, if_neg h2, if_neg h3, if_neg h4]; exact Env.get_kill_of _ _ _ h1
+      simp only [Γb, Γa, Γv, Env.get_cons, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4]; exact Env.get_kill_of _ _ _ h1
     let i := k - j
     let G1 := G.set (o + 3 + i) (Enc.idxW ps[j].2)
     let G2 := G1.set (o + 4 + k + i) (Enc.idxW h'')
@@ -377,7 +377,7 @@ theorem spine_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState → 
   unfold spineP
   refine specR_assignI lDh (vv ph) (Enc.idxW h) (by decide) (by simp only [sev, vv]; exact gh) ?_
   refine specR_assignI lGk (vv pf) (BitVec.ofNat 64 fuel) (by decide)
-    (by simp only [sev, vv]; rw [Env.get_cons, if_neg (hpfs lDh (by decide))]; exact gf) ?_
+    (by simp only [sev, vv]; rw [Env.get_cons, ite_eq_right (hpfs lDh (by decide))]; exact gf) ?_
   refine specR_assignI sN (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
   refine count_spec C s Γ _ fuel h hf gfl gdir (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons])
     (by simp +decide [Env.get_cons])
@@ -387,7 +387,7 @@ theorem spine_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState → 
   refine specR_step (step_ifW _ _ (sev_narrowAppE Γ1 h' g1h) (fun _ => step_hangW) (fun hz => step_mono' step_skipW
     (fun t ht => (⟨ht, hz⟩ : Inv C s Γ1 [] DS t ∧ _)))) (specR_pure fun hz => ?_)
   have hn4 : ¬ ((Enc.idxW h' >>> (26 : Nat)) &&& 31 = 4) := by
-    intro e; unfold bw at hz; rw [if_pos e] at hz; exact absurd hz (by decide)
+    intro e; unfold bw at hz; rw [ite_eq_left e] at hz; exact absurd hz (by decide)
   have ht4 : h'.tag ≠ 4 := fun e => hn4 ((narrow_app_iff h').mpr ⟨hnw, e⟩)
   have hrun := getAppSpineGo_walk s ps fuel h h' hwk ht4 (by omega)
   refine specR_step (step_ifW _ (BitVec.ofNat 64 k >>> (40 : BitVec 64).toNat)
@@ -406,11 +406,11 @@ theorem spine_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState → 
   generalize ho : H1.length = o at hroom'
   have hfit : 8 * (o + (2 * k + 5)) < 2 ^ 64 := by omega
   let Γr : Env := (sR, cellA C o) :: Γ1
-  have gr : ∀ y, y ≠ sR → Γr.get y = Γ1.get y := fun y hy => by simp only [Γr, Env.get_cons, if_neg hy]
+  have gr : ∀ y, y ≠ sR → Γr.get y = Γ1.get y := fun y hy => by simp only [Γr, Env.get_cons, ite_eq_right hy]
   let B0 := H1 ++ ws
   have hB0 : B0.length = o + (2 * k + 5) := by simp [B0, hws, ho]
   refine specR_heapStoreI (ctxOK_H hok _) (vv sR) (vv lDh) o (by show o < B0.length; omega) (Enc.idxW h')
-    (by simp [sev, vv, Γr, Env.get]; rfl) (by simp only [sev, vv]; rw [gr _ (by decide)]; exact g1h) ?_
+    (by simp [sev, vv, Env.get]; rfl) (by simp only [sev, vv]; rw [gr _ (by decide)]; exact g1h) ?_
   let B1 := B0.set o (Enc.idxW h')
   refine specR_assignI sT (.op .add [vv sR, .const 24]) (cellA C (o + 3)) (by decide)
     (by simp [sev, vv, Env.get]; rw [show (24#64 : BitVec 64) = BitVec.ofNat 64 (8 * 3) from rfl]; exact sw_off C o 3) ?_
@@ -422,7 +422,7 @@ theorem spine_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState → 
       rw [show (32 : BitVec 64) = BitVec.ofNat 64 (8 * 4) from rfl, sw_off C o 4, sw_addr C (o + 4) k (by omega)]) ?_
   let Γu : Env := (sU, cellA C (o + 4 + k)) :: (sT, cellA C (o + 3)) :: Γr
   have gu : ∀ y, y ≠ sU → y ≠ sT → y ≠ sR → Γu.get y = Γ1.get y := fun y h1 h2 h3 => by
-    simp only [Γu, Γr, Env.get_cons, if_neg h1, if_neg h2, if_neg h3]
+    simp only [Γu, Γr, Env.get_cons, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3]
   have guR : Env.get ((sU, cellA C (o + 4 + k)) :: (sT, cellA C (o + 3)) :: (sR, cellA C o) :: Γ1) sR =
       some (cellA C o) := by simp +decide [Env.get]
   have guT : Env.get ((sU, cellA C (o + 4 + k)) :: (sT, cellA C (o + 3)) :: (sR, cellA C o) :: Γ1) sT =

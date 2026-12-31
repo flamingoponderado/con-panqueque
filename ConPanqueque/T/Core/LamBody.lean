@@ -135,7 +135,7 @@ theorem lb_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ lbLocals → (ctxEnv C ++ lbParams.zip vals).get x = none :=
   Knot.params_none C lbLocals lbParams vals (by decide) (by decide)
 
-theorem lb_spec (C : Ctx) (hok : CtxOK C)
+theorem lb_spec (C : Ctx) (_hok : CtxOK C)
     (hcl : C.code.lookup fLb = some (lbParams.map (fun p => (p, ShapeHOL.one)), lbBody, .one)) :
     ∀ k (h : EIdx) (s : AState), k < 2 ^ 64 →
       SpecR (σ := σ) (Pre C s (lbParams.zip [BitVec.ofNat 64 k, Enc.idxW h])) lbBody s (lamBody k h) (PostK C) := by

@@ -153,7 +153,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop}
 set_option maxHeartbeats 2000000 in
 /-- **The new normal form is stored.** -/
 theorem end_wp (hD : DomL C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {a : Atoms} {m0 : W → W} {φ0 : HolFfiState σ} {l : Nat} {acc : List Tm}
-    (hR : NfRep C m0 a) (hP : Pl C (m0 GP)) (hB : Bld C (m0 GP) m0 φ0 l s acc) (hl : l < a.nl) (hn : a.nl ≤ 2 ^ 28) (hr : Rd a acc (a.lvl l))
+    (hR : NfRep C m0 a) (_hP : Pl C (m0 GP)) (hB : Bld C (m0 GP) m0 φ0 l s acc) (hl : l < a.nl) (hn : a.nl ≤ 2 ^ 28) (hr : Rd a acc (a.lvl l))
     (hd : DropOk φ0 relName) {x1 x2 x3 x4 : W} {Q : SR → St σ → Prop}
     (hQ : ∀ s', NfSt C a m0 φ0 s' → Ent C s'.mem a (s'.mem GP) l (m0 GP) → Q (.retv (m0 GP)) s') :
     wp (endT C [m0 GP, x1, x2, x3, x4, nw l]) Q X s := by

@@ -94,33 +94,33 @@ theorem sim_litTy (n : Nat) (l : Literal) :
       dsimp only
       by_cases hf : s0.cfg.natLit = true
       · have hf' : natLitStored env = true := by rw [← hct.natLit]; exact hf
-        rw [if_pos hf]
+        rw [ite_eq_left hf]
         show Sim env tr _ _ (M.lift (if natLitStored env = true then _ else _)) _
-        rw [if_pos hf']
+        rw [ite_eq_left hf']
         exact sim_internConst.pre (by rintro s - rfl; exact hct.natTy)
-      · rw [if_neg hf]; exact Sim.fail
+      · rw [ite_eq_right hf]; exact Sim.fail
     | strVal m =>
       dsimp only
       by_cases hf : s0.cfg.strOk = true
       · have hf' : strLitStored env = true ∧ strTableOk env = true := by
           rw [hct.strOk] at hf; simpa using hf
-        rw [if_pos hf]
+        rw [ite_eq_left hf]
         show Sim env tr _ _ (M.lift (if strLitStored env = true ∧ strTableOk env = true then _
           else _)) _
-        rw [if_pos hf']
+        rw [ite_eq_left hf']
         exact sim_internConst.pre (by rintro s - rfl; exact hct.strTy)
-      · rw [if_neg hf]; exact Sim.fail
+      · rw [ite_eq_right hf]; exact Sim.fail
     | byteArrayVal m =>
       dsimp only
       by_cases hf : s0.cfg.bytesOk = true
       · have hf' : byteLitStored env = true ∧ byteTableOk env = true := by
           rw [hct.bytesOk] at hf; simpa using hf
-        rw [if_pos hf]
+        rw [ite_eq_left hf]
         show Sim env tr _ _ (M.lift (if byteLitStored env = true ∧ byteTableOk env = true then _
           else _)) _
-        rw [if_pos hf']
+        rw [ite_eq_left hf']
         exact sim_internConst.pre (by rintro s - rfl; exact hct.bytesTy)
-      · rw [if_neg hf]; exact Sim.fail
+      · rw [ite_eq_right hf]; exact Sim.fail
   | _ => exact Sim.fail
 
 /-- The leaves of the flat machine. -/
@@ -588,7 +588,7 @@ theorem knot2_sim (hops : ops.OK) (hk : ops.KeepsInj) (hlo : lo.OK) (hlf : lf.OK
     · rw [check2_succ]
       by_cases h0 : n = 0
       · subst h0
-        rw [if_pos rfl]
+        rw [ite_eq_left rfl]
         refine Sim.fix fun s0 hI0 ⟨hT, hA'⟩ => ?_
         cases Ta with
         | lamTy _ _ => exact Sim.fail
@@ -598,7 +598,7 @@ theorem knot2_sim (hops : ops.OK) (hk : ops.KeepsInj) (hlo : lo.OK) (hlf : lf.OK
             (checkS (Policy.trace tr) O env (0 + 1) x (.val (absV s0 ta)) X) _
           rw [checkS]
           exact (ho.cv ta a _ X).pre (by rintro s - rfl; exact ⟨⟨hta, rfl⟩, hA'⟩)
-      · rw [if_neg h0]
+      · rw [ite_eq_right h0]
         exact sim_checkT hops hk (Nat.pos_of_ne_zero h0) (ho.wh n) ho.cv ihN.drop ihC Ta a x Tx X
 
 /-- **The knot of the flat machine**: with the leaves `leaf2` and the reductions of the flat

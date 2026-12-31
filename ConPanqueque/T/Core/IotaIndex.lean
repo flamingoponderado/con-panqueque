@@ -1050,10 +1050,10 @@ theorem px_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     refine Knot.specR_tagIteV pxH h 6 (by decide) (by decide) (by simp +decide [Env.get, pxParams, ctxEnv])
       (fun htg => ?_) (fun htg => ?_)
     · rw [ite_eq_left (show (h.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
       refine specR_assignI lDh (vv pxH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, pxParams, ctxEnv]) ?_
-      refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get] <;> rfl)
-        (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+      refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get]; rfl)
+        (by simp +decide [Env.get, ctxEnv]) (by decide) (fun v P hv htn _ => ?_)
       have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
       obtain ⟨ty, b, rfl⟩ : ∃ ty b, v = .forallE ty b := by
         cases v <;> simp [ENodeView.tagN] at h6 ⊢
@@ -1162,7 +1162,7 @@ theorem ix_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   obtain ⟨hlo, hlv⟩ := blkAt_get0 hb
   have hw0 : (ctxH C H2).H[o2]? = some (BitVec.ofNat 64 args.length) := by
     show H2[o2]? = _; rw [List.getElem?_eq_getElem hlo, hlv]; simp
-  refine UD.specR_heapLoadI' (C := ctxH C H2) ixL (vv ixG) o2 _ hw0 (by decide) (by simp +decide [sev, Env.get]; rfl) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H2) ixL (vv ixG) o2 _ hw0 (by decide) (by simp +decide [Env.get]; rfl) ?_
   refine specR_atEntry fun t ht => ?_
   have hsz := blk_small0 (ctxOK_H hok H2) ht.sr hb
   simp only [List.length_map] at hsz

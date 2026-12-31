@@ -353,7 +353,7 @@ theorem lpFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
   rw [evaluateHOLFiniteState_eq_evaluate_def u6 (.return _)]
   refine Or.inr ⟨BitVec.ofNat 64 (skipWs b e2 + 1).toNat, ?_, ⟨skipWs b e2 + 1, rfl, by omega,
     readNatAt b p1 e1, readNatAt b p2 e2, ?_⟩, ?_⟩
-  · simp [hret, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
+  · simp [hret, shapeOfHOLExact]
   · have hb91' : (byteAt b v == 91) = true := by rw [hb91]; rfl
     rw [scanNatList, ite_eq_left hb91', nlLoop_ws b _ _ _ _ rfl, ← hp1d,
       nlLoop_digit ((hp.lt_iff p1).mpr hp1l) _ rfl hd1 he1d (fun h => by rw [h] at hp1e; omega)
@@ -364,7 +364,7 @@ theorem lpFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
         (USize.lt_iff_toNat_lt.mpr hp2e),
       nlLoop_ws b _ e2 _ _ rfl, nlLoop_close ((hp.lt_iff _).mpr hq2l) hq2b]
     rfl
-  · simp [hret, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite] <;>
+  · simp [hret, shapeOfHOLExact, emptyLocalsHOLFinite] <;>
       exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 end

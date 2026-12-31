@@ -89,7 +89,7 @@ def AlsR (C : Ctx) (m : W → W) (f : Nat → Name) (env : Env) : Prop := ∃ (g
 
 theorem mates_one (a : Name) : mates a [a] = [] := by simp [mates, List.eraseDups_cons]
 
-theorem AllR.keep {m m' : W → W} {f : Nat → Name} {al al' : Nat} {v : W} {J : Name} {l : List Name} (h : AllR C m f al v J l) (ha : al ≤ al') (h26 : al ≤ 2 ^ 26) (e : ∀ o, o < al → ld32 C m' (iaA o) = ld32 C m (iaA o)) : AllR C m' f al' v J l := by
+theorem AllR.keep {m m' : W → W} {f : Nat → Name} {al al' : Nat} {v : W} {J : Name} {l : List Name} (h : AllR C m f al v J l) (ha : al ≤ al') (_h26 : al ≤ 2 ^ 26) (e : ∀ o, o < al → ld32 C m' (iaA o) = ld32 C m (iaA o)) : AllR C m' f al' v J l := by
   refine h.imp id fun ⟨v0, o, k1, k2, k3, k4⟩ => ⟨v0, o, k1, by omega, (e o (by omega)).trans k3, fun j hj => ?_⟩
   obtain ⟨i, i1, i2⟩ := k4 j hj
   exact ⟨i, (e _ (by omega)).trans i1, i2⟩

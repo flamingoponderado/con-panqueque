@@ -78,7 +78,7 @@ variable {σ : Type}
 
 theorem specR_retE {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (e : ExpHOL 64) (h : EIdx)
     (he : sev Γ e = some (Enc.idxW h)) : SpecR (Inv (σ := σ) C s Γ M D) (.return e) s (pure h) (PostE C) :=
-  specR_returnI _ (Enc.idxW h) he (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  specR_returnI _ (Enc.idxW h) he (fun _t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 /-- **`byteLitSpine`**. -/
 theorem bl_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : ByteCodes C)

@@ -69,7 +69,7 @@ theorem lea_spec (C : Ctx) (hcz : C.code.lookup fNz0 = some ([(nzU, ShapeHOL.one
       else pure (p.large && p.k == 1 && (p.numCtors == 0 || p.numCtors == 1))) >>= fun b =>
       if b = true then pure () else fail X) (by simp only [pure_bind]) ?_
   refine specR_callNIH (C := ctxH C C.H) leaX fNz0 [nzU] [vv leaS] nzBody [Enc.idxW p.resSort]
-    (by decide) rfl (by decide) hcz ⟨by simp +decide [sev, Env.get, leaParams, ctxEnv], trivial⟩
+    (by decide) rfl (by decide) hcz ⟨by simp +decide [Env.get, leaParams, ctxEnv], trivial⟩
     (PostBS (ctxH C C.H) _) (fun a w s' _ => w = boolW a)
     (fun a w s' st ⟨h1, h2, h3⟩ => ⟨C.H, List.prefix_refl _, h2, by subst h1; exact h3⟩)
     (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu [nzU] _ rfl hlk)
@@ -82,9 +82,9 @@ theorem lea_spec (C : Ctx) (hcz : C.code.lookup fNz0 = some ([(nzU, ShapeHOL.one
       (fun _ => ?_) (fun h => absurd h (by decide))
     cases nb
     case true =>
-      exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, leaParams, ctxEnv, boolW,
+      exact specR_ifI _ 1 (by simp +decide [sev, Env.get, leaParams, ctxEnv, boolW,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => specR_hangI) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, leaParams, ctxEnv, boolW,
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, leaParams, ctxEnv, boolW,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     by_cases hk' : ¬ p.k = 1
     · have hk := hk'

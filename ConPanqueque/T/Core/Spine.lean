@@ -38,7 +38,7 @@ theorem viewApp_of_view {st : EStore} {i f a : EIdx}
     simp only [EStore.view, EStore.viewApp, EStore.persGetApp]
     split <;> [skip; split] <;> simp [ETables.get, ETables.getApp, htg] <;>
       (simp only [show ETag.app ≠ ETag.bvar by decide, show ETag.app ≠ ETag.fvar by decide,
-        show ETag.app ≠ ETag.sort by decide, show ETag.app ≠ ETag.const by decide, ite_false]; intro h1; split at h1 <;> simp_all <;> intro h2 <;> simp_all)
+        show ETag.app ≠ ETag.sort by decide, show ETag.app ≠ ETag.const by decide, ite_false]; intro h1; split at h1 <;> simp_all <;> intro h2; simp_all)
 
 
 def gF := ofString "gsf"
@@ -778,7 +778,7 @@ theorem gsp_spec (C : Ctx) (hok : CtxOK C)
   rw [← e]
   refine SW.spine_spec (ctxH C H) (ctxOK_H hok H) s _ gF gH fuel h hf (by decide) (by decide)
     (by simp +decide [Env.get, gspParams, ctxEnv]) (by simp +decide [Env.get, gspParams, ctxEnv])
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    (by simp +decide [Env.get, ctxEnv]) (by simp +decide [ctxEnv])
     (fun r H' o pn Γ' hrun hp gR' _ e0 e1 e2 ba bn => ?_)
   refine specR_congr (m' := pure r) hrun ?_
   exact specR_returnI (vv SW.sR) (cellA (ctxH C H) o) (by simp only [sev, vv]; exact gR')

@@ -427,8 +427,8 @@ theorem sim_cvShell (hsame : CvSim env tr same2 sameS) (hisp : PrfSim env tr isp
   have hab : X = Y ↔ a = b := by
     rw [← ha.2, ← hb.2]; exact absV_eq_iff hI0.wf hI0.inj ha.1.2 hb.1.2
   by_cases h : a = b
-  · rw [if_pos h, if_pos (hab.mpr h)]; exact Sim.pure fun _ _ _ => rfl
-  rw [if_neg h, if_neg (mt hab.mp h)]
+  · rw [ite_eq_left h, ite_eq_left (hab.mpr h)]; exact Sim.pure fun _ _ _ => rfl
+  rw [ite_eq_right h, ite_eq_right (mt hab.mp h)]
   refine Sim.pre (pre' := CP a b A X Y T) ?_ (by rintro s - rfl; exact ⟨ha, hb, hA⟩)
   refine Sim.bindM CP.mono (sim_getPos.pre fun s _ h => ⟨h.1, h.2.1⟩) fun p p' =>
     Sim.fix fun s1 hI1 ⟨hp, hP1⟩ => ?_

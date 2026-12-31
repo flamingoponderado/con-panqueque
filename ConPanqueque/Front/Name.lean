@@ -133,11 +133,11 @@ theorem nmStrG_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
   let C1 := ctxH C (H' ++ ws)
   have hl1 : (H' ++ ws).length = H'.length + (len + 1) := by simp [hwl]
   refine specR_assignI kKA _ (cellA C (o + 1)) (hD kKA (by simp))
-    (by simp [sev, vv, Env.get_cons]; exact cellA_add8 C o) ?_
+    (by simp [sev, vv]; exact cellA_add8 C o) ?_
   refine specR_assignI kK (.const 0) 0 (hD kK (by simp)) rfl ?_
   refine specR_heapStoreI (C := C1) (ctxOK_H hok _) (vv kKA0) (vv fy) o (by simp only [C1, ctxH]; omega)
-    (Enc.idxW p) (by simp [sev, vv, Env.get_cons]; rfl)
-    (by simp [sev, vv, Env.get_cons, show fy ≠ kK from by decide, show fy ≠ kKA from by decide,
+    (Enc.idxW p) (by simp [sev, vv]; rfl)
+    (by simp [sev, vv, show fy ≠ kK from by decide, show fy ≠ kKA from by decide,
           show fy ≠ kKA0 from by decide, show fy ≠ fx from by decide]) ?_
   let H2 := (H' ++ ws).set o (Enc.idxW p)
   have hl2 : H2.length = H'.length + (len + 1) := by simp [H2, hl1]
@@ -191,7 +191,7 @@ theorem nmStrG_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
   refine specR_callNIA fh fInternNStr [pKeyN, lEn, lEp, lHn] [vv kKA0, vv kL1, vv fy, vv kN] nameStrBody
     [cellA C o, BitVec.ofNat 64 (len + 1), Enc.idxW p, BitVec.ofNat 64 len] (by decide) rfl (hD fh (by simp)) hcN
     ⟨by simp only [sev, vv, Env.get_cons, show (kKA0 = kL1) = False from by decide, ite_false]; exact hka0,
-     by simp [sev, vv, Env.get_cons],
+     by simp [sev, vv],
      by simp only [sev, vv, Env.get_cons, show (fy = kL1) = False from by decide, ite_false]; exact hfy,
      by simp only [sev, vv, Env.get_cons, show (kN = kL1) = False from by decide, ite_false]
         rw [gG _ (by decide) (by decide)]; exact hN, trivial⟩
@@ -216,7 +216,7 @@ theorem nmStrG_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
   refine specR_tblSetI hok jN cap st.names hrel hcap (vv fTN) (vv fI) (vv fh)
     (by simp only [sev, vv]; rw [gF _ (by decide) (by decide) (by decide)]; exact hTN) i hic h
     (by simp only [sev, vv]; rw [gF _ (by decide) (by decide) (by decide)]; exact hI)
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+    (by simp [sev, vv]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 /-- The plain string's fill: the buffer copy (`kcLoop`) from byte `q` of the buffer. -/
@@ -314,13 +314,13 @@ theorem nmNum_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
       Env.get ((kKA0, cellA C H'.length) :: (fx, 0) :: (fy, Enc.idxW p) :: (fy, Enc.idxW p + 1) :: Γ) y = Env.get Γ y :=
     fun y h1 h2 h3 => by simp only [Env.get_cons, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3]
   refine specR_heapStoreI (C := C1) (ctxOK_H hok _) (vv kKA0) (vv fy) H'.length (by simp only [C1, ctxH]; omega)
-    (Enc.idxW p) (by simp [sev, vv, Env.get_cons]; rfl)
-    (by simp [sev, vv, Env.get_cons, show fy ≠ kKA0 from by decide, show fy ≠ fx from by decide]) ?_
+    (Enc.idxW p) (by simp [sev, vv]; rfl)
+    (by simp [sev, vv, show fy ≠ kKA0 from by decide, show fy ≠ fx from by decide]) ?_
   let H2 := (H' ++ ws).set H'.length (Enc.idxW p)
   have hl2 : H2.length = H'.length + 2 := by simp [H2, hwl]
   refine specR_heapStoreI (C := ctxH C1 H2) (ctxOK_H hok _) (.op .add [vv kKA0, .const 8]) (vv fV2) (H'.length + 1)
     (by simp only [ctxH]; omega) (BitVec.ofNat 64 n)
-    (by simp [sev, vv, Env.get_cons]; exact cellA_add8 C H'.length)
+    (by simp [sev, vv]; exact cellA_add8 C H'.length)
     (by simp only [sev, vv]; rw [g3 _ (by decide) (by decide) (by decide)]; exact hV) ?_
   let H3 := H2.set (H'.length + 1) (BitVec.ofNat 64 n)
   have hl3 : H3.length = H'.length + 2 := by simp [H3, H2, hwl]
@@ -354,9 +354,9 @@ theorem nmNum_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
   refine specR_callNIA fh fInternNNum [pKeyN, lEn, lEp, lNw] [vv kKA0, vv kL1, vv fy, vv fV2] nameNumBody
     [cellA C H'.length, BitVec.ofNat 64 (Enc.encNum ⟨p, n⟩).length, Enc.idxW p, (UInt64.ofNat n).toBitVec]
     (by decide) rfl (hD fh (by simp)) hcN
-    ⟨by simp [sev, vv, Env.get_cons, show kKA0 ≠ kL1 from by decide],
-     by simp [sev, vv, Env.get_cons],
-     by simp [sev, vv, Env.get_cons, show fy ≠ kL1 from by decide, show fy ≠ kKA0 from by decide,
+    ⟨by simp [sev, vv, show kKA0 ≠ kL1 from by decide],
+     by simp [sev, vv],
+     by simp [sev, vv, show fy ≠ kL1 from by decide, show fy ≠ kKA0 from by decide,
           show fy ≠ fx from by decide],
      by simp only [sev, vv]
         rw [Env.get_cons, ite_eq_right (by decide), g3 _ (by decide) (by decide) (by decide), hV]
@@ -379,7 +379,7 @@ theorem nmNum_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
   refine specR_tblSetI hok jN cap st.names hrel hcap (vv fTN) (vv fI) (vv fh)
     (by simp only [sev, vv]; rw [gF _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hTN) i hic h
     (by simp only [sev, vv]; rw [gF _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hI)
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+    (by simp [sev, vv]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 end ConPanqueque.Front

@@ -90,7 +90,7 @@ theorem prfs_spec (C : Ctx) (hok : CtxOK C)
     intro H s hp hr hje _
     refine specR_prologue (postEL_locals _) (Knot.params_none _ [pdQ, pdX, pdY, pdZ] lsParamsP _ (by decide) (by decide)) ?_
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, lsParamsP, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL,
-      nd_lt_iff j e (by omega) (by omega)] <;> omega) (fun h => absurd rfl h) (fun _ => ?_)
+      nd_lt_iff j e (by omega) (by omega)]; omega) (fun h => absurd rfl h) (fun _ => ?_)
     rw [rangeTy_nil ds j e (by omega)]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ n ih =>
@@ -98,7 +98,7 @@ theorem prfs_spec (C : Ctx) (hok : CtxOK C)
     have hjl : j < ds.length := by omega
     refine specR_prologue (postEL_locals _) (Knot.params_none _ [pdQ, pdX, pdY, pdZ] lsParamsP _ (by decide) (by decide)) ?_
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, lsParamsP, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL,
-      nd_lt_iff j e (by omega) (by omega)] <;> omega) (fun _ => ?_) (fun h => absurd h (by decide))
+      nd_lt_iff j e (by omega) (by omega)]; omega) (fun _ => ?_) (fun h => absurd h (by decide))
     obtain ⟨o, hslot, hrec⟩ := hr j hjl
     obtain ⟨-, cv, v, ol, hd, -, -, g3, -, -⟩ := recRd_opq s.store hrec (by rw [hall j hjl le_rfl (by omega)]; decide)
     refine UD.specR_heapLoadI' (C := ctxH C H) pdQ _ (ob + 1 + j) _ hslot (by decide)
@@ -108,20 +108,20 @@ theorem prfs_spec (C : Ctx) (hok : CtxOK C)
     rw [rangeTy_cons ds j e (by omega) hjl]
     refine specR_callPure (C := ctxH C H) pdY fPrfs lsParamsP [vv pdB, .op .add [vv pdJ, .const 1], vv pdE] (prfsBody C)
       [cellA C ob, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 e] (rangeTy ds (j + 1) e) (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get, lsParamsP, ctxEnv] <;> rfl, by simp +decide [sev, Env.get, lsParamsP, ctxEnv]; exact word_add1_eq j,
-        by simp +decide [sev, Env.get, lsParamsP, ctxEnv] <;> rfl, trivial⟩
+      ⟨by simp +decide [Env.get, lsParamsP, ctxEnv], by simp +decide [sev, Env.get, lsParamsP, ctxEnv]; exact word_add1_eq j,
+        by simp +decide [Env.get, lsParamsP, ctxEnv], trivial⟩
       (PostEL (ctxH C H)) (fun L w _ H' => EList C.HB H' w L)
       (fun L w s' st ⟨H', hp', hl', hsr⟩ => ⟨H', hp', hl', hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lsParamsP _ rfl hlk)
         (ih (j + 1) (by omega) H s hp hr (by omega) (fun k hk h1 h2 => hall k hk (by omega) h2)))
       (fun wL H1 hp1 hl1 => ?_)
     refine specR_alloc2I (ctxOK_H hok H1) pdZ (vv pdX) (vv pdY) (Enc.idxW cv.type) wL (by decide)
-      (fun _ => by simp +decide [sev, Env.get]) (fun _ => by simp +decide [sev, Env.get]) (fun H2 ws hp2 hws => ?_)
+      (fun _ => by simp +decide [Env.get]) (fun _ => by simp +decide [Env.get]) (fun H2 ws hp2 hws => ?_)
     obtain ⟨k0, k1⟩ := img2_get H2 ws (Enc.idxW cv.type) wL hws
     have q2 := (hp2 : H1 <+: H2).trans (img2_prefix H2 ws (Enc.idxW cv.type) wL hws)
     have htj : tyOf ds[j] = cv.type := by rw [hd]; rfl
     rw [htj]
-    exact specR_returnI _ (cellA C H2.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht =>
+    exact specR_returnI _ (cellA C H2.length) (by simp [Env.get_cons]; rfl) (fun t ht =>
       ⟨_, hp1.trans q2, ⟨H2.length, wL, rfl, k0, k1, eList_mono q2 _ wL hl1⟩, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 
@@ -140,7 +140,7 @@ theorem tps_spec (C : Ctx) (hok : CtxOK C)
     refine specR_prologue (postTP_locals _)
       (Knot.params_none _ [pdQ, pdL, pdX, pdT, pdY, pdZ] lsParamsP _ (by decide) (by decide)) ?_
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, lsParamsP, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL,
-      nd_lt_iff j e (by omega) (by omega)] <;> omega) (fun h => absurd rfl h) (fun _ => ?_)
+      nd_lt_iff j e (by omega) (by omega)]; omega) (fun h => absurd rfl h) (fun _ => ?_)
     rw [rangeTp_nil ds j e (by omega)]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ n ih =>
@@ -149,7 +149,7 @@ theorem tps_spec (C : Ctx) (hok : CtxOK C)
     refine specR_prologue (postTP_locals _)
       (Knot.params_none _ [pdQ, pdL, pdX, pdT, pdY, pdZ] lsParamsP _ (by decide) (by decide)) ?_
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, lsParamsP, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL,
-      nd_lt_iff j e (by omega) (by omega)] <;> omega) (fun _ => ?_) (fun h => absurd h (by decide))
+      nd_lt_iff j e (by omega) (by omega)]; omega) (fun _ => ?_) (fun h => absurd h (by decide))
     have h4 := hall j hjl le_rfl (by omega)
     obtain ⟨o, hslot, hrec⟩ := hr j hjl
     obtain ⟨-, cv, v, ol, hd, -, g2, g3, g4, -⟩ := recRd_opq s.store hrec (by rw [h4]; decide)
@@ -169,21 +169,21 @@ theorem tps_spec (C : Ctx) (hok : CtxOK C)
     rw [rangeTp_cons ds j e (by omega) hjl]
     refine specR_callPure (C := ctxH C H) pdY fTps lsParamsP [vv pdB, .op .add [vv pdJ, .const 1], vv pdE] (tpsBody C)
       [cellA C ob, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 e] (rangeTp ds (j + 1) e) (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get, lsParamsP, ctxEnv] <;> rfl, by simp +decide [sev, Env.get, lsParamsP, ctxEnv]; exact word_add1_eq j,
-        by simp +decide [sev, Env.get, lsParamsP, ctxEnv] <;> rfl, trivial⟩
+      ⟨by simp +decide [Env.get, lsParamsP, ctxEnv], by simp +decide [sev, Env.get, lsParamsP, ctxEnv]; exact word_add1_eq j,
+        by simp +decide [Env.get, lsParamsP, ctxEnv], trivial⟩
       (PostTP (ctxH C H)) (fun L w _ H' => TPList C.HB H' w L)
       (fun L w s' st ⟨H', hp', hl', hsr⟩ => ⟨H', hp', hl', hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lsParamsP _ rfl hlk)
         (ih (j + 1) (by omega) H s hp hr (by omega) (fun k hk h1 h2 => hall k hk (by omega) h2)))
       (fun wL H1 hp1 hl1' => ?_)
     refine specR_alloc3I (ctxOK_H hok H1) pdZ (vv pdX) (vv pdT) (vv pdY) (Enc.idxW n0) (Enc.idxW cv.type) wL (by decide)
-      (fun _ => by simp +decide [sev, Env.get]) (fun _ => by simp +decide [sev, Env.get])
-      (fun _ => by simp +decide [sev, Env.get]) (fun H2 ws hp2 hws => ?_)
+      (fun _ => by simp +decide [Env.get]) (fun _ => by simp +decide [Env.get])
+      (fun _ => by simp +decide [Env.get]) (fun H2 ws hp2 hws => ?_)
     obtain ⟨k0, k1, k2⟩ := img3_get H2 ws (Enc.idxW n0) (Enc.idxW cv.type) wL hws
     have q2 := (hp2 : H1 <+: H2).trans (img3_prefix H2 ws (Enc.idxW n0) (Enc.idxW cv.type) wL hws)
     have htj : tpOf ds[j] = (n0, cv.type) := by rw [hd]; simp [tpOf, hn0]
     rw [htj]
-    exact specR_returnI _ (cellA C H2.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht =>
+    exact specR_returnI _ (cellA C H2.length) (by simp [Env.get_cons]; rfl) (fun t ht =>
       ⟨_, hp1.trans q2, ⟨H2.length, wL, rfl, k0, k1, k2, tpList_mono q2 _ wL hl1'⟩, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end

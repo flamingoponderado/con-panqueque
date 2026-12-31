@@ -1242,7 +1242,7 @@ theorem uk_spec (C : Ctx)
   unfold unfoldableHead
   refine specR_callNIM (C := C) ukH fGetAppFn [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv ukE]
     getAppFnBody [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e] (by decide) rfl (by decide) hcaf
-    ⟨rfl, by simp +decide [Env.get, ukLocals, ctxEnv], trivial⟩
+    ⟨rfl, by simp +decide [Env.get, ctxEnv], trivial⟩
     (fun x w' s' st => getAppFn coreWalkFuel e s = .ok (x, s') ∧ Post C s x w' s' st)
     (fun x w' s' st ⟨_, _, hs, hsr⟩ => hs ▸ hsr)
     (fun u hu _ hlk => specR_run (fun t ht => by
@@ -1270,7 +1270,7 @@ theorem uk_spec (C : Ctx)
   refine specR_loadI' ukU _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW us) (by decide) (by simp +decide [sev]) rfl
     (by simpa [encEView, Enc.encConst] using wordsAt_mem1 P (Enc.idxW c) (Enc.idxW us) [] []) ?_
   refine specR_dropM ?_
-  refine specR_envFindI hok hmg hmp ukP (vv ukN) c (by decide) (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_envFindI hok hmg hmp ukP (vv ukN) c (by decide) (by simp) (by simp +decide [Env.get, ctxEnv]) ?_
   have hrel := find_rel hok c
   revert hrel
   rcases hfind : C.fe.find? c with _ | ci
@@ -1349,7 +1349,7 @@ theorem hn_spec (C : Ctx)
   unfold headHint
   refine specR_callNIM (C := C) hnH fGetAppFn [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv hnE]
     getAppFnBody [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e] (by decide) rfl (by decide) hcaf
-    ⟨rfl, by simp +decide [Env.get, hnLocals, ctxEnv], trivial⟩
+    ⟨rfl, by simp +decide [Env.get, ctxEnv], trivial⟩
     (fun x w' s' st => getAppFn coreWalkFuel e s = .ok (x, s') ∧ Post C s x w' s' st)
     (fun x w' s' st ⟨_, _, hs, hsr⟩ => hs ▸ hsr)
     (fun u hu _ hlk => specR_run (fun t ht => by
@@ -1375,7 +1375,7 @@ theorem hn_spec (C : Ctx)
   refine specR_loadI' hnN (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW c) (by decide) (by simp) (by simp)
     (by simpa [encEView, Enc.encConst] using wordsAt_mem0 P (Enc.idxW c) [Enc.idxW us] []) ?_
   refine specR_dropM ?_
-  refine specR_envFindI hok hmg hmp hnP (vv hnN) c (by decide) (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_envFindI hok hmg hmp hnP (vv hnN) c (by decide) (by simp) (by simp +decide [Env.get, ctxEnv]) ?_
   have hrel := find_rel hok c
   revert hrel
   rcases hfind : C.fe.find? c with _ | ci

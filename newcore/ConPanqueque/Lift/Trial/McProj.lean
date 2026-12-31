@@ -38,7 +38,7 @@ theorem proj_fact {fs : State} {sn tc np nf nl j ls : Nat} {Ds : List Val} {x : 
       rw [hft] at ht
       obtain ⟨h1, rfl, rfl, rfl⟩ := ht
       dsimp only
-      simp only [hj, ↓reduceIte, true_and]
+      simp only [hj, ↓reduceIte]
       obtain ⟨cv, np', nf', ind, hfd⟩ := NM.L2.kindOf_eq_five.mp hk.symm
       have hc := (hct.ctor tc cv np' nf' ind (by rw [hle.atoms.name]; exact hfd)).2.2 Ds.length
       rw [e2] at hc

@@ -158,7 +158,7 @@ theorem appF_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
     exact ExL.setRetL_spec hok _ hc.l h c hc63 x (by simp +decide [hh]) (by simp +decide [hcc]) (by simp +decide [hkb])
       (by simp +decide)
 
-theorem bindF_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (B : ProgHOL 64)
+theorem bindF_spec (_ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (B : ProgHOL 64)
     (hc : CodesF C B) (n : Nat) (ih : RecF (σ := σ) C B n) {s : AState} {Γ : Env} {M : Mem}
     (r : NIdx) (us : LsIdx) (am : Nat) (h : EIdx) (c : Nat) (ham : am < 2 ^ 62) (hc63 : c < 2 ^ 63) (P : BitVec 64)
     (hR : Γ.get pR = some (Enc.idxW r)) (hU : Γ.get pU = some (Enc.idxW us))

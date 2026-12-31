@@ -207,18 +207,16 @@ theorem sev_tagIs4 (Γ : Env) (x : MlS) (h : EIdx) (hx : Γ.get x = some (Enc.id
   have hlt : h.word.toNat < 2 ^ 32 := h.word.toNat_lt
   have e31 : (31 : BitVec 64).toNat = 2 ^ 5 - 1 := rfl
   have e1 : (1 : BitVec 64).toNat = 2 ^ 1 - 1 := rfl
-  simp only [show (26 : BitVec 64).toNat = 26 from rfl, show (30 : BitVec 64).toNat = 30 from rfl,
-    show (64 : Nat) > 26 from by decide, show (64 : Nat) > 30 from by decide, ite_true, Option.map_some,
-    Option.bind_eq_bind, Option.pure_def, Option.some.injEq]
+  simp only [show (26 : BitVec 64).toNat = 26 from rfl, show (30 : BitVec 64).toNat = 30 from rfl]
   rw [Ne, ← BitVec.toNat_inj]
   simp only [Idx.tag, Idx.isWide, beq_iff_eq]
   by_cases hwd : h.word / 1073741824 % 2 = 1
   · rw [ite_eq_left hwd]
     have hwn : h.word.toNat / 1073741824 % 2 = 1 := by
       have := congrArg UInt32.toNat hwd; simp [UInt32.toNat_div, UInt32.toNat_mod] at this; exact this
-    simp only [true_iff]
-    simp [BitVec.toNat_or, BitVec.toNat_and, BitVec.toNat_ushiftRight, hw, Nat.shiftRight_eq_div_pow, e1,
-      Nat.and_two_pow_sub_one_eq_mod, hwn, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+    simp only
+    simp [BitVec.toNat_or, BitVec.toNat_and, BitVec.toNat_ushiftRight, hw, Nat.shiftRight_eq_div_pow,
+      hwn, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
   · rw [ite_eq_right hwd]
     have hwn : h.word.toNat / 1073741824 % 2 = 0 := by
       have : ¬ h.word.toNat / 1073741824 % 2 = 1 := by
@@ -238,15 +236,15 @@ theorem sev_tagIs4 (Γ : Env) (x : MlS) (h : EIdx) (hx : Γ.get x = some (Enc.id
     by_cases hk : (Enc.idxW h >>> (26 : Nat)) &&& 31#64 = 4#64
     · have := key.mp hk
       simp [hk, this, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, BitVec.toNat_or, BitVec.toNat_and,
-        BitVec.toNat_ushiftRight, hw, Nat.shiftRight_eq_div_pow, e1, Nat.and_two_pow_sub_one_eq_mod, hwn]
+        BitVec.toNat_ushiftRight, hw, Nat.shiftRight_eq_div_pow, hwn]
     · have := (not_congr key).mp hk
-      simp [hk, this, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, BitVec.toNat_or, BitVec.toNat_and,
-        BitVec.toNat_ushiftRight, hw, Nat.shiftRight_eq_div_pow, e1, Nat.and_two_pow_sub_one_eq_mod, hwn]
+      simp [hk, this, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, BitVec.toNat_and,
+        BitVec.toNat_ushiftRight, hw, Nat.shiftRight_eq_div_pow, hwn]
 
 section
 variable {σ : Type}
 
-def PostS (C : Ctx) (u : Unit) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop := SR C s' st
+def PostS (C : Ctx) (_u : Unit) (_w : BitVec 64) (s' : AState) (st : PState σ) : Prop := SR C s' st
 
 theorem postS_locals (C : Ctx) : ∀ (a : Unit) w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
     PostS C a w s' st → PostS C a w s' { st with locals := L } :=
@@ -291,7 +289,7 @@ theorem sc_spec (k : ModeKE) (storeOp : Array EIdx → Nat → EIdx → AM Unit)
     refine UD.specR_heapLoadI' scK (vv scL) o _ hx (by decide) (by simp +decide [Env.get, scParams, ctxEnv]) ?_
     rw [hrev]
     refine specR_callNIH scR fself scParams [vv scN, vv scV] (scBody k C fself) [nx, Enc.idxW v] (by decide) rfl
-      (by decide) hcs ⟨by simp, by simp +decide [sev, Env.get, scParams, ctxEnv], trivial⟩
+      (by decide) hcs ⟨by simp, by simp +decide [Env.get, scParams, ctxEnv], trivial⟩
       (fun u w s' st => storeOp xs.reverse.toArray 0 v s = .ok (u, s') ∧ PostS C u w s' st)
       (fun u w s' H' => H' = C.H ∧ storeOp xs.reverse.toArray 0 v s = .ok (u, s'))
       (fun u w s' st ⟨hrun, hsr⟩ => ⟨C.H, List.prefix_refl _, ⟨rfl, hrun⟩, hsr⟩)
@@ -301,7 +299,7 @@ theorem sc_spec (k : ModeKE) (storeOp : Array EIdx → Nat → EIdx → AM Unit)
     subst hH
     refine specR_congr (m' := setOp x v >>= fun _ => pure ()) (by simp) ?_
     refine specR_modeSetI hok k setOp hset hcodeS hcodeI scW (vv scK) (vv scV) x v (by decide) (by decide)
-      (by simp) (by simp +decide [sev, Env.get, scParams, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
+      (by simp) (by simp +decide [Env.get, scParams, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
       (fun w => ?_)
     exact specR_returnI _ 0 rfl (fun t ht => sr_of_eq ht.sr rfl rfl rfl rfl)
 
@@ -537,17 +535,17 @@ theorem specR_pushI {α : Type} {C0 : Ctx} (hok : CtxOK C0) {H : List (BitVec 64
   have hpl := hp1.length_le
   have hj : H1.length < (ctxH (ctxH C0 H) (H1 ++ ws)).H.length := by show _ < (H1 ++ ws).length; simp; omega
   refine specR_heapStoreI (ctxOK_H hok _) (vv nd) (vv kk) _ hj (Enc.idxW key) (by simp; rfl)
-    (by simp [h3, h3.symm, hk]) ?_
+    (by simp [h3, hk]) ?_
   have hj2 : H1.length + 1 < (ctxH (ctxH C0 H) ((H1 ++ ws).set H1.length (Enc.idxW key))).H.length := by
     show _ < ((H1 ++ ws).set _ _).length; simp; omega
   refine specR_heapStoreI (ctxOK_H hok _) _ (vv x) _ hj2 p (by simp [sev]; exact cellA_add8 C0 _)
-    (by simp [h1, h1.symm, hx]) ?_
+    (by simp [h1, hx]) ?_
   let H2 := ((H1 ++ ws).set H1.length (Enc.idxW key)).set (H1.length + 1) p
   have hpa := prefix_set_ge (List.prefix_append H1 ws) H1.length (Nat.le_refl _) (Enc.idxW key)
   have hpb : H1 <+: H2 := prefix_set_ge hpa (H1.length + 1) (by omega) p
   have hHH2 : H <+: H2 := hp1.trans hpb
   refine specR_assignI x _ (if b then cellA C0 H1.length else p) hxD
-    (by simp [sev, h1, h1.symm, h2, h2.symm, hx, hb]; rw [select_word]; rfl) ?_
+    (by simp [sev, h1, h2, hx, hb]; rw [select_word]; rfl) ?_
   refine specR_envWeak (Γb := (x, if b then cellA C0 H1.length else p) :: (nd, cellA C0 H1.length) :: Γ)
     (fun z v hz => hz) ?_
   refine hk' H2 _ _ (hpre.trans hHH2) hHH2 ?_

@@ -111,9 +111,9 @@ theorem ulf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     · rw [ite_eq_right (show ¬ (tele.tag == ETag.forallE) = true by simpa [ETag.forallE] using htg)]
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     rw [ite_eq_left (show (tele.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv ulfE) (Enc.idxW tele) (by decide) (by simp +decide [Env.get, ulfParams, ctxEnv]) ?_
-    refine specR_viewP (C := ctxH C H) tele (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+    refine specR_viewP (C := ctxH C H) tele (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]) (by decide)
       (fun v P hv htn _ => ?_)
     have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
     obtain ⟨dom, body, rfl⟩ : ∃ ty b, v = .forallE ty b := by cases v <;> simp [ENodeView.tagN] at h6 ⊢
@@ -138,7 +138,7 @@ theorem ulf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     subst hw1
     have hq1 := hQi _ _ _ _ _ hq hr1
     rcases Bool.eq_false_or_eq_true p with rfl | rfl
-    · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [↓reduceIte]
       by_cases hd2 : d < 2 ^ 62
       swap
@@ -174,7 +174,7 @@ theorem ulf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
         (fun r w s6 H6 hp6 hw => ?_)
       exact specR_returnI _ w (by simp) (fun t ht => ⟨H6, hp1.trans hp6, hw, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-    refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [Bool.false_eq_true, ↓reduceIte]
     refine specR_callNIH (C := ctxH C H1) ulfU fUll ullParams [vv kFu, vv kD, vv ulfF, vv ulfDm] ullBody
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, BitVec.ofNat 64 F, Enc.idxW dom] (by decide) rfl (by decide) hc.ull
@@ -189,7 +189,7 @@ theorem ulf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     have hq2 := hQl _ _ _ _ _ hq1 hr2
     have hp12 : H <+: H2 := hp1.trans hp2
     rcases Bool.eq_false_or_eq_true q with rfl | rfl
-    · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [↓reduceIte]
       by_cases hd2 : d < 2 ^ 62
       swap
@@ -225,7 +225,7 @@ theorem ulf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
         (fun r w s6 H6 hp6 hw => ?_)
       exact specR_returnI _ w (by simp) (fun t ht => ⟨H6, hp12.trans hp6, hw, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-    refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [Bool.false_eq_true, ↓reduceIte]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H2, hp12, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 

@@ -2872,9 +2872,9 @@ theorem sw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   · rw [ite_eq_right (show ¬ (h.tag == ETag.const) = true by simpa [ETag.const] using htc)]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨C.H, (List.prefix_refl _), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   rw [ite_eq_left (show (h.tag == ETag.const) = true by simp [htc, ETag.const])]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lDh (vv swH) (Enc.idxW h) (by decide) (by simp) ?_
-  refine specR_viewP (C := C) h (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+  refine specR_viewP (C := C) h (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv]) (by decide)
     (fun v P hv htn _ => ?_)
   refine specR_congr (Big.view_bind_eq h v _ s hv) ?_
   have h3 : v.tagN = 3 := by rw [htn, htc]; rfl
@@ -2884,9 +2884,9 @@ theorem sw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     (by simpa [encEView, Enc.encConst] using wordsAt_mem0 P (Enc.idxW c) [Enc.idxW us] []) ?_
   refine specR_loadI' swU _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW us) (by decide) (by simp +decide [sev]) rfl
     (by simpa [encEView, Enc.encConst] using wordsAt_mem1 P (Enc.idxW c) (Enc.idxW us) [] []) ?_
-  refine specR_envFindI (C := C) hok hc.mg hc.mp swP (vv swC) c (by decide) (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_envFindI (C := C) hok hc.mg hc.mp swP (vv swC) c (by decide) (by simp) (by simp +decide [Env.get, ctxEnv]) ?_
   have hrel := find_rel hok c
-  try rw [show (C).envM = C.envM from rfl]
+  rw [show (C).envM = C.envM from rfl]
   revert hrel
   rcases hfind : C.fe.find? c with _ | ci
   · intro hrel; simp only at hrel; rw [hrel]
@@ -2900,16 +2900,16 @@ theorem sw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     (fun h => absurd rfl h) (fun _ => ?_)
   refine specR_assignI swQ _ (ecell C o) (by decide) (by simp [sev, optWG]; exact BitVec.add_sub_cancel _ _) ?_
   rcases ci with cv | ⟨cv, val, hint⟩ | cv | ⟨cv, caps⟩ | ⟨cv, np, nf, ind⟩ | ⟨cv, mi, rp, isK, rules⟩
-  · refine specR_envLoadI swK (vv swQ) o 0 (by decide) (by simp [ecell_ctxH]) hci.2 ?_
+  · refine specR_envLoadI swK (vv swQ) o 0 (by decide) (by simp) hci.2 ?_
     refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     exact specR_returnI _ 0 rfl (fun t ht => ⟨C.H, (List.prefix_refl _), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  · refine specR_envLoadI swK (vv swQ) o 1 (by decide) (by simp [ecell_ctxH]) hci.2.1 ?_
+  · refine specR_envLoadI swK (vv swQ) o 1 (by decide) (by simp) hci.2.1 ?_
     refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     exact specR_returnI _ 0 rfl (fun t ht => ⟨C.H, (List.prefix_refl _), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  · refine specR_envLoadI swK (vv swQ) o 2 (by decide) (by simp [ecell_ctxH]) hci.2 ?_
+  · refine specR_envLoadI swK (vv swQ) o 2 (by decide) (by simp) hci.2 ?_
     refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     exact specR_returnI _ 0 rfl (fun t ht => ⟨C.H, (List.prefix_refl _), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  · refine specR_envLoadI swK (vv swQ) o 3 (by decide) (by simp [ecell_ctxH]) hci.2.1 ?_
+  · refine specR_envLoadI swK (vv swQ) o 3 (by decide) (by simp) hci.2.1 ?_
     refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     exact specR_returnI _ 0 rfl (fun t ht => ⟨C.H, (List.prefix_refl _), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   · refine specR_envLoadI swK (vv swQ) o 4 (by decide) (by simp) hci.2.1 ?_
@@ -2931,7 +2931,7 @@ theorem sw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (fun aargs w s1 H1 hp1 ⟨o1, hw, hba⟩ => ?_)
     subst hw
     refine UD.specR_heapLoadI' (C := ctxH C H1) swLa (vv swXa) o1 _ (by have h := hba.1; simp only [List.length_map] at h; exact h) (by decide)
-      (by simp +decide [sev, Env.get]; rfl) ?_
+      (by simp +decide [Env.get]; rfl) ?_
     refine specR_atEntry fun t ht => ?_
     have hsza := blk_small0 (ctxOK_H hok H1) ht.sr hba
     simp only [List.length_map] at hsza
@@ -2965,9 +2965,9 @@ theorem sw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     · rw [ite_eq_right (show ¬ (h2.tag == ETag.const) = true by simpa [ETag.const] using htc)]
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     rw [ite_eq_left (show (h2.tag == ETag.const) = true by simp [htc, ETag.const])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv swH2) (Enc.idxW h2) (by decide) (by simp) ?_
-    refine specR_viewP (C := ctxH C H1) h2 (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+    refine specR_viewP (C := ctxH C H1) h2 (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]; rfl) (by decide)
       (fun v2 P2 hv htn _ => ?_)
     refine specR_congr (Big.view_bind_eq h2 v2 _ s1 hv) ?_
     have h3 : v2.tagN = 3 := by rw [htn, htc]; rfl
@@ -2977,9 +2977,9 @@ theorem sw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (by simpa [encEView, Enc.encConst] using wordsAt_mem0 P2 (Enc.idxW T) [Enc.idxW us'] []) ?_
     refine specR_loadI' swU2 _ (P2 + 8) (P2 + BitVec.ofNat 64 8) (Enc.idxW us') (by decide) (by simp +decide [sev]) rfl
       (by simpa [encEView, Enc.encConst] using wordsAt_mem1 P2 (Enc.idxW T) (Enc.idxW us') [] []) ?_
-    refine specR_envFindI (C := ctxH C H1) (ctxOK_H hok H1) hc.mg hc.mp swP2 (vv swT) T (by decide) (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_envFindI (C := ctxH C H1) (ctxOK_H hok H1) hc.mg hc.mp swP2 (vv swT) T (by decide) (by simp) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     have hrel := find_rel hok T
-    try rw [show (ctxH C H1).envM = C.envM from rfl]
+    rw [show (ctxH C H1).envM = C.envM from rfl]
     revert hrel
     rcases hfind : C.fe.find? T with _ | ci
     · intro hrel; simp only at hrel; rw [hrel]
@@ -3010,9 +3010,9 @@ theorem sw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       refine specR_envLoadI swEt (.op .add [vv swQ2, .const 32]) (o2 + 4) _ (by decide)
         (by simp [sev, vv, ecell_ctxH]; simpa using ecell_add C o2 4) het ?_
       refine specR_tblFindI (C := ctxH C H1) (ctxOK_H hok H1) hc.mg hc.mp swTb (vv swT) T (by decide)
-        (by simp +decide [Env.get, swParams, ctxEnv]) (by simp +decide [Env.get, swParams, ctxEnv] <;> rfl) ?_
+        (by simp +decide [Env.get, swParams, ctxEnv]) (by simp +decide [Env.get, swParams, ctxEnv]; rfl) ?_
       have hrel := tbl_rel hok T
-      try rw [show (ctxH C H1).tblM = C.tblM from rfl]
+      rw [show (ctxH C H1).tblM = C.tblM from rfl]
       revert hrel
       rcases hft : C.fe.findTable? T with _ | tb
       · intro hrel; simp only at hrel; rw [hrel]
@@ -3043,20 +3043,20 @@ theorem sw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       subst hw
       have hp12 : C.H <+: H2 := hp1.trans hp2
       refine UD.specR_heapLoadI' (C := ctxH C H2) swLt (vv swXt) ot2 _
-        (by have h := hbt.1; simp only [List.length_map] at h; exact h) (by decide) (by simp +decide [sev, Env.get]; rfl) ?_
+        (by have h := hbt.1; simp only [List.length_map] at h; exact h) (by decide) (by simp +decide [Env.get]; rfl) ?_
       refine specR_atEntry fun t ht => ?_
       have hszt := blk_small0 (ctxOK_H hok H2) ht.sr hbt
       simp only [List.length_map] at hszt
-      refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+      refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
       refine specR_assignI lDh (vv swU2) (Enc.idxW us') (by decide) (by simp) ?_
-      refine specR_lsviewPI (C := ctxH C H2) us' (by simp) (by simp <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+      refine specR_lsviewPI (C := ctxH C H2) us' (by simp) (by simp; rfl) (by simp +decide [Env.get, ctxEnv]; rfl) (by decide)
         (fun vl Pl hvl _ hvll => ?_)
       refine specR_runBind (viewLsLen_run us' s2 vl hvl) ?_
       dsimp only
       have hvl' : vl.length < 2 ^ 61 := by simpa using hvll
       cases he : caps.eta
       · refine specR_ifI _ 1 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-        rw [ite_eq_right (by simp [he])]
+        rw [ite_eq_right (by simp)]
         exact specR_returnI _ 0 rfl (fun t ht => ⟨H2, hp12, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
       refine specR_ifI _ 0 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       by_cases hk : tb.ctor = c
@@ -3134,7 +3134,7 @@ theorem sw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
         rw [ite_eq_right (fun h => by simp [h.2.2.2.2] at hb)]
         exact specR_returnI _ 0 rfl (fun t ht => ⟨H3, hp123, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
       refine specR_ifI _ 0 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-      rw [ite_eq_left (by refine ⟨?_, hk, htl, hus, by simpa using hb⟩ <;> trivial)]
+      rw [ite_eq_left (by refine ⟨?_, hk, htl, hus, by simpa using hb⟩; trivial)]
       refine specR_callNIH (C := ctxH C H3) swL LLeq.fLsGo LLeq.lsParams [vv swU, vv swU2, .const 0] LLeq.lsGoBody
         [Enc.idxW us, Enc.idxW us', BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.ls
         ⟨by simp +decide [Env.get, swParams, ctxEnv], by simp +decide [Env.get, swParams, ctxEnv], rfl, trivial⟩
@@ -3217,7 +3217,7 @@ theorem sw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       subst hw
       have hp7a : C.H <+: H7 := hp6a.trans hp7
       refine UD.specR_heapLoadI' (C := ctxH C H7) swJn (vv swJ) o7 _
-        (by have h := hbp.1; simp only [List.length_map] at h; exact h) (by decide) (by simp +decide [sev, Env.get]; rfl) ?_
+        (by have h := hbp.1; simp only [List.length_map] at h; exact h) (by decide) (by simp +decide [Env.get]; rfl) ?_
       refine specR_atEntry fun t ht => ?_
       have hszp := blk_small0 (ctxOK_H hok H7) ht.sr hbp
       simp only [List.length_map] at hszp
@@ -3255,7 +3255,7 @@ theorem sw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-  · refine specR_envLoadI swK (vv swQ) o 5 (by decide) (by simp [ecell_ctxH]) hci.2.1 ?_
+  · refine specR_envLoadI swK (vv swQ) o 5 (by decide) (by simp) hci.2.1 ?_
     refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     exact specR_returnI _ 0 rfl (fun t ht => ⟨C.H, (List.prefix_refl _), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 

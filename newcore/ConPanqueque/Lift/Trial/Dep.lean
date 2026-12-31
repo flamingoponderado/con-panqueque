@@ -233,7 +233,7 @@ theorem FarD.push {dv' : Nat → Nat} {nv' : Nat} (h : FarD C m cells fs.vals.si
     rw [depL_congr fun x hx => hd x (h.lt c h1 x hx)]; exact h.rd c h0 h1⟩
 
 /-- **A new frame.** -/
-theorem DepV.pushF {r : FRec} (h : DepV C m I fs dv df) (hs : Stores C m I S F cells nn fs) (hx : IdExt I I' fs) (hV : I'.V = I.V)
+theorem DepV.pushF {r : FRec} (h : DepV C m I fs dv df) (hs : Stores C m I S F cells nn fs) (hx : IdExt I I' fs) (_hV : I'.V = I.V)
     (hfs : fs' = { fs with frames := fs.frames.push r }) (hw : ld32 C m' (rowF (I'.F fs.frames.size) + 4) = some (nw (depL dv r.slots)))
     (hm : ∀ a, DepA I fs a → m' a = m a) (hT : I'.T = I.T := by rfl) : ∃ df', DepV C m' I' fs' dv df' := by
   let df' : Nat → Nat := fun f => if f = fs.frames.size then depL dv r.slots else df f
@@ -319,7 +319,7 @@ theorem ld32_hiW {C : Ctx} {m : W → W} {a k vd : W} (ha : a.toNat % 8 = 0) (hd
   refine congrArg some (BitVec.eq_of_toNat_eq ?_)
   have h2 : (vd <<< (32 : Nat)).toNat = 2 ^ 32 * vd.toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
   have h3 := Nat.two_pow_add_eq_or_of_lt hk vd.toNat
-  simp only [hi32, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, BitVec.toNat_or, h2]
+  simp only [hi32, BitVec.toNat_or, h2]
   rw [Nat.or_comm, ← h3, BitVec.toNat_ofNat]; omega
 
 /-- The depth that `intern` is given is the row's. -/

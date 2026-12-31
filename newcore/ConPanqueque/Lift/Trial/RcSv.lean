@@ -67,7 +67,7 @@ section
 variable {C : Ctx} {Ok : List UInt8 → Prop} {m m' : W → W} {A A' : Atoms} {B B' nb : Nat} {st st' : StateD} {lf x lf' x' r : Nat} {D : Declaration}
 
 /-- A row does not see what lies beyond it. -/
-theorem SvRow.keep (h : SvRow C Ok m A B st lf x r D) (hr : r < 33554432) (hx : x ≤ 33554416) (hlf : lf ≤ 317827579904) (hs : StLe st st') (hd : ∀ w e, Den C m A B w e → Den C m' A' B' w e) (h0 : ld32 C m' (rkrA r + 28) = ld32 C m (rkrA r + 28)) (h1 : m' (rkrA r) = m (rkrA r))
+theorem SvRow.keep (h : SvRow C Ok m A B st lf x r D) (_hr : r < 33554432) (_hx : x ≤ 33554416) (hlf : lf ≤ 317827579904) (hs : StLe st st') (hd : ∀ w e, Den C m A B w e → Den C m' A' B' w e) (h0 : ld32 C m' (rkrA r + 28) = ld32 C m (rkrA r + 28)) (h1 : m' (rkrA r) = m (rkrA r))
     (h2 : ld32 C m' (rkxoA r) = ld32 C m (rkxoA r)) (h2' : ld32 C m' (rkxoA (r + 1)) = ld32 C m (rkxoA (r + 1))) (h3 : ∀ j, j < x → m' (pxA j) = m (pxA j)) (h4 : ∀ q : W, 314606354432 ≤ q.toNat → q.toNat < lf → m' q = m q) (l1 : lf ≤ lf') (l2 : x ≤ x') : SvRow C Ok m' A' B' st' lf' x' r D := by
   obtain ⟨a, k, l, d, st0, ok, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a9', a10, a11⟩ := h
   have b : ∀ j, j < l.length + 9 → Bt m' (nw a) j = Bt m (nw a) j := fun j hj => by

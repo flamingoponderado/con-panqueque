@@ -101,7 +101,7 @@ theorem node_entry (hP : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {σm 
     rw [this]; exact NM.thunk_clo _ _ _
 
 /-- The row's head forms by the tag. -/
-theorem tag_form {fs : State} {nv nf : Nat} {r : VRec} (hr : Rng nv nf nn r) {j : W} (hj : 5 < j.toNat) (h : tagW r = j) : ∀ k x, r ≠ .lit k x := fun k x c => by
+theorem tag_form {_fs : State} {nv nf : Nat} {r : VRec} (hr : Rng nv nf nn r) {j : W} (hj : 5 < j.toNat) (h : tagW r = j) : ∀ k x, r ≠ .lit k x := fun k x c => by
   subst c
   have h1 := hr.2.1
   have e := congrArg BitVec.toNat h
@@ -537,7 +537,7 @@ theorem wrTail_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : MPre (lvlSvc h
     rw [upd1_ne _ _ h1, b4 q h1 h2 h3, upd1_ne _ _ h4]) hW2 hp2 hle
   have hk := wrMark_wp (Sx := Sx) (v0 := v0) (N := N) (s := ⟨m4, s.clock, s.ffi⟩) H hm.pre (by show m4 MDc = 0 ∨ m4 MDc = 1; rw [b1]; exact hmd) hN (hR.mono hle (fun _ _ => rfl) (.refl _) h.pre.wf) hrea (tl := [tag, mo, vcA (2 * j), md, b0, I.V v])
   dsimp only [wrMark] at hk
-  simp only [List.getD_cons_zero, List.getD_cons_succ] at hk
+  simp only [List.getD_cons_zero] at hk
   refine wp_seqS (hk.imp ?_ fun _ _ _ q => q)
   rintro _ s5 ⟨rfl, c1, c2, ty5, fs5, h5⟩
   exact wp_pure ⟨rfl, c1.trans b1, c2, ty5, fs5, hm.trans h5 (Nat.le_refl _)⟩

@@ -127,7 +127,7 @@ theorem projHead_spec {s : State} (hI : Inv s) (hct : CtOK env s) {te sn i : Nat
             obtain ⟨hbn, hbN⟩ := hbody i b hb
             refine ⟨tb.entry i, ?_, ?_, ?_, ?_, hct.tlps t tb hft, ⟨hbn, hbN⟩,
               hI.wf.rows _ _ hr, hargs⟩
-            · unfold Env.findProj?; rw [hft]; exact if_pos (hnf ▸ hi)
+            · unfold Env.findProj?; rw [hft]; exact ite_eq_left (hnf ▸ hi)
             · rw [hha, absV_const hI.wf hr]
             · rw [hlen, hnp]; rfl
             · rw [hl, hnl]; rfl
@@ -204,7 +204,7 @@ theorem sim_projTail {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.Ke
       dsimp only
       rw [hfp]
       dsimp only
-      rw [if_pos ⟨rfl, by rw [List.length_map]; exact hlen, hl⟩, hTl]) ?_
+      rw [ite_eq_left ⟨rfl, by rw [List.length_map]; exact hlen, hl⟩, hTl]) ?_
     refine Sim.readL (pre := fun s => s = s1') fun s1q _ hs => ?_
     have hs' := hs.symm
     subst hs'
@@ -339,7 +339,7 @@ theorem sim_ioProj {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.Keep
   cases (rowD s2' tp).kind != 6 with
   | false => exact Sim.fail
   | true =>
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     exact (sim_projTail (R := VR) (fin2 := pure) (fin := M.lift) hops hk hio hwh hg
       (fun t T => Sim.pure fun s _ ht => ht)
       sn i tp subj S Tp Subj).pre (by

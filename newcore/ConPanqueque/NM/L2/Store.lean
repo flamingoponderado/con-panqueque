@@ -612,7 +612,7 @@ theorem NoTrail.cons {x : Nat} {xs : List Nat} (h : NoTrail xs) (hx : xs = [] �
 /-- A slot list without an empty slot is canonical. -/
 theorem NoTrail.of_pos : ∀ {xs : List Nat}, (∀ x ∈ xs, 0 < x) → NoTrail xs
   | [], _ => NoTrail.nil
-  | x :: xs, h =>
+  | x :: _xs, h =>
     (NoTrail.of_pos fun y hy => h y (List.mem_cons_of_mem _ hy)).cons fun _ =>
       Nat.pos_iff_ne_zero.mp (h x List.mem_cons_self)
 

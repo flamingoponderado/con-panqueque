@@ -46,6 +46,7 @@ theorem ka_congr {t u : PanSemStateFiniteExact 64 σ} {g : VGeo} (h : KA t g)
 
 variable {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
 
+omit [LawfulBEq α] in
 /-- A represented table's `KA` reads only the table's region. -/
 theorem ka_frameT {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
     {g : VGeo} {tb : Tbl α ι δ} {rows : List α} {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {hu : Nat}
@@ -59,6 +60,7 @@ theorem ka_frameT {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitV
   have lK : g.KH.toNat + 8 * g.kcap < 2 ^ 64 := hT.layK
   exact ka_frame hKA (by omega) (by omega) lK (fun c hc => hm c hc)
 
+omit [LawfulBEq α] in
 /-- A represented table's `KD` reads only the table's region. -/
 theorem kd_frameT {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW dR : δ → BitVec 64 × BitVec 64}
     {g : VGeo} {tb : Tbl α ι δ} {rows : List α} {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {hu : Nat}
@@ -154,8 +156,8 @@ theorem internTwoA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (B
     (rp : List α) (dp : List (BitVec 64 × BitVec 64)) (sp : List Nat) (hup : Nat)
     (rs : List α) (ds : List (BitVec 64 × BitVec 64)) (ss : List Nat) (hus : Nat)
     (on sk : Bool) (x : α) (d : δ) (K Gp Gs : BitVec 64)
-    (hnp : gp.n = 2 ^ gp.b) (hbp : gp.b ≤ 56) (hcp : gp.cap < 2 ^ 30) (hcip : gp.cap ≤ icap)
-    (hns : gs.n = 2 ^ gs.b) (hbs : gs.b ≤ 56) (hcs : gs.cap < 2 ^ 30) (hcis : gs.cap ≤ icap)
+    (_hnp : gp.n = 2 ^ gp.b) (_hbp : gp.b ≤ 56) (hcp : gp.cap < 2 ^ 30) (hcip : gp.cap ≤ icap)
+    (_hns : gs.n = 2 ^ gs.b) (_hbs : gs.b ≤ 56) (hcs : gs.cap < 2 ^ 30) (hcis : gs.cap ≤ icap)
     (hP : TierRepV t enc dW gp P rp dp sp hup mkP) (hS : TierRepV t enc dW gs Sc rs ds ss hus mkS)
     (hdp : DescV t Gp gp bp) (hds : DescV t Gs gs bs) (hdis : ∀ c, inR gp c → ¬ inR gs c)
     (hK : Words t K (enc x)) (hKl : (enc x).length < 2 ^ 61)

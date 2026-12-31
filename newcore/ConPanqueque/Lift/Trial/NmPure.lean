@@ -21,7 +21,7 @@ variable {α : Type} {t : IdTable α} {N : Nat} {g g' : Nat → α}
 theorem IdR.get? (h : IdR t N g) {i : Nat} (hi : i < N) : t.get? i = some (g i) := by
   have hs := h.size
   have h' : i < t.dense.size := by omega
-  unfold IdTable.get?; rw [dif_pos h', h.get i h']
+  unfold IdTable.get?; rw [dite_eq_left h', h.get i h']
 
 theorem IdR.fresh (h : IdR t N g) : t.bound N = false := by
   unfold IdTable.bound; rw [h.size, h.sp]; simp

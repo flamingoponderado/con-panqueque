@@ -26,7 +26,7 @@ variable {pl : Nat} {B : BlE} {ns : List Nat}
 theorem Fd_ind_rec_reads (hctx : CtxOK C Nm.prog Nm.exns) (a : W) : Fd (σ := σ) C Nm.prog (nm [105, 110, 100, 95, 114, 101, 99, 95, 114, 101, 97, 100, 115]) [a] = Nm.l_ind_rec_reads C a := by unfold Fd; rw [Nm.F_ind_rec_reads hctx]; rfl
 
 /-- A member of a group. -/
-theorem BlE.gm_lt {B : BlE} (h0 : 0 < B.tys.length) {j m : Nat} (h : B.gm j = some m) : m < B.tys.length := by
+theorem BlE.gm_lt {B : BlE} (_h0 : 0 < B.tys.length) {j m : Nat} (h : B.gm j = some m) : m < B.tys.length := by
   unfold BlE.gm at h
   by_cases c : B.tys.length = 1
   · rw [ite_eq_left c] at h; injection h with h; omega

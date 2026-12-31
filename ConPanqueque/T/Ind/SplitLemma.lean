@@ -149,7 +149,7 @@ theorem runEnd_spec (blk : List IConstantInfo) (t : Nat) : ∀ fuel j, blk.lengt
     have : j = blk.length := by omega
     subst this
     refine ⟨le_refl _, le_refl _, fun i h1 h2 => absurd h2 (by simp [runEnd]; omega), ?_⟩
-    simp [runEnd, kindAt, List.getElem?_eq_none (le_refl _)]
+    simp [runEnd, kindAt]
   | succ f ih =>
     intro j h hj
     by_cases hjl : j < blk.length
@@ -168,6 +168,6 @@ theorem runEnd_spec (blk : List IConstantInfo) (t : Nat) : ∀ fuel j, blk.lengt
       subst this
       refine ⟨by simp [runEnd_zero_len (le_refl _)], by simp [runEnd_zero_len (le_refl _)],
         fun i h1 h2 => by simp [runEnd_zero_len (le_refl _)] at h2; omega, ?_⟩
-      simp [runEnd_zero_len (le_refl _), kindAt, List.getElem?_eq_none (le_refl _)]
+      simp [runEnd_zero_len (le_refl _), kindAt]
 
 end ConPanqueque.T.Ind

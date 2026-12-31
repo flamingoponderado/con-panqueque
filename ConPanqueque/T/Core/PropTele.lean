@@ -1423,7 +1423,7 @@ def fPv := ofString "peelPisW"
 
 def pvParams : List MlS := [pvF, pvK, pvE]
 def pvLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, pvU, pvB, pvR]
-def pvBody (C : Ctx) : ProgHOL 64 := prologue pvLocals (.ite (.cmp .equal (vv pvK) (.const 0)) (.seq (.call (some (some (.local, pvU), none)) fUw [(vv pvF), (.const 4), (vv pvE)]) (.return (.op .add [(vv pvU), (.const 1)]))) (.ite (tagIsE pvE 6) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pvE)) (.seq eViewP (.seq (.assign .local pvB (.load .one (.op .add [(vv lRp), (.const 8)]))) (.seq (.call (some (some (.local, pvR), none)) fPv [(vv pvF), (.op .sub [(vv pvK), (.const 1)]), (vv pvB)]) (.return (vv pvR))))))) (.seq (.call (some (some (.local, pvU), none)) fUw [(vv pvF), (.const 4), (vv pvE)]) (.ite (tagIsE pvU 6) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pvU)) (.seq eViewP (.seq (.assign .local pvB (.load .one (.op .add [(vv lRp), (.const 8)]))) (.seq (.call (some (some (.local, pvR), none)) fPv [(vv pvF), (.op .sub [(vv pvK), (.const 1)]), (vv pvB)]) (.return (vv pvR))))))) (.return (.const 0))))))
+def pvBody (_C : Ctx) : ProgHOL 64 := prologue pvLocals (.ite (.cmp .equal (vv pvK) (.const 0)) (.seq (.call (some (some (.local, pvU), none)) fUw [(vv pvF), (.const 4), (vv pvE)]) (.return (.op .add [(vv pvU), (.const 1)]))) (.ite (tagIsE pvE 6) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pvE)) (.seq eViewP (.seq (.assign .local pvB (.load .one (.op .add [(vv lRp), (.const 8)]))) (.seq (.call (some (some (.local, pvR), none)) fPv [(vv pvF), (.op .sub [(vv pvK), (.const 1)]), (vv pvB)]) (.return (vv pvR))))))) (.seq (.call (some (some (.local, pvU), none)) fUw [(vv pvF), (.const 4), (vv pvE)]) (.ite (tagIsE pvU 6) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pvU)) (.seq eViewP (.seq (.assign .local pvB (.load .one (.op .add [(vv lRp), (.const 8)]))) (.seq (.call (some (some (.local, pvR), none)) fPv [(vv pvF), (.op .sub [(vv pvK), (.const 1)]), (vv pvB)]) (.return (vv pvR))))))) (.return (.const 0))))))
 
 def bdParams : List MlS := [bdK, bdH]
 def bdLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, bdA, bdB, bdR]
@@ -1589,7 +1589,7 @@ theorem lj_spec (C : Ctx) (hok : CtxOK C)
         simp only [hjk, ↓reduceIte]
         refine specR_alloc2I hok ljW (vv ljK) (vv ljJ) (BitVec.ofNat 64 k) (BitVec.ofNat 64 0) (by decide)
           (fun _ => by simp +decide [Env.get, ljParams, ctxEnv]) (fun _ => by simp) (fun H2 ws hp2 hws => ?_)
-        refine specR_returnI (vv ljW) (cellA C H2.length) (by simp +decide <;> rfl) (fun t ht => ?_)
+        refine specR_returnI (vv ljW) (cellA C H2.length) (by simp +decide) (fun t ht => ?_)
         exact ⟨_, hp2.trans (img2_prefix H2 ws _ _ hws), ⟨H2.length, rfl, (img2_get H2 ws _ _ hws).1, (img2_get H2 ws _ _ hws).2, hjk, by omega⟩,
           sr_of_eq ht.sr rfl rfl rfl rfl⟩
       refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ljParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hkw, hjk]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -1611,7 +1611,7 @@ theorem lj_spec (C : Ctx) (hok : CtxOK C)
         simp only [hjk, ↓reduceIte]
         refine specR_alloc2I hok ljW (vv ljK) (vv ljJ) (BitVec.ofNat 64 k) (BitVec.ofNat 64 i) (by decide)
           (fun _ => by simp +decide [Env.get, ljParams, ctxEnv]) (fun _ => by simp) (fun H2 ws hp2 hws => ?_)
-        refine specR_returnI (vv ljW) (cellA C H2.length) (by simp +decide <;> rfl) (fun t ht => ?_)
+        refine specR_returnI (vv ljW) (cellA C H2.length) (by simp +decide) (fun t ht => ?_)
         exact ⟨_, hp2.trans (img2_prefix H2 ws _ _ hws), ⟨H2.length, rfl, (img2_get H2 ws _ _ hws).1, (img2_get H2 ws _ _ hws).2, hjk, by omega⟩,
           sr_of_eq ht.sr rfl rfl rfl rfl⟩
       refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ljParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hkw, hjk]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -1684,9 +1684,9 @@ theorem uw_spec (C : Ctx) (hok : CtxOK C) (hc : UwCodes C) (fuel : Nat) (hf : fu
     · rw [ite_eq_right (show ¬ (hh.tag == ETag.const) = true by simpa [ETag.const] using htc)]
       exact specR_returnI _ (Enc.idxW e) (by simp +decide [Env.get, uwParams, ctxEnv]) (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     rw [ite_eq_left (show (hh.tag == ETag.const) = true by simp [htc, ETag.const])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv uwH) (Enc.idxW hh) (by decide) (by simp) ?_
-    refine specR_viewP (C := ctxH C H) hh (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+    refine specR_viewP (C := ctxH C H) hh (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]) (by decide)
       (fun v P hv htn _ => ?_)
     have h3 : v.tagN = 3 := by rw [htn, htc]; rfl
     obtain ⟨c, us, rfl⟩ := UD.tagN_const h3
@@ -1696,9 +1696,9 @@ theorem uw_spec (C : Ctx) (hok : CtxOK C) (hc : UwCodes C) (fuel : Nat) (hf : fu
     dsimp only
     refine specR_loadI' uwC (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW c) (by decide) (by simp) (by simp)
       (by simpa [encEView, Enc.encConst] using wordsAt_mem0 P (Enc.idxW c) [Enc.idxW us] []) ?_
-    refine specR_envFindI (C := ctxH C H) (ctxOK_H hok H) hc.mg hc.mp uwP (vv uwC) c (by decide) (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_envFindI (C := ctxH C H) (ctxOK_H hok H) hc.mg hc.mp uwP (vv uwC) c (by decide) (by simp) (by simp +decide [Env.get, ctxEnv]) ?_
     have hrel := find_rel hok c
-    try rw [show (ctxH C H).envM = C.envM from rfl]
+    rw [show (ctxH C H).envM = C.envM from rfl]
     revert hrel
     rcases hfind : C.fe.find? c with _ | ci
     · intro hrel; simp only at hrel; rw [hrel]
@@ -1732,14 +1732,14 @@ theorem uw_spec (C : Ctx) (hok : CtxOK C) (hc : UwCodes C) (fuel : Nat) (hf : fu
       rcases lr with _ | ⟨kk, j⟩
       · simp only [ljRel] at hw; subst hw
         refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-        try dsimp only
+        dsimp only
         exact specR_returnI _ (Enc.idxW e) (by simp +decide [Env.get, uwParams, ctxEnv]) (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
       obtain ⟨ol, rfl, hok1, hoj, hjk, hk63⟩ := hw
       refine specR_atEntry fun t ht => ?_
       have hbig := cellA_big hok ht.sr (List.getElem?_eq_some_iff.mp hok1).1
       refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hbig.1) (fun h => absurd rfl h) (fun _ => ?_)
-      try dsimp only
-      refine UD.specR_heapLoadI' (C := ctxH C H1) uwKk (vv uwL) ol _ hok1 (by decide) (by simp <;> rfl) ?_
+      dsimp only
+      refine UD.specR_heapLoadI' (C := ctxH C H1) uwKk (vv uwL) ol _ hok1 (by decide) (by simp; rfl) ?_
       refine UD.specR_heapLoadI' (C := ctxH C H1) uwJ (.op .add [vv uwL, .const 8]) (ol + 1) _ hoj (by decide)
         (by simp [sev]; exact cellA_add8 C ol) ?_
       refine specR_callNIH (C := ctxH C H1) uwX ExG.fGaa [pFu, pH] [vv uwF, vv uwE] (ExG.gaaBody C)
@@ -1753,7 +1753,7 @@ theorem uw_spec (C : Ctx) (hok : CtxOK C) (hc : UwCodes C) (fuel : Nat) (hf : fu
       subst hw
       have hp2a : C.H <+: H2 := hp1a.trans hp2
       refine UD.specR_heapLoadI' (C := ctxH C H2) uwLa (vv uwX) o2 _ (by have h := hba.1; simp only [List.length_map] at h; exact h)
-        (by decide) (by simp <;> rfl) ?_
+        (by decide) (by simp; rfl) ?_
       refine specR_atEntry fun t ht => ?_
       have hsza := blk_small0 (ctxOK_H hok H2) ht.sr hba
       simp only [List.length_map] at hsza
@@ -1837,9 +1837,9 @@ theorem pv_spec (C : Ctx) (hok : CtxOK C) (hc : PvCodes C) (fuel : Nat) (hf : fu
     rw [peelPisW]
     refine Knot.specR_tagIteV pvE e 6 (by decide) (by decide) (by simp +decide [Env.get, pvParams, ctxEnv]) (fun htg => ?_) (fun htg => ?_)
     · rw [ite_eq_left (show (e.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
       refine specR_assignI lDh (vv pvE) (Enc.idxW e) (by decide) (by simp +decide [Env.get, pvParams, ctxEnv]) ?_
-      refine specR_viewP (C := ctxH C H) e (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+      refine specR_viewP (C := ctxH C H) e (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]) (by decide)
         (fun v P hv' htn _ => ?_)
       have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
       obtain ⟨ty, b, rfl⟩ : ∃ ty b, v = .forallE ty b := by cases v <;> simp [ENodeView.tagN] at h6 ⊢
@@ -1869,9 +1869,9 @@ theorem pv_spec (C : Ctx) (hok : CtxOK C) (hc : PvCodes C) (fuel : Nat) (hf : fu
 
     refine Knot.specR_tagIteV pvU u 6 (by decide) (by decide) (by simp) (fun htu => ?_) (fun htu => ?_)
     · rw [ite_eq_left (show (u.tag == ETag.forallE) = true by simp [htu, ETag.forallE])]
-      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
       refine specR_assignI lDh (vv pvU) (Enc.idxW u) (by decide) (by simp +decide [Env.get, pvParams, ctxEnv]) ?_
-      refine specR_viewP (C := ctxH C H1) u (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+      refine specR_viewP (C := ctxH C H1) u (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]; rfl) (by decide)
         (fun v P hv' htn _ => ?_)
       have h6 : v.tagN = 6 := by rw [htn, htu]; rfl
       obtain ⟨ty, b, rfl⟩ : ∃ ty b, v = .forallE ty b := by cases v <;> simp [ENodeView.tagN] at h6 ⊢

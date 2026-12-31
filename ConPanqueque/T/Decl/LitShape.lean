@@ -179,10 +179,10 @@ theorem arr_spec (C : Ctx) (s : AState) (t X Y : EIdx) :
   unfold arrT
   refine Knot.specR_tagIteV arT t 6 (by decide) (by decide) (by simp +decide [Env.get, arParams, ctxEnv]) (fun htg => ?_) (fun htg => ?_)
   · rw [ite_eq_left (show (t.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv arT) (Enc.idxW t) (by decide) (by simp +decide [Env.get, arParams, ctxEnv]) ?_
-    refine specR_viewP (C := C) t (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vw P hv htn _ => ?_)
+    refine specR_viewP (C := C) t (by simp) (by simp +decide [Env.get])
+      (by simp +decide [Env.get, ctxEnv]) (by decide) (fun vw P hv htn _ => ?_)
     refine specR_congr (view_bind_eq t vw _ s hv) ?_
     have h6 : vw.tagN = 6 := by rw [htn, htg]; rfl
     obtain ⟨d, b, rfl⟩ : ∃ d b, vw = .forallE d b := by cases vw <;> simp [ENodeView.tagN] at h6 ⊢
@@ -221,7 +221,7 @@ theorem lsz_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (pin_emptyLevels_cell hok) lsE (by decide) ?_
   refine ILP.callE_spec lsC fInternConst [lEn, lEus] [vv lsA, vv lsE] constBody
     [_, Enc.idxW C.pins.emptyLevels] (by decide) rfl (by decide) hic
-    ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩
+    ⟨by first | (simp; rfl) | rfl, by first | (simp) | rfl, trivial⟩
     (by exact const_body_spec ra C hok s _ _) (fun nc s1 => ?_)
   exact specR_returnI _ (boolW (lps.isEmpty && t == nc))
     (by simp +decide [sev, Env.get, lsParams, ctxEnv]; rw [len0_w _ (by omega), eqIdx_w', isEmpty_len]; exact and_w _ _)
@@ -272,7 +272,7 @@ theorem lsu_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       (pin_emptyLevels_cell hok) lsE (by decide) ?_
     refine ILP.callE_spec lsC fInternConst [lEn, lEus] [vv lsA, vv lsE] constBody
       [_, Enc.idxW C.pins.emptyLevels] (by decide) rfl (by decide) hic
-      ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩
+      ⟨by first | (simp; rfl) | rfl, by first | (simp) | rfl, trivial⟩
       (by exact const_body_spec ra C hok s _ _) (fun nc s1 => ?_)
     refine specR_congr (m' := arrT t nc nc >>= fun b => pure b) (by simp) ?_
     refine specR_arrI hca lsR (vv lsT) (vv lsC) (vv lsC) t nc nc (by decide) (by simp +decide [Env.get, lsParams, ctxEnv]) (by simp) (by simp)
@@ -424,13 +424,13 @@ theorem lln_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     have hpl := hpre.length_le
     have hj : H3.length < (ctxH (ctxH C C.H) (H3 ++ ws3)).H.length := by show _ < (H3 ++ ws3).length; simp; omega
     refine specR_heapStoreI (ctxOK_H hok _) (vv lsK) (vv lsC) _ hj (Enc.idxW pl)
-      (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get] <;> rfl) ?_
+      (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get]) ?_
     let H4 := (H3 ++ ws3).set H3.length (Enc.idxW pl)
     have hp34 : H3 <+: H4 := prefix_set_ge (List.prefix_append _ _) _ (le_refl _) _
     have hp13 : C.H <+: H3 := hpre
     refine specR_callNIA (C := ctxH C H4) lsZ fInternLs [pKey, lEc] [vv lsK, .const 1] internLsBody
       [cellA C H3.length, BitVec.ofNat 64 1] (by decide) rfl (by decide) hc.ls
-      ⟨by simp +decide [Env.get] <;> rfl, rfl, trivial⟩
+      ⟨by simp +decide [Env.get], rfl, trivial⟩
       (fun a w s' st => internLsNode [pl] s3 = .ok (a, s') ∧ PostLs (ctxH (ctxH C H4) H3) a w s' st)
       (fun a w s' H' => H' = H3 ∧ internLsNode [pl] s3 = .ok (a, s') ∧ w = Enc.idxW a)
       (fun a w s' st ⟨hr, hw, hsr⟩ => ⟨H3, ⟨rfl, hr, hw⟩, hsr⟩)
@@ -454,10 +454,10 @@ theorem lln_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     · rw [ite_eq_right (show ¬ (t.tag == ETag.forallE) = true by simpa [ETag.forallE] using htg)]
       exact specR_returnI _ 0 rfl (fun t' ht => ⟨H3, hp13, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     rw [ite_eq_left (show (t.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv lsT) (Enc.idxW t) (by decide) (by simp +decide [Env.get, lpParams, ctxEnv]) ?_
-    refine specR_viewP (C := ctxH C H3) t (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vw P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H3) t (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun vw P hv htn _ => ?_)
     refine specR_congr (view_bind_eq t vw _ s4 hv) ?_
     have h6 : vw.tagN = 6 := by rw [htn, htg]; rfl
     obtain ⟨d, b, rfl⟩ : ∃ d b, vw = .forallE d b := by cases vw <;> simp [ENodeView.tagN] at h6 ⊢
@@ -474,8 +474,8 @@ theorem lln_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     rw [ite_eq_right (by simp [he])]
     refine specR_dropM ?_
     refine specR_assignI lDh (vv lsF) (Enc.idxW b) (by decide) (by simp +decide [Env.get]) ?_
-    refine specR_viewP (C := ctxH C H3) b (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v2 P2 hv2 htn2 _ => ?_)
+    refine specR_viewP (C := ctxH C H3) b (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun v2 P2 hv2 htn2 _ => ?_)
     rcases v2 with i | ⟨idx, ty⟩ | u | ⟨cn, cus⟩ | ⟨f, a⟩ | ⟨ty, bd⟩ | ⟨ty, bd⟩ | ⟨ty, vl, bd⟩ | l | ⟨pn, pi, sub⟩
     rotate_left 4
     · have htg : (b.tag == ETag.app) = true := by
@@ -491,8 +491,8 @@ theorem lln_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       dsimp only
       refine specR_dropM ?_
       refine specR_assignI lDh (vv lsF) (Enc.idxW f) (by decide) (by simp +decide [Env.get]) ?_
-      refine specR_viewP (C := ctxH C H3) f (by simp) (by simp +decide [Env.get] <;> rfl)
-        (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v3 P3 hv3 htn3 _ => ?_)
+      refine specR_viewP (C := ctxH C H3) f (by simp) (by simp +decide [Env.get]; rfl)
+        (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun v3 P3 hv3 htn3 _ => ?_)
       rcases v3 with i | ⟨idx, ty⟩ | u | ⟨cn, cus⟩ | ⟨f', a'⟩ | ⟨ty, bd⟩ | ⟨ty, bd⟩ | ⟨ty, vl, bd⟩ | l | ⟨pn, pi, sub⟩
       rotate_left 3
       · have htg : (f.tag == ETag.const) = true := by
@@ -508,8 +508,8 @@ theorem lln_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
         dsimp only
         refine specR_dropM ?_
         refine specR_assignI lDh (vv lsX) (Enc.idxW a) (by decide) (by simp +decide [Env.get]) ?_
-        refine specR_viewP (C := ctxH C H3) a (by simp) (by simp +decide [Env.get] <;> rfl)
-          (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v4 P4 hv4 htn4 _ => ?_)
+        refine specR_viewP (C := ctxH C H3) a (by simp) (by simp +decide [Env.get]; rfl)
+          (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun v4 P4 hv4 htn4 _ => ?_)
         rcases v4 with i | ⟨idx, ty⟩ | u | ⟨cn', cus'⟩ | ⟨f', a'⟩ | ⟨ty, bd⟩ | ⟨ty, bd⟩ | ⟨ty, vl, bd⟩ | l | ⟨pn, pi, sub⟩
         · have htg : (a.tag == ETag.bvar) = true := by
             have : a.tag.toNat = 0 := by simpa [ENodeView.tagN] using htn4.symm
@@ -610,13 +610,13 @@ theorem llc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     have hpl := hpre.length_le
     have hj : H3.length < (ctxH (ctxH C C.H) (H3 ++ ws3)).H.length := by show _ < (H3 ++ ws3).length; simp; omega
     refine specR_heapStoreI (ctxOK_H hok _) (vv lsK) (vv lsC) _ hj (Enc.idxW pl)
-      (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get] <;> rfl) ?_
+      (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get]) ?_
     let H4 := (H3 ++ ws3).set H3.length (Enc.idxW pl)
     have hp34 : H3 <+: H4 := prefix_set_ge (List.prefix_append _ _) _ (le_refl _) _
     have hp13 : C.H <+: H3 := hpre
     refine specR_callNIA (C := ctxH C H4) lsZ fInternLs [pKey, lEc] [vv lsK, .const 1] internLsBody
       [cellA C H3.length, BitVec.ofNat 64 1] (by decide) rfl (by decide) hc.ls
-      ⟨by simp +decide [Env.get] <;> rfl, rfl, trivial⟩
+      ⟨by simp +decide [Env.get], rfl, trivial⟩
       (fun a w s' st => internLsNode [pl] s3 = .ok (a, s') ∧ PostLs (ctxH (ctxH C H4) H3) a w s' st)
       (fun a w s' H' => H' = H3 ∧ internLsNode [pl] s3 = .ok (a, s') ∧ w = Enc.idxW a)
       (fun a w s' st ⟨hr, hw, hsr⟩ => ⟨H3, ⟨rfl, hr, hw⟩, hsr⟩)
@@ -640,7 +640,7 @@ theorem llc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_internBVarI (C := ctxH C H3) ra hok3 hc.bv lsX (.const 2) 2 (by decide) (by decide) rfl (fun b2 s7 => ?_)
     refine ILP.callE_spec (C := ctxH C H3) lsL fInternConst [lEn, lEus] [vv lsS, vv lsZ] constBody
       [_, Enc.idxW ps] (by decide) rfl (by decide) hc.ic
-      ⟨by first | (simp +decide [Env.get] <;> rfl) | rfl, by first | (simp +decide [Env.get] <;> rfl) | rfl, trivial⟩
+      ⟨by first | (simp +decide [Env.get]; rfl) | rfl, by first | (simp +decide [Env.get]) | rfl, trivial⟩
       (by exact const_body_spec ra (ctxH C H3) hok3 s7 _ _) (fun l1 s8 => ?_)
     refine specR_internAppI (C := ctxH C H3) ra hok3 hc.ia lsU (vv lsL) (vv lsF) l1 b1
       (by decide) (by simp) (by simp +decide [Env.get]) (fun dom3 s9 => ?_)
@@ -651,10 +651,10 @@ theorem llc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     · rw [ite_eq_right (show ¬ (t.tag == ETag.forallE) = true by simpa [ETag.forallE] using htg)]
       exact specR_returnI _ 0 rfl (fun t' ht => ⟨H3, hp13, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     rw [ite_eq_left (show (t.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv lsT) (Enc.idxW t) (by decide) (by simp +decide [Env.get, lpParams, ctxEnv]) ?_
-    refine specR_viewP (C := ctxH C H3) t (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vw P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H3) t (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun vw P hv htn _ => ?_)
     refine specR_congr (view_bind_eq t vw _ s10 hv) ?_
     have h6 : vw.tagN = 6 := by rw [htn, htg]; rfl
     obtain ⟨d1, r1, rfl⟩ : ∃ d b, vw = .forallE d b := by cases vw <;> simp [ENodeView.tagN] at h6 ⊢
@@ -676,8 +676,8 @@ theorem llc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     rw [ite_eq_left (show (r1.tag == ETag.forallE) = true by simp [htg1, ETag.forallE])]
     refine specR_dropM ?_
     refine specR_assignI lDh (vv lsF) (Enc.idxW r1) (by decide) (by simp +decide [Env.get]) ?_
-    refine specR_viewP (C := ctxH C H3) r1 (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vw2 P2 hv2 htn2 _ => ?_)
+    refine specR_viewP (C := ctxH C H3) r1 (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun vw2 P2 hv2 htn2 _ => ?_)
     refine specR_congr (view_bind_eq r1 vw2 _ s10 hv2) ?_
     have h62 : vw2.tagN = 6 := by rw [htn2, htg1]; rfl
     obtain ⟨d2, r2, rfl⟩ : ∃ d b, vw2 = .forallE d b := by cases vw2 <;> simp [ENodeView.tagN] at h62 ⊢
@@ -816,7 +816,7 @@ theorem lso_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_pinAtI hok PIN_NAT (by decide) lsA (by decide) ?_
     refine specR_pinAtI hok PIN_UINT8 (by decide) lsX (by decide) ?_
     exact specR_retCallI Str.arrowParams _ _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type, _, _] rfl (by decide) (by decide) hc.aw
-      ⟨by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get] <;> rfl, by simp +decide [Env.get] <;> rfl, trivial⟩
+      ⟨by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get]; rfl, by simp +decide [Env.get]; rfl, trivial⟩
       (by exact Str.arrow_spec ra C hok hc.amc.s.p s (lpFreeTyIs (some (.axiomInfo cv))) _ _ (Str.tyT_some (.axiomInfo cv) (by show cv.levelParams.length < _; omega)) _ _)
   · rw [ite_eq_right (show ¬ (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
     exact specR_returnI _ 1 rfl (fun t' ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)

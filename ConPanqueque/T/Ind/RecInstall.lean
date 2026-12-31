@@ -100,9 +100,9 @@ theorem rin_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   refine specR_prologue (postEnv_locals C) (rin_none C _) ?_
   have hrr0 := hrr
   obtain ⟨⟨oc, hoc, hcv⟩, -, -, -, -, -⟩ := hrr0
-  refine UD.specR_heapLoadI' (C := C) rinC _ orc _ hoc (by decide) (by simp +decide [sev, Env.get, rinParams, ctxEnv]) ?_
-  refine UD.specR_heapLoadI' (C := C) rinN (vv rinC) oc _ hcv.1 (by decide) (by simp [sev, Env.get_cons]) ?_
-  refine specR_envFindI hok hc.csc.k.g hc.csc.k.p rinY (vv rinN) rc.cvR.name (by decide) (by simp +decide [sev, Env.get_cons])
+  refine UD.specR_heapLoadI' (C := C) rinC _ orc _ hoc (by decide) (by simp +decide [Env.get, rinParams, ctxEnv]) ?_
+  refine UD.specR_heapLoadI' (C := C) rinN (vv rinC) oc _ hcv.1 (by decide) (by simp [Env.get_cons]) ?_
+  refine specR_envFindI hok hc.csc.k.g hc.csc.k.p rinY (vv rinN) rc.cvR.name (by decide) (by simp +decide [Env.get_cons])
     (by simp +decide [Env.get_cons, Env.get, rinParams, ctxEnv]) ?_
   have hrel := find_rel hok rc.cvR.name
   revert hrel
@@ -120,18 +120,18 @@ theorem rin_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
   obtain ⟨-, ⟨hrp, hrpb⟩, ⟨hmi, hmib⟩, ⟨htg, htgb⟩, -, -⟩ := id hrr
   refine UD.specR_heapLoadI' (C := C) rinTg _ (orc + 3) _ htg (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, rinParams, ctxEnv]; exact cellA_add_ofNat C orc 3) ?_
+    (by simp +decide [sev, Env.get, rinParams, ctxEnv]; exact cellA_add_ofNat C orc 3) ?_
   refine UD.specR_heapLoadI' (C := C) rinMi _ (orc + 2) _ hmi (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, rinParams, ctxEnv]; exact cellA_add_ofNat C orc 2) ?_
+    (by simp +decide [sev, Env.get, rinParams, ctxEnv]; exact cellA_add_ofNat C orc 2) ?_
   refine UD.specR_heapLoadI' (C := C) rinRp _ (orc + 1) _ hrp (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, rinParams, ctxEnv]; exact cellA_add8 C orc) ?_
+    (by simp +decide [sev, Env.get, rinParams, ctxEnv]; exact cellA_add8 C orc) ?_
   refine UD.specR_heapLoadI' (C := C) rinTy _ (oc + 2) _ hcv.2.2 (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oc 2) ?_
   refine specR_callNIH (C := C) rinF fRecFire fxParams [vv rinTg, vv rinK, vv rinMi, vv rinRp, vv rinTy] (fxBody C)
     [BitVec.ofNat 64 rc.tgt, BitVec.ofNat 64 p.k, BitVec.ofNat 64 rc.mI, BitVec.ofNat 64 rc.rP,
       Enc.idxW rc.cvR.type] (by decide) rfl (by decide) hc.fxS
-    ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, rinParams, ctxEnv],
-      by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
+    ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get, rinParams, ctxEnv],
+      by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], by simp +decide [Env.get_cons],
       trivial⟩
     (fun f w s' st => recFire p rc s = .ok (f, s') ∧ PostFX (ctxH C C.H) f w s' st)
     (fun f w s' H' => recFire p rc s = .ok (f, s') ∧ ∃ o, w = cellA C o ∧ FireE C.HB H' o f)
@@ -150,7 +150,7 @@ theorem rin_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => _) (by rw [pure_bind]) ?_
   refine specR_callNC (C := ctxH C H1') (D := ctxLocals ++ rinLocals) rinX fRecRec rqParams [vv rinR, vv rinF] (rqBody C)
     [cellA C orc, cellA C ofi] (by decide) rfl (by decide) hc.rq
-    ⟨by simp +decide [sev, Env.get_cons, Env.get, rinParams, ctxEnv], by simp +decide [sev, Env.get_cons], trivial⟩
+    ⟨by simp +decide [Env.get, rinParams, ctxEnv], by simp +decide [Env.get_cons], trivial⟩
     (PostRQ (ctxH C H1') ci s1)
     (fun _ w s' C' => s' = s1 ∧ ∃ H' EH o, C' = ctxE (ctxH C H') EH ∧ H1' <+: H' ∧ C.EH <+: EH ∧ w = ecell C o ∧
       CIE C.EB EH o ci)
@@ -173,7 +173,7 @@ theorem rin_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       obtain ⟨-, -, -, -, rfl⟩ := h
       obtain ⟨r0, -, rfl⟩ := List.mem_map.mp hrl; exact hfdL)
     (vv rinN) (vv rinX) rinRi (by decide)
-    (by simp +decide [sev, Env.get_cons]; rfl) (by simp +decide [sev, Env.get_cons]; rfl)
+    (by simp +decide [Env.get_cons]; rfl) (by simp +decide [Env.get_cons]; rfl)
     (by simp +decide [Env.get_cons, Env.get, rinParams, ctxEnv]; rfl) (fun wr2 => ?_)
   have hokI := ctxOK_ins hok2 hpE2 hcie (pushOld_find C.fe ci) (pushOld_findTable hg ci hnew)
   have hfP : ∀ n, (C.fe.push ci).find? n = (ctxIns (ctxH C H2) ((C.fe.push ci).setFlags C.fe.natLit C.fe.strLit)

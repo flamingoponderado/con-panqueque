@@ -150,6 +150,7 @@ theorem kept_xo {R : ∀ (g : State) (s : St σ), Bst G g s → Prop} [h : Kept 
 section
 variable {d k : Nat} [hK : Kept XaW R]
 
+omit hK in
 theorem Blt.cells (h : Blt V Z (And2 R (Rab d k)) Q0 P L s') : ld64 C s'.mem 68719478288 = some (nw d) ∧ ld64 C s'.mem 68719478296 = some (nw k) := by
   obtain ⟨_, _, Q, -, -, ⟨-, h1, h2, -⟩, -⟩ := h
   exact ⟨by rw [← h1]; exact ld64_dom (G.hA _ (by decide) (by decide) (by decide)), by rw [← h2]; exact ld64_dom (G.hA _ (by decide) (by decide) (by decide))⟩

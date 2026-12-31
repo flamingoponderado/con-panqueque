@@ -78,7 +78,7 @@ theorem orgNode_abs {s : State} {t : St} (hI : Inv s) (hT : TRel env s t) {v : N
           some (Val.app h args) then
             some (Val.thunk (absN s.atoms s.nodes n) (absF s f).inst (absF s f).slots)
           else none) = some (Val.thunk (absN s.atoms s.nodes n) (absF s f).inst (absF s f).slots) :=
-        if_pos hev
+        ite_eq_left hev
       simp only [Option.map_some, absOv]
       rw [hif]
   | _ => exact absurd hkX (by simp [kindV])

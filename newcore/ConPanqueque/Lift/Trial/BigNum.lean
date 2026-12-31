@@ -549,7 +549,7 @@ structure Dst (C : Ctx) (e : Nat) (R : Prop) (d : W) : Prop where
 
 theorem Apt.ov {p d : W} {n N : Nat} (h : Apt p n d N) : Ov p n d N := .inl (h.imp id fun h => by omega)
 
-theorem Dst.s2 (hD : DomS C) {e : Nat} {R : Prop} (he : e ≤ 2 ^ 32) : Dst C e R 139049574400 := by
+theorem Dst.s2 (hD : DomS C) {e : Nat} {R : Prop} (_he : e ≤ 2 ^ 32) : Dst C e R 139049574400 := by
   have q : (139049574400 : W).toNat = 139049574400 := rfl
   refine ⟨slot2 hD, fun p n h => ?_, .inl (by rw [q]; omega)⟩
   unfold Pl at h; unfold Apt; rw [q]; omega

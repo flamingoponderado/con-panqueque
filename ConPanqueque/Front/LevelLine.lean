@@ -73,9 +73,9 @@ theorem lvPairLine_spec {α : Type} (C : Ctx) (hok : CtxOK C)
   have g2 : ∀ y, y ≠ fV2 → y ≠ fU → Γ2.get y = Γ.get y := fun y h h' => by
     simp only [Γ2, Env.get_cons, ite_eq_right h, ite_eq_right h']
   refine specR_capG fI i (by rw [g2 _ (by decide) (by decide)]; exact hI) (fun hiN hI' => ?_)
-  refine specR_capG fU a (by simp only [Γ2, Env.get_cons, ite_eq_right (show fU ≠ fV2 by decide), ite_eq_left]; rfl)
+  refine specR_capG fU a (by simp only [Env.get_cons, ite_eq_right (show fU ≠ fV2 by decide), ite_eq_left]; rfl)
     (fun haN hU' => ?_)
-  refine specR_capG fV2 d (by simp only [Γ2, Env.get_cons, ite_eq_left]; rfl) (fun hdN hV' => ?_)
+  refine specR_capG fV2 d (by simp only [Env.get_cons, ite_eq_left]; rfl) (fun hdN hV' => ?_)
   exact hspec Γ2 hiN haN hdN hI' hU' hV' (fun y h h' => g2 y h' h)
 
 end ConPanqueque.Front

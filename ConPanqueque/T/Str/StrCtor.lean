@@ -546,7 +546,7 @@ theorem strW_bytes (str : String) :
 theorem bytes_chars (str : String) :
     str.toByteArray.data.toList.map UInt8.toNat = (str.toList.flatMap String.utf8EncodeChar).map UInt8.toNat := by
   conv => lhs; rw [← String.ofList_toList (s := str), String.toByteArray_ofList]
-  simp only [List.utf8Encode, List.data_toByteArray]
+  simp only [List.utf8Encode]
 
 theorem slCodes_H {C : Ctx} (hc : SlCodes C) (H : List (BitVec 64)) : SlCodes (ctxH C H) :=
   ⟨hc.sl, hc.lw, hc.lb, hc.ia⟩
@@ -625,17 +625,17 @@ theorem tc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     (fun s hp => pinEmptyLevels_run (C := ctxH C H3) (ctxOK_H hok _) hp) (pin_emptyLevels_cell (ctxOK_H hok H3)) tcE (by decide) ?_
   refine ILP.callE_spec (C := ctxH C H3) tcChC fInternConst [lEn, lEus] [vv tcCh, vv tcE] constBody
     [_, Enc.idxW C.pins.emptyLevels] (by decide) rfl (by decide) hc.ic
-    ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩ (by exact const_body_spec ra (ctxH C H3) (ctxOK_H hok _) s2 _ _) (fun chC s3 => ?_)
+    ⟨by first | (simp; rfl) | rfl, by first | (simp; rfl) | rfl, trivial⟩ (by exact const_body_spec ra (ctxH C H3) (ctxOK_H hok _) s2 _ _) (fun chC s3 => ?_)
   refine specR_pinAtI (C := ctxH C H3) (ctxOK_H hok _) PIN_LIST_NIL (by decide) tcLn (by decide) ?_
   refine ILP.callE_spec (C := ctxH C H3) tcLnC fInternConst [lEn, lEus] [vv tcLn, vv tcZs] constBody
     [_, Enc.idxW zs] (by decide) rfl (by decide) hc.ic
-    ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩ (by exact const_body_spec ra (ctxH C H3) (ctxOK_H hok _) s3 _ _) (fun lnC s4 => ?_)
+    ⟨by first | (simp; rfl) | rfl, by first | (simp) | rfl, trivial⟩ (by exact const_body_spec ra (ctxH C H3) (ctxOK_H hok _) s3 _ _) (fun lnC s4 => ?_)
   refine specR_internAppI (C := ctxH C H3) ra (ctxOK_H hok _) hc.sl.ia tcNil (vv tcLnC) (vv tcChC) lnC chC
     (by decide) (by simp) (by simp) (fun nilE s5 => ?_)
   refine specR_pinAtI (C := ctxH C H3) (ctxOK_H hok _) PIN_LIST_CONS (by decide) tcLc (by decide) ?_
   refine ILP.callE_spec (C := ctxH C H3) tcLcC fInternConst [lEn, lEus] [vv tcLc, vv tcZs] constBody
     [_, Enc.idxW zs] (by decide) rfl (by decide) hc.ic
-    ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩ (by exact const_body_spec ra (ctxH C H3) (ctxOK_H hok _) s5 _ _) (fun lcC s6 => ?_)
+    ⟨by first | (simp; rfl) | rfl, by first | (simp) | rfl, trivial⟩ (by exact const_body_spec ra (ctxH C H3) (ctxOK_H hok _) s5 _ _) (fun lcC s6 => ?_)
   refine specR_internAppI (C := ctxH C H3) ra (ctxOK_H hok _) hc.sl.ia tcCons (vv tcLcC) (vv tcChC) lcC chC
     (by decide) (by simp) (by simp) (fun consE s7 => ?_)
   refine specR_pinAtI (C := ctxH C H3) (ctxOK_H hok _) PIN_CHAR_OF_NAT (by decide) tcCo (by decide) ?_
@@ -643,7 +643,7 @@ theorem tc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     (fun s hp => pinEmptyLevels_run (C := ctxH C H3) (ctxOK_H hok _) hp) (pin_emptyLevels_cell (ctxOK_H hok H3)) tcE (by decide) ?_
   refine ILP.callE_spec (C := ctxH C H3) tcOf fInternConst [lEn, lEus] [vv tcCo, vv tcE] constBody
     [_, Enc.idxW C.pins.emptyLevels] (by decide) rfl (by decide) hc.ic
-    ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩ (by exact const_body_spec ra (ctxH C H3) (ctxOK_H hok _) s7 _ _) (fun ofE s8 => ?_)
+    ⟨by first | (simp; rfl) | rfl, by first | (simp; rfl) | rfl, trivial⟩ (by exact const_body_spec ra (ctxH C H3) (ctxOK_H hok _) s7 _ _) (fun ofE s8 => ?_)
   have hbs : BlkAt H3 o ((str.toByteArray.data.toList.map UInt8.toNat).map (BitVec.ofNat 64)) := by
     rw [← strW_bytes]; exact blkAt_mono hb hp13
   have hlen : (str.toByteArray.data.toList.map UInt8.toNat).length < 2 ^ 58 := by
@@ -659,7 +659,7 @@ theorem tc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     (fun s hp => pinEmptyLevels_run (C := ctxH C H5) (ctxOK_H hok _) hp) (pin_emptyLevels_cell (ctxOK_H hok H5)) tcE (by decide) ?_
   refine ILP.callE_spec (C := ctxH C H5) tcSlC fInternConst [lEn, lEus] [vv tcSl, vv tcE] constBody
     [_, Enc.idxW C.pins.emptyLevels] (by decide) rfl (by decide) hc.ic
-    ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩ (by exact const_body_spec ra (ctxH C H5) (ctxOK_H hok _) s9 _ _) (fun slC s10 => ?_)
+    ⟨by first | (simp; rfl) | rfl, by first | (simp; rfl) | rfl, trivial⟩ (by exact const_body_spec ra (ctxH C H5) (ctxOK_H hok _) s9 _ _) (fun slC s10 => ?_)
   refine specR_congr (m' := internAppE slC sp >>= fun r => pure r) (by simp [internAppE]) ?_
   refine specR_internAppI (C := ctxH C H5) ra (ctxOK_H hok _) hc.sl.ia tcR (vv tcSlC) (vv tcSp) slC sp
     (by decide) (by simp) (by simp) (fun r s11 => ?_)

@@ -47,7 +47,7 @@ theorem rb_twin' (nPd : Nat) (blk : List IConstantInfo) (c0 : IConstantVal) (cs 
   | ok nIdxs =>
     simp only [pure_bind]
     split
-    · simp [unwrapE_err]
+    · simp
     split
     · simp
     split
@@ -56,27 +56,27 @@ theorem rb_twin' (nPd : Nat) (blk : List IConstantInfo) (c0 : IConstantVal) (cs 
     congr 1; funext x
     cases x with
     | none =>
-      simp only [bind_assoc, pure_bind, recShapeOf]
+      simp only [bind_assoc]
       congr 1; funext y; congr 1; funext z; congr 1; funext eq; congr 1; funext lvls; congr 1; funext groups
       congr 1; funext recsL
       split
       next _ elim heq =>
-        rw [show largeT c0.levelParams r0.1.levelParams = some elim from heq]; simp only [unwrapE, pure_bind]
+        rw [show largeT c0.levelParams r0.1.levelParams = some elim from heq]; simp only [pure_bind]
       next _ heq =>
-        rw [show largeT c0.levelParams r0.1.levelParams = none from heq]; simp only [unwrapE, pure_bind, bind_assoc]
+        rw [show largeT c0.levelParams r0.1.levelParams = none from heq]; simp only [pure_bind, bind_assoc]
     | some q =>
       simp only [bind_assoc]
       congr 1; funext v
       cases v
       all_goals
-        simp only [bind_assoc, pure_bind, recShapeOf]
+        simp only [bind_assoc, pure_bind]
         congr 1; funext y; congr 1; funext z; congr 1; funext eq; congr 1; funext lvls; congr 1; funext groups
         congr 1; funext recsL
         split
         next _ elim heq =>
-          rw [show largeT c0.levelParams r0.1.levelParams = some elim from heq]; simp only [unwrapE, pure_bind]
+          rw [show largeT c0.levelParams r0.1.levelParams = some elim from heq]; simp only [pure_bind]
         next _ heq =>
-          rw [show largeT c0.levelParams r0.1.levelParams = none from heq]; simp only [unwrapE, pure_bind, bind_assoc]
+          rw [show largeT c0.levelParams r0.1.levelParams = none from heq]; simp only [pure_bind, bind_assoc]
 
 
 theorem unwrapE_ok {α : Type} {x : AM (Except CheckError α)} {s s' : AState} {a : α}
@@ -100,7 +100,7 @@ theorem blockGroups_out {names : List NIdx} {lvls : LsIdx} {nP k : Nat} {cs : Li
     simp only [beq_self_eq_true, ↓reduceIte] at h
     obtain ⟨rfl, -⟩ := pure_ok_eq h
     exact ⟨fun _ => rfl, rfl⟩
-  · rw [if_neg (by simpa using hk)] at h
+  · rw [ite_eq_right (by simpa using hk)] at h
     refine ⟨fun e => absurd e hk, ?_⟩
     have := mapM_len _ _ _ _ _ h
     simpa using this
@@ -208,11 +208,11 @@ theorem readBlockShape_facts {nPd : Nat} {block : List IConstantInfo} {s s' : AS
       obtain ⟨rfl, -⟩ := pure_ok_eq h8; exact ⟨rfl, rfl⟩
   obtain ⟨hpm, hpr⟩ := hp
   have hk : p.members.length = (c0 :: cs).length := by
-    rw [hpm]; simp [hnl, hgl] <;> omega
+    rw [hpm]; simp [hnl, hgl]
   refine ⟨⟨c0 :: cs, cs3, r0 :: rs, hsp, hk.symm, by rw [hpr, hrl]⟩, ?_⟩
   have hall' : ∀ c ∈ c0 :: cs, c.levelParams = c0.levelParams := by
     intro c hc
-    simp only [Bool.not_eq_true', Bool.not_eq_false', List.all_eq_true, beq_iff_eq] at hall
+    simp only [Bool.not_eq_true'] at hall
     rcases List.mem_cons.mp hc with rfl | hc'
     · rfl
     · first | exact hall c (List.mem_cons_of_mem _ hc') | exact hall c hc' | (simp at hall; exact hall c hc')

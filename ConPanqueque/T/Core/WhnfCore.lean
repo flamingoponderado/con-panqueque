@@ -532,12 +532,11 @@ theorem encWS_and1 (st : WhnfStep) : encWS st &&& 1#64 = boolW (match st with | 
   cases st with
   | done v =>
     have := idxW_lt v
-    simp only [encWS, BitVec.toNat_and, e1, Nat.and_two_pow_sub_one_eq_mod, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+    simp only [encWS, BitVec.toNat_and, e1, Nat.and_two_pow_sub_one_eq_mod]
     simp [boolW]; omega
   | cont e =>
     have := idxW_lt e
-    simp only [encWS, BitVec.toNat_and, e1, Nat.and_two_pow_sub_one_eq_mod, BitVec.toNat_add, BitVec.toNat_shiftLeft,
-      Nat.shiftLeft_eq]
+    simp only [encWS, BitVec.toNat_and, e1, Nat.and_two_pow_sub_one_eq_mod, BitVec.toNat_add]
     simp [boolW]; omega
 
 theorem pushKey_rev (b : Bool) (e : EIdx) (xs : List EIdx) :
@@ -796,33 +795,33 @@ theorem wcl_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
     refine specR_assignI cK (keyE cH kE) (boolW (whnfCoreKey hh e)) (by decide)
       (sev_key _ cH kE hh e (by simp) (by simp [hE0])) ?_
     by_cases hk : whnfCoreKey hh e = true
-    · refine specR_ifI _ 1 (by simp [sev, hk, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [hk, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       cases cheap
-      · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, wclParams, ctxEnv, boolW]) (fun h => absurd rfl h)
+      · refine specR_ifI _ 0 (by simp +decide [Env.get, wclParams, ctxEnv, boolW]) (fun h => absurd rfl h)
           (fun _ => ?_)
         rw [show whnfCoreLookupAt (whnfCoreKey hh e) false e = whnfCoreLookup false e by simp [whnfCoreLookupAt, hk]]
         refine specR_modeGetI hok' .whnfCore (whnfCoreLookup false) (fun _ _ => rfl) hcodeG hcodeP cX (vv kE) e
-          (by decide) (by decide) (by simp +decide [sev, Env.get, wclParams, ctxEnv])
+          (by decide) (by decide) (by simp +decide [Env.get, wclParams, ctxEnv])
           (by simp +decide [Env.get, wclParams, ctxEnv]) (fun r => ?_)
         exact wcl_rest (σ := σ) (C := ctxH C H) mode n hok' Bs hcf hcc hcodeS hcodeI hcs hcl Q hQs hStep' f' hrec
           (List.prefix_refl _) hq false d hd e hh xs ys p q r (lstAt_H.mpr hp) (lstAt_H.mpr hqL)
           (by simp +decide [Env.get, wclParams, ctxEnv]) (by simp +decide [Env.get, wclParams, ctxEnv])
           (by simp +decide [Env.get, wclParams, ctxEnv]) (by simp +decide [Env.get, wclParams, ctxEnv])
           (by simp +decide [Env.get, wclParams, ctxEnv]) (by simp +decide [Env.get, wclParams, ctxEnv])
-          (by simp +decide [Env.get, wclParams, ctxEnv]) (by simp) (by simp) (by simp)
-      · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, wclParams, ctxEnv, boolW]) (fun _ => ?_)
+          (by simp +decide [Env.get]) (by simp) (by simp) (by simp)
+      · refine specR_ifI _ 1 (by simp +decide [Env.get, wclParams, ctxEnv, boolW]) (fun _ => ?_)
           (fun h => absurd h (by decide))
         rw [show whnfCoreLookupAt (whnfCoreKey hh e) true e = whnfCoreLookup true e by simp [whnfCoreLookupAt, hk]]
         refine specR_modeGetI hok' .whnfCoreCheap (whnfCoreLookup true) (fun _ _ => rfl) hcodeG hcodeP cX (vv kE) e
-          (by decide) (by decide) (by simp +decide [sev, Env.get, wclParams, ctxEnv])
+          (by decide) (by decide) (by simp +decide [Env.get, wclParams, ctxEnv])
           (by simp +decide [Env.get, wclParams, ctxEnv]) (fun r => ?_)
         exact wcl_rest (σ := σ) (C := ctxH C H) mode n hok' Bs hcf hcc hcodeS hcodeI hcs hcl Q hQs hStep' f' hrec
           (List.prefix_refl _) hq true d hd e hh xs ys p q r (lstAt_H.mpr hp) (lstAt_H.mpr hqL)
           (by simp +decide [Env.get, wclParams, ctxEnv]) (by simp +decide [Env.get, wclParams, ctxEnv])
           (by simp +decide [Env.get, wclParams, ctxEnv]) (by simp +decide [Env.get, wclParams, ctxEnv])
           (by simp +decide [Env.get, wclParams, ctxEnv]) (by simp +decide [Env.get, wclParams, ctxEnv])
-          (by simp +decide [Env.get, wclParams, ctxEnv]) (by simp) (by simp) (by simp)
-    · refine specR_ifI _ 0 (by simp [sev, hk, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+          (by simp +decide [Env.get]) (by simp) (by simp) (by simp)
+    · refine specR_ifI _ 0 (by simp [hk, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_assignI cX (.const 0) (optW none) (by decide) rfl ?_
       rw [show whnfCoreLookupAt (whnfCoreKey hh e) cheap e = pure none by simp [whnfCoreLookupAt, hk], pure_bind]
       exact wcl_rest (σ := σ) (C := ctxH C H) mode n hok' Bs hcf hcc hcodeS hcodeI hcs hcl Q hQs hStep' f' hrec
@@ -830,7 +829,7 @@ theorem wcl_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
           (by simp +decide [Env.get, wclParams, ctxEnv]) (by simp +decide [Env.get, wclParams, ctxEnv])
           (by simp +decide [Env.get, wclParams, ctxEnv]) (by simp +decide [Env.get, wclParams, ctxEnv])
           (by simp +decide [Env.get, wclParams, ctxEnv]) (by simp +decide [Env.get, wclParams, ctxEnv])
-          (by simp +decide [Env.get, wclParams, ctxEnv]) (by simp) (by simp) (by simp)
+          (by simp +decide [Env.get]) (by simp) (by simp) (by simp)
 
 end
 
@@ -873,8 +872,8 @@ theorem wcb_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
   refine Big.specR_callKH cR fWCL wclParams _ (wclBody C)
     [BitVec.ofNat 64 n, boolW cheap, BitVec.ofNat 64 d, Enc.idxW e, 0, 0, BitVec.ofNat 64 whnfCoreLoopFuel]
     (by decide) rfl (by decide) hcl
-    ⟨by simp +decide [sev, Env.get, wcParams, ctxEnv], by simp +decide [sev, Env.get, wcParams, ctxEnv],
-      by simp +decide [sev, Env.get, wcParams, ctxEnv], by simp +decide [sev, Env.get, wcParams, ctxEnv], rfl, rfl, rfl,
+    ⟨by simp +decide [Env.get, wcParams, ctxEnv], by simp +decide [Env.get, wcParams, ctxEnv],
+      by simp +decide [Env.get, wcParams, ctxEnv], by simp +decide [Env.get, wcParams, ctxEnv], rfl, rfl, rfl,
       trivial⟩
     (wcl_spec mode n C hok Bs hcf hcc hcodeS hcodeI hcodeG hcodeP hcaf hcs hcl Q hQs hStep whnfCoreLoopFuel hF C.H s
       cheap d e [] [] 0 0 (List.prefix_refl _) hs hd rfl rfl) (fun r s' H' hp => ?_)

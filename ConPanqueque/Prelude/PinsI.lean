@@ -221,7 +221,7 @@ theorem denoteNList_one {st : NStore} {n : NIdx} {l : List ConLeche.Name}
   simp only [Frontend.denoteNList] at h
   split at h
   · rename_i x xs hx hxs
-    simp only [Frontend.denoteNList, Option.some.injEq] at hxs h
+    simp only [Option.some.injEq] at hxs h
     subst hxs; exact ⟨x, h.symm, hx⟩
   · cases h
 
@@ -243,8 +243,8 @@ theorem denoteNList_one' {st : NStore} {l : List NIdx} {n' : ConLeche.Name}
 
 theorem opsRel_append {st : EStore} : ∀ {xs : List PinOpI} {ys : List PinOp} {x : PinOpI} {y : PinOp},
     OpsRel st xs ys → OpRel st x y → OpsRel st (xs ++ [x]) (ys ++ [y])
-  | [], [], x, y, _, h => ⟨h, trivial⟩
-  | _ :: as, _ :: bs, x, y, ⟨h1, h2⟩, h => ⟨h1, opsRel_append h2 h⟩
+  | [], [], _x, _y, _, h => ⟨h, trivial⟩
+  | _ :: _as, _ :: _bs, _x, _y, ⟨h1, h2⟩, h => ⟨h1, opsRel_append h2 h⟩
   | [], _ :: _, _, _, h, _ => h.elim
   | _ :: _, [], _, _, h, _ => h.elim
 

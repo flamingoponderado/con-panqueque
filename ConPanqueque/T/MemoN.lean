@@ -91,7 +91,7 @@ theorem specR_memoGetNI {β : Type} {C : Ctx} (mk : MemoNK) (getOp : EIdx → AM
     intro j hj
     have e : j = 0 := by simp [encNM] at hj; omega
     subst e; exact hM _ _ (by simp [encNM])
-  have G := memoGet_spec (σ := σ) (α := Unit) (C.mG (.n mk)) C.KB (C.mg (.n mk)) encNM_inj (memoSelN mk s.memos) h s u
+  have G := memoGet_spec (σ := σ) (C.mG (.n mk)) C.KB (C.mg (.n mk)) encNM_inj (memoSelN mk s.memos) h s u
     (sr_memoN hsr hne).1 hW (by simp [encNM]) hsr.gkb h1 h2 (by rw [hsr.code]; exact hcodeP)
   refine specR_congr (hget h s) (specR_mono (specR_run G) (fun v hv => hv) (fun a w s' st hp => ?_))
   obtain ⟨hrun, hs, hw, hm, hd', hg, hc⟩ := hp

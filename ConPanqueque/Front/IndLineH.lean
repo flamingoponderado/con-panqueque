@@ -26,7 +26,7 @@ theorem optW_cases (o : Option Nat) (K : Nat) (hK : ∀ n, o = some n → n < K)
   have : BitVec.ofNat 64 (n + 1) = BitVec.ofNat 64 (y + 1) := Classical.byContradiction fun e => h ⟨hne, e⟩
   have := ofNat_inj64 (by omega) (by omega) this; omega
 
-theorem recP_spec {α : Type} (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
+theorem recP_spec {_α : Type} (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     (hrL : C0.code.lookup fRuleLoop = some (rulePs.map (fun p => (p, ShapeHOL.one)), prologue ruleL (ruleCore C0), .one))
     (s : AState) (Γ : Env) (D : List MlS) (hD : ∀ x ∈ recMods, x ∈ D)
     (st : StateD) (F rb capD jN jE cap bufJ : Nat) (b : ByteArray)
@@ -169,7 +169,7 @@ theorem recP_spec {α : Type} (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     simp only [ConPanqueque.T.Env.get_cons, ite_eq_right hy'.1, ite_eq_right hy'.2.1, ite_eq_right hy'.2.2.1,
       ite_eq_right hy'.2.2.2.1]
     exact g1 y hy (by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]; exact hy'.2.2.2.2)
-  refine specR_mono (recRules_spec (α := Unit) C0 hok cc hrL s _ D hD st F rb capD jN jE cap bufJ b hreln hrele hcap hcapN hbuf
+  refine specR_mono (recRules_spec C0 hok cc hrL s _ D hD st F rb capD jN jE cap bufJ b hreln hrele hcap hcapN hbuf
     hdr hcapD t cts r T qR eR hqR hsR hnP hnC hrp hrm hrmin hni hlpT hlpC hlpl H H3 hp0 (hpc'.trans (hp2'.trans hp3'))
     ob hob hX hob0 os hosl hos hhead rn rty hrn hrty ol hol (blkAt_mono hblk (hp2'.trans hp3'))
     ((gq _ (by decide) (by decide)).trans hBA) ((gq _ (by decide) (by decide)).trans hBN)

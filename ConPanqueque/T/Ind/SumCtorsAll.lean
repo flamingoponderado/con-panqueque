@@ -111,24 +111,24 @@ theorem sca_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     refine UD.specR_heapLoadI' (C := ctxH C H) scaMi _ (om + 1 + i) _ (get_prefix hoi hp) (by decide)
       (by simp +decide [sev, Env.get, scaParams, ctxEnv]; exact cellA_mulIdx C om i (by omega)) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) scaOc (vv scaMi) oi _ (get_prefix hoc hp) (by decide)
-      (by simp +decide [sev, Env.get_cons]; rfl) ?_
+      (by simp +decide [Env.get_cons]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) scaNi _ (oi + 2) _ (get_prefix hni hp) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oi 2) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) scaOct _ (oi + 3) _ (get_prefix hoct hp) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oi 3) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) scaNct (vv scaOct) oct _ (get_prefix hcsr.1 hp) (by decide)
-      (by simp +decide [sev, Env.get_cons]; rfl) ?_
+      (by simp +decide [Env.get_cons]; rfl) ?_
     refine specR_callNIH (C := ctxH C H) scaX fSumCtors scsParams
       [vv scaOct, .const 0, vv scaNct, vv scaOc, vv scaOl, vv scaNP, vv scaNi, vv scaRs, vv scaIp, vv scaLg] scsBody
       [cellA C oct, BitVec.ofNat 64 0, BitVec.ofNat 64 p.members[i].ctors.length, cellA C oc, cellA C ol,
         BitVec.ofNat 64 p.nP, BitVec.ofNat 64 p.members[i].nIdx, Enc.idxW p.resSort, boolW p.isProp, boolW p.large]
       (by decide) rfl (by decide) hc.scs
-      ⟨by simp +decide [sev, Env.get_cons] <;> rfl, rfl, by simp +decide [sev, Env.get_cons],
-        by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons, Env.get, scaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, scaParams, ctxEnv], by simp +decide [sev, Env.get_cons],
-        by simp +decide [sev, Env.get_cons, Env.get, scaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, scaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, scaParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get_cons], rfl, by simp +decide [Env.get_cons],
+        by simp +decide [Env.get_cons], by simp +decide [Env.get, scaParams, ctxEnv],
+        by simp +decide [Env.get, scaParams, ctxEnv], by simp +decide [Env.get_cons],
+        by simp +decide [Env.get, scaParams, ctxEnv],
+        by simp +decide [Env.get, scaParams, ctxEnv],
+        by simp +decide [Env.get, scaParams, ctxEnv], trivial⟩
       (Decl.PostU (ctxH C H)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu scsParams _ rfl hlk)
         (by
@@ -145,14 +145,14 @@ theorem sca_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       [vv scaOm, .op .add [vv scaI, .const 1], vv scaN, vv scaOl, vv scaNP, vv scaRs, vv scaIp, vv scaLg] scaBody
       [cellA C om, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 p.members.length, cellA C ol, BitVec.ofNat 64 p.nP,
         Enc.idxW p.resSort, boolW p.isProp, boolW p.large] (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, scaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, scaParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, scaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, scaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, scaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, scaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, scaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, scaParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, scaParams, ctxEnv],
+        by simp +decide [sev, Env.get, scaParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, scaParams, ctxEnv],
+        by simp +decide [Env.get, scaParams, ctxEnv],
+        by simp +decide [Env.get, scaParams, ctxEnv],
+        by simp +decide [Env.get, scaParams, ctxEnv],
+        by simp +decide [Env.get, scaParams, ctxEnv],
+        by simp +decide [Env.get, scaParams, ctxEnv], trivial⟩
       (Decl.PostU (ctxH C H2)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu scaParams _ rfl hlk)
         (ih (i + 1) H2 s2 (by omega) (by omega) (hp.trans hp2')))

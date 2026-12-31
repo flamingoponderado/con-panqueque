@@ -131,8 +131,8 @@ theorem shapeOf_eq {s : State} (hwf : s.WF) (hinj : s.atoms.Inj) {fa fb : Nat} {
   have hi : s.atoms.inst x.inst = s.atoms.inst y.inst ↔ x.inst = y.inst :=
     ⟨hinj.inst _ _ hx.1 hy.1, fun h => by rw [h]⟩
   by_cases h : x.inst = y.inst ∧ slotsShape2 x.slots y.slots = true
-  · rw [if_pos h, if_pos ⟨hi.mpr h.1, h.2⟩]
-  · rw [if_neg h, if_neg fun h' => h ⟨hi.mp h'.1, h'.2⟩]
+  · rw [ite_eq_left h, ite_eq_left ⟨hi.mpr h.1, h.2⟩]
+  · rw [ite_eq_right h, ite_eq_right fun h' => h ⟨hi.mp h'.1, h'.2⟩]
 
 theorem shapeOf_lt {s : State} (hwf : s.WF) {fa fb : Nat} {sa sb : List Nat}
     (h : shapeOf s fa fb = some (sa, sb)) :
@@ -263,15 +263,15 @@ theorem sameClos_eq {s : State} (hI : Inv s) {a b : Nat} {X Y : Val} (ha : VR s 
       have hnn := nr_inj hI hna hnb
       obtain ⟨sa, sb, hsa, hsb, hsh⟩ := shapeOf_eq hI.wf hI.inj hfa hfb
       by_cases hk : ka = kb ∧ na = nb
-      · rw [if_pos hk, hsh]
+      · rw [ite_eq_left hk, hsh]
         have he := hnn.mpr hk.2
         by_cases h2 : Fa.inst = Fb.inst ∧ slotsShape Fa.slots Fb.slots = true
-        · rw [if_pos h2, if_pos ⟨he, h2.1, h2.2⟩]
+        · rw [ite_eq_left h2, ite_eq_left ⟨he, h2.1, h2.2⟩]
           show _ = gd _
           rw [hsa.2, hsb.2]
-        · rw [if_neg h2, if_neg fun h => h2 h.2]
+        · rw [ite_eq_right h2, ite_eq_right fun h => h2 h.2]
           rfl
-      · rw [if_neg hk, if_neg fun h => hk ⟨by rw [hka, hkb, h.1], hnn.mp h.1⟩]
+      · rw [ite_eq_right hk, ite_eq_right fun h => hk ⟨by rw [hka, hkb, h.1], hnn.mp h.1⟩]
         rfl
 
 /-! ## The origin side -/
@@ -370,25 +370,25 @@ theorem sameOrg_eq {s : State} {t : St} (hI : Inv s) (hT : TRel env s t) {a b : 
       obtain ⟨sa, sb, hsa, hsb, hsh⟩ := shapeOf_eq hI.wf hI.inj hfa hfb
       simp only [Option.map_some, absOv]
       by_cases hk : na = nb
-      · rw [if_pos hk, hsh]
+      · rw [ite_eq_left hk, hsh]
         have he := hnn.mpr hk
         by_cases hi : (absF s fa).inst = (absF s fb).inst
         · have hev : NM.eval (absN s.atoms s.nodes na)
               ⟨(absF s fa).inst, (absF s fb).slots⟩ = some Y := by
             rw [he, hi]; exact heb
-          rw [if_pos ⟨he, hi, hea, hev⟩]
+          rw [ite_eq_left ⟨he, hi, hea, hev⟩]
           dsimp only
           unfold sameClosS
           simp only [Val.closParts]
           by_cases h2 : slotsShape (absF s fa).slots (absF s fb).slots = true
-          · rw [if_pos ⟨trivial, trivial, h2⟩, if_pos ⟨hi, h2⟩]
+          · rw [ite_eq_left ⟨trivial, trivial, h2⟩, ite_eq_left ⟨hi, h2⟩]
             show _ = gd _
             rw [hsa.2, hsb.2]
-          · rw [if_neg fun h => h2 h.2.2, if_neg fun h => h2 h.2]
+          · rw [ite_eq_right fun h => h2 h.2.2, ite_eq_right fun h => h2 h.2]
             rfl
-        · rw [if_neg fun h => hi h.2.1, if_neg fun h => hi h.1]
+        · rw [ite_eq_right fun h => hi h.2.1, ite_eq_right fun h => hi h.1]
           rfl
-      · rw [if_neg hk, if_neg fun h => hk (hnn.mp h.1)]
+      · rw [ite_eq_right hk, ite_eq_right fun h => hk (hnn.mp h.1)]
         rfl
 
 /-! ## The in-progress guard -/
@@ -446,11 +446,11 @@ theorem sim_sipGuard {a b : Nat} {X Y : Val} {pre : State → Prop} {c2 : K Bool
       rw [← h1, ← h2]; exact hp
     · exact fun h => ⟨(a, b), h, by unfold absSp; rw [ha.2, hb.2]⟩
   unfold sipGuard2 sipGuard
-  rw [if_neg (show ¬t.sipOn = false by rw [hon]; exact fun h => nomatch h)]
+  rw [ite_eq_right (show ¬t.sipOn = false by rw [hon]; exact fun h => nomatch h)]
   by_cases hm : (a, b) ∈ s.c.t.sip
-  · rw [if_pos hm, if_pos (hmem.mpr hm)]
+  · rw [ite_eq_left hm, ite_eq_left (hmem.mpr hm)]
     exact fun _ => ⟨hI, .refl _, false, t, rfl, hT, rfl, rfl⟩
-  rw [if_neg hm, if_neg (mt hmem.mp hm)]
+  rw [ite_eq_right hm, ite_eq_right (mt hmem.mp hm)]
   have hl1 : ∀ p ∈ (a, b) :: s.c.t.sip, VOK s p.1 ∧ VOK s p.2 := by
     intro p hp
     rcases List.mem_cons.mp hp with rfl | hp
@@ -553,13 +553,13 @@ theorem sim_pairEq (hinf : ∀ v X, Sim env tr (fun s => VR s v X) (inf2 v) (inf
   have hpq : P = Q ↔ p = q := by
     rw [← hp.2, ← hq.2]; exact absV_eq_iff hI0.wf hI0.inj hp.1 hq.1
   by_cases h : p = q
-  · rw [if_pos h, if_pos (hpq.mpr h)]
+  · rw [ite_eq_left h, ite_eq_left (hpq.mpr h)]
     exact Sim.pure fun _ _ _ => rfl
-  rw [if_neg h, if_neg (mt hpq.mp h), SR.dummy hI0.wf hp, SR.dummy hI0.wf hq]
+  rw [ite_eq_right h, ite_eq_right (mt hpq.mp h), SR.dummy hI0.wf hp, SR.dummy hI0.wf hq]
   by_cases h0 : (p == 0 || q == 0) = true
-  · rw [if_pos h0, if_pos h0]
+  · rw [ite_eq_left h0, ite_eq_left h0]
     exact Sim.pure fun _ _ _ => rfl
-  rw [if_neg h0, if_neg h0]
+  rw [ite_eq_right h0, ite_eq_right h0]
   simp only [Bool.or_eq_true, beq_iff_eq, not_or] at h0
   have vp := hp.vr h0.1
   have vq := hq.vr h0.2

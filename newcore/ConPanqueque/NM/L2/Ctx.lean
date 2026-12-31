@@ -125,7 +125,7 @@ theorem sim_ctxWalk : ∀ (n i a b fa fb : Nat) (A B : Expr) (Fa Fb : Frame),
           rw [vds, fresh_vd]
           exact Nat.max_le.mpr ⟨Nat.le_refl _, Nat.le_succ_of_le h⟩
         unfold ctxWalkS
-        rw [if_pos rfl, hdom]
+        rw [ite_eq_left rfl, hdom]
         dsimp only
         refine Sim.bindF (Sim.bind ((hinf.drop dn' fa ty' Fa dom hcd).pre (by
           rintro s - rfl; exact ⟨hd, hfa⟩)) fun T X =>

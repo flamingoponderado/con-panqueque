@@ -73,7 +73,7 @@ theorem kd_frame {t u : PanSemStateFiniteExact 64 σ} {g : VGeo} {ds : List (Bit
 theorem kd_zero {t : PanSemStateFiniteExact 64 σ} {g : VGeo} (h4 : 4 * g.cap ≤ g.kcap)
     (hz : ∀ i, i < g.cap → t.memory (g.D + BitVec.ofNat 64 (16 * i)) = .word 0 ∧
       t.memory (g.D + BitVec.ofNat 64 (16 * i) + 8) = .word 0) : KD t g [] :=
-  ⟨h4, fun i hi => absurd hi (Nat.not_lt_zero _), hz⟩
+  ⟨h4, fun _i hi => absurd hi (Nat.not_lt_zero _), hz⟩
 
 /-- A prefix of the records: `KD` of fewer rows. -/
 theorem kd_take {t : PanSemStateFiniteExact 64 σ} {g : VGeo} {ds : List (BitVec 64 × BitVec 64)} (h : KD t g ds)
@@ -182,13 +182,13 @@ end
 section
 variable {σ : Type} {α : Type}
 
-theorem eval_keyAE (s : PanSemStateFiniteExact 64 σ) (KH : BitVec 64) (i : Nat) (hi : i + 1 < 2 ^ 59)
+theorem eval_keyAE (s : PanSemStateFiniteExact 64 σ) (KH : BitVec 64) (i : Nat) (_hi : i + 1 < 2 ^ 59)
     (hk : s.locals.lookup lKa = some (.val (.word KH)))
     (hV : s.locals.lookup lV = some (.val (.word (BitVec.ofNat 64 (i + 1))))) :
     @evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) keyAE =
       some (.val (.word (KH + BitVec.ofNat 64 (32 * i)))) := by
   simp [keyAE, vv, evalHOLExact, evalListHOLExact, hV, hk, wordOpHOL, wordOp, valueIsWord, valueWord, wordShiftHOL]
-  apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add, BitVec.toNat_shiftLeft, BitVec.toNat_sub, Nat.shiftLeft_eq]
+  apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_shiftLeft, BitVec.toNat_sub, Nat.shiftLeft_eq]
   omega
 
 /-- The app probe's row access, from packed keys. -/

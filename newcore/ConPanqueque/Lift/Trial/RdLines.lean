@@ -25,7 +25,7 @@ def Nxt (R : RdC σ C X) (Q : W → St σ → Prop) (l : List UInt8) (st : State
 
 variable {R : RdC σ C X} {S : Sm} {l : List UInt8} {st : StateD} {p : W} {s s0 : St σ} {slot : Nat → Nat → Nat} {B : Nat} {P : SPar} {nn : Nat} {ty : Gh} {I : IdMap} {fs : State} {NE NL n : Nat} {Q : W → St σ → Prop}
 
-theorem Nxt.go (h : Nxt R Q l st n) (hI : RdI R S l st p s slot B P nn ty I fs NE NL) (hn : n ≠ 0) {ln l' : List UInt8} (e : l = ln ++ 10 :: l') {r : LineRec} (hr : lineRecord ln = some r) (h10 : (10 : UInt8) ∉ ln) {st' : StateD} (ha : applyOk st r n = some st') {S' : Sm} {s' : St σ}
+theorem Nxt.go (h : Nxt R Q l st n) (hI : RdI R S l st p s slot B P nn ty I fs NE NL) (_hn : n ≠ 0) {ln l' : List UInt8} (e : l = ln ++ 10 :: l') {r : LineRec} (hr : lineRecord ln = some r) (h10 : (10 : UInt8) ∉ ln) {st' : StateD} (ha : applyOk st r n = some st') {S' : Sm} {s' : St σ}
     (hs : RdE R S' l' st' (p + nw (ln.length + 1)) s') : wp (goLine C (p + nw (ln.length + 1))) Q X s' := by
   have hlen : l.length = ln.length + 1 + l'.length := by rw [e, List.length_append, List.length_cons]; omega
   have t1 := hI.txt.lo; have t2 := hI.txt.hi

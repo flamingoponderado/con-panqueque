@@ -71,21 +71,21 @@ theorem nView_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitVec 
     right
     refine ⟨.anonymous, ?_, ?_, hr⟩
     · rw [hview]; simp [NTables.get, Tbl.node?, hmt, NTag.anonymous, Array.getElem?_eq_getElem hlt]
-    · simp [NNodeView.tagN, hmt]
+    · simp [NNodeView.tagN]
   · rcases rowAt_spec t u L 0 1 i.tier.toNat i.idxNat Enc.encStr dWN nt.strs _ (tabAt_eq hT1 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right
     refine ⟨.str (nt.strs.nodes[i.idxNat]'hlt).pre (nt.strs.nodes[i.idxNat]'hlt).s, ?_, ?_, hr⟩
     · rw [hview]; simp [NTables.get, Tbl.node?, hmt, NTag.anonymous, NTag.str, Array.getElem?_eq_getElem hlt]
-    · simp [NNodeView.tagN, hmt]
+    · simp [NNodeView.tagN]
   · rcases rowAt_spec t u L 0 2 i.tier.toNat i.idxNat Enc.encNum dWN nt.nums _ (tabAt_eq hT2 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right
     refine ⟨.num (nt.nums.nodes[i.idxNat]'hlt).pre (nt.nums.nodes[i.idxNat]'hlt).n, ?_, ?_, hr⟩
     · rw [hview]; simp [NTables.get, Tbl.node?, hmt, NTag.anonymous, NTag.str, NTag.num, Array.getElem?_eq_getElem hlt]
-    · simp [NNodeView.tagN, hmt]
+    · simp [NNodeView.tagN]
 
 end
 

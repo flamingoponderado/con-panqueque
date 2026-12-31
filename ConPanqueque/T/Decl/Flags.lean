@@ -101,14 +101,14 @@ theorem natF_spec (C : Ctx) (hok : CtxOK C)
     (hp : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one)) (s : AState) :
     SpecR (σ := σ) (Pre C s (([] : List MlS).zip ([] : List (BitVec 64)))) (natFBody C) s (pure (pinsFound C natPins)) (PostB C) := by
   refine specR_prologue (postB_locals C) (Knot.params_none C [crX, crY] [] [] (by decide) (by decide)) ?_
-  exact specR_crPinsI hok hg hp ⟨by decide, by decide⟩ natPins _ (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+  exact specR_crPinsI hok hg hp ⟨by decide, by decide⟩ natPins _ (by decide) (by simp +decide [Env.get, ctxEnv])
 
 theorem strF_spec (C : Ctx) (hok : CtxOK C)
     (hg : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one))
     (hp : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one)) (s : AState) :
     SpecR (σ := σ) (Pre C s (([] : List MlS).zip ([] : List (BitVec 64)))) (strFBody C) s (pure (pinsFound C strPins)) (PostB C) := by
   refine specR_prologue (postB_locals C) (Knot.params_none C [crX, crY] [] [] (by decide) (by decide)) ?_
-  exact specR_crPinsI hok hg hp ⟨by decide, by decide⟩ strPins _ (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+  exact specR_crPinsI hok hg hp ⟨by decide, by decide⟩ strPins _ (by decide) (by simp +decide [Env.get, ctxEnv])
 
 
 /-- After the flags: the heap may have grown, the environment is `fe` (same lookups as before). -/

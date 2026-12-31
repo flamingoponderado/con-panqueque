@@ -76,7 +76,7 @@ variable {F : W → Prop} {p : W} {n z : Nat} {s : St σ} {Ex : Nat → W → Pr
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 4000000 in
 /-- **`ind_decl` in the last phase.** -/
-theorem ind_decl3_wp (hctx : CtxOK C Nm.prog Nm.exns) (K : IbK C X F p n z s Ex J Pw) (V : VdK C X F s Ex pi so rn) (h : IbI C F s Ex J D s0) (hr : D.rc = D.nrl) (ph : s0.mem 68719478344 = 3) {Q : W → St σ → Prop}
+theorem ind_decl3_wp (hctx : CtxOK C Nm.prog Nm.exns) (K : IbK C X F p n z s Ex J Pw) (V : VdK C X F s Ex pi so rn) (h : IbI C F s Ex J D s0) (_hr : D.rc = D.nrl) (ph : s0.mem 68719478344 = 3) {Q : W → St σ → Prop}
     (hQ : ∀ npd s1 kss x t, VdOk C s Ex D pi so rn npd s0.dec s1 kss x → NaS C x t D.tys.length D.cts.length D.rcs.length →
       wp (Nm.l_ind_init C) (fun _ t1 => ∀ v m', ld64 C t1.mem 68719483168 = some v → ConPanqueque.Lift.st64 C t1.mem 68719483168 (v + 1) = some m' →
         wp (Nm.l_ind_check C nmsP (nw (D.tys.length + D.cts.length + D.rcs.length))) (fun _ t2 => ∀ m2 c, ConPanqueque.Lift.st64 C t2.mem 68719478272 283467841536 = some m2 → Q 0 ⟨m2, c, t2.ffi⟩) X (⟨m', t1.clock, t1.ffi⟩ : St σ).dec) X t.dec) :

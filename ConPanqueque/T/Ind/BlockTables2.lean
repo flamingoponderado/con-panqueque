@@ -136,7 +136,7 @@ theorem csb_spec (C : Ctx) (hok : CtxOK C) (hc : CSBCodes C) (lps : List NIdx) (
     have he := hbs.2 i (by simp; omega)
     simp only [List.getElem_map] at he
     refine UD.specR_heapLoadI' (C := ctxH C H) csbE _ (ob + 1 + i) _ (get_prefix he hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, csbParams, ctxEnv]; exact cellA_mulIdx C ob i (by omega)) ?_
+      (by simp +decide [sev, Env.get, csbParams, ctxEnv]; exact cellA_mulIdx C ob i (by omega)) ?_
     rw [List.drop_eq_getElem_cons hin, allM_cons_ite]
     simp only [bind_assoc]
     have hokH := ctxOK_H hok H
@@ -160,8 +160,8 @@ theorem csb_spec (C : Ctx) (hok : CtxOK C) (hc : CSBCodes C) (lps : List NIdx) (
       ⟨blkAt_mono hlb hp, hkl, fun j hj => denoteN_ext (hks j hj) ht1.sr.floor, hll⟩
     refine specR_callNIH (C := ctxH C H) csbR fAt atParams [vv csbE, vv csbL, vv csbLn] atBody
       [Enc.idxW bs[i], cellA C ol, BitVec.ofNat 64 lps.length] (by decide) rfl (by decide) hc.atc
-      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons, Env.get, csbParams, ctxEnv],
-        by simp +decide [Env.get_cons, Env.get, csbParams, ctxEnv], trivial⟩ (PostB (ctxH C H)) (fun b w _ _ => w = boolW b)
+      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get, csbParams, ctxEnv],
+        by simp +decide [Env.get, csbParams, ctxEnv], trivial⟩ (PostB (ctxH C H)) (fun b w _ _ => w = boolW b)
       (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu atParams _ rfl hlk)
         (at_spec (ctxH C H) hokH (by ctx_tr hc.al) s1 bs[i] hL))
@@ -191,7 +191,7 @@ theorem csb_spec (C : Ctx) (hok : CtxOK C) (hc : CSBCodes C) (lps : List NIdx) (
     refine specR_callNIH (C := ctxH C H3) csbR ExM.fLBB [pFu, ExM.pKb, pH]
       [.const (BitVec.ofNat 64 coreWalkFuel), vv csbNp1, vv csbE] ExM.lbbBody
       [BitVec.ofNat 64 coreWalkFuel, BitVec.ofNat 64 (nP + 1), Enc.idxW bs[i]] (by decide) rfl (by decide) hc.lbb
-      ⟨rfl, by simp +decide [Env.get_cons, Env.get, csbParams, ctxEnv], by simp +decide [Env.get_cons], trivial⟩
+      ⟨rfl, by simp +decide [Env.get, csbParams, ctxEnv], by simp +decide [Env.get_cons], trivial⟩
       (ExM.PostB (ctxH C H3)) (fun b w _ H' => H' = H3 ∧ w = boolW b)
       (fun b w s' st ⟨hw, hsr⟩ => ⟨H3, List.prefix_refl _, ⟨rfl, by rw [hw]; cases b <;> rfl⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [pFu, ExM.pKb, pH] _ rfl hlk)
@@ -212,10 +212,10 @@ theorem csb_spec (C : Ctx) (hok : CtxOK C) (hc : CSBCodes C) (lps : List NIdx) (
       [vv csbB, .op .add [vv csbI, .const 1], vv csbN, vv csbL, vv csbLn, vv csbNp1] csbBody
       [cellA C ob, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 bs.length, cellA C ol, BitVec.ofNat 64 lps.length,
         BitVec.ofNat 64 (nP + 1)] (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, csbParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, csbParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, csbParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, csbParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, csbParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, csbParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, csbParams, ctxEnv],
+        by simp +decide [sev, Env.get, csbParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, csbParams, ctxEnv], by simp +decide [Env.get, csbParams, ctxEnv],
+        by simp +decide [Env.get, csbParams, ctxEnv], by simp +decide [Env.get, csbParams, ctxEnv], trivial⟩
       (PostT (ctxH C H3)) (fun r _ _ _ => r = true) (fun r w s' st ⟨h0, H', hp', hsr⟩ => ⟨H', hp', h0, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu csbParams _ rfl hlk)
         (ih (i + 1) H3 s4 (by omega) (by omega) (hp.trans (hp2'.trans hp3'))))
@@ -248,19 +248,19 @@ theorem cst_spec (C : Ctx) (hok : CtxOK C) (hc : CSTCodes C) (t : IProjTable) (o
     SpecR (σ := σ) (Pre C s (cstParams.zip [cellA C o])) (cstBody C) s (checkStructProjTable t C.fe) (Decl.PostU C) := by
   refine specR_prologue (Decl.postU_locals C) (cst_none C _) ?_
   obtain ⟨h0, ⟨ol, h1, hlb⟩, h2, -, h4, ⟨ob, h5, hbb⟩⟩ := htv
-  refine UD.specR_heapLoadI' (C := C) cstNm _ o _ h0 (by decide) (by simp +decide [sev, Env.get, cstParams, ctxEnv]) ?_
+  refine UD.specR_heapLoadI' (C := C) cstNm _ o _ h0 (by decide) (by simp +decide [Env.get, cstParams, ctxEnv]) ?_
   refine UD.specR_heapLoadI' (C := C) cstLp _ (o + 1) _ h1 (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, cstParams, ctxEnv]; exact cellA_add8 C o) ?_
+    (by simp +decide [sev, Env.get, cstParams, ctxEnv]; exact cellA_add8 C o) ?_
   have hll0 : C.H[ol]? = some (BitVec.ofNat 64 t.levelParams.length) := by simpa using hlb.1
-  refine UD.specR_heapLoadI' (C := C) cstLn (vv cstLp) ol _ hll0 (by decide) (by simp [sev, Env.get_cons]) ?_
+  refine UD.specR_heapLoadI' (C := C) cstLn (vv cstLp) ol _ hll0 (by decide) (by simp [Env.get_cons]) ?_
   refine UD.specR_heapLoadI' (C := C) cstNp _ (o + 2) _ h2 (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, cstParams, ctxEnv]; exact cellA_add_ofNat C o 2) ?_
+    (by simp +decide [sev, Env.get, cstParams, ctxEnv]; exact cellA_add_ofNat C o 2) ?_
   refine UD.specR_heapLoadI' (C := C) cstNf _ (o + 4) _ h4 (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, cstParams, ctxEnv]; exact cellA_add_ofNat C o 4) ?_
+    (by simp +decide [sev, Env.get, cstParams, ctxEnv]; exact cellA_add_ofNat C o 4) ?_
   refine UD.specR_heapLoadI' (C := C) cstBp _ (o + 5) _ h5 (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, cstParams, ctxEnv]; exact cellA_add_ofNat C o 5) ?_
+    (by simp +decide [sev, Env.get, cstParams, ctxEnv]; exact cellA_add_ofNat C o 5) ?_
   have hbn : C.H[ob]? = some (BitVec.ofNat 64 t.bodies.size) := by simpa using hbb.1
-  refine UD.specR_heapLoadI' (C := C) cstBn (vv cstBp) ob _ hbn (by decide) (by simp [sev, Env.get_cons]) ?_
+  refine UD.specR_heapLoadI' (C := C) cstBn (vv cstBp) ob _ hbn (by decide) (by simp [Env.get_cons]) ?_
   refine specR_assignI cstNp1 _ (BitVec.ofNat 64 (t.numParams + 1)) (by decide)
     (by simp +decide [sev, Env.get_cons]; exact word_add1_eq _) ?_
   unfold checkStructProjTable
@@ -271,8 +271,8 @@ theorem cst_spec (C : Ctx) (hok : CtxOK C) (hc : CSTCodes C) (t : IProjTable) (o
   refine specR_callNIH (C := C) cstX fCsb csbParams [vv cstBp, .const 0, vv cstBn, vv cstLp, vv cstLn, vv cstNp1] csbBody
     [cellA C ob, BitVec.ofNat 64 0, BitVec.ofNat 64 t.bodies.toList.length, cellA C ol, BitVec.ofNat 64 t.levelParams.length,
       BitVec.ofNat 64 (t.numParams + 1)] (by decide) rfl (by decide) hc.csb.self
-    ⟨by simp +decide [sev, Env.get_cons], rfl, by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
-      by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
+    ⟨by simp +decide [Env.get_cons], rfl, by simp +decide [Env.get_cons], by simp +decide [Env.get_cons],
+      by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], trivial⟩
     (PostT C) (fun r _ _ _ => r = true) (fun r w s' st ⟨h0, H', hp', hsr⟩ => ⟨H', hp', h0, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu csbParams _ rfl hlk)
       (by have h := csb_spec (σ := σ) C hok hc.csb t.levelParams ol ks hkl hks hlb hll t.numParams (by omega) t.bodies.toList ob
@@ -290,8 +290,8 @@ theorem cst_spec (C : Ctx) (hok : CtxOK C) (hc : CSTCodes C) (t : IProjTable) (o
       (fun _ => specR_hangI) (fun h => absurd h (by decide))
   refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hsz])
     (fun h => absurd rfl h) (fun _ => ?_)
-  simp only [hsz, and_self, decide_true, ite_true, pure_bind]
-  refine specR_envFindI hok1 hc.g hc.p cstY (vv cstNm) t.structName (by decide) (by simp +decide [sev, Env.get_cons])
+  simp only [hsz, and_self, ite_true]
+  refine specR_envFindI hok1 hc.g hc.p cstY (vv cstNm) t.structName (by decide) (by simp +decide [Env.get_cons])
     (by simp +decide [Env.get_cons, Env.get, cstParams, ctxEnv]; rfl) ?_
   have hrel := find_rel hok1 t.structName
   revert hrel
@@ -309,8 +309,8 @@ theorem cst_spec (C : Ctx) (hok : CtxOK C) (hc : CSTCodes C) (t : IProjTable) (o
     (fun h => absurd rfl h) (fun _ => ?_)
   have hfs : (C.fe.find? t.structName).isSome = true := by
     show ((ctxH C H1).fe.find? t.structName).isSome = true; rw [hfn]; rfl
-  simp only [hfs, ite_true, pure_bind]
-  refine specR_tblFindI hok1 hc.g hc.p cstZ (vv cstNm) t.structName (by decide) (by simp +decide [sev, Env.get_cons])
+  simp only [hfs, ite_true]
+  refine specR_tblFindI hok1 hc.g hc.p cstZ (vv cstNm) t.structName (by decide) (by simp +decide [Env.get_cons])
     (by simp +decide [Env.get_cons, Env.get, cstParams, ctxEnv]; rfl) ?_
   have htr := tbl_rel hok1 t.structName
   revert htr

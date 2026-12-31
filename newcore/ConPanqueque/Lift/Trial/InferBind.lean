@@ -24,7 +24,7 @@ noncomputable def ifLam (C : Ctx) (x : List W) : PM σ SR :=
             PM.popS List.tail
               (((Fd C Nm.prog (nm [101, 110, 115, 117, 114, 101, 95, 115, 111, 114, 116])
                         [w]).call
-                    (fun x_1 => PM.pure (SR.norm (w :: v_1 :: v :: x))) PM.throw).seqS
+                    (fun _x_1 => PM.pure (SR.norm (w :: v_1 :: v :: x))) PM.throw).seqS
                 fun x =>
                 (Fd C Nm.prog (nm [101, 118, 97, 108]) [x.getD 2 0, x.getD 5 0]).call
                   (fun w =>
@@ -38,7 +38,7 @@ noncomputable def ifLam (C : Ctx) (x : List W) : PM σ SR :=
                                   PM.popS List.tail
                                     (((Fd C Nm.prog (nm [105, 110, 102, 101, 114])
                                               [x.getD 1 0, w_2, 1]).call
-                                          (fun x_1 =>
+                                          (fun _x_1 =>
                                             PM.pure (SR.norm (w_2 :: w_1 :: w :: x)))
                                           PM.throw).seqS
                                       fun x =>
@@ -122,7 +122,7 @@ noncomputable def ifLet (C : Ctx) (x : List W) : PM σ SR :=
             PM.popS List.tail
               (((Fd C Nm.prog (nm [101, 110, 115, 117, 114, 101, 95, 115, 111, 114, 116])
                         [w]).call
-                    (fun x_1 => PM.pure (SR.norm (w :: v_1 :: v :: x))) PM.throw).seqS
+                    (fun _x_1 => PM.pure (SR.norm (w :: v_1 :: v :: x))) PM.throw).seqS
                 fun x =>
                 (Fd C Nm.prog (nm [105, 110, 102, 101, 114])
                       [x.getD 1 0, x.getD 5 0, 1]).call

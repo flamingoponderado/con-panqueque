@@ -94,7 +94,7 @@ theorem prep_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.D
     : wp (prepT C []) (retQ fun _ s' => Prd (C := C) (X := X) l s') X s := by
   have hTB : tabP s.mem = 153545080832 := by
     unfold tabP
-    rw [if_pos]
+    rw [ite_eq_left]
     · rfl
     · exact hm.blank _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
   -- the names

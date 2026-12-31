@@ -110,7 +110,7 @@ set_option maxHeartbeats 8000000 in
 /-- **The occurrence** in the arguments before `m`. -/
 theorem Kx.occLoop (x : Kx V G g0 s) {names : List Name} {p q w0 : W} {as : List Expr} {m : Nat} (hm : m ≤ as.length) (hm2 : m < 2 ^ 32) (hT : x.Ts q as) (hp : s.mem 292057776272 = p) (hp2 : x.Nm0 p names) (hk : s.mem 292057776128 = nw names.length) {l : List W} {Q : SR → St σ → Prop}
     (hQ : ∀ s2 (y : Kx V G g0 s2) w, x.Le x.top NoW y → (w ≠ 0 → w0 ≠ 0 ∨ anyNO names as m = true) → Q (.norm (nw m :: w :: nw m :: l)) s2) (h1 : l.getD 1 0 = q) :
-    wp (PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD 2 0 then 1 else 0)) (fun x => (if x.getD 1 0 = 0 then PM.ev (fun s => ld32 C s.mem (x.getD 4 0 + x.getD 0 0 <<< (2 : Nat))) fun y => PM.ev (fun s => ld64 C s.mem 292057776272) fun y_1 => PM.ev (fun s => ld64 C s.mem 292057776128) fun y_2 =>
+    wp (PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD 2 0 then 1 else 0)) (fun x => (if x.getD 1 0 = 0 then PM.ev (fun s => ld32 C s.mem (x.getD 4 0 + x.getD 0 0 <<< (2 : Nat))) fun y => PM.ev (fun s => ld64 C s.mem 292057776272) fun y_1 => PM.ev (fun s => ld64 C s.mem 292057776128) fun y_2 =>
       (Fd C Nm.prog (nm [120, 111, 95, 110, 101, 115, 116, 95, 111, 99, 99]) [y, y_1, y_2, 0, 0]).call (fun w => PM.pure (SR.norm (x.set 1 w))) PM.throw else PM.pure (SR.norm x)).seqS fun x => PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))) (0 :: w0 :: nw m :: l)) Q X s := by
   have e1 : ∀ i, nw i + 1 = nw (i + 1) := fun i => by rw [← nwA]; rfl
   have aux : ∀ i w, ((nw i :: w :: nw m :: l) : List W).getD 4 0 = q := fun i w => h1

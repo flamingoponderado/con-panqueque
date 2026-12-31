@@ -102,7 +102,7 @@ theorem probe_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {k0
         have a1 : path (k0, k1) hn (15 + 1) = hom (k0, k1) hn := by unfold path; rw [ite_eq_right c, ite_eq_right (by omega)]; omega
         have a2 : endA (k0, k1) (15 + 1) = 0 := by unfold endA; rw [ite_eq_right c, ite_eq_right (by omega)]
         rw [a1, a2]
-        simp only [List.set, List.tail, List.tail_cons]
+        simp only [List.tail]
       · rw [ite_eq_right c2] at g
         refine absurd g (s0 _ ?_)
         have : path (k0, k1) hn (i + 1) = path (k0, k1) hn i + 1 := by unfold path; rw [ite_eq_right c, ite_eq_right c, ite_eq_right c2, ite_eq_right (by omega)]; omega
@@ -121,7 +121,7 @@ theorem probe_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {k0
         · simp only [ite_eq_right c2] at g ⊢
           rw [ite_eq_right (by omega), ite_eq_right (by omega)]; exact ⟨by omega, rfl⟩
     rw [q.1, q.2]
-    simp only [List.set, List.tail, List.tail_cons]
+    simp only [List.tail]
 
 /-- The number of a node and its tag, out of a slot. -/
 theorem slot_rd {n : Nat} (h : n < 2 ^ 27) (k : W × W) : ((enc n k &&& 134217727) ||| 2147483648) = nid n ∧ enc n k >>> (27 : Nat) = htg k := ⟨enc_lo h k, enc_hi h k⟩

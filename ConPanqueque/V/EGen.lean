@@ -98,7 +98,7 @@ section
 variable {σ : Type} {α : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
 
 /-- What an intern guarantees, for a node view `v`. -/
-def ERes (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs FLe KB : BitVec 64) (w : Nat) (st : EStore)
+def ERes (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs FLe KB : BitVec 64) (w : Nat) (_st : EStore)
     (res : EStore × EIdx) (r : Option (PanSemResultExact 64) × PanSemStateFiniteExact 64 σ) : Prop :=
   Stop r.1 ∨ (r.1 = some (.returned (.val (.word (Enc.idxW res.2)))) ∧
     SRep r.2 L FLn FLl FLs FLe res.1 ∧ r.2.code = t.code ∧ r.2.globals = t.globals ∧

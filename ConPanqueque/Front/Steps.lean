@@ -98,6 +98,6 @@ theorem step_tblGetI {k : IdxKind} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {
     refine step_ifI _ _ (sev_eq0 _ x _ (Env.get_cons_self _ _ _)) (fun hw => ?_) (fun _ => ?_)
     · exact absurd (by simpa [bw] using hw) (tblW_some_ne h)
     · refine step_seq (step_assignI x _ (Enc.idxW h) hx ?_) (hk h hg)
-      simp [sev, Env.get_cons_self, tblW, BitVec.add_sub_cancel]
+      simp [sev, tblW, BitVec.add_sub_cancel]
 
 end ConPanqueque.Front

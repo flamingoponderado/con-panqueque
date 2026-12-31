@@ -136,7 +136,7 @@ theorem bit_limb (a k s : Nat) (hs : s < 64) : dg a k / 2 ^ s % 2 = a / 2 ^ (64 
   rw [h2, Nat.mod_mul_right_mod]
 
 /-- The bit extraction on words. -/
-theorem bit_word' (d s : Nat) (hd : d < B) (hs : s < 64) :
+theorem bit_word' (d s : Nat) (hd : d < B) (_hs : s < 64) :
     (BitVec.ofNat 64 d >>> s) &&& 1#64 = BitVec.ofNat 64 (d / 2 ^ s % 2) := by
   have hB : B = 2 ^ 64 := rfl
   rw [hB] at hd
@@ -157,7 +157,7 @@ theorem qw_step (X g m : Nat) (hg : g ≤ 1) : (2 * X + g) % 2 ^ (m + 1) = 2 * (
     rw [hp, ← e, Nat.mul_add, Nat.mul_assoc]; omega
   rw [this, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
 
-theorem qw_word (q g : Nat) (h : 2 * q + g < 2 ^ 64) :
+theorem qw_word (q g : Nat) (_h : 2 * q + g < 2 ^ 64) :
     BitVec.ofNat 64 q + BitVec.ofNat 64 q + BitVec.ofNat 64 g = BitVec.ofNat 64 (2 * q + g) := by
   rw [BitVec.ofNat_add_ofNat, BitVec.ofNat_add_ofNat]; congr 1; omega
 

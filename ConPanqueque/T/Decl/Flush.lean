@@ -225,7 +225,7 @@ def flushedS (mem : Bool) (s : AState) : AState :=
   { s with caches := Caches.empty, memos := if mem then Memos.empty else s.memos }
 
 theorem flushRegions_sub (mem : Bool) : ∀ r ∈ flushRegions mem, r ∈ cacheRegions ++ memoRegions := by
-  cases mem <;> simp [flushRegions] <;> exact fun r hr => Or.inl hr
+  cases mem <;> simp [flushRegions]; exact fun r hr => Or.inl hr
 
 theorem flushRegions_nodup (mem : Bool) : (flushRegions mem).Nodup := by
   cases mem <;> decide
@@ -339,8 +339,8 @@ theorem specR_flushTopI {β : Type} {C : Ctx} (hok : CtxOK C) (hpl : C.saved = n
     (hk : SpecR (Inv C (flushedS mem s) (Γ.kill [lJ0]) [] D) rest (flushedS mem s) (k ()) R) :
     SpecR (Inv C s Γ M D) (flushCode C (flushRegions mem) rest) s (op >>= k) R :=
   specR_flushI hok (flushRegions mem) (flushRegions_sub mem) (flushRegions_nodup mem)
-    (fun u hu r _ => someAt_of_sr hpl hu r)
-    (fun u u' hsr hemp hout hd hg hc => sr_flushed hok hpl mem hsr hemp hout hd hg hc) op hop hj hk
+    (fun _u hu r _ => someAt_of_sr hpl hu r)
+    (fun _u _u' hsr hemp hout hd hg hc => sr_flushed hok hpl mem hsr hemp hout hd hg hc) op hop hj hk
 
 end
 

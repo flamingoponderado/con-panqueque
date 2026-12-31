@@ -59,10 +59,10 @@ theorem ens_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
     (fun hh s1 H1 hp1 _ => ?_)
   refine Knot.specR_tagIteV ensH hh 2 (by decide) (by decide) (by simp) (fun htg => ?_) (fun htg => ?_)
   · rw [ite_eq_left (show (hh.tag == ETag.sort) = true by simp [htg, ETag.sort])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv ensH) (Enc.idxW hh) (by decide) (by simp; intro h; exact absurd h (by decide)) ?_
-    refine specR_viewP (C := ctxH C H1) hh (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vw P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H1) hh (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun vw P hv htn _ => ?_)
     refine specR_congr (view_bind_eq hh vw _ s1 hv) ?_
     have h2 : vw.tagN = 2 := by rw [htn, htg]; rfl
     obtain ⟨u, rfl⟩ : ∃ u, vw = .sort u := by cases vw <;> simp [ENodeView.tagN] at h2 ⊢

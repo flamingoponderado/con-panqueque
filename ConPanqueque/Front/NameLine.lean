@@ -61,7 +61,7 @@ theorem numLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
   have g2 : ∀ y, y ≠ fV2 → y ≠ fU → Γ2.get y = Γ.get y := fun y h h' => by
     simp only [Γ2, Env.get_cons, ite_eq_right h, ite_eq_right h']
   refine specR_capG fI i (by rw [g2 _ (by decide) (by decide)]; exact hI) (fun hiN hI' => ?_)
-  refine specR_capG fU _ (by simp only [Γ2, Env.get_cons, ite_eq_right (show fU ≠ fV2 by decide), ite_eq_left]; rw [hn1])
+  refine specR_capG fU _ (by simp only [Env.get_cons, ite_eq_right (show fU ≠ fV2 by decide), ite_eq_left]; rw [hn1])
     (fun haN hU' => ?_)
   have := natCap_lt
   exact nmNum_spec ra C hok hf hcN s Γ2 M D (fun x hx => hD x (by
@@ -135,7 +135,7 @@ theorem strTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
     simp only [Γ3, Env.get_cons, ite_eq_right h0]
   -- the body's length
   refine specR_assignI kN _ (BitVec.ofNat 64 (ee.toNat - (p.toNat + 1))) (hD _ (by simp))
-    (by simp only [sev, vv, Γ3, Env.get_cons, ite_eq_right (show kQ ≠ kSE by decide), ite_eq_left, hw3, hQ]
+    (by simp only [sev, vv, Env.get_cons, ite_eq_right (show kQ ≠ kSE by decide), ite_eq_left, hw3, hQ]
         simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [show (1 : BitVec 64) = BitVec.ofNat 64 1 from rfl, BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega),
           BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)]
@@ -172,7 +172,7 @@ theorem strTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
   let len := str.toByteArray.data.toList.length
   have hlen : len ≤ ee.toNat - (p.toNat + 1) := hle4
   have hw4' : w4 = BitVec.ofNat 64 len := by
-    rw [hw4]; congr 1; exact dif_neg (by omega)
+    rw [hw4]; congr 1; exact dite_eq_right (by omega)
   subst hw4'
   let Γ5 : Env := (kSE, BitVec.ofNat 64 len) :: Γ4
   have g5 : ∀ y, y ≠ kSE → y ≠ kN → y ≠ kQ → y ≠ fU → Γ5.get y = Γ.get y := fun y h0 hn h h' => by
@@ -222,11 +222,11 @@ theorem strTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
           have h2 : b.data.toList.length = b.size := by simp
           omega) (by simpa using hsmall)
       (by simpa using hbuf.len)
-      (by rw [show str.toByteArray.data.toList.length = ee.toNat - (p.toNat + 1) from hl]; exact hbody) (by simp only [Γ6, Env.get_cons, ite_eq_left])
+      (by rw [show str.toByteArray.data.toList.length = ee.toNat - (p.toNat + 1) from hl]; exact hbody) (by simp only [Env.get_cons, ite_eq_left])
       (by rw [g6 _ (by decide) (by decide) (by decide) (by decide)]; exact hBA) _ (by decide) (by decide)
   · -- an escape: the decoder fills the key
     refine specR_assignI kN _ (BitVec.ofNat 64 len) (hD _ (by simp))
-      (by simp only [sev, vv, Γ5, Env.get_cons, ite_eq_left]) ?_
+      (by simp only [sev, vv, Env.get_cons, ite_eq_left]) ?_
     let Γ6 : Env := (kN, BitVec.ofNat 64 len) :: Γ5
     have g6 : ∀ y, y ≠ kN → y ≠ kSE → y ≠ kQ → y ≠ fU → Γ6.get y = Γ.get y := fun y hn h0 hq h' => by
       simp only [Γ6, Env.get_cons, ite_eq_right hn]; exact g5 y h0 hn hq h'
@@ -239,7 +239,7 @@ theorem strTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
       st jN cap hrel hcap len (by omega) i _ str (by omega) (by omega) rfl dcLoop ?_
       (by rw [g6 _ (by decide) (by decide) (by decide) (by decide)]; exact hTN)
       (by rw [g6 _ (by decide) (by decide) (by decide) (by decide)]; exact hC) hI' hU'
-      (by simp only [Γ6, Env.get_cons, ite_eq_left])
+      (by simp only [Env.get_cons, ite_eq_left])
     exact nmFill_dc hok (fun x hx => hD x (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
         rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp)) hsc bufJ b hbuf p (ee + 1) str hs'

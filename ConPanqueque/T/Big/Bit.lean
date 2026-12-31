@@ -772,8 +772,7 @@ theorem bitop_word (o : BitOp) (a b : Nat) (ha : a < B) (hb : b < B) :
   rw [hB] at ha hb
   have hl := o.lt a b 64 ha hb
   apply BitVec.eq_of_toNat_eq
-  cases o <;> simp [BitOp.w, BitOp.f, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_xor, Nat.mod_eq_of_lt ha,
-    Nat.mod_eq_of_lt hb] <;> exact (Nat.mod_eq_of_lt hl).symm
+  cases o <;> simp [BitOp.w, BitOp.f, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_xor]
 
 /-- One digit of `o x y`, stored; the dummy borrow stays `0`. -/
 theorem step_bdigit (o : BitOp) {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {D : List MlS} (B0 W : List (BitVec 64))
@@ -809,7 +808,7 @@ theorem step_bdigit (o : BitOp) {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env
   rw [fillI_succ_eq B0 W (od + 1) i _ hW] at ht
   exact ht
 
-def bitG1 (Γ0 : Env) (C : Ctx) (od oa ob x y i : Nat) : Env :=
+def bitG1 (Γ0 : Env) (C : Ctx) (od oa ob _x _y i : Nat) : Env :=
   (tI, BitVec.ofNat 64 i) :: (tB, BitVec.ofNat 64 (0)) :: (tQo, cellA C (od + 1 + i)) ::
     (tQb, cellA C (ob + 1 + i)) :: (tQa, cellA C (oa + 1 + i)) :: Γ0
 
@@ -866,7 +865,7 @@ theorem bit_loop1 (o : BitOp) {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState}
   simp [e1, e2, e3, e4, e5, f1, f2, f3, f4, hz]
 
 
-def bitG2 (Γ1 : Env) (C : Ctx) (od oa x y ly i : Nat) : Env :=
+def bitG2 (Γ1 : Env) (C : Ctx) (od oa _x _y ly i : Nat) : Env :=
   (tI, BitVec.ofNat 64 (ly + i)) :: (tB, BitVec.ofNat 64 (0)) ::
     (tQo, cellA C (od + 1 + (ly + i))) :: (tQa, cellA C (oa + 1 + (ly + i))) :: Γ1
 
@@ -964,7 +963,7 @@ theorem bit_spec (o : BitOp) (C : Ctx) (hok : CtxOK C) (s : AState) (x y : Nat) 
   let Γ0 : Env := [(tLa, BitVec.ofNat 64 (limbs x).length), (tLb, BitVec.ofNat 64 (limbs y).length),
     (tO, cellA C H'.length)]
   refine specR_envWeak (Γb := bitG1 Γ0 C H'.length oa ob x y 0) (fun z v hz => ?_) ?_
-  · simp only [bitG1, Γ0, Env.get_cons, bor_zero, Nat.add_zero] at hz ⊢
+  · simp only [bitG1, Γ0, Env.get_cons, Nat.add_zero] at hz ⊢
     by_cases e1 : z = tI
     · subst e1; simpa using hz
     by_cases e2 : z = tB
@@ -1002,7 +1001,7 @@ theorem bit_spec (o : BitOp) (C : Ctx) (hok : CtxOK C) (s : AState) (x y : Nat) 
     exact TrimDown.trim_ret hok tL tK tU tO (vv tLb) Bf (BitOp.and.f x y) (limbs y).length H'.length
       (CV.prefix_fillI _ _ _ C.H (by omega) hpre0 _) hpl (by rw [hlf, hB0]; omega) hWf
       (Nat.lt_of_le_of_lt Nat.and_le_right hyB') (by omega) (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by simp [bitG1, Γ0]) (by simp [bitG1, Γ0, sev])
+      (by decide) (by decide) (by decide) (by decide) (by decide) (by simp [bitG1, Γ0]) (by simp [bitG1, Γ0])
   rw [bitTail_ne o hoa]
   refine specR_envWeak (Γb := bitG2 Γ0 C H'.length oa x y (limbs y).length 0) (fun z v hz => ?_) ?_
   · simp only [bitG1, bitG2, Env.get_cons, Nat.add_zero] at hz ⊢
@@ -1031,7 +1030,7 @@ theorem bit_spec (o : BitOp) (C : Ctx) (hok : CtxOK C) (s : AState) (x y : Nat) 
   exact TrimDown.trim_ret hok tL tK tU tO (vv tLa) Bf (o.f x y) (limbs x).length H'.length
     (CV.prefix_fillI _ _ _ C.H (by omega) hpre0 _) hpl (by rw [hlf, hB0]; omega) hWf hfB (by omega)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by simp [bitG2, Γ0]) (by simp [bitG2, Γ0, sev])
+    (by simp [bitG2, Γ0]) (by simp [bitG2, Γ0])
 
 end
 

@@ -62,7 +62,7 @@ theorem genChoice_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : 
       rw [hsum] at hev
       rw [evaluateHOLFiniteState_eq_evaluate_def u2 (.return _)]
       refine ⟨BitVec.ofNat 64 (j + off), ?_, hq, ?_⟩ <;>
-        simp [hev, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite]
+        simp [hev, shapeOfHOLExact, emptyLocalsHOLFinite]
     · have hlit : ¬ litsL bs j cs 0 = true := by intro h; simp [bw, h] at hw
       exact ih u2 (fun c hc => hl c (List.mem_cons_of_mem _ hc)) hu2
         (fun o ho => hok o (by simp [choiceL, hlit, ho]))

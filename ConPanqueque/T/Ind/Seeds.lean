@@ -51,7 +51,7 @@ theorem postCse_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMap
   fun _ _ _ _ _ ⟨h1, h2⟩ => ⟨h1, sr_of_eq h2 rfl rfl rfl rfl⟩
 
 /-- **`classSeeds`** from major `j` on (a class without a member hangs). -/
-theorem cse_spec (C : Ctx) (hok : CtxOK C)
+theorem cse_spec (C : Ctx) (_hok : CtxOK C)
     (hc : C.code.lookup fSd = some (cseParams.map (fun p => (p, ShapeHOL.one)), cseBody, .one))
     (ctx : NestCtx) (holes : List EIdx) (pfvs : List EIdx) (ms : List TargetMajor) (o : Nat) (H : List (BitVec 64))
     (hb : TMBlk C H o pfvs ms) (hml : ms.length < 2 ^ 58) :
@@ -67,8 +67,8 @@ theorem cse_spec (C : Ctx) (hok : CtxOK C)
     subst hjl
     refine specR_prologue (postCse_locals _) (cse_none _ _) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) cseL (vv cseA) o _ hpb.1 (by decide)
-      (by simp +decide [sev, Env.get, cseParams, ctxEnv]; rfl) ?_
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, cseParams, ctxEnv,
+      (by simp +decide [Env.get, cseParams, ctxEnv]; rfl) ?_
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, cseParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hpl]) (fun h => absurd rfl h) (fun _ => ?_)
     rw [List.drop_length, classSeeds]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
@@ -77,7 +77,7 @@ theorem cse_spec (C : Ctx) (hok : CtxOK C)
     have hjl : j < ms.length := by omega
     refine specR_prologue (postCse_locals _) (cse_none _ _) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) cseL (vv cseA) o _ hpb.1 (by decide)
-      (by simp +decide [sev, Env.get, cseParams, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, cseParams, ctxEnv]; rfl) ?_
     have hlw := ConPanqueque.T.Decl.nd_lt_iff j ms.length (by omega) (by omega)
     refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, cseParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hpl, hlw.mpr hjl]) (fun _ => ?_) (fun h => absurd h (by decide))
@@ -89,29 +89,29 @@ theorem cse_spec (C : Ctx) (hok : CtxOK C)
     subst hop
     obtain ⟨-, -, -, -, -, -, -, -, hmem, hmb⟩ := hrep
     refine UD.specR_heapLoadI' (C := ctxH C H) cseP _ (o + 1 + j) _ h1 (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, cseParams, ctxEnv]; show _ = cellA C (o + 1 + j)
+      (by simp +decide [sev, Env.get, cseParams, ctxEnv]; show _ = cellA C (o + 1 + j)
           rw [← cellA_shl C (o + 1) j (by omega), ← cellA_add8]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) cseX _ (ps[j] + 2) _ hmem (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C ps[j] 2) ?_
     rw [List.drop_eq_getElem_cons hjl, classSeeds]
     rcases hm : ms[j].member with _ | t
-    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, hm, optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
         (fun _ => specR_hangI) (fun h => absurd h (by decide))
     have ht := hmb t hm
     have hnt : BitVec.ofNat 64 (t + 1) ≠ 0#64 := by intro e; have := congrArg BitVec.toNat e; simp at this; omega
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, hm, optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hnt)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hnt)
       (fun h => absurd rfl h) (fun _ => ?_)
     simp only
     refine specR_congr (m' := classSeeds ctx holes (ms.drop (j + 1)) >>= fun r => pure r) (by simp only [bind_pure]) ?_
     refine specR_callNIM cseR fSd cseParams [vv cseA, .op .add [vv cseJ, .const 1]] cseBody
       [cellA C o, BitVec.ofNat 64 (j + 1)] (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, cseParams, ctxEnv] <;> rfl,
-        by simp +decide [sev, Env.get_cons, Env.get, cseParams, ctxEnv]; exact e_succ j, trivial⟩
+      ⟨by simp +decide [Env.get, cseParams, ctxEnv],
+        by simp +decide [sev, Env.get, cseParams, ctxEnv]; exact e_succ j, trivial⟩
       (PostCse (ctxH C H)) (fun _ _ _ _ h => h.2)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cseParams _ rfl hlk) (ih (j + 1) s (by omega) (by omega)))
       (fun r w s1 st ⟨hr, _⟩ => ?_)
     subst hr
-    exact specR_returnI _ w (by simp [sev, Env.get_cons]) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ w (by simp [Env.get_cons]) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

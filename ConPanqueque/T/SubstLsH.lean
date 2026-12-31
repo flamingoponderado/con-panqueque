@@ -16,7 +16,7 @@ namespace ConPanqueque.T
 theorem internLsNode_frameC (v : LsNodeView) (s : AState) (c : Caches) :
     internLsNode v (withC s c) = (internLsNode v s).map (fun p => (p.1, withC p.2 c)) := by
   unfold internLsNode
-  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, StateT.pure, Except.bind,
+  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, Except.bind,
     Except.pure, withC]
   cases s.store.lss.find? v with
   | some h => rfl
@@ -70,7 +70,7 @@ theorem lsfind_of_view (lss : LsStore) (hw : LsWF lss) (h : LsIdx) (v : LsNodeVi
 theorem internLsNode_view (s : AState) (hw : LsWF s.store.lss) (h : LsIdx) (v : LsNodeView)
     (hv : s.store.lss.view h = some v) : internLsNode v s = .ok (h, s) := by
   unfold internLsNode
-  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, StateT.pure, Except.bind,
+  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, Except.bind,
     Except.pure]
   rw [lsfind_of_view _ hw h v hv]; rfl
 
@@ -160,7 +160,7 @@ theorem substLsMemoAt_run (ks : List ConLeche.Name) (vs : List ConLeche.Level) (
         set, StateT.set, bind, StateT.bind, pure, StateT.pure, Except.bind, Except.pure, withC]
     · exact readLs_ext ok1 q2
     · intro k r' hk
-      simp only [withC, Std.HashMap.getElem?_insert] at hk
+      simp only [Std.HashMap.getElem?_insert] at hk
       split at hk
       · rename_i e; simp at e; subst e; simp at hk; subst hk
         exact ⟨l, denoteLs_ext hu q2, q9⟩

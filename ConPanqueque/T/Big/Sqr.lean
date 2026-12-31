@@ -142,7 +142,7 @@ theorem sqr_outer {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ0 : Env}
     refine step_seq (step_assignI mQb _ (cellA C (oa + 1 + 0)) dqb (by simp [sev, mulGout, hX]; exact cellA_add8 C _)) ?_
     refine step_seq (step_assignI mQr (vv mQr0) (cellA C (od + 1 + i + 0)) dqr (by simp [mulGout])) ?_
     refine step_seq (step_assignI mJ (.const 0) (BitVec.ofNat 64 0) dj rfl) ?_
-    refine step_seq (step_assignI mLb (vv mI) (BitVec.ofNat 64 i) dlb (by simp [sev, mulGout])) ?_
+    refine step_seq (step_assignI mLb (vv mI) (BitVec.ofNat 64 i) dlb (by simp [mulGout])) ?_
     rw [show Dl (Lq x i) N = Rg (Lq x i) (dg x i) (x % B ^ i) i N 0 from (Rg_start _ _ _ _ _).symm]
     refine step_seq (step_mono (step_rowInner (C := C) (Γr := Γr2) hok (Lq x i) (dg x i) (x % B ^ i) i i N B0 od oa hdx
       (fun j hj => by
@@ -215,12 +215,12 @@ theorem cellA_add16 (C : Ctx) (k : Nat) : cellA C k + 16 = cellA C (k + 2) := by
   unfold cellA; rw [BitVec.add_assoc, show (16 : BitVec 64) = BitVec.ofNat 64 16 from rfl, BitVec.ofNat_add_ofNat]
   congr 2
 
-theorem dbl_bv (d b : Nat) (hd : d < B) (hb : b < 2) :
+theorem dbl_bv (d b : Nat) (_hd : d < B) (_hb : b < 2) :
     BitVec.ofNat 64 d + BitVec.ofNat 64 d + BitVec.ofNat 64 b = BitVec.ofNat 64 ((2 * d + b) % B) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   have hB : B = 18446744073709551616 := rfl
-  rw [hB] at hd ⊢
+  rw [hB]
   omega
 
 theorem shr63_bv (d : Nat) (hd : d < B) :
@@ -333,7 +333,7 @@ theorem sqr_diag {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ2 : Env} 
     rw [setR_get_lo _ _ _ _ (by omega) (by omega), hba.2 i (by simpa using hi)]
     simp [limbs_getElem x i hi]; rfl
   refine step_seq (step_heapLoadI' (C := ctxH C _) mU (vv mQa) (oa + 1 + i) _ hxi du (by simp [diagG]; rfl)) ?_
-  refine step_seq (step_assignI mV (vv mU) (BitVec.ofNat 64 (dg x i)) dv (by simp [sev])) ?_
+  refine step_seq (step_assignI mV (vv mU) (BitVec.ofNat 64 (dg x i)) dv (by simp)) ?_
   have hr0 : (setR B0 (od + 1) (Sp (W + Dq x i) W (i + i) N))[od + 1 + (i + i)]? = some (BitVec.ofNat 64 (dg W (i + i))) := by
     rw [setR_get_in _ _ _ _ (hlen _ _) (by rw [hRl]; omega)]
     have := Sp_read (W + Dq x i) W (i + i) N (i + i) (by omega) (Nat.le_refl _)
@@ -467,7 +467,7 @@ theorem sqrCore_spec (C : Ctx) (hok : CtxOK C) (s : AState) (x : Nat) (oa : Nat)
     by_cases e8 : z = mY
     · subst e8; simp at hz; subst hz; simp +decide [Env.get, mulParams, ctxEnv]
     simp [e1, e2, e3, e4, e5, e7, e8, Env.get] at hz
-  refine mul_zero hok N B0 H'.length (by rw [hB0]; omega) (by omega) (by decide) (by simp [mulGz, Γ0]) ?_
+  refine mul_zero hok N B0 H'.length (by rw [hB0]; omega) (by omega) (by decide) (by simp [Γ0]) ?_
   have ez := fillI_eq_setR B0 (List.replicate N (0 : BitVec 64)) (H'.length + 1) (by simp; rw [hB0]; omega)
   rw [List.length_replicate] at ez
   rw [ez, ← Sp_zero N, show Sp 0 0 0 N = Dl (Lq x 0) N from rfl]
@@ -550,7 +550,7 @@ theorem sqrCore_spec (C : Ctx) (hok : CtxOK C) (s : AState) (x : Nat) (oa : Nat)
   exact TrimDown.trim_ret hok mL mK mR mO (vv mN) Bf (x * x) N H'.length
     (setR_prefix (hpre.trans (List.prefix_append _ _)) (by omega)) hpl (by rw [hlf, hB0]; omega) hWf hxy (by omega)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by simp [diagG, Γ0]) (by simp [diagG, Γ0, sev])
+    (by simp [diagG, Γ0]) (by simp [diagG, Γ0])
 
 theorem blk_same {H : List (BitVec 64)} {o : Nat} {xs ys : List (BitVec 64)} (hx : BlkAt H o xs) (hy : BlkAt H o ys)
     (hxl : xs.length < 2 ^ 64) (hyl : ys.length < 2 ^ 64) : xs = ys := by

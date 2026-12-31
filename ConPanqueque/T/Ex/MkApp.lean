@@ -60,7 +60,7 @@ theorem cellA_idx (C : Ctx) (o i : Nat) (hi : i + 1 < 2 ^ 60) :
   simp only [cellA, BitVec.add_assoc, BitVec.ofNat_add_ofNat]
   congr 2; omega
 
-theorem cellA_idx' (C : Ctx) (o i : Nat) (hi : i + 1 < 2 ^ 60) :
+theorem cellA_idx' (C : Ctx) (o i : Nat) (_hi : i + 1 < 2 ^ 60) :
     cellA C o + (BitVec.ofNat 64 i <<< 3 + 8#64) = cellA C (o + 1 + i) := by
   apply BitVec.eq_of_toNat_eq
   simp [cellA, BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]

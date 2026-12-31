@@ -129,7 +129,7 @@ theorem SrZ.phw {q : W} (h : SrZ q) : ¬ PhC q ∧ ¬ ImW q ∧ ¬ TbA q ∧ ¬ 
   · have := ownIm a; unfold SrZ at h; rcases h with rfl | rfl <;> revert this <;> decide
   · unfold SrZ at h; rcases h with rfl | rfl <;> (unfold MpC MpA; decide)
 
-theorem qHas_nil (env : Env) : QHasT (qC []) (qT []) env := ⟨fun {c j} q => absurd q (by simp [qC, QCtx.pos]), fun {c c' j} q => absurd q (by simp [qC, QCtx.pos]), fun {c j} q => absurd q (by simp [qC, QCtx.pos])⟩
+theorem qHas_nil (env : Env) : QHasT (qC []) (qT []) env := ⟨fun {c j} q => absurd q (by simp [qC]), fun {c c' j} q => absurd q (by simp [qC]), fun {c j} q => absurd q (by simp [qC])⟩
 
 /-- **The comparisons as `checkBlockDomsAt`.** -/
 theorem CmpD.run {env env' : Env} {M : Name → List Nat → V} {ds tv : List Expr} {n : Nat} (h : CmpD env M es ds tv 0) (hq : QHasT (qC es) (qT es) env') (h1 : ds.length = n) (h2 : tv.length = n) (u : Level) :
@@ -152,7 +152,7 @@ theorem QlK.no {x : Kx V G g0 s} {y : Kx V G g0 s'} {k : Nat} {Z : W → Prop} (
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 16000000 in
 /-- **`ind_block_inds`.** -/
-theorem Kx.Phw.inds {x : Kx V G g0 s} (h : x.Phw pl B ns F cv p cap [] b) (Y : Gy G) (hcap : B.tys.length ≤ cap) (hnd : B.names.Nodup) :
+theorem Kx.Phw.inds {x : Kx V G g0 s} (h : x.Phw pl B ns F cv p cap [] b) (Y : Gy G) (hcap : B.tys.length ≤ cap) (_hnd : B.names.Nodup) :
     wp (Nm.l_ind_block_inds C) (fun _ s' => ∃ (y : Kx V G g0 s') (F' : Name → Nat → W) (s0 : Level), x.Lw b IsZ NoW y ∧ y.Phw pl B ns F' cv p cap B.tes b ∧ QlK s'.mem ∧ (∀ n t, t ≠ 8 → F' n t = F n t) ∧ y.Lv (s'.mem 292057776224) s0 ∧
       (s'.mem 292057776232 = if Level.isEquiv s0 .zero = true then 1 else 0) ∧ (∀ i, i < B.tys.length → G.env.find? (B.tv i).name = none) ∧
       ∀ m, y.P m → x.P m ∧ (∀ env' : Env, (∀ n, (G.env.find? n).isSome = true → (env'.find? n).isSome = true) → ∀ i, i < B.tys.length → (cvZ cv i).constsResolve env' = true) ∧
@@ -232,7 +232,7 @@ theorem Kx.Phw.inds {x : Kx V G g0 s} (h : x.Phw pl B ns F cv p cap [] b) (Y : G
       by_cases q : j = us.length
       · subst q
         refine ⟨p2, fun v => ?_⟩
-        have hck := (p2.check a4 a4.fresh ⟨qHas_nil G.env, fun _ q => q, fun {c j} q => absurd q (by simp [qC, QCtx.pos])⟩ v).1
+        have hck := (p2.check a4 a4.fresh ⟨qHas_nil G.env, fun _ q => q, fun {c j} q => absurd q (by simp [qC])⟩ v).1
         show checkConstantVal _ _ ⟨(B.tv us.length).name, (B.tv us.length).levelParams, _⟩ = _
         rw [etv]
         show checkConstantVal _ _ ⟨B.tys[us.length].nm, B.tys[us.length].lps, _⟩ = _
@@ -383,7 +383,7 @@ theorem Kx.Phw.inds {x : Kx V G g0 s} (h : x.Phw pl B ns F cv p cap [] b) (Y : G
   obtain ⟨m3, m4⟩ := z8 m (za.lt.p m m1)
   refine ⟨m3, fun env' ho i hi => ?_, fun u r => ?_⟩
   · obtain ⟨cx, d, us, h1, -⟩ := (m4 i hi).1
-    exact (h1.says ((⟨qHas_nil env', ho, fun {c j} q => absurd q (by simp [qC, QCtx.pos])⟩ : Stg (qC []) (qT []) G.env env' B.lps).qin (some B.lps) fun _ e => (Option.some.inj e).symm)).1
+    exact (h1.says ((⟨qHas_nil env', ho, fun {c j} q => absurd q (by simp [qC])⟩ : Stg (qC []) (qT []) G.env env' B.lps).qin (some B.lps) fun _ e => (Option.some.inj e).symm)).1
   have hml : (B.shc ns cv).members.length = B.tys.length := by simp [BlE.shc]
   have hmi : ∀ i (hi : i < (B.shc ns cv).members.length), (B.shc ns cv).members[i] = B.mbr ns i (cvZ cv i) := fun i hi => by simp [BlE.shc]
   rw [← B.decls ns cv]

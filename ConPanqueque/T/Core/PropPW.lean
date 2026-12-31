@@ -275,9 +275,9 @@ theorem rw_spec (C : Ctx) (hok : CtxOK C) (hc : RwCodes C) (s : AState) (hwf : L
   · rw [ite_eq_right (show ¬ (h.tag == ETag.sort) = true by simpa [ETag.sort] using htg)]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨rfl, H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   rw [ite_eq_left (show (h.tag == ETag.sort) = true by simp [htg, ETag.sort])]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
   refine specR_assignI lDh (vv rwE) (Enc.idxW h) (by decide) (by simp) ?_
-  refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+  refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]) (by decide)
     (fun v P hv htn _ => ?_)
   have h2 : v.tagN = 2 := by rw [htn, htg]; rfl
   obtain ⟨u, rfl⟩ : ∃ u, v = .sort u := by cases v <;> simp [ENodeView.tagN] at h2 ⊢
@@ -297,21 +297,21 @@ theorem rw_spec (C : Ctx) (hok : CtxOK C) (hc : RwCodes C) (s : AState) (hwf : L
   subst H1; subst hw
   cases hz : nz l
   swap
-  · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+  · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     rw [zof_never _ hz]
     exact specR_returnI _ 1 rfl (fun t ht => ⟨rfl, H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+  refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
   rw [zof_eq _ hz]
   refine specR_emptyBlk (C0 := C) hok (H := H) rwA (by decide) (fun H2 oe hp2 hbe => ?_)
   refine specR_callPure (C := ctxH C H2) rwR fZc zcParams [vv rwU, vv rwA] zcBody [Enc.idxW u, cellA C oe] (zps l)
-    (by decide) rfl (by decide) hc.zc.self ⟨by simp, by simp <;> rfl, trivial⟩ (PostZc (ctxH C H2) s [])
+    (by decide) rfl (by decide) hc.zc.self ⟨by simp, by simp, trivial⟩ (PostZc (ctxH C H2) s [])
     (fun r w _ H' => ∃ o ns, w = cellA C o ∧ BlkAt H' o (([] ++ ns).map Enc.idxW) ∧ Frontend.denoteNList s.store.ls.ns ns = some r)
     (fun r w s' st ⟨hs, H', o, ns, hp, hw, hb, hdn, hsr⟩ => ⟨H', hp, ⟨o, ns, hw, hb, hdn⟩, by rw [hs]; exact hsr⟩)
     (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu zcParams _ rfl hlk)
       (zc_spec C hok hc.zc s hwf l u H2 [] oe (hpH.trans hp2) hl (by simpa using hbe)))
     (fun w H3 hp3 ⟨o3, ns3, hw, hb3, hdn3⟩ => ?_)
   subst hw
-  exact specR_returnI _ (cellA C o3) (by simp <;> rfl) (fun t ht => ⟨rfl, H3, hp2.trans hp3, ⟨o3, ns3, rfl, by simpa using hb3, hdn3⟩,
+  exact specR_returnI _ (cellA C o3) (by simp) (fun t ht => ⟨rfl, H3, hp2.trans hp3, ⟨o3, ns3, rfl, by simpa using hb3, hdn3⟩,
     sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end

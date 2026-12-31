@@ -24,7 +24,7 @@ theorem foldl_upd_notin {V : Type} (L : List (MlS × V)) (m0 : MlS → Option V)
     simp only [List.map_cons, List.mem_cons, not_or] at hx
     simp only [List.foldl_cons]
     rw [ih _ hx.2]
-    simp [Ne.symm hx.1, hx.1]
+    simp [hx.1]
 
 theorem foldl_upd_get {V : Type} (L : List (MlS × V)) (m0 : MlS → Option V) (x : MlS) (v : V)
     (hnd : (L.map Prod.fst).Nodup) (hm : (x, v) ∈ L) :

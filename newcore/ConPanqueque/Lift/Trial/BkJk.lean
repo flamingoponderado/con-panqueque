@@ -161,7 +161,7 @@ set_option maxHeartbeats 8000000 in
 /-- **The hypotheses for the field `i`.** -/
 theorem Kx.ihLoop (x : Kx V G g0 s) {q : W} {ihs : List (Nat × Nat)} (h : x.IhR q ihs) (hn : ihs.length < 2 ^ 32) {i : Nat} (hi : i < 2 ^ 32) {l : List W} {ty c1 : W} {Q : SR → St σ → Prop}
     (hQ : ∀ s2 : St σ, s2.mem = s.mem → s2.ffi = s.ffi → Q (.norm (nw ihs.length :: ihW (ihs.filter (·.1 == i)) :: nw (ihs.filter (·.1 == i)).length :: ty :: c1 :: nw i :: nw ihs.length :: q :: l)) s2) :
-    wp (PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD 6 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD 7 0 + x.getD 0 0 <<< (3 : Nat))) fun v => (if v = x.getD 5 0 then PM.ev (fun s => ld32 C s.mem (x.getD 7 0 + x.getD 0 0 <<< (3 : Nat) + 4)) fun y => PM.pure (SR.norm ((x.set 2 (x.getD 2 0 + 1)).set 1 (y + 1))) else PM.pure (SR.norm x)).seqS fun x => PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1))))
+    wp (PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD 6 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD 7 0 + x.getD 0 0 <<< (3 : Nat))) fun v => (if v = x.getD 5 0 then PM.ev (fun s => ld32 C s.mem (x.getD 7 0 + x.getD 0 0 <<< (3 : Nat) + 4)) fun y => PM.pure (SR.norm ((x.set 2 (x.getD 2 0 + 1)).set 1 (y + 1))) else PM.pure (SR.norm x)).seqS fun x => PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1))))
       (0 :: 0 :: 0 :: ty :: c1 :: nw i :: nw ihs.length :: q :: l)) Q X s := by
   have e1 : ∀ i, nw i + 1 = nw (i + 1) := fun i => by rw [← nwA]; rfl
   obtain ⟨-, -, -, h4⟩ := h

@@ -49,9 +49,9 @@ set_option maxHeartbeats 4000000 in
 /-- **The map of a key.** -/
 theorem Kx.keyMap {x : Kx V G g0 s0} {z : Kx V G g0 s} (xz : x.Le x.top NoW z) {d h mp o1 r ff pp pn hi us gn cd nct : W} {ds hs : List Expr} (hd : x.Ts d ds) (hh : x.Ts h hs) (hb : z.Buf mp (ds.length + hs.length + 1)) (hm : x.top ≤ mp.toNat)
     {Q : SR → St σ → Prop} (hQ : ∀ s' (y : Kx V G g0 s'), x.Le x.top NoW y → z.top ≤ y.top → y.Map mp (ds.length + hs.length) 0 (nestKeyMap ds hs) → Q (SR.norm [mp, o1, r, ff, pp, pn, hi, us, d, nw ds.length, gn, nw hs.length, h, cd, nct]) s') :
-    wp (PM.popS List.tail ((PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD 10 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 9 0 + x.getD 0 0 <<< (2 : Nat))) fun v =>
+    wp (PM.popS List.tail ((PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD 10 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 9 0 + x.getD 0 0 <<< (2 : Nat))) fun v =>
         PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD 1 0 + x.getD 0 0 <<< (2 : Nat)) v) (PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1))))) [0, mp, o1, r, ff, pp, pn, hi, us, d, nw ds.length, gn, nw hs.length, h, cd, nct]).seqS fun x =>
-      PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD 12 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 13 0 + x.getD 0 0 <<< (2 : Nat))) fun v =>
+      PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD 12 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 13 0 + x.getD 0 0 <<< (2 : Nat))) fun v =>
         PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD 1 0 + (x.getD 10 0 + x.getD 0 0) <<< (2 : Nat)) v) (PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1))))) (x.set 0 0))) Q X s := by
   have hb3 := hb.2.2
   have hzh := z.th

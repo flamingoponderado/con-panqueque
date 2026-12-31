@@ -131,7 +131,7 @@ theorem wp_evArgs (wr : Bool) (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {
     (h0 : ArgSt L cells nn ty wr b T f xs hv rv I0 fs0 fsh m0 φ0 0 s [] I fs) {Q : SR → St σ → Prop}
     (hQ : ∀ s' vs I' fs', s'.clock ≤ N → ArgSt L cells nn ty wr b T f xs hv rv I0 fs0 fsh m0 φ0 xs.length s' vs I' fs' →
       Q (.norm (slot4 (b + 8) xs.length :: rest)) s') :
-    wp (PM.while (fun x1 x2 => some 1)
+    wp (PM.while (fun _x1 _x2 => some 1)
       (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0)) fun v =>
         PM.popS List.tail ((if v = 0 then PM.pure (SR.brk (v :: x)) else PM.pure (SR.norm (v :: x))).seqS fun x =>
           (Fd C Nm.prog (evN wr) [x.getD 0 0, x.getD 9 0]).call
@@ -308,7 +308,7 @@ theorem wp_force (wr : Bool) (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N
         (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 <<< (4 : Nat))) fun v =>
           PM.pure (SR.norm ((x.set 1 (x.getD 1 0 + 1)).set 0 v))) [I.N a, 1, b, I.N n, I.F f]).seqS fun x =>
       if 148176367616 < x.getD 2 0 + 8 + x.getD 1 0 <<< (2 : Nat) then PM.throw (nm [69, 114, 114]) 11
-      else PM.popS List.tail ((PM.popS (fun vs => vs.tail.tail) (PM.while (fun x1 x2 => some 1)
+      else PM.popS List.tail ((PM.popS (fun vs => vs.tail.tail) (PM.while (fun _x1 _x2 => some 1)
           (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 + 4)) fun v =>
             PM.upd (fun x_1 => st32 C x_1 ((x.set 1 (x.getD 1 0 - 4)).getD 1 0) v)
               ((if (x.set 1 (x.getD 1 0 - 4)).getD 1 0 = x.getD 5 0 + 8 then PM.pure (SR.brk (x.set 1 (x.getD 1 0 - 4)))
@@ -322,7 +322,7 @@ theorem wp_force (wr : Bool) (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N
                 PM.ev (fun x => ld64 C x.mem 68719477760) fun v =>
                   PM.ev (fun s => ld64 C s.mem (v - 8)) fun v =>
                     PM.upd (fun x => st32 C x (v + 8 - 4) w)
-                      (PM.popS (fun vs => vs.tail.tail) ((PM.while (fun x1 x2 => some 1)
+                      (PM.popS (fun vs => vs.tail.tail) ((PM.while (fun _x1 _x2 => some 1)
                         (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0)) fun v =>
                           PM.popS List.tail ((if v = 0 then PM.pure (SR.brk (v :: x)) else PM.pure (SR.norm (v :: x))).seqS fun x =>
                             (Fd C Nm.prog (evN wr) [x.getD 0 0, x.getD 9 0]).call

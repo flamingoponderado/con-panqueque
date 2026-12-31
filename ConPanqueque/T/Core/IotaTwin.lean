@@ -14,7 +14,7 @@ theorem getAppFn_ro : ∀ (fuel : Nat) (h : EIdx) (s : AState) (r : EIdx) (s' : 
     getAppFn fuel h s = .ok (r, s') → s' = s := by
   intro fuel
   induction fuel with
-  | zero => intro h s r s' e; simp [getAppFn, fail, throw, throwThe, MonadExceptOf.throw] at e; cases e
+  | zero => intro h s r s' e; simp [getAppFn, fail, throwThe, MonadExceptOf.throw] at e; cases e
   | succ n ih =>
     intro h s r s' e
     unfold getAppFn at e
@@ -273,7 +273,7 @@ theorem ctorView_ctor_inv (fe : IFEnv) (e : EIdx) (s : AState) (e' : EIdx) (cj :
       rcases hf : fe.find? cj' with _ | ci
       · rw [hf] at h4; obtain ⟨h5, _⟩ := pure_ok_inv h4; cases h5
       · rw [hf] at h4
-        cases ci <;> dsimp only at h4 <;> obtain ⟨h5, h6⟩ := pure_ok_inv h4 <;> try cases h5
+        cases ci <;> dsimp only at h4 <;> obtain ⟨h5, h6⟩ := pure_ok_inv h4 <;> cases h5
         refine ⟨hd, h1, by simpa using ht, ?_, ?_, h6, rfl⟩
         · simp [hoc]
         · exact hf

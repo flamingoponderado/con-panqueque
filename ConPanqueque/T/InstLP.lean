@@ -238,11 +238,11 @@ theorem instLPSet_run (k : EIdx × Nat) (r : EIdx) (s : AState) :
 section
 variable {σ : Type}
 
-theorem probedL_spec {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {H : List (BitVec 64)}
-    (hcG : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one))
-    (hcP : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one))
+theorem probedL_spec {C : Ctx} (_hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {H : List (BitVec 64)}
+    (_hcG : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one))
+    (_hcP : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one))
     (h : EIdx) (miss : ProgHOL 64) (m : AM EIdx)
-    (hh : Γ.get pH = some (Enc.idxW h)) (hkb : Γ.get lKb = some C.KB)
+    (hh : Γ.get pH = some (Enc.idxW h)) (_hkb : Γ.get lKb = some C.KB)
     (hmiss : SpecR (Inv (σ := σ) (ctxH C H) s ((lX, 0) :: Γ) [] DI) miss s m (PostILP (ctxH C H))) :
     SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (probedL (C.mg (.e .instLP)) miss) s
       (do match ← instLPGet (h, 0) with | some r => pure r | none => m) (PostILP (ctxH C H)) := by
@@ -259,9 +259,9 @@ theorem probedL_spec {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem}
 
 theorem setRetL_spec {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {H H1 : List (BitVec 64)}
     (hp : H <+: H1)
-    (hcS : C.code.lookup fMemoSet = some ([(pG, .one), (pLen, .one), (pVal, .one)], memoSetBody, .one))
-    (hcI : C.code.lookup fMemoIns = some ([(pG, .one), (pLen, .one), (pVal, .one)], memoInsBody, .one))
-    (h r : EIdx) (hh : Γ.get pH = some (Enc.idxW h)) (hkb : Γ.get lKb = some C.KB)
+    (_hcS : C.code.lookup fMemoSet = some ([(pG, .one), (pLen, .one), (pVal, .one)], memoSetBody, .one))
+    (_hcI : C.code.lookup fMemoIns = some ([(pG, .one), (pLen, .one), (pVal, .one)], memoInsBody, .one))
+    (h r : EIdx) (hh : Γ.get pH = some (Enc.idxW h)) (_hkb : Γ.get lKb = some C.KB)
     (hw : Γ.get lW = some (Enc.idxW r)) :
     SpecR (Inv (σ := σ) (ctxH C H1) s Γ M DI) (setRetL (C.mg (.e .instLP))) s (do instLPSet (h, 0) r; pure r)
       (PostILP (ctxH C H)) := by
@@ -365,7 +365,7 @@ structure CodesILP (C : Ctx) (B : ProgHOL 64) : Prop where
 
 theorem kids2 {st : EStore} (hwf : StoreWF st) {h : EIdx} {v : ENodeView} (hv : st.view h = some v)
     (hd : (denoteE st h).isSome = true) {f a : EIdx}
-    (hfa : denoteEView st v = opt2 (fun x y => x) (denoteE st f) (denoteE st a) ∨ False ∨
+    (hfa : denoteEView st v = opt2 (fun x _y => x) (denoteE st f) (denoteE st a) ∨ False ∨
       (∃ g : ConLeche.Expr → ConLeche.Expr → ConLeche.Expr, denoteEView st v = opt2 g (denoteE st f) (denoteE st a))) :
     (denoteE st f).isSome = true ∧ (denoteE st a).isSome = true := by
   rw [denoteE_view_eq hwf hv] at hd
@@ -408,7 +408,7 @@ theorem appI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
     | .app f' a' => appMiss ks vsL n h f' a'
     | _ => appMiss ks vsL n h f a)
     (by simp only [bind, StateT.bind]; rw [view_run, hv]; rfl) ?_
-  refine specR_viewIv h (by simp) (by simp +decide [hfle] <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
+  refine specR_viewIv h (by simp) (by simp +decide <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
     (fun v P hv' _ _ => ?_)
   rw [hv] at hv'; cases hv'
   unfold appMiss
@@ -472,7 +472,7 @@ theorem lamI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
     | .lam f' a' => lamMiss ks vsL n h f' a'
     | _ => lamMiss ks vsL n h f a)
     (by simp only [bind, StateT.bind]; rw [view_run, hv]; rfl) ?_
-  refine specR_viewIv h (by simp) (by simp +decide [hfle] <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
+  refine specR_viewIv h (by simp) (by simp +decide <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
     (fun v P hv' _ _ => ?_)
   rw [hv] at hv'; cases hv'
   unfold lamMiss
@@ -536,7 +536,7 @@ theorem forI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
     | .forallE f' a' => forMiss ks vsL n h f' a'
     | _ => forMiss ks vsL n h f a)
     (by simp only [bind, StateT.bind]; rw [view_run, hv]; rfl) ?_
-  refine specR_viewIv h (by simp) (by simp +decide [hfle] <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
+  refine specR_viewIv h (by simp) (by simp +decide <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
     (fun v P hv' _ _ => ?_)
   rw [hv] at hv'; cases hv'
   unfold forMiss
@@ -609,7 +609,7 @@ theorem letLP_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     | .letE ty' v' b' => letMiss ks vsL n h ty' v' b'
     | _ => letMiss ks vsL n h ty v b)
     (by simp only [bind, StateT.bind]; rw [view_run, hv]; rfl) ?_
-  refine specR_viewIv h (by simp) (by simp +decide [hfle] <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
+  refine specR_viewIv h (by simp) (by simp +decide <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
     (fun w P hv' _ _ => ?_)
   rw [hv] at hv'; cases hv'
   unfold letMiss
@@ -712,7 +712,7 @@ theorem projI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     | .proj nm' i' e' => projMiss ks vsL n h nm' i' e'
     | _ => projMiss ks vsL n h nm i e)
     (by simp only [bind, StateT.bind]; rw [view_run, hv]; rfl) ?_
-  refine specR_viewIv h (by simp) (by simp +decide [hfle] <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
+  refine specR_viewIv h (by simp) (by simp +decide <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
     (fun w P hv' _ hsh => ?_)
   rw [hv] at hv'; cases hv'
   simp only
@@ -840,11 +840,11 @@ theorem fvarI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     | .fvar idx' ty' => fvarMiss ks vsL n h idx' ty'
     | _ => fvarMiss ks vsL n h idx ty)
     (by simp only [bind, StateT.bind]; rw [view_run, hv]; rfl) ?_
-  refine specR_viewIv h (by simp) (by simp +decide [hfle] <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
+  refine specR_viewIv h (by simp) (by simp +decide <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
     (fun w P hv' _ hsh => ?_)
   rw [hv] at hv'; cases hv'
   simp only
-  refine specR_loadI' lA1 _ P (P + BitVec.ofNat 64 0) (Enc.idxW ty) (by decide) (by simp [sev]) (by simp)
+  refine specR_loadI' lA1 _ P (P + BitVec.ofNat 64 0) (Enc.idxW ty) (by decide) (by simp) (by simp)
     (wordsAt_mem0 _ _ _ _) ?_
   have hlen : (encEView (.fvar idx ty)).length = 1 + (Enc.limbs idx).length := by
     simp [encEView, Enc.encFVar]; omega
@@ -921,11 +921,11 @@ theorem sortI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     | .sort u' => (do let hl ← substLMemoAt ks vsL u'; internRebuiltSort h (hl == u') hl)
     | _ => (do let hl ← substLMemoAt ks vsL u; internRebuiltSort h (hl == u) hl))
     (by simp only [bind, StateT.bind]; rw [view_run, hv]; rfl) ?_
-  refine specR_viewIv h (by simp) (by simp +decide [hfle] <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
+  refine specR_viewIv h (by simp) (by simp +decide <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
     (fun w P hv' _ _ => ?_)
   rw [hv] at hv'; cases hv'
   simp only
-  refine specR_loadI' lA1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW u) (by decide) (by simp [sev]) (by simp)
+  refine specR_loadI' lA1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW u) (by decide) (by simp) (by simp)
     (by simpa [encEView, Enc.encSort] using wordsAt_mem0 P (Enc.idxW u) [] M) ?_
   refine specR_callNIH lA2 fSubstLH substMParams [vv lA1, vv pKp, vv pUs] (substLHBody C)
     [Enc.idxW u, cellA C ko, Enc.idxW usH] (by decide) rfl (by decide) hc.substLH
@@ -992,11 +992,11 @@ theorem constI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
     | .const nm' vs' => (do let vs'' ← substLsMemoAt ks vsL vs'; internRebuiltConst h (vs'' == vs') nm' vs'')
     | _ => (do let vs' ← substLsMemoAt ks vsL vsH; internRebuiltConst h (vs' == vsH) nm vs'))
     (by simp only [bind, StateT.bind]; rw [view_run, hv]; rfl) ?_
-  refine specR_viewIv h (by simp) (by simp +decide [hfle] <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
+  refine specR_viewIv h (by simp) (by simp +decide <;> rfl) (by simp +decide [hdir] <;> rfl) (by decide)
     (fun w P hv' _ _ => ?_)
   rw [hv] at hv'; cases hv'
   simp only
-  refine specR_loadI' lA1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW nm) (by decide) (by simp [sev]) (by simp)
+  refine specR_loadI' lA1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW nm) (by decide) (by simp) (by simp)
     (by simpa [encEView, Enc.encConst] using wordsAt_mem0 P (Enc.idxW nm) [Enc.idxW vsH] M) ?_
   refine specR_loadI' lA2 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW vsH) (by decide) (by simp +decide [sev]) rfl
     (by simpa [encEView, Enc.encConst] using wordsAt_mem1 P (Enc.idxW nm) (Enc.idxW vsH) [] M) ?_

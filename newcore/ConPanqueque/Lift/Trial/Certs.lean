@@ -28,7 +28,7 @@ theorem slot4_slot4 (p : W) (i j : Nat) : slot4 (slot4 p i) j = slot4 p (i + j) 
 
 /-- The loop over the pins of a nested rule. `x` is the index and the variables of `iota_certs`. -/
 noncomputable def certsPinsT (C : Ctx) : List W → PM σ SR :=
-  PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD 6 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (104152956928 + x.getD 12 0 <<< (5 : Nat) + 20)) fun y =>
+  PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD 6 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (104152956928 + x.getD 12 0 <<< (5 : Nat) + 20)) fun y =>
   PM.ev (fun s => ld32 C s.mem (103079215104 + (y + x.getD 0 0) <<< (2 : Nat))) fun v => PM.popS List.tail ((Nm.l_fr_build C (x.getD 14 0) (x.getD 3 0) (x.getD 4 0) v).call
   (fun w => PM.popS List.tail ((Fd C Nm.prog (nm [101, 118, 97, 108]) [v, w]).call (fun w_2 => PM.ev (fun s => ld32 C s.mem (x.getD 2 0 + x.getD 0 0 <<< (2 : Nat))) fun
   v_14 => PM.popS List.tail ((Fd C Nm.prog (nm [99, 111, 110, 118]) [v_14, w_2]).call (fun w_3 => if w_3 = 0 then PM.pure (SR.retv 0) else PM.pure (SR.norm (w_2 :: w :: v
@@ -36,7 +36,7 @@ noncomputable def certsPinsT (C : Ctx) : List W → PM σ SR :=
 
 /-- The walk of the constructor's type. -/
 noncomputable def certsWalkT (C : Ctx) : List W → PM σ SR :=
-  PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD 4 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 5 0 + x.getD 0 0 <<< (2 : Nat))) fun v =>
+  PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD 4 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 5 0 + x.getD 0 0 <<< (2 : Nat))) fun v =>
   PM.ev (fun x_1 => ld8 C x_1.mem (x.getD 1 0 <<< (5 : Nat) + 20)) fun v_14 => PM.popS (fun vs => vs.tail.tail) ((if v_14 ≠ 9 then if v_14 ≠ 10 then PM.pure (SR.retv 0)
   else PM.pure (SR.norm (v_14 :: v :: x)) else PM.pure (SR.norm (v_14 :: v :: x))).seqS fun x => (Fd C Nm.prog (nm [105, 110, 102, 101, 114, 95, 118, 97, 108, 95, 102, 117,
   108, 108]) [x.getD 1 0]).call (fun w => PM.popS List.tail ((Fd C Nm.prog (nm [112, 105, 95, 100, 111, 109]) [x.getD 3 0]).call (fun w_4 => PM.ev (fun s => ld32 C s.mem
@@ -50,10 +50,10 @@ noncomputable def certsEndT (C : Ctx) (x : List W) : PM σ SR :=
   114, 114]) 1 else PM.pure (SR.norm x)) PM.throw).seqS fun x => ((Nm.l_head_of C (x.getD 0 0)).call (fun w => PM.ev (fun s => ld8 C s.mem (w <<< (5 : Nat) + 20)) fun v =>
   if v ≠ 6 then PM.pure (SR.retv 0) else PM.pure (SR.norm x)) PM.throw).seqS fun x => (Nm.l_nargs_of C (x.getD 0 0)).call (fun w => if w < x.getD 8 0 then PM.pure (SR.retv
   0) else if w - x.getD 8 0 ≠ x.getD 7 0 - x.getD 6 0 then PM.pure (SR.retv 0) else PM.ev (fun s => ld32 C s.mem (x.getD 0 0 <<< (5 : Nat))) fun v => PM.popS (fun vs =>
-  vs.tail.tail.tail) (PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD 10 0 - x1.getD 9 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD 1 0 + (x.getD
+  vs.tail.tail.tail) (PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD 10 0 - x1.getD 9 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD 1 0 + (x.getD
   11 0 + x.getD 0 0) <<< (2 : Nat))) fun y => PM.ev (fun s => ld32 C s.mem (x.getD 8 0 + (x.getD 9 0 + x.getD 0 0) <<< (2 : Nat))) fun y_2 => (Fd C Nm.prog (nm [99, 111,
   110, 118]) [y, y_2]).call (fun w => if w = 0 then PM.pure (SR.retv 0) else PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))) PM.throw) (0 :: v <<< (2 : Nat) :: w :: x)))
-  PM.throw else PM.pure (SR.norm x)).seqS fun x => PM.pure (SR.retv 1)
+  PM.throw else PM.pure (SR.norm x)).seqS fun _x => PM.pure (SR.retv 1)
 
 /-- After the parameters. -/
 noncomputable def certsRestT (C : Ctx) (x : List W) : PM σ SR :=
@@ -69,7 +69,7 @@ noncomputable def certsMidT (C : Ctx) (x : List W) : PM σ SR :=
   s.mem (98784247808 + x.getD 6 0 <<< (2 : Nat))) fun v_12 => PM.ev (fun s => ld32 C s.mem (94489280512 + v_12 <<< (7 : Nat) + 16)) fun v_13 => if v ≠ v_13 then PM.pure
   (SR.retv 0) else PM.ev (fun s => ld32 C s.mem (104152956928 + x.getD 11 0 <<< (5 : Nat) + 12)) fun v => (if v = 1 then PM.ev (fun s => ld32 C s.mem (104152956928 + x.getD
   11 0 <<< (5 : Nat) + 24)) fun v => if v ≠ x.getD 5 0 then PM.pure (SR.retv 0) else PM.popS List.tail (certsPinsT C (0 :: x)) else if x.getD 4 0 + 1 < x.getD 5 0 then
-  PM.pure (SR.retv 0) else PM.popS List.tail (PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD 6 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD 2 0 +
+  PM.pure (SR.retv 0) else PM.popS List.tail (PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD 6 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD 2 0 +
   x.getD 0 0 <<< (2 : Nat))) fun y => PM.ev (fun s => ld32 C s.mem (x.getD 3 0 + x.getD 0 0 <<< (2 : Nat))) fun y_1 => (Fd C Nm.prog (nm [99, 111, 110, 118]) [y, y_1]).call
   (fun w => if w = 0 then PM.pure (SR.retv 0) else PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))) PM.throw) (0 :: x))).seqS fun x => certsRestT C x
 

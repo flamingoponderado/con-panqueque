@@ -222,8 +222,8 @@ theorem lb_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   refine specR_heapStoreI hok (vv lbP) (.const 2) o ho 2 (by simp +decide [Env.get, ctxEnv]) rfl ?_
   refine lbTail_spec ra (ctxH C (C.H.set o 2)) (ctxOK_H hok _) s b o H0 (prefix_set_ge hp0 _ ho0 _) ho0
     (by rw [encLit_bytes_len]; show _ ≤ (C.H.set o 2).length; simp; omega) (by rw [encLit_bytes_len]; omega) (fun j hj => ?_)
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by simp +decide [Env.get, encLit_bytes_len])
-    (by simp +decide [Env.get, hln]) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    (by simp +decide [Env.get, ctxEnv]; rfl) (by simp +decide [Env.get, encLit_bytes_len])
+    (by simp +decide [Env.get, hln]) (by simp +decide [Env.get, ctxEnv]; rfl) (by simp +decide [Env.get, ctxEnv]; rfl)
     (by decide) (by decide) (by decide)
   show (C.H.set o 2)[o + j]? = _
   rcases j with _ | j

@@ -37,7 +37,7 @@ noncomputable def mkNew (C : Ctx) (x : List W) : PM σ SR :=
                 PM.popS (fun vs => List.tail (List.tail vs))
                   (PM.seqS
                     (PM.while
-                      (fun x1 x2 =>
+                      (fun x1 _x2 =>
                         some (if List.getD x1 1 0 < List.getD x1 0 0 then 1 else 0))
                       (fun x =>
                         PM.ev
@@ -58,7 +58,7 @@ noncomputable def mkNew (C : Ctx) (x : List W) : PM σ SR :=
                     (PM.popS (fun vs => List.tail (List.tail vs))
                       (PM.seqS
                         (PM.while
-                          (fun x1 x2 =>
+                          (fun x1 _x2 =>
                             some (if List.getD x1 1 0 < List.getD x1 0 0 then 1 else 0))
                           (fun x =>
                             PM.ev

@@ -990,7 +990,7 @@ theorem qo_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     refine specR_congr (m' := inferLamsOut d stk.toArray n nd >>= fun r => pure r) (by simp) ?_
     refine specR_callNIH (C := ctxH C H) qoR fQo qoParams [vv qoD, vv qoS, vv qoJ, vv qoW] qoBody
       [BitVec.ofNat 64 d, cellA C o, BitVec.ofNat 64 n, Enc.idxW nd] (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [Env.get, qoParams, ctxEnv], by simp +decide [Env.get, qoParams, ctxEnv] <;> rfl, by simp, by simp, trivial⟩
+      ⟨by simp +decide [Env.get, qoParams, ctxEnv], by simp +decide [Env.get, qoParams, ctxEnv], by simp, by simp, trivial⟩
       (PostK (ctxH C H)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu qoParams _ rfl hlk) (ih nd H s2 hp hb (by omega)))
       (fun r w s3 H3 hp3 hw => ?_)
@@ -1012,7 +1012,7 @@ structure QeCodes (C : Ctx) : Prop where
 theorem qe_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
     (hok : CtxOK C) (hc : QeCodes C) {daPs : List MlS} {daB : ProgHOL 64}
     (hK : IeKnot (σ := σ) mode n C daPs daB) (hn : n < 2 ^ 64)
-    (hI : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
+    (_hI : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW e'] (inferE C fIB) s1 ((knot mode C n).infer d' e')
       (PostK (ctxH C H)))
     (s : AState) (d k : Nat) (t : EIdx) (fvs stk : List EIdx) (ofv ost : Nat)
@@ -1024,11 +1024,11 @@ theorem qe_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (inferLamsLeaf (knot mode C n) d t k fvs.toArray stk.toArray) (PostK (ctxH C H)) := by
   refine specR_prologue (postK_locals _) (qe_none _ _) ?_
   unfold inferLamsLeaf
-  simp only [bind_assoc]
+  simp only
   refine specR_assignI qeDk _ (BitVec.ofNat 64 (d + k)) (by decide)
     (by simp +decide [sev, Env.get, qeParams, ctxEnv]; exact BitVec.ofNat_add_ofNat ..) ?_
   refine specR_iewI ra hok hc.ie hc.iew hK hn qeB (vv kFu) (vv qeDk) (vv qeT) (vv qeF) (d + k) t fvs.toArray ofv
-    (by decide) hp (by simpa using hbf) (by simp; omega) hdk (by simp +decide [sev, Env.get, qeParams, ctxEnv]) (by simp +decide [sev, Env.get, qeParams, ctxEnv]) (by simp +decide [sev, Env.get, qeParams, ctxEnv]) (by simp +decide [sev, Env.get, qeParams, ctxEnv] <;> rfl)
+    (by decide) hp (by simpa using hbf) (by simp; omega) hdk (by simp +decide [Env.get, qeParams, ctxEnv]) (by simp +decide [Env.get, qeParams, ctxEnv]) (by simp +decide [Env.get, qeParams, ctxEnv]) (by simp +decide [Env.get, qeParams, ctxEnv])
     (fun r s2 H2 hp2 => ?_)
   obtain ⟨bt, c1⟩ := r
   dsimp only
@@ -1046,7 +1046,7 @@ theorem qe_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   refine specR_congr (m' := inferLamsOut d stk.toArray stk.length cur >>= fun r => pure r) (by simp) ?_
   refine specR_callNIH (C := ctxH C H2) qeR fQo qoParams [vv kD, vv qeS, vv qeSl, vv qeC] qoBody
     [BitVec.ofNat 64 d, cellA C ost, BitVec.ofNat 64 stk.length, Enc.idxW cur] (by decide) rfl (by decide)
-    hc.qo.self ⟨by simp +decide [Env.get, qeParams, ctxEnv], by simp +decide [Env.get, qeParams, ctxEnv] <;> rfl, by simp, by simp, trivial⟩
+    hc.qo.self ⟨by simp +decide [Env.get, qeParams, ctxEnv], by simp +decide [Env.get, qeParams, ctxEnv], by simp, by simp, trivial⟩
     (PostK (ctxH C H2)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu qoParams _ rfl hlk)
       (qo_spec ra C hok hc.qo d (by omega) stk ost hsl stk.length cur H2 s3 (hp.trans hp2) hbs2 (Nat.le_refl _)))

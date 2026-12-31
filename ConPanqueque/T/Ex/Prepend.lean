@@ -35,7 +35,7 @@ theorem prepend_spec {α : Type} (C : Ctx) (hok : CtxOK C) {H : List (BitVec 64)
     (hD : lCn ∈ D ∧ lW ∈ D ∧ lSrc ∈ D ∧ lDst ∈ D ∧ lCi ∈ D ∧ lCz ∈ D)
     (hy : Γ.get lY = some (cellA C oy)) (hx : Γ.get x = some xv) (hblk : BlkAt H oy xs)
     (hxn : x ≠ lCn ∧ x ≠ lW ∧ x ≠ lSrc ∧ x ≠ lDst ∧ x ≠ lCi) (hz : Γ.get lCz = none)
-    (hz2 : lY ≠ lCn ∧ lY ≠ lW ∧ lY ≠ lSrc ∧ lY ≠ lDst ∧ lY ≠ lCi)
+    (_hz2 : lY ≠ lCn ∧ lY ≠ lW ∧ lY ≠ lSrc ∧ lY ≠ lDst ∧ lY ≠ lCi)
     (hR : ∀ H' o (t : PState σ), H <+: H' → BlkAt H' o (xv :: xs) → SR (ctxH C H') s t →
       R a (cellA C o) s t) :
     SpecR (Inv (σ := σ) (ctxH C H) s Γ M D) (prependP C x) s (pure a) R := by
@@ -65,7 +65,7 @@ theorem prepend_spec {α : Type} (C : Ctx) (hok : CtxOK C) {H : List (BitVec 64)
     (by simp +decide [sev]; exact cellA_add8 C _) (by simp +decide [hx, hxn.1, hxn.2.1]) ?_
   generalize hB : (ctxH C B1).H.set (H2.length + 1) xv = B
   have hBlen : B.length = H2.length + (xs.length + 2) := by rw [← hB]; show (B1.set _ _).length = _; simp [hB1len]
-  refine specR_assignI lSrc _ (cellA C (oy + 1)) hD.2.2.1 (by simp +decide [sev, hz2.1, hz2.2.1, hy]; exact cellA_add8 C oy) ?_
+  refine specR_assignI lSrc _ (cellA C (oy + 1)) hD.2.2.1 (by simp +decide [sev, hy]; exact cellA_add8 C oy) ?_
   refine specR_assignI lDst _ (cellA C (H2.length + 2)) hD.2.2.2.1
     (by simp +decide [sev]; rw [show (16#64) = BitVec.ofNat 64 (8 * 2) from rfl]; exact cellA_off C _ 2) ?_
   refine specR_assignI lCi (.const 0) (BitVec.ofNat 64 0) hD.2.2.2.2.1 rfl ?_
@@ -76,7 +76,7 @@ theorem prepend_spec {α : Type} (C : Ctx) (hok : CtxOK C) {H : List (BitVec 64)
     rw [List.getElem?_set_ne (by omega), List.getElem?_append_left (by omega)]
     exact (blkAt_mono hblk hp2').2 j hj
   refine specR_copyI (C := C) hok B xs (oy + 1) (H2.length + 2) ⟨hD.2.2.1, hD.2.2.2.1, hD.2.2.2.2.1, hD.2.2.2.2.2⟩
-    hsrc (by omega) (by omega) (by omega) (by simp +decide [hz2.1]) (by decide) (by simp +decide [hz]) ?_
+    hsrc (by omega) (by omega) (by omega) (by simp +decide) (by decide) (by simp +decide [hz]) ?_
   generalize hF : fillI B xs (H2.length + 2) xs.length = F
   have hFlen : F.length = B.length := by rw [← hF, fillI_length]
   refine specR_returnI (vv lW) (cellA C H2.length) (by simp +decide <;> rfl) (fun t ht => ?_)

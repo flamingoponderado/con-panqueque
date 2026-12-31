@@ -382,7 +382,7 @@ theorem internG_ok {home : Nat → VK → Nat} (hh : ∀ n k, 0 < n → home n k
     · unfold internV
       rw [hfi]
       have : s.vals.size < vCap := by have := hR.size; omega
-      rw [if_pos this, hR.size]
+      rw [ite_eq_left this, hR.size]
     -- the new store
     have hkey' : ∀ id r', (s.vals.push r)[id]? = some r' →
         keyV (p.rows.push (mk p).1) (p.sp ++ (mk p).2) id = r' := by
@@ -681,7 +681,7 @@ theorem mkAppP_ref {home : Nat → VK → Nat} (hh : ∀ n k, 0 < n → home n k
           VRep (p.sp ++ xs) ⟨off, (m :: ms).getLastD 0, hd, 11, xs.length⟩ (.app hd xs) :=
         fun off hd xs hx _ => ⟨rfl, rfl, rfl, hx⟩
       by_cases ht : wf.tag = 11
-      · rw [if_pos ht] at h
+      · rw [ite_eq_left ht] at h
         cases rf with
         | app hd args =>
           obtain ⟨-, h2, h3, h4⟩ := hv
@@ -692,10 +692,10 @@ theorem mkAppP_ref {home : Nat → VK → Nat} (hh : ∀ n k, 0 < n → home n k
           split at h
           case isFalse => exact nomatch h
           rename_i hle
-          rw [if_pos hle]
+          rw [ite_eq_left hle]
           refine internG_ref hh hK hR (by simp) ?_ h
           by_cases hsh : wf.a + args.length = p.sp.length
-          · rw [if_pos hsh]
+          · rw [ite_eq_left hsh]
             refine ⟨rfl, rfl, by simp, ?_⟩
             dsimp only
             have hd' : p.sp.drop wf.a = args := by
@@ -706,13 +706,13 @@ theorem mkAppP_ref {home : Nat → VK → Nat} (hh : ∀ n k, 0 < n → home n k
               exact this
             rw [List.drop_append_of_le_length (by omega), hd', ← List.length_append,
               List.take_length]
-          · rw [if_neg hsh, h4']
+          · rw [ite_eq_right hsh, h4']
             refine ⟨rfl, rfl, by simp, ?_⟩
             dsimp only
             rw [List.drop_append_of_le_length (Nat.le_refl _), List.drop_length,
               List.nil_append, ← List.length_append, List.take_length]
         | _ => simp only [VRep] at hv; omega
-      · rw [if_neg ht] at h
+      · rw [ite_eq_right ht] at h
         split at h
         case isFalse => exact nomatch h
         rename_i hle
@@ -724,7 +724,7 @@ theorem mkAppP_ref {home : Nat → VK → Nat} (hh : ∀ n k, 0 < n → home n k
             List.take_length]
         cases rf with
         | app hd args => exact absurd hv.1 ht
-        | _ => (dsimp only; rw [if_pos hle]; exact hres)
+        | _ => (dsimp only; rw [ite_eq_left hle]; exact hres)
 
 /-- **`intern`, with fault-freedom.** -/
 theorem internP_refT {home : Nat → VK → Nat} (hh : ∀ n k, 0 < n → home n k < n) {K : VCaps} (hK : K.rows ≤ vCap)

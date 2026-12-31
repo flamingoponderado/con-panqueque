@@ -452,9 +452,9 @@ theorem qd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       exact specR_returnI _ (LLeq.obW none) rfl (fun t ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     have hbn : ¬ (a.tag != b.tag) = true := by rw [bne_iff_ne, hA2, hB2]; simp
     rw [ite_eq_right hbn, ite_eq_left (by simp [hA2, ETag.sort, ETag.lit, ETag.forallE, ETag.lam])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv qdA) (Enc.idxW a) (by decide) (by simp +decide [Env.get, qdParams, ctxEnv]) ?_
-    refine specR_viewP a (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    refine specR_viewP a (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv])
       (by decide) (fun va P hva htna _ => ?_)
     refine specR_congr (view_bind_eq a va _ s hva) ?_
     have hta : va.tagN = 2 := by rw [htna, hA2]; rfl
@@ -463,14 +463,14 @@ theorem qd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     refine specR_loadI' qdU (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW u) (by decide) (by simp) (by simp)
       (by simpa [encEView, Enc.encSort] using wordsAt_mem0 P (Enc.idxW u) [] []) ?_
     refine specR_dropM ?_
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv qdB) (Enc.idxW b) (by decide) (by simp +decide [Env.get, qdParams, ctxEnv]) ?_
-    refine specR_viewP b (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    refine specR_viewP b (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv])
       (by decide) (fun vb P2 hvb htnb _ => ?_)
     refine specR_congr (view_bind_eq b vb _ s hvb) ?_
     have htb : vb.tagN = 2 := by rw [htnb, hB2]; rfl
     obtain ⟨v, rfl⟩ : ∃ v, vb = .sort v := by cases vb <;> simp [ENodeView.tagN] at htb ⊢
-    try dsimp only
+    dsimp only
     refine specR_loadI' qdV (vv lRp) P2 (P2 + BitVec.ofNat 64 0) (Enc.idxW v) (by decide) (by simp) (by simp)
       (by simpa [encEView, Enc.encSort] using wordsAt_mem0 P2 (Enc.idxW v) [] []) ?_
     refine specR_dropM ?_
@@ -495,23 +495,23 @@ theorem qd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       exact specR_returnI _ (LLeq.obW none) rfl (fun t ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     have hbn : ¬ (a.tag != b.tag) = true := by rw [bne_iff_ne, hA8, hB8]; simp
     rw [ite_eq_right hbn, ite_eq_left (by simp [hA8, ETag.sort, ETag.lit, ETag.forallE, ETag.lam])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv qdA) (Enc.idxW a) (by decide) (by simp +decide [Env.get, qdParams, ctxEnv]) ?_
-    refine specR_viewP a (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    refine specR_viewP a (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv])
       (by decide) (fun va P hva htna _ => ?_)
     refine specR_congr (view_bind_eq a va _ s hva) ?_
     have hta : va.tagN = 8 := by rw [htna, hA8]; rfl
     obtain ⟨l1, rfl⟩ := tagN_lit hta
     try dsimp only
     refine specR_dropM ?_
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv qdB) (Enc.idxW b) (by decide) (by simp +decide [Env.get, qdParams, ctxEnv]) ?_
-    refine specR_viewP b (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    refine specR_viewP b (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv])
       (by decide) (fun vb P2 hvb htnb _ => ?_)
     refine specR_congr (view_bind_eq b vb _ s hvb) ?_
     have htb : vb.tagN = 8 := by rw [htnb, hB8]; rfl
     obtain ⟨l2, rfl⟩ := tagN_lit htb
-    try dsimp only
+    dsimp only
     refine specR_dropM ?_
     refine specR_callPure (C := C) qdQ LE.fLe [LE.leA, LE.leB] [vv qdA, vv qdB] LE.leBody [Enc.idxW a, Enc.idxW b]
       (l1 == l2) (by decide) rfl (by decide) hc.le ⟨by simp +decide [Env.get, qdParams, ctxEnv], by simp +decide [Env.get, qdParams, ctxEnv], trivial⟩
@@ -541,9 +541,9 @@ theorem qd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       rw [BitVec.lt_def, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hd]; norm_num; omega
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, qdParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; first | exact hl | (rw [Nat.mod_eq_of_lt (show d < 18446744073709551616 by omega)]; omega))
       (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv qdA) (Enc.idxW a) (by decide) (by simp +decide [Env.get, qdParams, ctxEnv]) ?_
-    refine specR_viewP a (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    refine specR_viewP a (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv])
       (by decide) (fun va P hva htna _ => ?_)
     refine specR_congr (view_bind_eq a va _ s hva) ?_
     have hta : va.tagN = 6 := by rw [htna, hA6]; rfl
@@ -554,14 +554,14 @@ theorem qd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     refine specR_loadI' qdB1 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW b1) (by decide) (by simp +decide [sev]) rfl
       (by simpa [encEView, Enc.encBind] using wordsAt_mem1 P (Enc.idxW ty1) (Enc.idxW b1) [] []) ?_
     refine specR_dropM ?_
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv qdB) (Enc.idxW b) (by decide) (by simp +decide [Env.get, qdParams, ctxEnv]) ?_
-    refine specR_viewP b (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    refine specR_viewP b (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv])
       (by decide) (fun vb P2 hvb htnb _ => ?_)
     refine specR_congr (view_bind_eq b vb _ s hvb) ?_
     have htb : vb.tagN = 6 := by rw [htnb, hB6]; rfl
     obtain ⟨ty2, b2, rfl⟩ : ∃ ty b, vb = .forallE ty b := by cases vb <;> simp [ENodeView.tagN] at htb ⊢
-    try dsimp only
+    dsimp only
     refine specR_loadI' qdT2 (vv lRp) P2 (P2 + BitVec.ofNat 64 0) (Enc.idxW ty2) (by decide) (by simp) (by simp)
       (by simpa [encEView, Enc.encBind] using wordsAt_mem0 P2 (Enc.idxW ty2) [Enc.idxW b2] []) ?_
     refine specR_loadI' qdB2 _ (P2 + 8) (P2 + BitVec.ofNat 64 8) (Enc.idxW b2) (by decide) (by simp +decide [sev]) rfl
@@ -574,7 +574,7 @@ theorem qd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       [vv kFu, vv kD, .const 0, .const (BitVec.ofNat 64 bindersFuel), vv qdE, vv qdT1, vv qdB1, vv qdT2, vv qdB2]
       dbBody [BitVec.ofNat 64 n, BitVec.ofNat 64 d, boolW false, BitVec.ofNat 64 bindersFuel, cellA C oe, Enc.idxW ty1,
         Enc.idxW b1, Enc.idxW ty2, Enc.idxW b2] (by decide) rfl (by decide) hc.db.self
-      ⟨by simp +decide [Env.get, qdParams, ctxEnv], by simp +decide [Env.get, qdParams, ctxEnv], rfl, rfl, by simp <;> rfl, by simp, by simp, by simp, by simp, trivial⟩
+      ⟨by simp +decide [Env.get, qdParams, ctxEnv], by simp +decide [Env.get, qdParams, ctxEnv], rfl, rfl, by simp, by simp, by simp, by simp, by simp, trivial⟩
       (PostB (ctxH C H1)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu dbParams _ rfl hlk)
         (db_spec ra mode n C hok hc.db hI hD false bindersFuel d [] oe ty1 b1 ty2 b2 H1 s hp1 (by simpa using hbe)
@@ -601,9 +601,9 @@ theorem qd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       rw [BitVec.lt_def, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hd]; norm_num; omega
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, qdParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; first | exact hl | (rw [Nat.mod_eq_of_lt (show d < 18446744073709551616 by omega)]; omega))
       (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv qdA) (Enc.idxW a) (by decide) (by simp +decide [Env.get, qdParams, ctxEnv]) ?_
-    refine specR_viewP a (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    refine specR_viewP a (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv])
       (by decide) (fun va P hva htna _ => ?_)
     refine specR_congr (view_bind_eq a va _ s hva) ?_
     have hta : va.tagN = 5 := by rw [htna, hA5]; rfl
@@ -614,14 +614,14 @@ theorem qd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     refine specR_loadI' qdB1 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW b1) (by decide) (by simp +decide [sev]) rfl
       (by simpa [encEView, Enc.encBind] using wordsAt_mem1 P (Enc.idxW ty1) (Enc.idxW b1) [] []) ?_
     refine specR_dropM ?_
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv qdB) (Enc.idxW b) (by decide) (by simp +decide [Env.get, qdParams, ctxEnv]) ?_
-    refine specR_viewP b (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    refine specR_viewP b (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv])
       (by decide) (fun vb P2 hvb htnb _ => ?_)
     refine specR_congr (view_bind_eq b vb _ s hvb) ?_
     have htb : vb.tagN = 5 := by rw [htnb, hB5]; rfl
     obtain ⟨ty2, b2, rfl⟩ : ∃ ty b, vb = .lam ty b := by cases vb <;> simp [ENodeView.tagN] at htb ⊢
-    try dsimp only
+    dsimp only
     refine specR_loadI' qdT2 (vv lRp) P2 (P2 + BitVec.ofNat 64 0) (Enc.idxW ty2) (by decide) (by simp) (by simp)
       (by simpa [encEView, Enc.encBind] using wordsAt_mem0 P2 (Enc.idxW ty2) [Enc.idxW b2] []) ?_
     refine specR_loadI' qdB2 _ (P2 + 8) (P2 + BitVec.ofNat 64 8) (Enc.idxW b2) (by decide) (by simp +decide [sev]) rfl
@@ -634,7 +634,7 @@ theorem qd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       [vv kFu, vv kD, .const 1, .const (BitVec.ofNat 64 bindersFuel), vv qdE, vv qdT1, vv qdB1, vv qdT2, vv qdB2]
       dbBody [BitVec.ofNat 64 n, BitVec.ofNat 64 d, boolW true, BitVec.ofNat 64 bindersFuel, cellA C oe, Enc.idxW ty1,
         Enc.idxW b1, Enc.idxW ty2, Enc.idxW b2] (by decide) rfl (by decide) hc.db.self
-      ⟨by simp +decide [Env.get, qdParams, ctxEnv], by simp +decide [Env.get, qdParams, ctxEnv], rfl, rfl, by simp <;> rfl, by simp, by simp, by simp, by simp, trivial⟩
+      ⟨by simp +decide [Env.get, qdParams, ctxEnv], by simp +decide [Env.get, qdParams, ctxEnv], rfl, rfl, by simp, by simp, by simp, by simp, by simp, trivial⟩
       (PostB (ctxH C H1)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu dbParams _ rfl hlk)
         (db_spec ra mode n C hok hc.db hI hD true bindersFuel d [] oe ty1 b1 ty2 b2 H1 s hp1 (by simpa using hbe)

@@ -137,14 +137,14 @@ def slots1 (n : Nat) : List Nat := (List.replicate n 0).set 0 1
 theorem slots1_get (n j : Nat) (hj : j < n) : (slots1 n)[j]? = some (if j = 0 then 1 else 0) := by
   unfold slots1; rw [List.getElem?_set]; split
   · subst_vars; simp [hj]
-  · rename_i h; simp [List.getElem?_replicate, hj, show ¬ j = 0 from fun e => h e.symm]
+  · rename_i h; simp [hj, show ¬ j = 0 from fun e => h e.symm]
 
 theorem vt_one {α : Type} (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (g : VGeo) (x : α)
     (hx : enc x = []) (d : BitVec 64 × BitVec 64) (h : OneMem t g d) : VT t enc [x] [d] (slots1 g.n) g 0 where
   slot j hj := by
     refine ⟨if j = 0 then 1 else 0, slots1_get _ _ hj, by split <;> simp, ?_⟩
     by_cases h0 : j = 0
-    · subst h0; simp only [Nat.mul_zero, BitVec.ofNat_eq_ofNat, BitVec.add_zero, ite_true]
+    · subst h0; simp only [Nat.mul_zero, BitVec.add_zero, ite_true]
       exact ⟨h.slot0.1, by rw [h.slot0.2, VTag.slotW_some (khD enc) [x] 0 (by simp)]; simp [khD, hx, VTag.tagW]⟩
     · rw [ite_eq_right h0]; exact ⟨(h.slot j (by omega) hj).1, by rw [(h.slot j (by omega) hj).2]; rfl⟩
   row i hi := by

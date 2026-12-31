@@ -86,7 +86,7 @@ theorem rsm_spec (C : Ctx)
       refine specR_callPure (C := ctxH C H) rmR fRsm rmParams [vv rmN, vv rmP, .op .add [vv rmJ, .const 1], vv rmL]
         rsmBody [Enc.idxW x, ecell C o, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 xs.length]
         ((xs.drop (j + 1)).contains x) (by decide) rfl (by decide) hc
-        ⟨by simp +decide [Env.get, rmParams, ctxEnv], by simp +decide [Env.get, rmParams, ctxEnv] <;> rfl,
+        ⟨by simp +decide [Env.get, rmParams, ctxEnv], by simp +decide [Env.get, rmParams, ctxEnv],
           by simp +decide [sev, Env.get, rmParams, ctxEnv]; exact word_add1_eq j, by simp +decide [Env.get, rmParams, ctxEnv], trivial⟩
         (PostB (ctxH C H)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rmParams _ rfl hlk) (ih (j + 1) H hp (by omega) (by omega)))

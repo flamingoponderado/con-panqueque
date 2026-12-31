@@ -100,11 +100,11 @@ theorem sim_idConv {cv2 : Nat → Nat → K Bool} {cvS : Val → Val → NM.M St
   unfold idConv2 idConv
   by_cases hab : a = b
   · have : X = Y := by rw [← ha.2, ← hb.2, hab]
-    rw [if_pos hab, if_pos this]
+    rw [ite_eq_left hab, ite_eq_left this]
     exact Sim.pure fun _ _ _ => rfl
   · have : X ≠ Y := fun h => hab ((absV_eq_iff hI0.wf hI0.inj ha.1.2 hb.1.2).mp (by
       rw [ha.2, hb.2, h]))
-    rw [if_neg hab, if_neg this]
+    rw [ite_eq_right hab, ite_eq_right this]
     exact (hcv a b X Y).pre (by rintro s - rfl; exact ⟨ha, hb⟩)
 
 /-- The id test before a check (`if tb != cod` of `13_tc.pk:333`). -/
@@ -126,11 +126,11 @@ theorem sim_idChk {rec2 : T2 → Nat → K Bool} {recS : Val → TVal → Val �
       (if absV s0 tb = C then pure true else recS x (.val (absV s0 tb)) C) _
     by_cases hab : tb = c
     · have : absV s0 tb = C := by rw [← hc.2, hab]
-      rw [if_pos hab, if_pos this]
+      rw [ite_eq_left hab, ite_eq_left this]
       exact Sim.pure fun _ _ _ => rfl
     · have : absV s0 tb ≠ C := fun h => hab ((absV_eq_iff hI0.wf hI0.inj htb.2 hc.1.2).mp (by
         rw [hc.2, h]))
-      rw [if_neg hab, if_neg this]
+      rw [ite_eq_right hab, ite_eq_right this]
       exact (hrec (.val tb) c x _ C).pre (by rintro s - rfl; exact ⟨⟨htb, rfl⟩, hc⟩)
   | lamTy n f =>
     have key : idChk recS x TB C = recS x TB C := by
@@ -141,7 +141,7 @@ theorem sim_idChk {rec2 : T2 → Nat → K Bool} {recS : Val → TVal → Val �
       · rfl
       · have hne : Val.dummy ≠ C := fun h => by rw [← h] at hCd; exact nomatch hCd
         show (if Val.dummy = C then pure true else recS x (.val .dummy) C) = _
-        rw [if_neg hne]
+        rw [ite_eq_right hne]
     rw [key]
     exact (hrec (.lamTy n f) c x TB C).pre (by rintro s - rfl; exact ⟨hT, hc⟩)
 

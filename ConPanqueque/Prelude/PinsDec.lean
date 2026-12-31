@@ -111,17 +111,17 @@ theorem roleOfStr_spec {x : String} {n r : Nat} (h : roleOfStr x n = r) (hr : r 
       (r = 4 ∧ x = "tpin" ∧ n = 1) := by
   unfold roleOfStr at h
   by_cases h1 : x = "tc" ∧ n = 0
-  · rw [if_pos h1] at h; exact Or.inl ⟨h.symm, h1⟩
-  rw [if_neg h1] at h
+  · rw [ite_eq_left h1] at h; exact Or.inl ⟨h.symm, h1⟩
+  rw [ite_eq_right h1] at h
   by_cases h2 : x = "pin" ∧ n = 0
-  · rw [if_pos h2] at h; exact Or.inr (Or.inl ⟨h.symm, h2⟩)
-  rw [if_neg h2] at h
+  · rw [ite_eq_left h2] at h; exact Or.inr (Or.inl ⟨h.symm, h2⟩)
+  rw [ite_eq_right h2] at h
   by_cases h3 : x = "proof" ∧ n = 0
-  · rw [if_pos h3] at h; exact Or.inr (Or.inr (Or.inl ⟨h.symm, h3⟩))
-  rw [if_neg h3] at h
+  · rw [ite_eq_left h3] at h; exact Or.inr (Or.inr (Or.inl ⟨h.symm, h3⟩))
+  rw [ite_eq_right h3] at h
   by_cases h4 : x = "tpin" ∧ n = 1
-  · rw [if_pos h4] at h; exact Or.inr (Or.inr (Or.inr ⟨h.symm, h4⟩))
-  rw [if_neg h4] at h
+  · rw [ite_eq_left h4] at h; exact Or.inr (Or.inr (Or.inr ⟨h.symm, h4⟩))
+  rw [ite_eq_right h4] at h
   exact absurd h.symm hr
 
 theorem idxW_eq0 {p : NIdx} (h : ConPanqueque.V.Enc.idxW p = 0) : p = default :=

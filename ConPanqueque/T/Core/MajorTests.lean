@@ -25,10 +25,10 @@ theorem viewLit_of_view {st : EStore} {i : EIdx} {l : ConLeche.Literal}
     revert h hc
     simp only [EStore.view, EStore.viewLit, EStore.persGetLit]
     split <;> [skip; split] <;> simp [ETables.get, ETables.getLit, htg] <;>
-      (try simp only [show ETag.lit ≠ ETag.bvar by decide, show ETag.lit ≠ ETag.fvar by decide,
+      (simp only [show ETag.lit ≠ ETag.bvar by decide, show ETag.lit ≠ ETag.fvar by decide,
         show ETag.lit ≠ ETag.sort by decide, show ETag.lit ≠ ETag.const by decide, show ETag.lit ≠ ETag.app by decide,
         show ETag.lit ≠ ETag.lam by decide, show ETag.lit ≠ ETag.forallE by decide, show ETag.lit ≠ ETag.letE by decide,
-        ite_false]) <;> intro h1 h2 <;> (try rw [Option.map_eq_none_iff] at h2) <;> (try rw [h2] at h1) <;> simp at h1
+        ite_false]) <;> intro h1 h2 <;> (rw [h2] at h1) <;> simp at h1
 
 theorem sev_eqIdxB {k : IdxKind} {Γ : Env} {a b : ExpHOL 64} {x y : Idx k} (ha : sev Γ a = some (Enc.idxW x))
     (hb : sev Γ b = some (Enc.idxW y)) : sev Γ (.cmp .equal a b) = some (boolW (x == y)) := by

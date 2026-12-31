@@ -220,8 +220,8 @@ theorem blockFlagsCheck_congr (p : BlockShape) (isRec : Bool) (Ms : List TargetM
 theorem checkBlockTail_ext {A₁ A₂ : Env} (hxA : EnvExt A₁ A₂) (htA : TablesStored A₂)
     (block : List ConstantInfo) (q : BlockPass Env) (hq : q.env₁ = A₁) (Q : List ProjTable)
     (hT : ∀ ms ∈ q.p.members, Res A₁ ms.cvT.type)
-    (hMf : ∀ M ∈ q.cls, MajorFacts A₁ q.p q.params M) (hMo : ∀ M ∈ q.cls, ClassOutParams q.p.nP M)
-    (hpar : ResL A₁ q.params) (hpl : q.params.length = q.p.nP)
+    (hMf : ∀ M ∈ q.cls, MajorFacts A₁ q.p q.params M) (_hMo : ∀ M ∈ q.cls, ClassOutParams q.p.nP M)
+    (hpar : ResL A₁ q.params) (_hpl : q.params.length = q.p.nP)
     (hCn : ∀ ms ∈ q.p.members, ∀ c ∈ ms.ctors, NameOK c.1.name ∧ A₂.find? c.1.name = none)
     (hRn : ∀ rc ∈ q.p.recs, NameOK rc.cvR.name ∧
       (consBlockCtors q.p.nP q.p.ctorGroups A₂).find? rc.cvR.name = none)
@@ -249,12 +249,12 @@ theorem checkBlockTail_ext {A₁ A₂ : Env} (hxA : EnvExt A₁ A₂) (htA : Tab
         exact (hCn ms hms c hc).2) hT h0'
     · rw [ite_eq_right hb]; rfl
   rw [hbd]
-  simp only [bind, Except.bind] at h ⊢
+  simp only at h ⊢
   -- the index sorts
   obtain ⟨u, h1, h⟩ := exceptBind_ok h
   cases u
   rw [checkBlockIdxSorts_ext hxA q.p q.p.members hT h1]
-  simp only [bind, Except.bind] at h ⊢
+  simp only at h ⊢
   -- the constructors' environment
   have eC : ∀ X : Env, consBlockCtors q.p.nP q.p.ctorGroups X = ⟨ctorsR q.p.nP q.p.ctorGroups ++ X.consts, X.tables⟩ :=
     fun X => consBlockCtors_eq q.p.nP q.p.ctorGroups X
@@ -294,7 +294,7 @@ theorem checkBlockTail_ext {A₁ A₂ : Env} (hxA : EnvExt A₁ A₂) (htA : Tab
   simp only [bind, Except.bind] at h ⊢
   obtain ⟨u, h3, h⟩ := exceptBind_ok h
   rw [h3]
-  simp only [bind, Except.bind] at h ⊢
+  simp only at h ⊢
   -- the stream's recursors
   have hMs : ∀ M ∈ q.cls, ∀ c ∈ M.ctors, ∃ cv nP nF T,
       (consBlockCtors q.p.nP q.p.ctorGroups q.env₁).find? c.1.name = some (.ctorInfo cv nP nF T) := by
@@ -333,7 +333,7 @@ theorem checkBlockTail_ext {A₁ A₂ : Env} (hxA : EnvExt A₁ A₂) (htA : Tab
       exact ⟨hresR (hOres g' hg').1, fun _ he => nomatch he⟩
     · exact ⟨hresR (hOres g hg).1, (hOres g hg).2⟩
   rw [streamRecsCheck_ext hxR q.p.recs _ hro h4]
-  simp only [bind, Except.bind] at h ⊢
+  simp only at h ⊢
   exact checkBlockTables_ext hxC Q h
 
 theorem map_mem_of_map_eq {α β : Type} {f : α → β} {l l' : List α} (h : l'.map f = l.map f) {x : α}
@@ -371,7 +371,7 @@ theorem checkBlock_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (ht2 : TablesSt
       rw [reduceMembers_ext hx (fun m hm => by
         rw [← hd m hm]
         exact (hfr2 _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem hm)))).2) h1]
-      simp only [bind, Except.bind] at h ⊢
+      simp only at h ⊢
       -- the pass
       obtain ⟨q, h2, h⟩ := exceptBind_ok h
       have hFm : ∀ m ∈ ms, m.declared.name ∈ p₀.members.map (·.declared.name) := fun m hm => by
@@ -387,11 +387,11 @@ theorem checkBlock_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (ht2 : TablesSt
         (fun A p₁ hI => (ConLeche.direct_block_inds_wf hw1 (fun m hm => (hall m hm).declaredWF) hI).1) h2
       obtain ⟨h2', hqA, hxA, hcA, hqm, hpar, hpl, hMs, hT, hCr⟩ := hp
       rw [h2']
-      simp only [bind, Except.bind] at h ⊢
+      simp only at h ⊢
       cases hQ : blockTables p₀ p₀.projMembers with
       | none => simp [hQ] at h; kill h
       | some Q =>
-        simp only [hQ, unwrapOr, pure_bind, Option.getD_some] at h ⊢
+        simp only [hQ, unwrapOr, Option.getD_some] at h ⊢
         obtain ⟨u, h3, h⟩ := exceptBind_ok h
         cases u
         obtain ⟨sortsss, nfs, ctx, holes, pos, st, hInd, hCtors, hctx, hcls, -, -, hpq, -⟩ :=

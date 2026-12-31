@@ -323,7 +323,7 @@ theorem evn_enc (v : Nat) (hv : v < 65536) (l : s.locals.lookup sXv = some (.val
       (evn_shl s 8 (by decide) (evn_add s (evn_const s 128 (by decide)) (evn_and s 6 (by decide) X) (by omega)) (by omega))
       (by omega)
     unfold encDw
-    rw [if_neg (by omega), if_pos a2]
+    rw [ite_eq_right (by omega), ite_eq_left a2]
     unfold enc2E addE shrC shlC andM kc mask
     rw [show 192 + v / 2 ^ 6 + 2 ^ 8 * (128 + v % 2 ^ 6) = 192 + v / 64 + (128 + v % 64) * 256 by omega] at h
     exact h
@@ -335,7 +335,7 @@ theorem evn_enc (v : Nat) (hv : v < 65536) (l : s.locals.lookup sXv = some (.val
         (evn_shl s 16 (by decide) (evn_add s (evn_const s 128 (by decide)) (evn_and s 6 (by decide) X) (by omega))
           (by omega)) (by omega)) (by omega)
     unfold encDw
-    rw [if_neg (by omega), if_neg (by omega)]
+    rw [ite_eq_right (by omega), ite_eq_right (by omega)]
     unfold enc3E addE shrC shlC andM kc mask
     rw [show 224 + v / 2 ^ 12 + (2 ^ 8 * (128 + v / 2 ^ 6 % 2 ^ 6) + 2 ^ 16 * (128 + v % 2 ^ 6)) =
       224 + v / 4096 + (128 + v / 64 % 64) * 256 + (128 + v % 64) * 65536 by omega] at h
@@ -717,7 +717,7 @@ theorem tokP_spec (u : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List 
     · exact ⟨_, by lk [v9] <;> rfl⟩
     · exact ⟨_, MX⟩
   refine lo_iteB (ev_eq v9 sC _ 92 (by omega) (by decide) M0) (fun c92 => ?_)
-    (fun c92 => lo_skip (base (by rw [tokL_six (fun h => c92 h.1.1)]; unfold tokN; rw [if_neg c92])))
+    (fun c92 => lo_skip (base (by rw [tokL_six (fun h => c92 h.1.1)]; unfold tokN; rw [ite_eq_right c92])))
   unfold escP
   refine lo_seq (lo_assign sXv simpE _ (evn_simpE v9 _ b1 M1) (by decide) ⟨wx, MX⟩ ?_)
   let v10 := setVarHOLFinite sXv (.val (.word (BitVec.ofNat 64 (simpN (bAtL bs (j + 1)))))) v9
@@ -730,7 +730,7 @@ theorem tokP_spec (u : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List 
     refine lo_assign sDw _ (simpN (bAtL bs (j + 1))) (evn_var _ sXv _ (by omega) (by lk [v10])) (by decide)
       ⟨_, by lk [v10, v9] <;> rfl⟩ ?_
     have ht : tokL bs j = (2, 1, simpN (bAtL bs (j + 1))) := by
-      rw [tokL_six (fun h => hs (by rw [h.1.2.1]; decide))]; unfold tokN; rw [if_pos c92, if_pos hs]
+      rw [tokL_six (fun h => hs (by rw [h.1.2.1]; decide))]; unfold tokN; rw [ite_eq_left c92, ite_eq_left hs]
     exact ⟨by rw [ht]; lk, by rw [ht]; lk, by rw [ht]; lk⟩
   have hs' : ¬ simpN (bAtL bs (j + 1)) ≠ 0 := fun h => h hs
   have N1 := fun x (hx : x ≠ sXv) (h : v9.locals.lookup x = some (.val (.word (BitVec.ofNat 64 (bAtL bs (j + 1)))))) =>
@@ -739,7 +739,7 @@ theorem tokP_spec (u : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List 
     (by lk [v10]; exact M3) (by lk [v10]; exact M4) (by lk [v10]; exact M5)) (fun hu => ?_)
     (fun hu => lo_skip (by
       have ht := base (by
-        rw [tokL_six (fun h => hu h.1.2)]; unfold tokN; rw [if_pos c92, if_neg hs', if_neg hu])
+        rw [tokL_six (fun h => hu h.1.2)]; unfold tokN; rw [ite_eq_left c92, ite_eq_right hs', ite_eq_right hu])
       exact ⟨by lk [v10]; exact ht.1, by lk [v10]; exact ht.2.1, by lk [v10]; exact ht.2.2⟩))
   obtain ⟨h117, x2, x3, x4, x5⟩ := hu
   refine lo_seq (lo_assign sXv hexvE _ (evn_hexv v10 _ _ _ _ b2 b3 b4 b5 x2 x3 x4 x5 (by lk [v10]; exact M2)
@@ -761,7 +761,7 @@ theorem tokP_spec (u : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List 
       · obtain ⟨w, h⟩ := hw9 x hx
         exact ⟨w, by lk [v11, v10]; exact h⟩
     · have ht := base (by
-        rw [tokL_six hP]; unfold tokN; rw [if_pos c92, if_neg hs', if_pos ⟨h117, x2, x3, x4, x5⟩, if_neg hn])
+        rw [tokL_six hP]; unfold tokN; rw [ite_eq_left c92, ite_eq_right hs', ite_eq_left ⟨h117, x2, x3, x4, x5⟩, ite_eq_right hn])
       exact ⟨by lk [v11, v10]; exact ht.1, by lk [v11, v10]; exact ht.2.1, by lk [v11, v10]; exact ht.2.2⟩
   refine lo_seq (lo_assign sUK _ 6 (evn_const _ 6 (by decide)) (by decide) ⟨_, by lk [v11, v10, v9] <;> rfl⟩ ?_)
   let v12 := setVarHOLFinite sUK (.val (.word (BitVec.ofNat 64 6))) v11
@@ -771,7 +771,7 @@ theorem tokP_spec (u : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List 
     rw [tokL_six (fun h => by
       have h2 : 55296 ≤ V ∧ V < 56320 := h.2.1
       omega)]
-    unfold tokN; rw [if_pos c92, if_neg hs', if_pos ⟨h117, x2, x3, x4, x5⟩, if_pos hn]
+    unfold tokN; rw [ite_eq_left c92, ite_eq_right hs', ite_eq_left ⟨h117, x2, x3, x4, x5⟩, ite_eq_left hn]
   exact ⟨by rw [ht, hf sUK (by decide)]; lk [v12], by rw [ht]; exact h1, by rw [ht]; exact h2⟩
 
 end
@@ -885,7 +885,7 @@ theorem updP_spec (u : PanSemStateFiniteExact 64 σ) (bs : List UInt8) (i0 kk j 
 /-- The short path: a plain ASCII byte is the token `Tok.ch 1`, decoding to itself. -/
 theorem fastP_spec (u : PanSemStateFiniteExact 64 σ) (bs : List UInt8) (i0 kk j : Nat) (out : List UInt8) (r : Nat)
     (hk : kk < 2 ^ 64) (hroom : bs.length + 8 < 2 ^ 64)
-    (hw : Walk bs i0 j out) (hj : j ≤ bs.length) (hr : r < 256) (hrk : ∀ (h : kk < out.length), r = (out[kk]'h).toNat)
+    (hw : Walk bs i0 j out) (_hj : j ≤ bs.length) (hr : r < 256) (hrk : ∀ (h : kk < out.length), r = (out[kk]'h).toNat)
     (lK : u.locals.lookup sKk = some (.val (.word (BitVec.ofNat 64 kk))))
     (le : u.locals.lookup sE2 = some (.val (.word (BitVec.ofNat 64 j))))
     (lo : u.locals.lookup sOc = some (.val (.word (BitVec.ofNat 64 out.length))))
@@ -901,7 +901,7 @@ theorem fastP_spec (u : PanSemStateFiniteExact 64 σ) (bs : List UInt8) (i0 kk j
     have n3 : ¬ P3 (byteL bs j).toNat (byteL bs (j + 1)).toNat (byteL bs (j + 2)).toNat := by simp only [P3]; omega
     have n4 : ¬ P4 (byteL bs j).toNat (byteL bs (j + 1)).toNat (byteL bs (j + 2)).toNat (byteL bs (j + 3)).toNat := by
       simp only [P4]; omega
-    rw [if_pos h1, if_neg n2, if_neg n3, if_neg n4]
+    rw [ite_eq_left h1, ite_eq_right n2, ite_eq_right n3, ite_eq_right n4]
   have ho : (bs.drop j).take 1 = [bs[j]] := by rw [List.drop_eq_getElem_cons hjl]; rfl
   have ht : Tok bs j 1 [bs[j]] := ho ▸ Tok.ch 1 hstep (by decide)
   have hcj : (bs[j]).toNat = bAtL bs j := by simp [bAtL, byteL, List.getElem?_eq_getElem hjl]

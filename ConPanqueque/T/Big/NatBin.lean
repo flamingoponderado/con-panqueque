@@ -366,7 +366,7 @@ theorem cmpN_eq1 (a b : Nat) : BitVec.ofNat 64 (cmpN a b) = 1#64 ↔ a = b := by
   have hc3 : cmpN a b < 3 := by unfold cmpN; split <;> [omega; (split <;> omega)]
   constructor
   · intro e; have := congrArg BitVec.toNat e
-    simp [Nat.mod_eq_of_lt (show cmpN a b < 2 ^ 64 by omega)] at this
+    simp at this
     unfold cmpN at this; split at this <;> [omega; (split at this <;> omega)]
   · intro e; subst e; simp [cmpN]
 
@@ -534,7 +534,7 @@ theorem nbShl_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     apply BitVec.eq_of_toNat_eq
     simp [BitVec.toNat_add, BitVec.toNat_mul, Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt hbB]
     have h1 : (limbs a).length < 2 ^ 64 := by omega
-    first | (rw [Nat.mod_eq_of_lt h1]; congr 1; omega) | (congr 1; omega)
+    (congr 1; omega)
   have hcmp := word_lt_iff C.pins.maxNatSize (8 * (limbs a).length + b / 8 + 1) (by unfold B; omega)
     (by unfold B; omega)
   by_cases hm : C.pins.maxNatSize < 8 * (limbs a).length + b / 8 + 1

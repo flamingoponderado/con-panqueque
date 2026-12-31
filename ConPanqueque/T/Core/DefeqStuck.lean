@@ -1591,7 +1591,7 @@ structure DkCodes (C : Ctx) (v : Bool) : Prop where
   si : C.code.lookup fSi = some (siParams.map (fun p => (p, ShapeHOL.one)), siBody, .one)
   ec : C.code.lookup fEc = some (ecParams.map (fun p => (p, ShapeHOL.one)), ecBody v C, .one)
 
-def dkBody (C : Ctx) : ProgHOL 64 := prologue dkLocals (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv dkA)) (.seq eViewP (.seq (.assign .local dkPa (vv lRp)) (.seq (.assign .local dkGa (vv lDg)) (.seq (.assign .local dkLa (vv lRn)) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv dkB)) (.seq eViewP (.seq (.assign .local dkPb (vv lRp)) (.seq (.assign .local dkGb (vv lDg)) (.seq (.assign .local dkLb (vv lRn)) (.ite (.cmp .equal (vv dkGa) (.const 8)) (.ite (.cmp .equal (vv dkGb) (.const 4)) dkSI (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI)) (.ite (.cmp .equal (vv dkGa) (.const 4)) (.ite (.cmp .equal (vv dkGb) (.const 8)) dkSI (.ite (.cmp .equal (vv dkGb) (.const 4)) dkAA (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI))) (.ite (.cmp .equal (vv dkGa) (.const 1)) (.ite (.cmp .equal (vv dkGb) (.const 1)) dkFv (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI)) (.ite (.cmp .equal (vv dkGa) (.const 3)) (.ite (.cmp .equal (vv dkGb) (.const 3)) dkCc (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI)) (.ite (.cmp .equal (vv dkGa) (.const 5)) dkEtaA (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI))))))))))))))))))
+def dkBody (_C : Ctx) : ProgHOL 64 := prologue dkLocals (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv dkA)) (.seq eViewP (.seq (.assign .local dkPa (vv lRp)) (.seq (.assign .local dkGa (vv lDg)) (.seq (.assign .local dkLa (vv lRn)) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv dkB)) (.seq eViewP (.seq (.assign .local dkPb (vv lRp)) (.seq (.assign .local dkGb (vv lDg)) (.seq (.assign .local dkLb (vv lRn)) (.ite (.cmp .equal (vv dkGa) (.const 8)) (.ite (.cmp .equal (vv dkGb) (.const 4)) dkSI (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI)) (.ite (.cmp .equal (vv dkGa) (.const 4)) (.ite (.cmp .equal (vv dkGb) (.const 8)) dkSI (.ite (.cmp .equal (vv dkGb) (.const 4)) dkAA (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI))) (.ite (.cmp .equal (vv dkGa) (.const 1)) (.ite (.cmp .equal (vv dkGb) (.const 1)) dkFv (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI)) (.ite (.cmp .equal (vv dkGa) (.const 3)) (.ite (.cmp .equal (vv dkGb) (.const 3)) dkCc (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI)) (.ite (.cmp .equal (vv dkGa) (.const 5)) dkEtaA (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI))))))))))))))))))
 
 section
 variable {σ : Type}
@@ -1649,6 +1649,7 @@ include hc hSI hEC
 
 abbrev DK : List MlS := ctxLocals ++ dkLocals
 
+omit hEC in
 theorem dk_si (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)) (hpb : C.H <+: Hb) (hbH : Hb <+: H) (s : AState)
     (Γ : Env) (M : Mem) (hFu : Γ.get kFu = some (BitVec.ofNat 64 n)) (hDd : Γ.get kD = some (BitVec.ofNat 64 d))
     (hA : Γ.get dkA = some (Enc.idxW a)) (hB : Γ.get dkB = some (Enc.idxW b)) :
@@ -1686,7 +1687,7 @@ theorem dk_etaA (d : Nat) (hdd : d < 2 ^ 63) (a b ty bd : EIdx) (Hb H : List (Bi
   cases r
   · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [Bool.false_eq_true, ↓reduceIte]
-    exact dk_si mode n C hc hSI hEC d hdd a b Hb H1 hpb (hbH.trans hp1) s1 _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA])
+    exact dk_si mode n C hc hSI d hdd a b Hb H1 hpb (hbH.trans hp1) s1 _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA])
       (by simp [hB])
   refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
   simp only [↓reduceIte]
@@ -1714,7 +1715,7 @@ theorem dk_etaB (d : Nat) (hdd : d < 2 ^ 63) (a b ty bd : EIdx) (Hb H : List (Bi
   cases r
   · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [Bool.false_eq_true, ↓reduceIte]
-    exact dk_si mode n C hc hSI hEC d hdd a b Hb H1 hpb (hbH.trans hp1) s1 _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA])
+    exact dk_si mode n C hc hSI d hdd a b Hb H1 hpb (hbH.trans hp1) s1 _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA])
       (by simp [hB])
   refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
   simp only [↓reduceIte]
@@ -1730,6 +1731,7 @@ variable (hc2 : DkCodes2 C)
       s1 (lvlsEq? u v) (LLeq.PostLB (ctxH C H)))
 include hok hc2 hD hLS
 
+omit hok hc2 hD hLS in
 theorem dk_fv (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)) (hpb : C.H <+: Hb) (hbH : Hb <+: H) (s : AState) (Γ : Env) (M : Mem)
     (hFu : Γ.get kFu = some (BitVec.ofNat 64 n)) (hDd : Γ.get kD = some (BitVec.ofNat 64 d))
     (hA : Γ.get dkA = some (Enc.idxW a)) (hB : Γ.get dkB = some (Enc.idxW b)) (i j : Nat) (ty1 ty2 : EIdx) (Pa Pb : BitVec 64)
@@ -1754,8 +1756,9 @@ theorem dk_fv (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)
     rwa [Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hj] at this
   refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hw]) (fun h => absurd rfl h) (fun _ => ?_)
   simp only [show (i == j) = false by simpa using hij, Bool.false_eq_true, ↓reduceIte]
-  exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
+  exact dk_si mode n C hc hSI d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
 
+omit hok hD in
 theorem dk_cc (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)) (hpb : C.H <+: Hb) (hbH : Hb <+: H) (s : AState) (Γ : Env) (M : Mem)
     (hFu : Γ.get kFu = some (BitVec.ofNat 64 n)) (hDd : Γ.get kD = some (BitVec.ofNat 64 d))
     (hA : Γ.get dkA = some (Enc.idxW a)) (hB : Γ.get dkB = some (Enc.idxW b)) (n1 n2 : NIdx) (us1 us2 : LsIdx) (Pa Pb : BitVec 64)
@@ -1778,7 +1781,7 @@ theorem dk_cc (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)
   · have hne : Enc.idxW n1 ≠ Enc.idxW n2 := fun e => hn (Enc.idxW_inj e)
     refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne]) (fun h => absurd rfl h) (fun _ => ?_)
     rw [ite_eq_right hn]
-    exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
+    exact dk_si mode n C hc hSI d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
   subst hn
   refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
   rw [ite_eq_left rfl]
@@ -1794,12 +1797,13 @@ theorem dk_cc (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)
   · refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [Bool.false_eq_true, ↓reduceIte]
-    exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s1 _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
+    exact dk_si mode n C hc hSI d hdd a b Hb H hpb (hbH) s1 _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
   refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
   refine specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
   simp only [↓reduceIte]
   exact specR_returnI _ 1 rfl (fun t ht => ⟨H, hbH, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
+omit hLS in
 theorem dk_aa (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)) (hpb : C.H <+: Hb) (hbH : Hb <+: H) (s : AState) (Γ : Env) (M : Mem)
     (hFu : Γ.get kFu = some (BitVec.ofNat 64 n)) (hDd : Γ.get kD = some (BitVec.ofNat 64 d))
     (hA : Γ.get dkA = some (Enc.idxW a)) (hB : Γ.get dkB = some (Enc.idxW b)) :
@@ -1838,9 +1842,9 @@ theorem dk_aa (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)
   have hbH2 : Hb <+: H2 := hbH.trans (hp1.trans hp2)
   have hpH2 : C.H <+: H2 := hpb.trans hbH2
   refine UD.specR_heapLoadI' (C := ctxH C H2) dkLa2 (vv dkXa) o1 _ (by have h := hba2.1; simp only [List.length_map] at h; exact h)
-    (by decide) (by simp <;> rfl) ?_
+    (by decide) (by simp; rfl) ?_
   refine UD.specR_heapLoadI' (C := ctxH C H2) dkLb2 (vv dkXb) o2 _ (by have h := hbb.1; simp only [List.length_map] at h; exact h)
-    (by decide) (by simp <;> rfl) ?_
+    (by decide) (by simp; rfl) ?_
   refine specR_atEntry fun t ht => ?_
   have hsza := blk_small0 (ctxOK_H hok H2) ht.sr hba2
   have hszb := blk_small0 (ctxOK_H hok H2) ht.sr hbb
@@ -1854,7 +1858,7 @@ theorem dk_aa (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)
       rwa [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
     refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne]) (fun _ => ?_) (fun h => absurd h (by decide))
     rw [ite_eq_right hln]
-    exact dk_si mode n C hc hSI hEC d hdd a b Hb H2 hpb (hbH2) s2 _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
+    exact dk_si mode n C hc hSI d hdd a b Hb H2 hpb (hbH2) s2 _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
   refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hln]) (fun h => absurd rfl h) (fun _ => ?_)
   rw [ite_eq_left hln]
   refine specR_callNIM (C := ctxH C H2) dkFa fGetAppFn [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv dkA]
@@ -1893,7 +1897,7 @@ theorem dk_aa (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)
   cases q
   · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [Bool.false_eq_true, ↓reduceIte]
-    exact dk_si mode n C hc hSI hEC d hdd a b Hb H3 hpb (hbH3) s3 _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
+    exact dk_si mode n C hc hSI d hdd a b Hb H3 hpb (hbH3) s3 _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
   refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
   simp only [↓reduceIte]
   have hba3 := blkAt_mono hba2 hp3
@@ -1916,7 +1920,7 @@ theorem dk_aa (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)
   cases r
   · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [Bool.false_eq_true, ↓reduceIte]
-    exact dk_si mode n C hc hSI hEC d hdd a b Hb H4 hpb (hbH4) s4 _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
+    exact dk_si mode n C hc hSI d hdd a b Hb H4 hpb (hbH4) s4 _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
   refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
   simp only [↓reduceIte]
   exact specR_returnI _ 1 rfl (fun t ht => ⟨H4, hbH4, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
@@ -1949,48 +1953,48 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pb (Enc.idxW ty2) [Enc.idxW bd2] _)
       (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pb (Enc.idxW ty2) (Enc.idxW bd2) [] _)
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -1999,74 +2003,74 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_fv mode n C hok hc hSI hEC hc2 hD hLS d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) i1 i2 ty1 ty2 Pa Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-      (fun y hy => List.mem_append_right _ (List.mem_append_left _ hy)) hla (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (fun y hy => List.mem_append_left _ hy) hlb
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    dsimp only
+    exact dk_fv mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) i1 i2 ty1 ty2 Pa Pb (by simp +decide [Env.get]) (by simp +decide [Env.get])
+      (fun y hy => List.mem_append_right _ (List.mem_append_left _ hy)) hla (by simp +decide [Env.get]) (by simp +decide [Env.get]) (fun y hy => List.mem_append_left _ hy) hlb
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pb (Enc.idxW ty2) [Enc.idxW bd2] _)
       (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pb (Enc.idxW ty2) (Enc.idxW bd2) [] _)
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2074,77 +2078,77 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pb (Enc.idxW ty2) [Enc.idxW bd2] _)
       (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pb (Enc.idxW ty2) (Enc.idxW bd2) [] _)
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2153,63 +2157,63 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_cc mode n C hok hc hSI hEC hc2 hD hLS d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) n1 n2 us1 us2 Pa Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_cc mode n C hc hSI hEC hc2 hLS d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) n1 n2 us1 us2 Pa Pb (by simp +decide [Env.get]) (by simp +decide [Env.get])
       (List.mem_append_right _ (by simpa [encEView, Enc.encConst] using wordsAt_mem0 Pa (Enc.idxW n1) [Enc.idxW us1] []))
       (List.mem_append_right _ (by simpa [encEView, Enc.encConst] using wordsAt_mem1 Pa (Enc.idxW n1) (Enc.idxW us1) [] []))
       (by simpa [encEView, Enc.encConst] using wordsAt_mem0 Pb (Enc.idxW n2) [Enc.idxW us2] _)
@@ -2220,16 +2224,16 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pb (Enc.idxW ty2) [Enc.idxW bd2] _)
       (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pb (Enc.idxW ty2) (Enc.idxW bd2) [] _)
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2238,73 +2242,73 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_aa mode n C hok hc hSI hEC hc2 hD hLS d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_aa mode n C hok hc hSI hEC hc2 hD d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pb (Enc.idxW ty2) [Enc.idxW bd2] _)
       (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pb (Enc.idxW ty2) (Enc.idxW bd2) [] _)
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2312,34 +2316,34 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pa (Enc.idxW ty1) [Enc.idxW bd1] []))
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pa (Enc.idxW ty1) (Enc.idxW bd1) [] []))
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2347,8 +2351,8 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pa (Enc.idxW ty1) [Enc.idxW bd1] []))
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pa (Enc.idxW ty1) (Enc.idxW bd1) [] []))
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2356,8 +2360,8 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pa (Enc.idxW ty1) [Enc.idxW bd1] []))
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pa (Enc.idxW ty1) (Enc.idxW bd1) [] []))
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2365,8 +2369,8 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pa (Enc.idxW ty1) [Enc.idxW bd1] []))
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pa (Enc.idxW ty1) (Enc.idxW bd1) [] []))
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2374,8 +2378,8 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pa (Enc.idxW ty1) [Enc.idxW bd1] []))
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pa (Enc.idxW ty1) (Enc.idxW bd1) [] []))
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2383,8 +2387,8 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pa (Enc.idxW ty1) [Enc.idxW bd1] []))
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pa (Enc.idxW ty1) (Enc.idxW bd1) [] []))
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2392,8 +2396,8 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pa (Enc.idxW ty1) [Enc.idxW bd1] []))
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pa (Enc.idxW ty1) (Enc.idxW bd1) [] []))
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2401,8 +2405,8 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pa (Enc.idxW ty1) [Enc.idxW bd1] []))
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pa (Enc.idxW ty1) (Enc.idxW bd1) [] []))
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2410,8 +2414,8 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pa (Enc.idxW ty1) [Enc.idxW bd1] []))
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pa (Enc.idxW ty1) (Enc.idxW bd1) [] []))
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2419,8 +2423,8 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pa (Enc.idxW ty1) [Enc.idxW bd1] []))
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pa (Enc.idxW ty1) (Enc.idxW bd1) [] []))
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2429,130 +2433,48 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-      (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pb (Enc.idxW ty2) [Enc.idxW bd2] _)
-      (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pb (Enc.idxW ty2) (Enc.idxW bd2) [] _)
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pb (Enc.idxW ty2) [Enc.idxW bd2] _)
       (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pb (Enc.idxW ty2) (Enc.idxW bd2) [] _)
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2561,131 +2483,80 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-      (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pb (Enc.idxW ty2) [Enc.idxW bd2] _)
-      (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pb (Enc.idxW ty2) (Enc.idxW bd2) [] _)
-  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
       (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pb (Enc.idxW ty2) [Enc.idxW bd2] _)
       (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pb (Enc.idxW ty2) (Enc.idxW bd2) [] _)
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -2694,32 +2565,165 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    dsimp only
+    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
+      (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pb (Enc.idxW ty2) [Enc.idxW bd2] _)
+      (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pb (Enc.idxW ty2) (Enc.idxW bd2) [] _)
+  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    dsimp only
+    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get])
+      (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pb (Enc.idxW ty2) [Enc.idxW bd2] _)
+      (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pb (Enc.idxW ty2) (Enc.idxW bd2) [] _)
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact dk_si mode n C hc hSI d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
 
 end
 

@@ -295,7 +295,7 @@ theorem Reps.nl {C : Ctx} {m : W → W} {a : Atoms} (h : Reps C m a) : a.nl ≤ 
   obtain ⟨r, P, -, -, -, h2⟩ := h.ls
   exact ⟨h.lv.cap, h2.cap⟩
 
-theorem nw_succ {n : Nat} (h : n < 2 ^ 32) : nw n + 1 = nw (n + 1) := by
+theorem nw_succ {n : Nat} (_h : n < 2 ^ 32) : nw n + 1 = nw (n + 1) := by
   apply BitVec.eq_of_toNat_eq
   simp only [nw, BitVec.toNat_add, BitVec.toNat_ofNat, show (1 : W).toNat = 1 from rfl]; omega
 

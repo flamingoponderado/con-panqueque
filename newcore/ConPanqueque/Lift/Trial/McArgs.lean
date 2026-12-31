@@ -310,7 +310,7 @@ theorem args1_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot' S Lp R
   exact hA.fin rfl hf
 
 /-- **A node is marked as met once.** -/
-theorem MW.once {p : MSt} {ep sh : W} (h : MW C p mp ep sh m I fs) (hwf : fs.WF) {j : Nat} {w0 : W} (hj : j < 2 ^ 27) (h0 : ld32 C m (tiA j) = some w0) (h2 : w0.toNat < 2) (hj' : ld32 C m' (tiA j) = some 1)
+theorem MW.once {p : MSt} {ep sh : W} (h : MW C p mp ep sh m I fs) (hwf : fs.WF) {j : Nat} {w0 : W} (hj : j < 2 ^ 27) (h0 : ld32 C m (tiA j) = some w0) (_h2 : w0.toNat < 2) (hj' : ld32 C m' (tiA j) = some 1)
     (hi : ∀ t, t < 2 ^ 27 → t ≠ j → ld32 C m' (tiA t) = ld32 C m (tiA t)) (hu : ∀ q : W, ¬ (272193552384 ≤ q.toNat ∧ q.toNat < 272730423296) → m' q = m q) : MW C p mp ep sh m' I fs := by
   obtain ⟨top, t1, t2, t0, t3⟩ := h.fix.tl
   have eT := MTNc_num
@@ -534,7 +534,7 @@ theorem args_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot' S Lp Rl
           · obtain ⟨d0, d2, d3, ty2, hN⟩ := hA.closed H hcap' has hc hja hNa hep
             refine wp_st64 (by show C.dom ((269509197824 : W) + (w &&& 268435455) <<< (3 : Nat)) = true; rw [ewb]; exact d3) (wp_st64 (by show C.dom ((265214230528 : W) + nw mp' <<< (3 : Nat)) = true; rw [eMA]; exact d0)
               (wp_st64 (by show C.dom ((265214230528 : W) + nw mp' <<< (3 : Nat) + 8) = true; rw [eMA, MA8 (by omega)]; exact d2) (wp_pure ?_)))
-            simp only [List.set_cons_zero, List.getD_cons_zero, List.getD_cons_succ, eMA, MA8 (show mp' < 2 ^ 29 by omega), eP2, ecr, ewb, ewn]
+            simp only [List.set_cons_zero, List.getD_cons_zero, eMA, MA8 (show mp' < 2 ^ 29 by omega), eP2, ecr, ewb, ewn]
             exact ⟨hf, cref mp', _, ty2, mp' + 2, rfl, Nat.le_refl _, hN⟩
       · -- a constant
         have q2 : 3 * 2 ^ 30 ≤ w.toNat := Nat.le_of_not_lt q2

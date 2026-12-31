@@ -375,7 +375,7 @@ theorem zs_spec (C : Ctx) (hcf : C.code.lookup fZs = some (zsParams.map (fun p =
       subst eH hw
       refine specR_ifI _ 0 (by simp [sev, LNodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       cases hq : nzS ks vs q
-      · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+      · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
         refine specR_callPure zsX fZs zsParams [vv zsA, vv zsK, vv zsL, vv zsUs] zsBody
           [Enc.idxW _, ecell C ok, BitVec.ofNat 64 khs.length, Enc.idxW us] (nzS ks vs _) (by decide) rfl (by decide) hcf
           ⟨by simp, by simp +decide [Env.get, zsParams, ctxEnv], by simp +decide [Env.get, zsParams, ctxEnv],
@@ -386,7 +386,7 @@ theorem zs_spec (C : Ctx) (hcf : C.code.lookup fZs = some (zsParams.map (fun p =
         subst eH2 hw
         exact specR_returnI _ (boolW (nzS ks vs p)) (by simp)
           (fun t ht => ⟨rfl, by simp [nzS, hq], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-      · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+      · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
         exact specR_returnI _ (boolW true) (by simp [boolW]; rfl)
           (fun t ht => ⟨rfl, by simp [nzS, hq], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     all_goals first

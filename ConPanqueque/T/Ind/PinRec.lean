@@ -210,12 +210,12 @@ theorem genPinCVZ_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} {D 
   unfold genPinCVZ
   simp only [plainCV, bind_assoc]
   refine name_stepP ra G _ hn H0 _ Γ M s (fun h1 s1 Γ1 hf1 hv1 hr1 => ?_)
-  refine specR_assignI qN (vv vPn) (Enc.idxW h1) (hq qN (by simp)) (by simp only [sev, sev_vv, hv1]) ?_
+  refine specR_assignI qN (vv vPn) (Enc.idxW h1) (hq qN (by simp)) (by simp only [sev_vv, hv1]) ?_
   refine genLpsZ_spec ra G (hq qU (by simp)) qL (hq qL (by simp)) ⟨by decide, by decide, by decide⟩
     _ hls hl H0 _ _ [] s1 (fun hs s2 Γ2 H2 o hp2 ag2 hr2 hx2 hb2 => ?_)
   refine genE_spec ra C G.hok G.hf G.hA G.hc D G.hPn G.hKa 12 G.hD _ 0 H2 _ Γ2 [] s2 he (by omega)
     (fun h3 s3 Γ3 H3 hp3 ag3 hv3 hr3 => ?_)
-  refine specR_assignI qT (vv (ge 0)) (Enc.idxW h3) (hq qT (by simp)) (by simp only [sev, sev_vv, hv3]) ?_
+  refine specR_assignI qT (vv (ge 0)) (Enc.idxW h3) (hq qT (by simp)) (by simp only [sev_vv, hv3]) ?_
   simp only [pure_bind]
   have hne : ∀ (x : MlS), (x = qN ∨ x = qL ∨ x = qT ∨ x = qU ∨ x = qX ∨ x = qW) → ∀ c j, x ≠ gv c j := by
     intro x hx c j e; subst e
@@ -348,13 +348,13 @@ theorem genRulesRec_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} {
     simp only [genRulesRec, plainRules, bind_assoc]
     refine genRuleRec_spec ra G hq qX (hq qX (by simp)) (Or.inl rfl) a ha1 ha2 ha3 H0 _ Γ M s
       (fun r1 s1 Γ1 H1 o1 hp1 ag1 fr1 hr1 hx1 hR1 => ?_)
-    simp only [plainRules, pure_bind]
+    simp only [pure_bind]
     refine specR_allocWrI (C := ctxH C H1) (ctxOK_H G.hok H1) qU hU _ [1, cellA C o1] rfl (by simp)
       (fun v i hi => ?_) (fun H3 o hp3 _ _ hget3 => ?_)
     · simp only [List.length_cons, List.length_nil] at hi
       rcases i with _ | _ | i
       · rfl
-      · simp [sev_vv, Env.get_cons, hx1, show qX ≠ qU by decide] <;> rfl
+      · simp [sev_vv, Env.get_cons, hx1, show qX ≠ qU by decide]
       · omega
     refine hk [r1] s1 _ H3 (cellA C o) (hp1.trans hp3)
       (agreeQ_trans ag1 (agreeQ_cons (Or.inr (Or.inr (Or.inr (Or.inl rfl)))) _)) (fun z hz => ?_)
@@ -380,8 +380,8 @@ theorem genRulesRec_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} {
     · simp only [List.length_cons, List.length_nil] at hi
       rcases i with _ | _ | _ | i
       · rfl
-      · simp [sev_vv, Env.get_cons, hx1', show qX ≠ qU by decide] <;> rfl
-      · simp [sev_vv, Env.get_cons, hx2, show qW ≠ qU by decide] <;> rfl
+      · simp [sev_vv, Env.get_cons, hx1', show qX ≠ qU by decide]
+      · simp [sev_vv, Env.get_cons, hx2, show qW ≠ qU by decide]
       · omega
     refine hk [r1, r2] s2 _ H3 (cellA C o) (hp1.trans (hp2.trans hp3))
       (agreeQ_trans ag1 (agreeQ_trans ag2 (agreeQ_cons (Or.inr (Or.inr (Or.inr (Or.inl rfl)))) _)))
@@ -454,7 +454,7 @@ theorem genPinRec_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} {D 
       rcases i with _ | _ | _ | _ | i
       · rfl
       · simp [sev_vv, Env.get_cons, hxN, e3 qN (by simp), h1]
-      · simp [sev_vv, Env.get_cons, hxL, e3 qL (by simp), h2] <;> rfl
+      · simp [sev_vv, Env.get_cons, hxL, e3 qL (by simp), h2]
       · simp [sev_vv, Env.get_cons, hxT, e3 qT (by simp), h4]
       · omega
     have hp14 : H1 <+: H4 := hp2.trans (hp3.trans hp4)
@@ -483,11 +483,11 @@ theorem genPinRec_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} {D 
       rcases i with _ | _ | _ | _ | _ | _ | _ | i
       · rfl
       · simp only [List.getElem_cons_succ, List.getElem_cons_zero, sev_vv]
-        rw [Env.get_cons, if_neg hxN, e2 qN (by simp), h1] <;> rfl
+        rw [Env.get_cons, ite_eq_right hxN, e2 qN (by simp), h1]; rfl
       · simp only [List.getElem_cons_succ, List.getElem_cons_zero, sev_vv]
-        rw [Env.get_cons, if_neg hxL, e2 qL (by simp), h2] <;> rfl
+        rw [Env.get_cons, ite_eq_right hxL, e2 qL (by simp), h2]; rfl
       · simp only [List.getElem_cons_succ, List.getElem_cons_zero, sev_vv]
-        rw [Env.get_cons, if_neg hxT, e2 qT (by simp), h4] <;> rfl
+        rw [Env.get_cons, ite_eq_right hxT, e2 qT (by simp), h4]; rfl
       · rfl
       · rfl
       · simp [sev_vv, Env.get_cons, hxX]
@@ -516,7 +516,7 @@ theorem genPinRec_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} {D 
       · simp only [List.getElem_cons_succ, List.getElem_cons_zero, sev_vv, Env.get_cons, hxN, ite_false]
         rw [fr2 qN (by simp)]; simp [h1]
       · simp only [List.getElem_cons_succ, List.getElem_cons_zero, sev_vv, Env.get_cons, hxL, ite_false]
-        rw [fr2 qL (by simp)]; simp [h2] <;> rfl
+        rw [fr2 qL (by simp)]; simp [h2]
       · simp only [List.getElem_cons_succ, List.getElem_cons_zero, sev_vv, Env.get_cons, hxT, ite_false]
         rw [fr2 qT (by simp)]; simp [h4]
       · rfl
@@ -594,7 +594,7 @@ theorem pbLocs_notQ : ∀ l ∈ pbLocs, NotQ l := by
 /-- **`genPinBlk`**: a pinned block interned (`plainCIList`), its records' pointer block at `res`. -/
 theorem genPinBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} {D : List MlS}
     (G : GenEnv C D 12) (hq : ∀ x ∈ [qN, qL, qT, qU, qX, qW], x ∈ D) (hpb : ∀ l ∈ pbLocs, l ∈ D)
-    (res : MlS) (hres : res ∈ D) (hresQ : NotQ res) (hresP : res ∉ pbLocs)
+    (res : MlS) (hres : res ∈ D) (_hresQ : NotQ res) (hresP : res ∉ pbLocs)
     (cs : List ConLeche.ConstantInfo) (hcs : ∀ c ∈ cs, pinLitB c = true) (hlen : cs.length ≤ 4)
     (H0 : List (BitVec 64)) (rest : ProgHOL 64) (Γ : Env) (M : Mem) (s : AState)
     {β : Type} {k : List IConstantInfo → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
@@ -617,7 +617,7 @@ theorem genPinBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} {D 
       have hio : i < os.length := by omega
       simp only [List.getElem_cons_succ, List.getElem_map, List.getElem_take, sev_vv]
       have hne : pbLocs[i] ≠ res := fun e => hresP (e ▸ List.getElem_mem hi4)
-      rw [Env.get_cons, if_neg hne, hget i hi4 hio]
+      rw [Env.get_cons, ite_eq_right hne, hget i hi4 hio]
       simp [List.getElem?_map, List.getElem?_eq_getElem hio]
   refine hk r s1 _ H2 o (hp1.trans hp2) (agreeXs_trans (agreeXs_mono ag1 (fun y hy => by simp [hy]))
     (agreeXs_cons (Or.inl (by simp)) _)) hr1 (by simp [Env.get_cons]; rfl)

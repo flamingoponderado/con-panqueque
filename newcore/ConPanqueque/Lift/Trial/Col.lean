@@ -78,7 +78,7 @@ section
 variable {C : Ctx} {ops : AtomOps} {X : MlS → W → St σ → Prop} {I : IdMap} {S : ValSt} {F : FrSt} {cells : Array FCell} {nn : Nat} {fs : NM.L2.State} {ty : Gh}
 
 /-- **A memo word of a row is written**; what the columns say then is the caller's to show. -/
-theorem Mach.putAt {m : W → W} (h : Mach C m I S F cells nn fs ty) {c : Nat} (hc : c ≤ 5) {i : W} (v1 : 2 ^ 27 < i.toNat) (v2 : i.toNat < S.n) {w : W}
+theorem Mach.putAt {m : W → W} (h : Mach C m I S F cells nn fs ty) {c : Nat} (_hc : c ≤ 5) {i : W} (v1 : 2 ^ 27 < i.toNat) (v2 : i.toNat < S.n) {w : W}
     (hw : w.toNat < 2 ^ 32) : ∃ m', st32 C m (colA c i) w = some m' ∧ ld32 C m' (colA c i) = some w ∧
       (∀ a : W, a.toNat % 4 = 0 → a.toNat ≠ (colA c i).toNat → ld32 C m' a = ld32 C m a) ∧ (∀ a, a ≠ align8 (colA c i) → m' a = m a) ∧
       ∀ ty' : Gh, ty'.ty = ty.ty → ty'.sp = ty.sp → ty'.pool = ty.pool → ColOK C m' I fs.vals.size ty' → Mach C m' I S F cells nn fs ty' := by

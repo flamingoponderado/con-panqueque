@@ -258,19 +258,19 @@ variable {env : Env}
 
 theorem atc_pi (ty b : Expr) (i : Inst) (s : List Val) :
     atc env (.pi ty b i s) 0 = typeNodeC env (atcSlot env s) (.forallE ty b) i := by
-  rw [atc]; exact if_pos rfl
+  rw [atc]; exact ite_eq_left rfl
 
 theorem atc_pi_ne (ty b : Expr) (i : Inst) (s : List Val) {n : Nat} (h : n ≠ 0) :
     atc env (.pi ty b i s) n = none := by
-  rw [atc]; exact if_neg h
+  rw [atc]; exact ite_eq_right h
 
 theorem atc_thunk {e : Expr} (i : Inst) (s : List Val) (h : isAppE e = true) :
     atc env (.thunk e i s) 0 = typeNodeC env (atcSlot env s) e i := by
-  rw [atc]; exact if_pos ⟨rfl, h⟩
+  rw [atc]; exact ite_eq_left ⟨rfl, h⟩
 
 theorem atc_thunk_ne {e : Expr} (i : Inst) (s : List Val) {n : Nat}
     (h : ¬(n = 0 ∧ isAppE e = true)) : atc env (.thunk e i s) n = none := by
-  rw [atc]; exact if_neg h
+  rw [atc]; exact ite_eq_right h
 
 theorem fastV_lam (ty b : Expr) (i : Inst) (s : List Val) :
     fastV env (.lam ty b i s) = termNodeC env (fastSlot env s) (.lam ty b) i := by
@@ -303,13 +303,13 @@ theorem headTC_none {c : Name} (us : List Level) (n : Nat) (h : env.find? c = no
 theorem headTC_len {c : Name} {ci : ConstantInfo} {us : List Level} (n : Nat)
     (h : env.find? c = some ci) (hl : us.length ≠ ci.toConstantVal.levelParams.length) :
     headTC env c us n = none := by
-  unfold headTC; rw [h]; exact if_neg hl
+  unfold headTC; rw [h]; exact ite_eq_right hl
 
 theorem headTC_eq {c : Name} {ci : ConstantInfo} {us : List Level} {n : Nat} {u : Level}
     (h : env.find? c = some ci) (hl : us.length = ci.toConstantVal.levelParams.length)
     (hp : Expr.peelPis n ci.toConstantVal.type = some (.sort u)) :
     headTC env c us n = zcl (Inst.mk' ci.toConstantVal.levelParams us) u := by
-  unfold headTC; rw [h]; dsimp only; rw [if_pos hl, hp]
+  unfold headTC; rw [h]; dsimp only; rw [ite_eq_left hl, hp]
 
 theorem headTC_peel {c : Name} {ci : ConstantInfo} {us : List Level} {n : Nat}
     (h : env.find? c = some ci)
@@ -329,13 +329,13 @@ theorem constTC_none {c : Name} (us : List Level) (h : env.find? c = none) :
 theorem constTC_len {c : Name} {ci : ConstantInfo} {us : List Level}
     (h : env.find? c = some ci) (hl : us.length ≠ ci.toConstantVal.levelParams.length) :
     constTC env c us = none := by
-  unfold constTC; rw [h]; exact if_neg hl
+  unfold constTC; rw [h]; exact ite_eq_right hl
 
 theorem constTC_eq {c : Name} {ci : ConstantInfo} {us : List Level}
     (h : env.find? c = some ci) (hl : us.length = ci.toConstantVal.levelParams.length) :
     constTC env c us = typeNodeC env (fun _ _ => none) ci.toConstantVal.type
       (Inst.mk' ci.toConstantVal.levelParams us) := by
-  unfold constTC; rw [h]; exact if_pos hl
+  unfold constTC; rw [h]; exact ite_eq_left hl
 
 theorem varTC_pi_eq {t b : Expr} (i : Inst) (s : List Val) {n : Nat} {u : Level}
     (hp : (Expr.forallE t b).peelPis n = some (.sort u)) : varTC (.pi t b i s) n = zcl i u := by
@@ -454,7 +454,7 @@ theorem headTC_sound {c : Name} {us : List Level} {n : Nat} (h : headTC env c us
         rw [tsGo_head env.find? root d (getAppFn_const_spine c us args) (fun _ _ h => nomatch h)
           (fun _ h => nomatch h), numArgs_mkAppN]
         refine ⟨Level.substPW ci.toConstantVal.levelParams us (Level.zeronessOf u), ?_, ?_⟩
-        · simp only [headTypePW, hci, hlen, if_true, Expr.numArgs, Nat.zero_add, hl,
+        · simp only [headTypePW, hci, hlen, ite_true, Expr.numArgs, Nat.zero_add, hl,
             residual_sort _ hp, Option.map_some]
         · rw [← Level.zeronessOf_subst, isProp_zeronessOf, ← subst_mk']
           exact Option.some.inj h
@@ -619,7 +619,7 @@ theorem typeNode_sound {slotf : Nat → Nat → Option Bool} {e : Expr} {i : Ins
       rw [hf] at h hR
       dsimp only at h
       by_cases hj : j < piCount e
-      · rw [if_pos hj] at h
+      · rw [ite_eq_left hj] at h
         cases hD : e.binderDom (piCount e - 1 - j) with
         | none => rw [hD] at h; exact nomatch h
         | some D =>
@@ -641,12 +641,12 @@ theorem typeNode_sound {slotf : Nat → Nat → Option Bool} {e : Expr} {i : Ins
             have hdom := hroot' (piCount e - 1 - j) _ (by
               rw [binderDom_ins_lt e 0 _ (by omega), hD]; rfl)
             refine ⟨Level.zeronessOf (u.subst i.ps i.us), ?_, ?_⟩
-            · simp only [headTypePW, show j < d + piCount e by omega, if_true,
+            · simp only [headTypePW, show j < d + piCount e by omega, ite_true,
                 show d + piCount e - 1 - j = d + (piCount e - 1 - j) by omega, hdom]
               exact residual_sort _ (peelPis_ins _ hp)
             · rw [isProp_zeronessOf]; exact Option.some.inj h
           · exact nomatch h
-      · rw [if_neg hj] at h
+      · rw [ite_eq_right hj] at h
         dsimp only at h
         obtain ⟨v, hv, hT⟩ := hslot _ _ h
         have hg : (rbs s)[j - piCount e]? = some v.rb := by rw [rbs_getElem?, hv]; rfl
@@ -845,7 +845,7 @@ theorem constTC_sound (hwf : EnvWF env) {c : Name} {us : List Level}
           rw [hf] at h
           dsimp only at h
           by_cases hj : j < piCount ty
-          · rw [if_pos hj] at h
+          · rw [ite_eq_left hj] at h
             cases hD : ty.binderDom (piCount ty - 1 - j) with
             | none => rw [hD] at h; exact nomatch h
             | some D =>
@@ -860,7 +860,7 @@ theorem constTC_sound (hwf : EnvWF env) {c : Name} {us : List Level}
                 · rw [← Level.zeronessOf_subst, isProp_zeronessOf, ← subst_mk']
                   exact Option.some.inj h
               · exact nomatch h
-          · rw [if_neg hj] at h
+          · rw [ite_eq_right hj] at h
             exact nomatch h
         | _ => rw [hf] at h; exact nomatch h
     · exact nomatch h
@@ -892,9 +892,9 @@ theorem termLeaf_sound (hwf : EnvWF env) {i : Inst} {s : List Val}
     rw [termLeaf] at h
     rw [nodePW]
     by_cases hjk : j < k
-    · rw [if_pos hjk] at h; exact nomatch h
-    · rw [if_neg hjk] at h
-      rw [if_neg hjk]
+    · rw [ite_eq_left hjk] at h; exact nomatch h
+    · rw [ite_eq_right hjk] at h
+      rw [ite_eq_right hjk]
       obtain ⟨v, hv, hpw⟩ := hslot _ h
       rw [hv]
       exact hpw

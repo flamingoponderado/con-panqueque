@@ -110,7 +110,7 @@ instance : Kept NoW (QR (G := G) q T p cx d lpp nlp Lp) := QR.kept fun _ x => x.
 def FQ (q : QCtx) (n : Nat) : Option (Nat → Expr → Expr → Prop) := if n = 3 then some (opQ q) else none
 
 instance {F : Nat → Option (Nat → Expr → Expr → Prop)} : Kept ChW (Wk (G := G) F []) :=
-  RwM.kept (hΨ := fun c t w => inferInstance) (MemoT.of G (.head _)) prmNil fun q hq => ⟨fun x => hq.nbv ((MemoT.of G (T := tXO) (.head _)).num q x), fun _ h => nomatch h⟩
+  RwM.kept (hΨ := fun _c _t _w => inferInstance) (MemoT.of G (.head _)) prmNil fun q hq => ⟨fun x => hq.nbv ((MemoT.of G (T := tXO) (.head _)).num q x), fun _ h => nomatch h⟩
 
 variable {g : State} {s s' : St σ} {Z : W → Prop} {Q0 : Bst G g s} {P : ConLeche.Model.EnvModel V G.env → Prop} {L : List (W × Expr)}
 

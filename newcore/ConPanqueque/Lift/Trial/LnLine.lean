@@ -41,7 +41,7 @@ theorem no0 {A F I : List UInt8} {a f i : Nat} (hA : IntText A a) (hF : IntText 
   · exact absurd h (by decide)
 
 theorem ld32_ex {C : Ctx} (hA : DomAll C) (m : W → W) {a : W} (h4 : a.toNat % 4 = 0) (h1 : 2 ^ 30 ≤ a.toNat) (h2 : a.toNat < 335007449088) : ∃ v, ld32 C m a = some v := by
-  rw [ld32_eq C m h4, if_pos (hA _ (by rw [align8_toNat]; omega) (by rw [align8_toNat]; omega) (by rw [align8_toNat]; omega))]
+  rw [ld32_eq C m h4, ite_eq_left (hA _ (by rw [align8_toNat]; omega) (by rw [align8_toNat]; omega) (by rw [align8_toNat]; omega))]
   exact ⟨_, rfl⟩
 
 theorem xi_ad {f : Nat} (h : f < 1000000000) : (108447924224 + nw f <<< (2 : Nat)).toNat = 108447924224 + 4 * f := by

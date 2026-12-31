@@ -62,7 +62,7 @@ theorem Kx.defn (x : Kx V G g0 s) {c : Nat} (hc : c < 2 ^ 27) {cv : ConstantVal}
   refine ⟨w, _, _, w1, v1, d4 ▸ x.Q.dn v2, r.lps.1, ⟨_, rfl, d1 ▸ r.lps.2⟩, d2 ▸ r.nlps.1, d2 ▸ r.nlps.2⟩
 
 /-- **`nw_natop`.** -/
-theorem Kx.natop (x : Kx V G g0 s) (hw : x.Wc) {c : Nat} (hc : c < 2 ^ 27) : wp (Nm.l_nw_natop C (nw c)) (fun r s' => (s'.mem = s.mem ∧ s'.ffi = s.ffi) ∧ (r = 0 → ¬ NatOp (x.Q.fs.atoms.name c))) X s := by
+theorem Kx.natop (x : Kx V G g0 s) (hw : x.Wc) {c : Nat} (_hc : c < 2 ^ 27) : wp (Nm.l_nw_natop C (nw c)) (fun r s' => (s'.mem = s.mem ∧ s'.ffi = s.ffi) ∧ (r = 0 → ¬ NatOp (x.Q.fs.atoms.name c))) X s := by
   have cel : ∀ {a : W} {n : Name}, (a, n) ∈ pinCells → ∃ i, ld64 C s.mem a = some (nw i) ∧ (nw c ≠ nw i → x.Q.fs.atoms.name c ≠ n) := fun {a n} h => by
     obtain ⟨i, _, i2, i3⟩ := hw a n h
     exact ⟨i, i2, fun h1 h2 => h1 (by rw [x.Q.inv.inj.name c i (h2.trans i3.symm)])⟩

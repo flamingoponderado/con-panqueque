@@ -67,7 +67,7 @@ theorem dmg_none (C : Ctx) (vals : List (BitVec 64)) :
 /-- One `Bool` constructor (`btStep`). -/
 theorem bt_step {β : Type} (ra : ConPanqueque.Hash.RuntimeAssumptions) (C0 : Ctx) (hok0 : CtxOK C0)
     (hc : NlCodes C0) (i : Nat) (hi : i < pinCount) (ci0 : IConstantInfo)
-    (H : List (BitVec 64)) (hH : C0.H <+: H) (s : AState) (Γ0 : Env) (R : β → BitVec 64 → AState → PState σ → Prop)
+    (H : List (BitVec 64)) (_hH : C0.H <+: H) (s : AState) (Γ0 : Env) (R : β → BitVec 64 → AState → PState σ → Prop)
     (gN : Γ0.get npN = some (Enc.idxW ci0.name)) (gKb : Γ0.get lKb = some C0.KB)
     (k : ProgHOL 64) (G : Bool → AM β)
     (hk : ∀ H' s' Γ', H <+: H' → Γ'.get npN = some (Enc.idxW ci0.name) → Γ'.get lKb = some C0.KB →
@@ -115,7 +115,7 @@ theorem bt_step {β : Type} (ra : ConPanqueque.Hash.RuntimeAssumptions) (C0 : Ct
     (pin_emptyLevels_cell hok) npE (by decide) ?_
   refine ILP.callE_spec npR fInternConst [lEn, lEus] [vv npD, vv npE] constBody
     [_, Enc.idxW (ctxH C0 H).pins.emptyLevels] (by decide) rfl (by decide) hc.ic
-    ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩
+    ⟨by first | (simp; rfl) | rfl, by first | (simp) | rfl, trivial⟩
     (by exact const_body_spec ra (ctxH C0 H) hok s _ _) (fun bc s1 => ?_)
   refine specR_ifI _ (boolW (!(ci.toConstantVal.type == bc)))
     (by simp +decide [sev, Env.get]; exact neIdx_w _ _) (fun h => specR_hangI) (fun h => ?_)
@@ -220,11 +220,11 @@ theorem dmg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     boolFalseName, pinBoolFalse, bind_assoc]
   -- the `Bool` constructors
   refine bt_step ra C hok hc.nl PIN_BOOL_TRUE (by decide) ci H4 (hp1.trans (hp2.trans (hp3.trans hp4))) s4 _ _
-    (by simp +decide [Env.get]; try rfl) (by simp +decide [Env.get, ctxEnv]) _ _ (fun H5 s5 Γ5 hp5 g1 g2 => ?_)
+    (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]) _ _ (fun H5 s5 Γ5 hp5 g1 g2 => ?_)
   simp only [Bool.not_true, Bool.false_eq_true, ite_false, bind_assoc]
   refine bt_step ra C hok hc.nl PIN_BOOL_FALSE (by decide) ci H5 (hp1.trans (hp2.trans (hp3.trans (hp4.trans hp5))))
     s5 _ _ g1 g2 _ _ (fun H6 s6 Γ6 hp6 _ _ => ?_)
-  simp only [ite_true, hci, hf]
+  simp only [ite_true]
   exact specR_returnI _ 0 rfl (fun t ht => ⟨rfl, H6, hp1.trans (hp2.trans (hp3.trans (hp4.trans (hp5.trans hp6)))),
     sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 

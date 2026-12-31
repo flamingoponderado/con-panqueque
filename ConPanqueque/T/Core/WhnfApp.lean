@@ -781,7 +781,7 @@ def wapParams : List MlS := [kFu, kD, yV, yHd, yVa, ySm, yAr, yNd, yI, yN]
 def wapLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, yA, yNo, yB, yX, yAp, yS2, yVa2, yK, yO, yE3,
   ExPre.aX]
 
-def wapRest (C : Ctx) : ProgHOL 64 :=
+def wapRest (_C : Ctx) : ProgHOL 64 :=
   .seq (.assign .local yS2 (.cmp .equal (vv yAp) (vv yNo))) (.seq (.call (some (some (.local, yVa2), none)) ExPre.fPushC [vv yVa, vv yA]) (.seq (.assign .local yK (.load .one (vv yVa2))) (.seq (.call (some (some (.local, yO), none)) fWai [vv kFu, vv kD, vv yHd, vv yVa2, vv yK, vv yAp]) (.ite (.cmp .equal (vv yO) (.const 0)) (.seq (.call (some (some (.local, yX), none)) fWap [vv kFu, vv kD, vv yAp, vv yHd, vv yVa2, vv yS2, vv yAr, vv yNd, .op .add [vv yI, .const 1], vv yN]) (.return (vv yX))) (.seq (.call (some (some (.local, yE3), none)) ExK.fMka [.op .sub [vv yO, .const 1], vv yAr, .op .add [vv yI, .const 1], vv yN]) (.return (.op .add [.shift .lsl (vv yE3) (.const 1), .const 1])))))))
 
 def wapCore (C : Ctx) : ProgHOL 64 :=
@@ -976,7 +976,7 @@ theorem wap_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.C
         (hBp H s b i hpre (by omega) (i + 1) (by omega) (by omega))
     · rw [ite_eq_right (show ¬ (v.tag == ETag.lam) = true by simpa [ETag.lam] using htg)]
       cases same
-      · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, wapParams, ctxEnv, boolW]) (fun h => absurd rfl h)
+      · refine specR_ifI _ 0 (by simp +decide [Env.get, wapParams, ctxEnv, boolW]) (fun h => absurd rfl h)
           (fun _ => ?_)
         show SpecR _ _ s (internAppE v args[i] >>= _) _
         refine specR_internAppI (C := ctxH C H) ra hok' hcI yAp (vv yV) (vv yA) v args[i] (by decide)
@@ -986,7 +986,7 @@ theorem wap_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.C
           (by simp +decide [Env.get, wapParams, ctxEnv]) (by simp +decide [Env.get, wapParams, ctxEnv])
           (by simp +decide [Env.get, wapParams, ctxEnv]) (by simp +decide [Env.get, wapParams, ctxEnv])
           (by simp +decide [Env.get, wapParams, ctxEnv])
-      · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, wapParams, ctxEnv, boolW]) (fun _ => ?_)
+      · refine specR_ifI _ 1 (by simp +decide [Env.get, wapParams, ctxEnv, boolW]) (fun _ => ?_)
           (fun h => absurd h (by decide))
         refine specR_assignI yAp (vv yNo) (Enc.idxW nodes[i]!) (by decide) (by simp) ?_
         show SpecR _ _ s (pure nodes[i]! >>= _) _

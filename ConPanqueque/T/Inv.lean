@@ -137,8 +137,8 @@ theorem specR_assignI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D
     {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (x : MlS) (e : ExpHOL 64) (v : BitVec 64)
     (hx : x ∈ D) (he : sev Γ e = some v) (h : SpecR (Inv C s ((x, v) :: Γ) M D) rest s m R) :
     SpecR (Inv C s Γ M D) (.seq (.assign .local x e) rest) s m R :=
-  specR_pre_assign x e (fun _ => v) (fun t ht => inv_ev ht he) (fun t ht => ht.decl x hx)
-    (fun t ht => inv_set ht x v) h
+  specR_pre_assign x e (fun _ => v) (fun _t ht => inv_ev ht he) (fun _t ht => ht.decl x hx)
+    (fun _t ht => inv_set ht x v) h
 
 theorem specR_loadI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
     {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (x : MlS) (e : ExpHOL 64) (a v : BitVec 64)
@@ -247,7 +247,7 @@ theorem specR_viewAppI {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {
       (fun t ht f a hr => ?_)) ?_
   · obtain ⟨_, hm, hd, hc, hg, _, ⟨P, hrp, hW⟩, hrn, _, hdt, hdg, hdi, hfr⟩ := hr
     have w0 := hW 0 (by simp [Enc.encApp]); have w1 := hW 1 (by simp [Enc.encApp])
-    simp only [Nat.mul_zero, BitVec.ofNat_eq_ofNat, BitVec.add_zero] at w0
+    simp only [Nat.mul_zero, BitVec.add_zero] at w0
     refine ⟨f, a, P, rfl, rfl, sr_of_eq ht.sr hm hd hg hc, fun y v hy => ?_, fun b v hb => ?_, fun y hy => ?_⟩
     · simp only [Env.get] at hy
       split at hy
@@ -314,7 +314,7 @@ theorem specR_decG {α : Type} {C : Ctx} {s : AState} {Γ : Env} {body : ProgHOL
     (hg : ∀ u : PState σ, SR C s u → u.globals.lookup g = some (.val (.word v)))
     (hR : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)), R a w s' st → R a w s' { st with locals := L })
     (h : SpecR (Pre C s ((x, v) :: Γ)) body s m R) : SpecR (Pre C s Γ) (.dec x .one (.var .global g) body) s m R :=
-  specR_dec x _ body (fun _ => v) (fun u hu => eval_gv u g v (hg u hu.1)) h (fun u hu => pre_set hu x v) hR
+  specR_dec x _ body (fun _ => v) (fun u hu => eval_gv u g v (hg u hu.1)) h (fun _u hu => pre_set hu x v) hR
 
 theorem specR_decK {α : Type} {C : Ctx} {s : AState} {Γ : Env} {body : ProgHOL 64} {m : AM α}
     {R : α → BitVec 64 → AState → PState σ → Prop} (x : MlS) (c v : BitVec 64) (hv : c = v)
@@ -485,7 +485,7 @@ theorem shr63_eq_zero (c : Nat) (hc : c < 2 ^ 64) : (BitVec.ofNat 64 c >>> (63 :
 @[simp] theorem Env.get_cons (Γ : Env) (x y : MlS) (v : BitVec 64) :
     Env.get ((y, v) :: Γ) x = if x = y then some v else Env.get Γ x := rfl
 
-theorem word_add_eq (a b : Nat) (ha : a < 2 ^ 63) (hb : b < 2 ^ 63) :
+theorem word_add_eq (a b : Nat) (_ha : a < 2 ^ 63) (_hb : b < 2 ^ 63) :
     BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.ofNat 64 (a + b) := by
   rw [BitVec.ofNat_add_ofNat]
 

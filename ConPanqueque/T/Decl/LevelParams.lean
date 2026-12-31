@@ -161,9 +161,9 @@ theorem lpm_spec (C : Ctx) (hc : LpCodes C) (s : AState) {o : Nat} {xs : List NI
     subst hw; subst H1
     rw [List.drop_eq_getElem_cons (show j < ks.length by omega)]
     by_cases heq : ks[j] = nm
-    · refine specR_ifI _ 1 (by simp [sev, boolW, heq]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW, heq]) (fun _ => ?_) (fun h => absurd h (by decide))
       exact specR_returnI _ 1 rfl (fun t ht => ⟨H, List.prefix_refl _, by simp [boolW, heq], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-    · refine specR_ifI _ 0 (by simp [sev, boolW, heq]) (fun h => absurd rfl h) (fun _ => ?_)
+    · refine specR_ifI _ 0 (by simp [boolW, heq]) (fun h => absurd rfl h) (fun _ => ?_)
       rw [List.contains_cons, beq_false_of_ne (Ne.symm heq), Bool.false_or]
       refine specR_callPure (C := ctxH C H) lmR fLpm lmParams [vv lmN, vv lmP, .op .add [vv lmJ, .const 1], vv lmL]
         lmBody [Enc.idxW n, cellA C o, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 xs.length] ((ks.drop (j + 1)).contains nm)
@@ -189,10 +189,10 @@ theorem lpd_spec (C : Ctx) (hc : LpCodes C) (s : AState) (hwf : LStoreWF s.store
   all_goals
     intro u H hd hp
     refine specR_prologue (postB_locals _) (ld_none _ _) ?_
-    refine specR_assignI lFl (vv lFll) C.FLl (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFll) C.FLl (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv ldU) (Enc.idxW u) (by decide) (by simp +decide [Env.get, ldParams, ctxEnv]) ?_
-    refine specR_lviewPI (C := ctxH C H) u (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv _ _ => ?_)
+    refine specR_lviewPI (C := ctxH C H) u (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]) (by decide) (fun v P hv _ _ => ?_)
   -- zero
   · rcases v with _ | ⟨a⟩ | ⟨a, b⟩ | ⟨a, b⟩ | ⟨n⟩
     · refine specR_ifI _ 1 (by simp +decide [sev, LNodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
@@ -249,10 +249,10 @@ theorem lpd_spec (C : Ctx) (hc : LpCodes C) (s : AState) (hwf : LStoreWF s.store
         (fun w H1 hp1 hw => ?_)
       subst hw
       cases hpd : p.allParamsDefined ks
-      · refine specR_ifI _ 0 (by simp +decide [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+      · refine specR_ifI _ 0 (by simp +decide [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
         exact specR_returnI _ 0 rfl
           (fun t ht => ⟨H1, hp1, by simp [ConLeche.Level.allParamsDefined, hpd, boolW], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-      · refine specR_ifI _ 1 (by simp +decide [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+      · refine specR_ifI _ 1 (by simp +decide [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
         refine specR_callPure (C := ctxH C H1) ldR fLpd ldParams [vv ldB, vv ldP, vv ldL] ldBody
           [Enc.idxW b, cellA C o, BitVec.ofNat 64 xs.length] (q.allParamsDefined ks) (by decide) rfl (by decide) hc.lpd
           ⟨by simp +decide [Env.get], by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -288,10 +288,10 @@ theorem lpd_spec (C : Ctx) (hc : LpCodes C) (s : AState) (hwf : LStoreWF s.store
         (fun w H1 hp1 hw => ?_)
       subst hw
       cases hpd : p.allParamsDefined ks
-      · refine specR_ifI _ 0 (by simp +decide [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+      · refine specR_ifI _ 0 (by simp +decide [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
         exact specR_returnI _ 0 rfl
           (fun t ht => ⟨H1, hp1, by simp [ConLeche.Level.allParamsDefined, hpd, boolW], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-      · refine specR_ifI _ 1 (by simp +decide [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+      · refine specR_ifI _ 1 (by simp +decide [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
         refine specR_callPure (C := ctxH C H1) ldR fLpd ldParams [vv ldB, vv ldP, vv ldL] ldBody
           [Enc.idxW b, cellA C o, BitVec.ofNat 64 xs.length] (q.allParamsDefined ks) (by decide) rfl (by decide) hc.lpd
           ⟨by simp +decide [Env.get], by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
@@ -349,9 +349,9 @@ theorem lpa_spec (C : Ctx) (hc : LpCodes C) (s : AState) (hwf : LStoreWF s.store
     have hi' : i = uh.length := by omega
     subst hi'
     refine specR_prologue (postB_locals _) (la_none _ _) ?_
-    refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv laU) (Enc.idxW us) (by decide) (by simp +decide [Env.get, laParams, ctxEnv]) ?_
-    refine specR_lsviewPI (C := ctxH C H) us (by simp) (by simp <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    refine specR_lsviewPI (C := ctxH C H) us (by simp) (by simp; rfl) (by simp +decide [Env.get, ctxEnv])
       (by decide) (fun vl Pl hvl' _ hvll => ?_)
     rw [huv] at hvl'
     cases hvl'
@@ -365,9 +365,9 @@ theorem lpa_spec (C : Ctx) (hc : LpCodes C) (s : AState) (hwf : LStoreWF s.store
     intro i H hp hk hi
     have hil : i < uh.length := by omega
     refine specR_prologue (postB_locals _) (la_none _ _) ?_
-    refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv laU) (Enc.idxW us) (by decide) (by simp +decide [Env.get, laParams, ctxEnv]) ?_
-    refine specR_lsviewPI (C := ctxH C H) us (by simp) (by simp <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    refine specR_lsviewPI (C := ctxH C H) us (by simp) (by simp; rfl) (by simp +decide [Env.get, ctxEnv])
       (by decide) (fun vl Pl hvl' _ hvll => ?_)
     rw [huv] at hvl'
     cases hvl'
@@ -390,9 +390,9 @@ theorem lpa_spec (C : Ctx) (hc : LpCodes C) (s : AState) (hwf : LStoreWF s.store
     subst hw
     rw [List.drop_eq_getElem_cons (show i < vs.length by omega), List.all_cons]
     cases hpd : (vs[i]'(by omega)).allParamsDefined ks
-    · refine specR_ifI _ 0 (by simp +decide [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    · refine specR_ifI _ 0 (by simp +decide [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H1, hp1, by simp [boolW], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-    · refine specR_ifI _ 1 (by simp +decide [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp +decide [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       refine specR_callPure (C := ctxH C H1) laR fLpa laParams [vv laU, vv laP, vv laL, .op .add [vv laI, .const 1]] laBody
         [Enc.idxW us, cellA C o, BitVec.ofNat 64 xs.length, BitVec.ofNat 64 (i + 1)]
         ((vs.drop (i + 1)).all (ConLeche.Level.allParamsDefined ks)) (by decide) rfl (by decide) hc.lpa

@@ -122,7 +122,7 @@ theorem rd_names (x : Kx V G g0 s) {pl : Nat} {B : BlE} (hT : x.Tab pl B) (him :
     wp (PM.call (Nm.l_xalloc C (nw B.tys.length <<< (2 : Nat))) (fun w =>
         PM.upd (fun x => ConPanqueque.Lift.st64 C x 292057776272 w)
           (PM.popS (fun vs => vs.tail.tail)
-            (PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD 5 0 then 1 else 0))
+            (PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD 5 0 then 1 else 0))
               (fun x =>
                 PM.ev (fun x_1 => ld32 C x_1.mem (292058824704 + x.getD 0 0 <<< (6 : Nat) + 0)) fun v =>
                   PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD 1 0 + x.getD 0 0 <<< (2 : Nat)) v)
@@ -132,7 +132,7 @@ theorem rd_names (x : Kx V G g0 s) {pl : Nat} {B : BlE} (hT : x.Tab pl B) (him :
                           PM.popS List.tail
                             ((if w = 0 then
                                   (Nm.l_ind_tput C v 1 (x.getD 0 0 + 1)).call
-                                    (fun x_1 => PM.pure (SR.norm (w :: v :: x))) PM.throw
+                                    (fun _x_1 => PM.pure (SR.norm (w :: v :: x))) PM.throw
                                 else PM.pure (SR.norm (w :: v :: x))).seqS
                               fun x => PM.pure (SR.norm (x.set 2 (x.getD 2 0 + 1)))))
                         PM.throw)))

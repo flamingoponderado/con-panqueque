@@ -209,7 +209,7 @@ theorem ep_low {ep w : W} (h : ep.toNat % 2 ^ 32 = 0) (hi : InEp ep w) : (w ^^^ 
     apply BitVec.eq_of_getLsbD_eq
     intro i hi
     have := congrArg (·.getLsbD i) h2
-    simp only [BitVec.getLsbD_and, BitVec.getLsbD_xor, BitVec.getLsbD_or, BitVec.getLsbD_zero] at this ⊢
+    simp only [BitVec.getLsbD_and, BitVec.getLsbD_xor, BitVec.getLsbD_or] at this ⊢
     revert this
     cases ep.getLsbD i <;> cases (BitVec.ofNat 64 (w.toNat % 2 ^ 32)).getLsbD i <;> simp
   rw [h3, BitVec.toNat_ofNat]; omega

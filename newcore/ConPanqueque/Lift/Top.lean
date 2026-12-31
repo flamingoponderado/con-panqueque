@@ -82,13 +82,13 @@ theorem lookupCode_arity {C : Ctx} {P : Prog} {exns : List MlS} (h : CtxOK C P e
         simp [Function.comp_def]
       rw [hm]
       by_cases hc : ps.Nodup ∧ ps.length = ws.length
-      · rw [if_pos hc, if_pos hc]
+      · rw [ite_eq_left hc, ite_eq_left hc]
         simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq, true_and, and_true]
         funext y
         rw [callee_locals ps ws _ hc.1 hc.2 y]
         simp only [envOf_lookup]
         cases look ps ws y <;> rfl
-      · rw [if_neg hc, if_neg hc]; rfl
+      · rw [ite_eq_right hc, ite_eq_right hc]; rfl
   cases ha : arity P f ws with
   | none =>
     rw [ha] at hx

@@ -49,7 +49,7 @@ theorem checkConstantVal_ext (hx : EnvExt env₁ env₂) (cv : ConstantVal) (a b
     (h : checkConstantVal (pureOps .verified) env₁ cv a b c = .ok ()) :
     checkConstantVal (pureOps .verified) env₂ cv a b c = .ok () := by
   unfold checkConstantVal at h ⊢
-  simp only [throw, throwThe, MonadExceptOf.throw, bind, Except.bind, ite_not] at h ⊢
+  simp only [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h ⊢
   cases hr : cv.type.constsResolve env₁ with
   | false =>
     exfalso; rw [hr] at h
@@ -241,7 +241,7 @@ theorem envExt_cons (hx : EnvExt env₁ env₂) (hw2 : EnvWF env₂) (c : Consta
   · obtain ⟨hwf, hnat, hrc, htc, hbool⟩ := hx.facts
     obtain ⟨hop, hred, h1, h2, h3, h4, h5, -⟩ := hn
     have nOp : ∀ m ∈ natOpNames, m ≠ c.name := fun m hm e => by
-      subst e; simp [natOpName, List.contains_iff_mem, hm] at hop
+      subst e; simp [natOpName, hm] at hop
     refine ⟨hwE, ?_, ?_, ?_, ?_⟩
     · rw [fc _ _ (Ne.symm h1), fc _ _ (Ne.symm h2), fc _ _ (Ne.symm h3)]; exact hnat
     · intro n cv mI rP isK rules hn' r hr
@@ -582,7 +582,7 @@ theorem envExt_cons' (hx : EnvExt env₁ env₂) (hw2 : EnvWF env₂) (c : Const
   · obtain ⟨hwf, hnat, hrc0, htc, hbool⟩ := hx.facts
     obtain ⟨hop, hred, h1, h2, h3, h4, h5, -⟩ := hn
     have nOp : ∀ m ∈ natOpNames, m ≠ c.name := fun m hm e => by
-      subst e; simp [natOpName, List.contains_iff_mem, hm] at hop
+      subst e; simp [natOpName, hm] at hop
     refine ⟨hwE, ?_, ?_, ?_, ?_⟩
     · rw [fc _ _ (Ne.symm h1), fc _ _ (Ne.symm h2), fc _ _ (Ne.symm h3)]; exact hnat
     · intro n cv mI rP isK rules hn' r hr
@@ -627,7 +627,7 @@ theorem checkDecl_quot_inv' {pins : List NatOpPinSet} {env E : Env} {k : QuotKin
   · by_cases h2 : quotPredsOk env.find? k = true
     · by_cases h4 : quotFormOk env.find? k c = true
       · by_cases h3 : (env.find? (quotAt k c).name).isNone = true
-        · simp only [h1, h2, h3, h4, Bool.not_true, Bool.false_eq_true, ite_false, pure, Except.pure] at h
+        · simp only [h1, h2, h3, h4, pure, Except.pure] at h
           refine ⟨h1, h2, h4, by simpa using h3, ?_⟩
           simpa using h.symm
         · simp [h1, h2, h3, h4, throw, throwThe, MonadExceptOf.throw] at h

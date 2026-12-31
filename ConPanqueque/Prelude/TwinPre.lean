@@ -80,9 +80,9 @@ theorem processLineCoreD_withPre (P : Array IDeclaration) (st : StateD) (d : Con
     congr 1; funext cvp
     cases u
     · try simp only [map_bind]
-      congr 1; funext vl
+      funext vl
       simp [-Array.push_append, Array.append_push, pushDecl, withPre, preOut]
-      try rfl
+      rfl
     · simp [preOut]
   | quot cvr k =>
     simp only [processLineCoreD, parseCVD_withPre, map_bind]

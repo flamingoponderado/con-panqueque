@@ -20,7 +20,7 @@ theorem st8_word (C : Ctx) (m : W → W) {a : W} (w : W) (hd : C.dom (align8 a) 
     simp only [panMemStoreByteWord8HOL, panByteAlign_eq, wrapM, Dom, hd, ite_true, Option.map_some]
     congr 1
     funext c
-    by_cases hc : c = align8 a <;> simp [hc, unwM, wrapM, upd1]
+    by_cases hc : c = align8 a <;> simp [hc, unwM, upd1]
   · rw [ld8_eq, ite_eq_left hd, upd1_self, setByte_toNat a _ _ _ rfl]
     have hc := (m (align8 a)).isLt
     generalize (m (align8 a)).toNat = c at hc

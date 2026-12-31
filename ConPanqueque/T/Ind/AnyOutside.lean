@@ -53,7 +53,7 @@ theorem ano_none (C : Ctx) (vals : List (BitVec 64)) :
   Knot.params_none C anoLocals anoParams vals (by decide) (by decide)
 
 /-- **Some class from `i` on has no member.** -/
-theorem ano_spec (C : Ctx) (hok : CtxOK C)
+theorem ano_spec (C : Ctx) (_hok : CtxOK C)
     (hc : C.code.lookup fAno = some (anoParams.map (fun p => (p, ShapeHOL.one)), anoBody, .one))
     (ms : List TargetMajor) (oms : Nat) (H : List (BitVec 64)) (hT : TMBlkR C H oms ms) (hmsl : ms.length < 2 ^ 58) :
     ∀ f i (s : AState), ms.length - i = f → i ≤ ms.length →
@@ -106,9 +106,9 @@ theorem ano_spec (C : Ctx) (hok : CtxOK C)
     refine specR_congr (m' := pure ((ms.drop (i + 1)).any (·.member.isNone)) >>= fun r => pure r) (by rw [bind_pure]) ?_
     refine specR_callNIH (C := ctxH C H) anoR fAno anoParams [vv anoOms, .op .add [vv anoI, .const 1], vv anoN]
       anoBody [cellA C oms, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 ms.length] (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, anoParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, anoParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, anoParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, anoParams, ctxEnv],
+        by simp +decide [sev, Env.get, anoParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, anoParams, ctxEnv], trivial⟩
       (PostBH (ctxH C H)) (fun r w _ H' => H' = H ∧ w = boolW r)
       (fun r w s' st ⟨hw, hsr⟩ => ⟨H, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu anoParams _ rfl hlk)

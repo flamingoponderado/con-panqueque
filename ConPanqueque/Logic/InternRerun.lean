@@ -80,7 +80,7 @@ theorem ns_intern (st : NStore) (hoff : st.scratchOn = false) (v : NNodeView) :
   unfold NStore.intern
   rcases hf : st.pers.find? v with _ | i
   · simp only [hoff, Bool.false_eq_true, ↓reduceIte]
-    exact ⟨nt_find?_push_self _ _ _ _, fun v' h h' => nt_find?_push_other _ _ _ _ hf h', by simp [hoff]⟩
+    exact ⟨nt_find?_push_self _ _ _ _, fun v' h h' => nt_find?_push_other _ _ _ _ hf h', by simp⟩
   · exact ⟨hf, fun _ _ h => h, hoff⟩
 
 theorem internNNode_ok {v : NNodeView} {s : AState} {r : NIdx} {s' : AState}
@@ -142,7 +142,7 @@ theorem ls_intern (st : LStore) (hoff : st.scratchOn = false) (v : LNodeView) :
   unfold LStore.intern
   rcases hf : st.pers.find? v with _ | i
   · simp only [hoff, Bool.false_eq_true, ↓reduceIte]
-    exact ⟨lt_find?_push_self _ _ _ _, fun v' h h' => lt_find?_push_other _ _ _ _ hf h', by simp [hoff]⟩
+    exact ⟨lt_find?_push_self _ _ _ _, fun v' h h' => lt_find?_push_other _ _ _ _ hf h', by simp⟩
   · exact ⟨hf, fun _ _ h => h, hoff⟩
 
 
@@ -236,7 +236,7 @@ theorem lss_intern (st : LsStore) (hoff : st.scratchOn = false) (v : LsNodeView)
   unfold LsStore.intern
   rcases hf : st.pers.find? v with _ | i
   · simp only [hoff, Bool.false_eq_true, ↓reduceIte]
-    exact ⟨lst_find?_push_self _ _ _ _, fun v' h h' => lst_find?_push_other _ _ _ _ hf h', by simp [hoff]⟩
+    exact ⟨lst_find?_push_self _ _ _ _, fun v' h h' => lst_find?_push_other _ _ _ _ hf h', by simp⟩
   · exact ⟨hf, fun _ _ h => h, hoff⟩
 
 theorem internLsNode_ok {v : LsNodeView} {s : AState} {r : LsIdx} {s' : AState}
@@ -300,7 +300,7 @@ theorem et_pushBind_lam (t : ETables) (ty b : EIdx) (d : UInt64) (tier : UInt32)
     ∀ v' h, t.find? v' = some h → (t.pushBind ETag.lam ⟨ty, b⟩ d tier).1.find? v' = some h := by
   refine ⟨by simp [ETables.pushBind, ETables.find?, tbl_find?_push_self], fun v' h h' => ?_⟩
   simp only [ETables.find?] at hv
-  cases v' <;> simp only [ETables.pushBind, ETables.find?, ↓reduceIte] at h' ⊢ <;>
+  cases v' <;> simp only [ETables.pushBind, ETables.find?] at h' ⊢ <;>
     first | exact h' | exact tbl_find?_push_other _ _ _ _ hv h'
 
 theorem et_pushBind_forall (t : ETables) (ty b : EIdx) (d : UInt64) (tier : UInt32)
@@ -329,11 +329,11 @@ theorem estore_intern (st : EStore) (hoff : st.scratchOn = false) (v : ENodeView
     (st.intern v).1.scratchOn = false ∧ (st.intern v).1.lss = st.lss := by
   unfold EStore.intern EStore.persFindMaybe
   rcases hf : st.pers.find? v with _ | i
-  · simp only [hoff, Bool.false_eq_true, ↓reduceIte, hf]
+  · simp only [hoff, Bool.false_eq_true, ↓reduceIte]
     refine ⟨et_find?_push_self _ _ _ _, fun v' h h' => et_find?_push_other _ _ _ _ hf h', ?_⟩
-    simp [hoff]
+    simp
   · simp only [hoff, Bool.false_eq_true, ↓reduceIte, hf]
-    refine ⟨?_, fun _ _ h => h, ?_⟩ <;> simp [hoff, hf]
+    refine ⟨?_, fun _ _ h => h, ?_⟩ <;> simp
 
 theorem internNodeE_rr (v : ENodeView) : RR (internNodeE v) := by
   intro s0 r s1 ho h
@@ -371,15 +371,15 @@ theorem estore_internBind (st : EStore) (hoff : st.scratchOn = false) (tag : UIn
     · subst hv
       obtain ⟨a1, a2⟩ := et_pushBind_lam st.pers ty b _ Idx.tierP (by simpa using hv0)
       refine ⟨by simpa using a1, a2, ?_⟩
-      simp [hoff, hfb]
+      simp [hfb]
     · subst hv
       obtain ⟨a1, a2⟩ := et_pushBind_forall st.pers ty b _ Idx.tierP (by simpa [show ETag.forallE ≠ ETag.lam by decide] using hv0)
       refine ⟨by simpa [show ETag.forallE ≠ ETag.lam by decide] using a1, a2, ?_⟩
-      simp [hoff, hfb]
+      simp [hfb]
   · simp only [hoff, Bool.false_eq_true, ↓reduceIte, hf]
     refine ⟨?_, fun _ _ h => h, ?_⟩
     · rw [← hfb, efindBind_off hoff]; exact hf
-    · simp [hoff, hfb]
+    · simp [hfb]
 
 theorem internLamE_ok' {ty b : EIdx} {s : AState} {r : EIdx} {s' : AState}
     (h : internLamE ty b s = .ok (r, s')) :

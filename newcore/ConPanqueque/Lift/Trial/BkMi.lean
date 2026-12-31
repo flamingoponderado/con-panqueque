@@ -39,9 +39,9 @@ theorem stmRec_of {env env' : Env} {M : Name → List Nat → V} {q q' : QCtx} {
   dsimp only
   rw [k1, k2, k3]
   rcases h.ty with e | e
-  · rw [e]; simp only [beq_self_eq_true, bind, Except.bind, pure, Except.pure, ite_true]
+  · rw [e]; simp only [beq_self_eq_true, bind, Except.bind, ite_true]
   · rw [tyChk_of hC hI' hQ' hc hf hf' e hQ]
-    simp only [bind, Except.bind, pure, Except.pure, ite_true, ite_self]
+    simp only [bind, Except.bind, ite_true, ite_self]
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 8000000 in

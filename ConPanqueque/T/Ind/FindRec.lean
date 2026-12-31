@@ -97,8 +97,8 @@ theorem fr_spec (C : Ctx) (hok : CtxOK C)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, frParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
       (fun h => absurd rfl h) (fun _ => ?_)
     simp only [List.drop_length, List.map_nil]
-    exact specR_returnI _ (BitVec.ofNat 64 blk.length) (by simp +decide [sev, Env.get, frParams, ctxEnv])
-      (fun t ht => ⟨H, List.prefix_refl _, sr_of_eq ht.sr rfl rfl rfl rfl, Or.inl ⟨by simp [List.findM?], rfl⟩⟩)
+    exact specR_returnI _ (BitVec.ofNat 64 blk.length) (by simp +decide [Env.get, frParams, ctxEnv])
+      (fun t ht => ⟨H, List.prefix_refl _, sr_of_eq ht.sr rfl rfl rfl rfl, Or.inl ⟨by simp, rfl⟩⟩)
   | succ f ih =>
     intro j H s hp hb hf hj hkd
     have hjl : j < blk.length := by omega
@@ -135,10 +135,10 @@ theorem fr_spec (C : Ctx) (hok : CtxOK C)
         (by simp only [recIs, bind_assoc, pure_bind]) ?_
       refine specR_callNIH (C := ctxH C H) frR fRecTarget rtParams [vv frP, vv frK, vv frI, vv frT] (rtBody C)
         [cellA C ob, BitVec.ofNat 64 k, BitVec.ofNat 64 mI, Enc.idxW cvR.type] (by decide) rfl
-        (by simp +decide [ctxLocals, frLocals]) hcr
-        ⟨by simp +decide [sev, Env.get_cons, Env.get, frParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, frParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
+        (by simp +decide) hcr
+        ⟨by simp +decide [Env.get, frParams, ctxEnv],
+          by simp +decide [Env.get, frParams, ctxEnv],
+          by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], trivial⟩
         (fun a w s' st => PostN (ctxH C H) a w s' st ∧ a ≤ k) (fun t w _ _ => w = BitVec.ofNat 64 t ∧ t ≤ k)
         (fun t w s' st ⟨⟨H', hp', hw', hsr⟩, htk⟩ => ⟨H', hp', ⟨hw', htk⟩, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rtParams _ rfl hlk)
@@ -147,11 +147,11 @@ theorem fr_spec (C : Ctx) (hok : CtxOK C)
       subst hw'
       have hpH : H <+: H1 := hp1
       refine specR_ifI _ _ (ConPanqueque.T.WC.sev_eqNatB (x := t) (y := m) (by omega) (by omega)
-          (by simp [sev, Env.get_cons]) (by simp +decide [sev, Env.get_cons, Env.get, frParams, ctxEnv]))
+          (by simp [Env.get_cons]) (by simp +decide [Env.get, frParams, ctxEnv]))
         (fun h => ?_) (fun h => ?_)
       · have htm : t = m := by by_cases c : t = m; exact c; simp [boolW, c] at h
         simp only [htm, beq_self_eq_true, ite_true]
-        exact specR_returnI _ (BitVec.ofNat 64 j) (by simp +decide [sev, Env.get_cons, Env.get, frParams, ctxEnv])
+        exact specR_returnI _ (BitVec.ofNat 64 j) (by simp +decide [Env.get, frParams, ctxEnv])
           (fun t' ht' => ⟨H1, hpH, sr_of_eq ht'.sr rfl rfl rfl rfl,
             Or.inr ⟨j, hjl, le_refl _, hjl, by rw [hcj, recT_rec], rfl⟩⟩)
       · have htm : t ≠ m := by intro c; simp [boolW, c] at h
@@ -162,12 +162,12 @@ theorem fr_spec (C : Ctx) (hok : CtxOK C)
         refine specR_callNIH (C := ctxH C H1) frR fFindRec frParams
           [vv frP, .op .add [vv frJ, .const 1], vv frN, vv frK, vv frM] frBody
           [cellA C ob, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 blk.length, BitVec.ofNat 64 k, BitVec.ofNat 64 m]
-          (by decide) rfl (by simp +decide [ctxLocals, frLocals]) hc
-          ⟨by simp +decide [sev, Env.get_cons, Env.get, frParams, ctxEnv],
-            by simp +decide [sev, Env.get_cons, Env.get, frParams, ctxEnv]; exact word_add1_eq j,
-            by simp +decide [sev, Env.get_cons, Env.get, frParams, ctxEnv],
-            by simp +decide [sev, Env.get_cons, Env.get, frParams, ctxEnv],
-            by simp +decide [sev, Env.get_cons, Env.get, frParams, ctxEnv], trivial⟩
+          (by decide) rfl (by simp +decide) hc
+          ⟨by simp +decide [Env.get, frParams, ctxEnv],
+            by simp +decide [sev, Env.get, frParams, ctxEnv]; exact word_add1_eq j,
+            by simp +decide [Env.get, frParams, ctxEnv],
+            by simp +decide [Env.get, frParams, ctxEnv],
+            by simp +decide [Env.get, frParams, ctxEnv], trivial⟩
           (PostFR (ctxH C H1) blk (j + 1) blk.length) (fun a w _ _ => (a = none ∧ w = BitVec.ofNat 64 blk.length) ∨
             ∃ r, ∃ hr : r < blk.length, j ≤ r ∧ r < blk.length ∧ a = some (recT blk[r]) ∧ w = BitVec.ofNat 64 r)
           (fun a w s' st ⟨H', hp', hs', h'⟩ => ⟨H', hp', by
@@ -178,7 +178,7 @@ theorem fr_spec (C : Ctx) (hok : CtxOK C)
             (ih (j + 1) H1 s1 (hp.trans hpH) (indBlk_mono hb hpH) (by omega) (by omega)
               (fun i hi hl => hkd i (by omega) hl)))
           (fun a w s2 H2 hp2 hq => ?_)
-        exact specR_returnI _ w (by simp [sev, Env.get_cons])
+        exact specR_returnI _ w (by simp [Env.get_cons])
           (fun t' ht' => ⟨H2, hpH.trans hp2, sr_of_eq ht'.sr rfl rfl rfl rfl, hq⟩)
     | _ => simp [kindAt, List.getElem?_eq_getElem hjl, hcj, kindOf] at hk5
 

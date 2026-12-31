@@ -136,10 +136,10 @@ theorem axVd_spec (C : Ctx) (hok : CtxOK C)
       have hz4 : Env.get Γ4 fz = some (Enc.idxW tyh) := by
         simp only [Γ4, Env.get_cons, ite_eq_right (show fz ≠ kVh by decide)]; exact hz3
       by_cases hs : nmh = C.pins.names[i]
-      · refine specR_ifI _ 0 (by simp +decide [sev, vv, Env.get_cons, hy3, cmpNe_ix_f hs])
+      · refine specR_ifI _ 0 (by simp +decide [sev, vv, hy3, cmpNe_ix_f hs])
           (fun h => absurd rfl h) (fun _ => ?_)
         exact fin _ hsz hs ⟨i, hiS, by rw [Array.getElem?_eq_getElem hsz, hs]⟩ Γ4 (by simp [Γ4]) g4 hy4 hz4
-      refine specR_ifI _ 1 (by simp +decide [sev, vv, Env.get_cons, hy3, cmpNe_ix_t hs]) (fun _ => ?_)
+      refine specR_ifI _ 1 (by simp +decide [sev, vv, hy3, cmpNe_ix_t hs]) (fun _ => ?_)
         (fun h => absurd h (by decide))
       exact ih (fun j hj => hmem j (by simp [hj])) Γ4 g4 hy4 hz4
   exact chain _ (fun i hi => hi) Γ2 (fun y _ h1 h2 => g2 y h1 h2)

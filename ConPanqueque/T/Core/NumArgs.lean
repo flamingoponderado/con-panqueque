@@ -153,10 +153,10 @@ theorem na_spec (C : Ctx) (hcf : C.code.lookup fNa = some (naParams.map (fun p =
     rw [ite_eq_left (show (h.tag == ETag.app) = true by simp [ht4, ETag.app])]
     refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv naH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, naParams, ctxEnv]) ?_
-    refine specR_viewAppI h ht4 (by simp) (by simp +decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+    refine specR_viewAppI h ht4 (by simp) (by simp +decide) (by simp +decide [Env.get, ctxEnv]) (by decide)
       (fun f a P => ?_)
     dsimp only
-    refine specR_loadI' naX _ (P + 0) P (Enc.idxW f) (by decide) (by simp [sev]) (by simp) (List.mem_cons_self ..) ?_
+    refine specR_loadI' naX _ (P + 0) P (Enc.idxW f) (by decide) (by simp) (by simp) (List.mem_cons_self ..) ?_
     refine specR_dropM ?_
     refine specR_callNIH (C := C) naN fNa naParams [.op .sub [vv naF, .const 1], vv naX] naBody
       [BitVec.ofNat 64 k, Enc.idxW f] (by decide) rfl (by decide) hcf

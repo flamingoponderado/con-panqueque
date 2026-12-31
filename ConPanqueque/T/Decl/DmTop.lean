@@ -63,7 +63,7 @@ theorem dm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   refine specR_prologue (postNP_locals C) (dm_none C _) ?_
   set ci : IConstantInfo := .defnInfo cv v hint with hci
   unfold checkDivModPin
-  simp only [bind_assoc]
+  simp only
   refine specR_callNIH (C := C) npR fDmg [npC] [vv npC] (dmgBody C) [cellA C q] (by decide) rfl (by decide) hc.dmg
     ⟨by simp +decide [Env.get, dmParams, ctxEnv], trivial⟩ (PostNG C v) (fun a _ _ _ => v = a)
     (fun a w s' st ⟨ha, H', hp', hsr⟩ => ⟨H', hp', ha.symm, hsr⟩)
@@ -101,7 +101,7 @@ end
 
 def fDmm := ofString "divModPinAt"
 
-def dmmBody (C : Ctx) : ProgHOL 64 := prologue dmLocals <|
+def dmmBody (_C : Ctx) : ProgHOL 64 := prologue dmLocals <|
   .seq (.assign .local npN (.load .one (vv npC))) <|
   callX npR fPim [vv npN, .const (BitVec.ofNat 64 PIN_NAT_DIV), .const (BitVec.ofNat 64 (PIN_NAT_SHIFT_RIGHT + 1))] <|
   .ite (.cmp .equal (vv npR) (.const 0)) (.return (.const 0)) <|

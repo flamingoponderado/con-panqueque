@@ -107,7 +107,7 @@ theorem reserved_rec {q : Name} {x : String} (h : x.toUTF8.data.toList.take 3 = 
 
 /-! ### The pins -/
 
-theorem pins_of {p : BlockShape} {block : List ConstantInfo} (h1 : blockRecLpsOk p = true) (hn : p.memberNames.Nodup)
+theorem pins_of {p : BlockShape} {block : List ConstantInfo} (h1 : blockRecLpsOk p = true) (_hn : p.memberNames.Nodup)
     (own : ∀ rc ∈ p.recs, rc.tgt < p.k → ∃ T ∈ p.memberNames, rc.cvR.name = T.str "rec")
     (ownN : (p.recs.filter fun rc => rc.tgt < p.k).length = p.memberNames.length)
     (aux : ∀ rc ∈ p.recs, ¬ rc.tgt < p.k → ∃ j, j < (recAuxGot p).length ∧ rc.cvR.name = ((p.memberNames.head?).getD .anonymous).str s!"rec_{j + 1}")

@@ -120,7 +120,7 @@ theorem lBin2_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs 
     (htab : ∀ x : PanSemStateFiniteExact 64 σ, LRep x L FLl st.lss.ls →
       TabAt x L k 0 Enc.encBinL dWL P mkP ∧ TabAt x L k 1 Enc.encBinL dWL Sc mkS)
     (hR : SRep t L FLn FLl FLs FLe st) (hS : SepK L FLn FLl FLs FLe KB 2 k) (hk : 3 ≤ k) (hk8 : k < 8)
-    (hkbd : t.memaddrs KB ∧ t.memaddrs (KB + 8)) (hkb8 : KB ≠ KB + 8)
+    (hkbd : t.memaddrs KB ∧ t.memaddrs (KB + 8)) (_hkb8 : KB ≠ KB + 8)
     (lkb : t.locals.lookup lKb = some (.val (.word KB)))
     (leu : t.locals.lookup lEu = some (.val (.word (Enc.idxW u))))
     (lev : t.locals.lookup lEv = some (.val (.word (Enc.idxW v))))
@@ -290,7 +290,7 @@ theorem lBin2_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs 
     have hj2 : j < 2 := by simpa [Enc.encBinL] using hj
     rcases (by omega : j = 0 ∨ j = 1) with rfl | rfl
     · refine ⟨by rw [md12, KB0]; exact hkbd.1, ?_⟩
-      rw [mem12, KB0]; show (if KB = KB + 8 then _ else if KB = KB then _ else _) = _; simp [hkb8, Enc.encBinL]
+      rw [mem12, KB0]; show (if KB = KB + 8 then _ else if KB = KB then _ else _) = _; simp [Enc.encBinL]
     · refine ⟨by rw [md12, KB1]; exact hkbd.2, ?_⟩
       rw [mem12, KB1]; show (if KB + 8 = KB + 8 then _ else _) = _; simp [Enc.encBinL]
   · intro y hy

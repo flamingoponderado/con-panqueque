@@ -69,6 +69,6 @@ theorem CvQ.check {env env' : Env} {M : Name → List Nat → V} {Q : QCtx} {T :
   have hred : reduceOpNames.contains n = false := by rw [List.contains_eq_mem]; exact decide_eq_false hs.red
   have hsor : sorryAxNameAt n = false := by unfold sorryAxNameAt; exact beq_eq_false_iff_ne.2 hs.sor
   unfold checkConstantVal
-  simp only [hf, hs.op, hred, hsor, hs.lit, hs.nd, hs.cl, hs.nf, r2, show Expr.constsResolve env' t = true from r1, Option.isSome_none, Bool.false_and, bind, Except.bind, pure, Except.pure, e1, e2, if_true, Bool.false_eq_true, if_false, ite_true, ite_false]
+  simp only [hf, hs.op, hred, hsor, hs.lit, hs.nd, hs.cl, hs.nf, r2, show Expr.constsResolve env' t = true from r1, Option.isSome_none, Bool.false_and, bind, Except.bind, pure, Except.pure, e1, e2, ite_true, Bool.false_eq_true, ite_false]
 end NM.Blk
 #print axioms NM.Blk.CvQ.check

@@ -785,7 +785,7 @@ theorem trim_word (L k d : Nat) (hd : d < B) :
   · subst h; simp
   · have : BitVec.ofNat 64 d ≠ 0 := by
       intro e; have := congrArg BitVec.toNat e; simp at this; rw [Nat.mod_eq_of_lt hd] at this; exact h this
-    simp only [this, ne_eq, not_false_eq_true, ite_true, h, BitVec.one_mul]
+    simp only [this, ne_eq, not_false_eq_true, ite_true, h]
     have e1 : ∀ x : BitVec 64, (1 : BitVec 64) * x = x := fun x => BitVec.one_mul x
     rw [e1, BitVec.add_comm, BitVec.sub_add_cancel]; exact word_add1_eq k
 
@@ -951,7 +951,7 @@ def subG3 (Γ2 : Env) (C : Ctx) (od n k : Nat) : Env :=
   (sK, BitVec.ofNat 64 k) :: (sQo, cellA C (od + 1 + k)) :: (sL, BitVec.ofNat 64 (limbs (n % B ^ k)).length) :: Γ2
 
 theorem sub_loop3 {α : Type} {C : Ctx} {s : AState} {Γ2 : Env} {D : List MlS} {rest : ProgHOL 64}
-    {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (n lx : Nat) (Bf W : List (BitVec 64)) (od : Nat)
+    {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (n lx : Nat) (Bf _W : List (BitVec 64)) (od : Nat)
     (hW : ∀ k, k < lx → Bf[od + 1 + k]? = some (BitVec.ofNat 64 (n / B ^ k % B))) (h61 : lx < 2 ^ 61)
     (hD : sU ∈ D ∧ sL ∈ D ∧ sQo ∈ D ∧ sK ∈ D)
     (hLa : Γ2.get sLa = some (BitVec.ofNat 64 lx)) (hn : Γ2.get sU = none)
@@ -972,7 +972,7 @@ theorem sub_loop3 {α : Type} {C : Ctx} {s : AState} {Γ2 : Env} {D : List MlS} 
   · simp only [trimE, sev, sev_vv, Env.get_cons, subG3]
     simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
     rw [len_mod_succ, ← trim_word _ i _ (Nat.mod_lt _ Bpos)]
-    simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+    simp
   refine step_seq (step_assignI sQo _ (cellA C (od + 1 + i + 1)) dq (by simp [sev, subG3]; exact cellA_add8 C _)) ?_
   refine step_mono (step_assignI sK _ (BitVec.ofNat 64 (i + 1)) dk (by simp [sev, subG3]; exact word_add1_eq i))
     (fun _ h => h) (fun t ht => inv_envMono ht (fun z v hz => ?_))
@@ -1068,7 +1068,7 @@ theorem sub_spec (C : Ctx) (hok : CtxOK C) (s : AState) (x y : Nat) (oa ob : Nat
     (CV.prefix_fillI _ _ _ C.H (by omega) (hpre.trans (List.prefix_append _ _)) _) hpl
     (by rw [hlf, hB0]; omega) hWf (by omega) (by omega)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by simp [subG2, Γ0]) (by simp [subG2, Γ0, sev])
+    (by simp [subG2, Γ0]) (by simp [subG2, Γ0])
 
 end
 

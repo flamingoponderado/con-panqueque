@@ -26,7 +26,7 @@ theorem instL_cons {v : Expr} (hv : v.looseBVarsBounded 0 = true) (ws : List Exp
     · simp only [instantiateLift, show i < k + 1 by omega, h1, ↓reduceIte, instantiate1, show ¬ i = k by omega, show ¬ i > k by omega]
     · by_cases h2 : i = k
       · subst h2
-        simp [instantiateLift, instantiate1, liftLooseBVars_eq_self (looseBVarsBounded_mono (Nat.zero_le _) hv)]
+        simp [instantiateLift, liftLooseBVars_eq_self (looseBVarsBounded_mono (Nat.zero_le _) hv)]
       · have h3 : ¬ i < k + 1 := by omega
         by_cases h4 : i - (k + 1) < ws.length
         · have h5 : i - k < (v :: ws).length := by rw [List.length_cons]; omega

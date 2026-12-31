@@ -61,14 +61,14 @@ theorem LsStore.intern_of_find' {st : LsStore} {v : LsNodeView} {h : LsIdx}
 theorem internLsNode_ok (s : AState) (v : LsNodeView) (hcap : LsCap s.store.lss v) :
     internLsNode v s = .ok ((s.store.lss.intern v).2, { s with store := withLs s.store (s.store.lss.intern v).1 }) := by
   unfold internLsNode
-  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, StateT.pure, Except.bind,
+  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, Except.bind,
     Except.pure]
   cases hf : s.store.lss.find? v with
   | some h =>
-    simp only [hf]
+    simp only
     rw [LsStore.intern_of_find' hf]; rfl
   | none =>
-    simp only [hf, ite_eq_left (hcap hf)]
+    simp only [ite_eq_left (hcap hf)]
     rfl
 
 def pKey := ofString "lskey"

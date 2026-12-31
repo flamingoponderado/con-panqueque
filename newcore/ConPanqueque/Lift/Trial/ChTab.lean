@@ -199,7 +199,7 @@ theorem EPre.T_inj (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {n f n
   injection a3 with _ c1 c2 _
   exact ⟨hM.idr.N_inj _ _ a1 b1 c1.symm, hM.idr.F_inj _ _ a2 b2 c2.symm⟩
 
-theorem EPre.ck_inj (hT : ChIn C T) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {k k' : (Nat × Nat) × Nat} (h1 : I.T k.1.1 k.1.2 ≠ 0 ∧ VOK fs k.2) (h2 : I.T k'.1.1 k'.1.2 ≠ 0 ∧ VOK fs k'.2)
+theorem EPre.ck_inj (_hT : ChIn C T) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {k k' : (Nat × Nat) × Nat} (h1 : I.T k.1.1 k.1.2 ≠ 0 ∧ VOK fs k.2) (h2 : I.T k'.1.1 k'.1.2 ≠ 0 ∧ VOK fs k'.2)
     (e : ckW I k = ckW I k') : k = k' := by
   obtain ⟨e1, e2⟩ := pair_inj (h.tlt h1.1) (h.vlt h1.2) (h.tlt h2.1) (h.vlt h2.2) e
   obtain ⟨q1, q2⟩ := h.T_inj h1.1 h2.1 e1

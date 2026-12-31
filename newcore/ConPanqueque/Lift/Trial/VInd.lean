@@ -67,14 +67,14 @@ theorem validateIndF_ok {nm : Nat → M Name} {lv : Nat → M Level} {ex : Nat �
   have hp2 : ((tys.map (·.numParams)).all fun x => x == (tys.map (·.numParams)).head?.getD 0) = true := by
     rw [← hp, List.all_map, List.all_eq_true]; intro t ht; simp [hp' t ht]
   have hl2 : (listed.flatten.length == cts.length) = true := by simp [hl]
-  simp only [hu, Bool.false_eq_true, ite_false, hf, hp2, ite_true, h1, bind, Except.bind, ha, h2, h3, h4, hn, ↓reduceIte, hl2]
+  simp only [hu, Bool.false_eq_true, hf, hp2, h1, bind, Except.bind, ha, h2, h3, h4, hn, ↓reduceIte, hl2]
   rw [forIn_ok' (tyN.zip listed) (none, #[]) (fun i => (none, (ordC (cs.take i)).toArray)) rfl fun i hi => ?_]
   · dsimp only
     rw [← hc, List.take_length]
     cases hN : tys.any (·.numNested != 0) with
     | true => simp [pure, Except.pure, hp]
     | false =>
-      simp only [Bool.false_eq_true, ↓reduceIte, List.size_toArray]
+      simp only [Bool.false_eq_true, ↓reduceIte]
       rw [forIn_ok' rcs (none, ()) (fun _ => (none, ())) rfl fun i hi => ?_]
       · simp [pure, Except.pure, hp]
       obtain ⟨a1, a2, a3, rn, a4, a5⟩ := hr hN _ (List.getElem_mem hi)

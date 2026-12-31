@@ -109,19 +109,19 @@ theorem rule_body (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteAr
   have hks : ∀ e ∈ ruleSpec.keys, ActOK 3 e.2.2 := by simp [ruleSpec, ActOK]
   exact recBody_spec (σ := σ) ruleSpec 3 t A b hp hb hc hks (by decide) i hi ruleSlots0 rfl x hx
     ((ruleInits |> recLocals).foldl (fun s (x, w) => setVarHOLFinite x (.val (.word w)) s) t) rfl rfl rfl rfl rfl
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits]; exact lb)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits]; exact ln)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits]; exact li)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits])
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits])
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits])
-    (by intro x hx; simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
-        rcases hx with rfl | rfl | rfl | rfl | rfl <;> exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits]⟩)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits]; exact lb)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sN, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits]; exact ln)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits]; exact li)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits])
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits])
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits])
+    (by intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with rfl | rfl | rfl | rfl | rfl <;> exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits]⟩)
     (by intro k hk; simp only [ruleSlots0, List.length_cons, List.length_nil] at hk
         rcases (show k = 0 ∨ k = 1 ∨ k = 2 by omega) with rfl | rfl | rfl
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits], by simp [ruleSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits], by simp [ruleSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits], by simp [ruleSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩)
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits], by simp [ruleSlots0, SlotOK, natCap]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits], by simp [ruleSlots0, SlotOK, natCap]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, ruleInits], by simp [ruleSlots0, SlotOK, natCap]⟩)
 
 /-- The record's end: con-leche's `scanRule` accepts the record at `i` and ends there. -/
 theorem ruleEnd_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
@@ -135,7 +135,7 @@ theorem ruleEnd_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : By
   rintro w ⟨j, slots', hro, hjb, hw, -⟩
   refine ⟨j, hw rfl, hjb, ?_⟩
   unfold RecOut at hro
-  simp only [ruleSlots0, indTypeSlots0, indCtorSlots0, indRecSlots0, indDeclSlots0] at hro
+  simp only [ruleSlots0] at hro
   have hq := scanRuleLoop_eq b _ (i + 1) true 0 0 0 0 rfl
   rw [scanRule, hq]
   split at hro
@@ -156,7 +156,7 @@ theorem ruleSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : B
   refine retP_mono (rule_body t A b hp hb hc  i hi lb ln li (slotName k) (Or.inr ⟨k, hk, rfl⟩)) ?_
   rintro w ⟨j, slots', hro, -, -, hsl⟩
   unfold RecOut at hro
-  simp only [ruleSlots0, indTypeSlots0, indCtorSlots0, indRecSlots0, indDeclSlots0] at hro
+  simp only [ruleSlots0] at hro
   split at hro
   · rename_i hbyte
     have hq := scanRuleLoop_eq b _ (i + 1) true 0 0 0 0 rfl
@@ -185,31 +185,31 @@ theorem indType_body (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byt
   have hks : ∀ e ∈ indTypeSpec.keys, ActOK 15 e.2.2 := by simp [indTypeSpec, ActOK]
   exact recBody_spec (σ := σ) indTypeSpec 15 t A b hp hb hc hks (by decide) i hi indTypeSlots0 rfl x hx
     ((indTypeInits |> recLocals).foldl (fun s (x, w) => setVarHOLFinite x (.val (.word w)) s) t) rfl rfl rfl rfl rfl
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits]; exact lb)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits]; exact ln)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits]; exact li)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits])
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits])
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits])
-    (by intro x hx; simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
-        rcases hx with rfl | rfl | rfl | rfl | rfl <;> exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits]⟩)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits]; exact lb)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sN, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits]; exact ln)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits]; exact li)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits])
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits])
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits])
+    (by intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with rfl | rfl | rfl | rfl | rfl <;> exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits]⟩)
     (by intro k hk; simp only [indTypeSlots0, List.length_cons, List.length_nil] at hk
         rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 13 ∨ k = 14 by omega) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩)
+        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, listSentinel, optBSV]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, bw, optBSV]⟩
+        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, listSentinel, optBSV]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, bw, optBSV]⟩
+        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, listSentinel, optBSV]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, optBSV]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, optBSV]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, optBSV]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, optBSV]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, natCap, optBSV]⟩
+        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, listSentinel, optBSV]⟩
+        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, listSentinel, optBSV]⟩
+        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, listSentinel, optBSV]⟩
+        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, listSentinel, optBSV]⟩
+        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indTypeInits], by simp [indTypeSlots0, SlotOK, listSentinel, optBSV]⟩)
 
 /-- The record's end: con-leche's `scanIndType` accepts the record at `i` and ends there. -/
 theorem indTypeEnd_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
@@ -223,7 +223,7 @@ theorem indTypeEnd_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b :
   rintro w ⟨j, slots', hro, hjb, hw, -⟩
   refine ⟨j, hw rfl, hjb, ?_⟩
   unfold RecOut at hro
-  simp only [ruleSlots0, indTypeSlots0, indCtorSlots0, indRecSlots0, indDeclSlots0] at hro
+  simp only [indTypeSlots0] at hro
   have hq := scanIndTypeLoop_eq b _ (i + 1) true 0 [] false false [] 0 0 0 0 0 [] none none none none none rfl
   rw [scanIndType, hq]
   split at hro
@@ -244,7 +244,7 @@ theorem indTypeSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b 
   refine retP_mono (indType_body t A b hp hb hc  i hi lb ln li (slotName k) (Or.inr ⟨k, hk, rfl⟩)) ?_
   rintro w ⟨j, slots', hro, -, -, hsl⟩
   unfold RecOut at hro
-  simp only [ruleSlots0, indTypeSlots0, indCtorSlots0, indRecSlots0, indDeclSlots0] at hro
+  simp only [indTypeSlots0] at hro
   split at hro
   · rename_i hbyte
     have hq := scanIndTypeLoop_eq b _ (i + 1) true 0 [] false false [] 0 0 0 0 0 [] none none none none none rfl
@@ -273,24 +273,24 @@ theorem indCtor_body (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byt
   have hks : ∀ e ∈ indCtorSpec.keys, ActOK 8 e.2.2 := by simp [indCtorSpec, ActOK]
   exact recBody_spec (σ := σ) indCtorSpec 8 t A b hp hb hc hks (by decide) i hi indCtorSlots0 rfl x hx
     ((indCtorInits |> recLocals).foldl (fun s (x, w) => setVarHOLFinite x (.val (.word w)) s) t) rfl rfl rfl rfl rfl
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits]; exact lb)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits]; exact ln)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits]; exact li)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits])
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits])
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits])
-    (by intro x hx; simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
-        rcases hx with rfl | rfl | rfl | rfl | rfl <;> exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits]⟩)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits]; exact lb)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sN, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits]; exact ln)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits]; exact li)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits])
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits])
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits])
+    (by intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with rfl | rfl | rfl | rfl | rfl <;> exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits]⟩)
     (by intro k hk; simp only [indCtorSlots0, List.length_cons, List.length_nil] at hk
         rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 by omega) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩
-        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩
-        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩
-        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩)
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, bw, optSV]⟩
+        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, listSentinel, optSV]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, natCap, optSV]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, natCap, optSV]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, natCap, optSV]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, natCap, optSV]⟩
+        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, listSentinel, optSV]⟩
+        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indCtorInits], by simp [indCtorSlots0, SlotOK, listSentinel, optSV]⟩)
 
 /-- The record's end: con-leche's `scanIndCtor` accepts the record at `i` and ends there. -/
 theorem indCtorEnd_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
@@ -304,7 +304,7 @@ theorem indCtorEnd_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b :
   rintro w ⟨j, slots', hro, hjb, hw, -⟩
   refine ⟨j, hw rfl, hjb, ?_⟩
   unfold RecOut at hro
-  simp only [ruleSlots0, indTypeSlots0, indCtorSlots0, indRecSlots0, indDeclSlots0] at hro
+  simp only [indCtorSlots0] at hro
   have hq := scanIndCtorLoop_eq b _ (i + 1) true 0 false [] 0 0 0 0 none none rfl
   rw [scanIndCtor, hq]
   split at hro
@@ -325,7 +325,7 @@ theorem indCtorSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b 
   refine retP_mono (indCtor_body t A b hp hb hc  i hi lb ln li (slotName k) (Or.inr ⟨k, hk, rfl⟩)) ?_
   rintro w ⟨j, slots', hro, -, -, hsl⟩
   unfold RecOut at hro
-  simp only [ruleSlots0, indTypeSlots0, indCtorSlots0, indRecSlots0, indDeclSlots0] at hro
+  simp only [indCtorSlots0] at hro
   split at hro
   · rename_i hbyte
     have hq := scanIndCtorLoop_eq b _ (i + 1) true 0 false [] 0 0 0 0 none none rfl
@@ -358,27 +358,27 @@ theorem indRec_body (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
       first | decide | trivial | exact ⟨by decide, by assumption⟩
   exact recBody_specX (σ := σ) indRecSpec 11 t A b hp hb hc hks (by decide) i hi indRecSlots0 rfl x hx
     ((indRecInits |> recLocals).foldl (fun s (x, w) => setVarHOLFinite x (.val (.word w)) s) t) rfl rfl rfl rfl rfl
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits]; exact lb)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits]; exact ln)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits]; exact li)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits])
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits])
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits])
-    (by intro x hx; simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
-        rcases hx with rfl | rfl | rfl | rfl | rfl <;> exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits]⟩)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits]; exact lb)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sN, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits]; exact ln)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits]; exact li)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits])
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits])
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits])
+    (by intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with rfl | rfl | rfl | rfl | rfl <;> exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits]⟩)
     (by intro k hk; simp only [indRecSlots0, List.length_cons, List.length_nil] at hk
         rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 by omega) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩
-        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap, bw, listSentinel, optSV, optBSV]⟩)
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, bw]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, bw]⟩
+        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, listSentinel]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, natCap]⟩
+        · exact ⟨BitVec.ofNat 64 listSentinel, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indRecInits], by simp [indRecSlots0, SlotOK, listSentinel]⟩)
 
 /-- The record's end: con-leche's `scanIndRec` accepts the record at `i` and ends there. -/
 theorem indRecEnd_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
@@ -392,7 +392,7 @@ theorem indRecEnd_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : 
   rintro w ⟨j, slots', hro, hjb, hw, -⟩
   refine ⟨j, hw rfl, hjb, ?_⟩
   unfold RecOut at hro
-  simp only [ruleSlots0, indTypeSlots0, indCtorSlots0, indRecSlots0, indDeclSlots0] at hro
+  simp only [indRecSlots0] at hro
   have hq := scanIndRecLoop_eq b _ (i + 1) true 0 false false [] 0 0 0 0 0 (2 ^ 64) 0 [] rfl
   simp only [rescanL_top] at hq
   rw [scanIndRec, hq]
@@ -414,7 +414,7 @@ theorem indRecSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b :
   refine retP_mono (indRec_body t A b hp hb hc hs0 i hi lb ln li (slotName k) (Or.inr ⟨k, hk, rfl⟩)) ?_
   rintro w ⟨j, slots', hro, -, -, hsl⟩
   unfold RecOut at hro
-  simp only [ruleSlots0, indTypeSlots0, indCtorSlots0, indRecSlots0, indDeclSlots0] at hro
+  simp only [indRecSlots0] at hro
   split at hro
   · rename_i hbyte
     have hq := scanIndRecLoop_eq b _ (i + 1) true 0 false false [] 0 0 0 0 0 (2 ^ 64) 0 [] rfl
@@ -448,19 +448,19 @@ theorem indDecl_body (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byt
       first | decide | trivial | exact ⟨by decide, by assumption⟩
   exact recBody_specX (σ := σ) indDeclSpec 3 t A b hp hb hc hks (by decide) i hi indDeclSlots0 rfl x hx
     ((indDeclInits |> recLocals).foldl (fun s (x, w) => setVarHOLFinite x (.val (.word w)) s) t) rfl rfl rfl rfl rfl
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits]; exact lb)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits]; exact ln)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits]; exact li)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits])
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits])
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits])
-    (by intro x hx; simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
-        rcases hx with rfl | rfl | rfl | rfl | rfl <;> exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits]⟩)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits]; exact lb)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sN, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits]; exact ln)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits]; exact li)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits])
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits])
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits])
+    (by intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with rfl | rfl | rfl | rfl | rfl <;> exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits]⟩)
     (by intro k hk; simp only [indDeclSlots0, List.length_cons, List.length_nil] at hk
         rcases (show k = 0 ∨ k = 1 ∨ k = 2 by omega) with rfl | rfl | rfl
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits], by simp [indDeclSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits], by simp [indDeclSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩
-        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits], by simp [indDeclSlots0, SlotOK, natCap, bw, listSentinel, optSV]⟩)
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits], by simp [indDeclSlots0, SlotOK]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits], by simp [indDeclSlots0, SlotOK]⟩
+        · exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2, indDeclInits], by simp [indDeclSlots0, SlotOK]⟩)
 
 /-- The record's end: con-leche's `scanIndDecl` accepts the record at `i` and ends there. -/
 theorem indDeclEnd_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
@@ -474,7 +474,7 @@ theorem indDeclEnd_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b :
   rintro w ⟨j, slots', hro, hjb, hw, -⟩
   refine ⟨j, hw rfl, hjb, ?_⟩
   unfold RecOut at hro
-  simp only [ruleSlots0, indTypeSlots0, indCtorSlots0, indRecSlots0, indDeclSlots0] at hro
+  simp only [indDeclSlots0] at hro
   have hq := scanIndDeclLoop_eq b _ (i + 1) true 0 (2 ^ 64) (2 ^ 64) (2 ^ 64) rfl
   simp only [rescanL_top] at hq
   rw [scanIndDecl, hq]
@@ -496,7 +496,7 @@ theorem indDeclSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b 
   refine retP_mono (indDecl_body t A b hp hb hc hs1 hs2 hs3 i hi lb ln li (slotName k) (Or.inr ⟨k, hk, rfl⟩)) ?_
   rintro w ⟨j, slots', hro, -, -, hsl⟩
   unfold RecOut at hro
-  simp only [ruleSlots0, indTypeSlots0, indCtorSlots0, indRecSlots0, indDeclSlots0] at hro
+  simp only [indDeclSlots0] at hro
   split at hro
   · rename_i hbyte
     have hq := scanIndDeclLoop_eq b _ (i + 1) true 0 (2 ^ 64) (2 ^ 64) (2 ^ 64) rfl

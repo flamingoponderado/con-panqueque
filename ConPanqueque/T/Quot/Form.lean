@@ -81,7 +81,7 @@ theorem keep_of {Γ Γ' : Env} (ha : AgreeQ (ocE Γ) Γ') {y : MlS}
   simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hn
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := hn
   rw [ha y (fun c j e => gv_ne_of hg e.symm) h1 h2 h3 h4 h5 h6 h7 h8]
-  rw [Env.get_cons, if_neg h12, Env.get_cons, if_neg h11, Env.get_cons, if_neg h10, Env.get_cons, if_neg h9]
+  rw [Env.get_cons, ite_eq_right h12, Env.get_cons, ite_eq_right h11, Env.get_cons, ite_eq_right h10, Env.get_cons, ite_eq_right h9]
 
 theorem quotPinOf_false (k : ConLeche.QuotKind) : quotPinOf false k = quotPin k := by simp [quotPinOf]
 
@@ -173,7 +173,7 @@ theorem atEq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {mode : ConLeche.C
   unfold atLpsP IConstantVal.atLps
   simp only [bind_assoc, pure_bind]
   refine specR_callNIH (C := ctxH C H0) kqUs fParamLevels plParams [vv kqRL] (plBody C) [cellA C ol] (by decide) rfl
-    (memKq _ (by simp [kqLocals])) hc.pl ⟨by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false], trivial⟩
+    (memKq _ (by simp [kqLocals])) hc.pl ⟨by simp +decide only [sev_vv, Env.get_cons, ite_true], trivial⟩
     (fun a w s' st => paramLevels cv.levelParams s = .ok (a, s') ∧ PostLsH (ctxH C H0) a w s' st)
     (fun a w s' H' => paramLevels cv.levelParams s = .ok (a, s') ∧ w = Enc.idxW a)
     (fun a w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hr, hw⟩, hsr⟩)
@@ -191,9 +191,9 @@ theorem atEq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {mode : ConLeche.C
     [.const (BitVec.ofNat 64 coreWalkFuel), vv qT, vv qL, vv kqUs] (ilpfBody C)
     [BitVec.ofNat 64 coreWalkFuel, Enc.idxW pcv.type, cellA C op, Enc.idxW us] (by decide) rfl
     (memKq _ (by simp [kqLocals])) hc.ilpf
-    ⟨rfl, by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false]; exact hPT,
-      by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false]; exact hPL,
-      by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false], trivial⟩
+    ⟨rfl, by simp +decide only [sev_vv, Env.get_cons, ite_false]; exact hPT,
+      by simp +decide only [sev_vv, Env.get_cons, ite_false]; exact hPL,
+      by simp +decide only [sev_vv, Env.get_cons, ite_true, ite_false], trivial⟩
     (PostILP (ctxH C H3)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H'', hp, hw, hsr⟩ => ⟨H'', hp, hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ilpParams _ rfl hlk)
       (ilpf_spec ra C hok hc.ilp coreWalkFuel CV.coreWalkFuel_lt op pcv.levelParams _ us _ H3 s2 pcv.type hlpP2 hus
@@ -202,13 +202,13 @@ theorem atEq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {mode : ConLeche.C
   subst hwt
   have hp04 : H0 <+: H4 := hp03.trans hp4
   refine UD.specR_heapLoadI' (C := ctxH C H4) kdN (vv x) q _ (get_prefix hn hp04) (memKq _ (by simp [kqLocals]))
-    (by simp only [sev_vv, Env.get_cons, if_neg x3, if_neg x2, if_neg x1]; exact hx) ?_
+    (by simp only [sev_vv, Env.get_cons, ite_eq_right x3, ite_eq_right x2, ite_eq_right x1]; exact hx) ?_
   refine specR_guardNe kdN qN (Enc.idxW cv.name) (Enc.idxW pcv.name) (by simp only [Env.get_cons, ite_true])
-    (by simp +decide only [Env.get_cons, ite_true, ite_false]; exact hPN) (fun hnm => ?_)
+    (by simp +decide only [Env.get_cons, ite_false]; exact hPN) (fun hnm => ?_)
   have hnm' : cv.name = pcv.name := Enc.idxW_inj hnm
   refine UD.specR_heapLoadI' (C := ctxH C H4) kqT2 (.op .add [vv x, .const 16]) (q + 2) _ (get_prefix ht hp04)
     (memKq _ (by simp [kqLocals]))
-    (by simp only [sev, sev_vv, Env.get_cons, if_neg x4, if_neg x3, if_neg x2, if_neg x1, hx]; simp
+    (by simp only [sev, sev_vv, Env.get_cons, ite_eq_right x4, ite_eq_right x3, ite_eq_right x2, ite_eq_right x1, hx]; simp
         exact cellA_add_ofNat C q 2) ?_
   have hbeq : (cv == ⟨pcv.name, cv.levelParams, ty⟩) = (cv.type == ty) := by rw [cv_beq_iff, hnm']; simp
   rw [hbeq]
@@ -221,7 +221,7 @@ theorem atEq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {mode : ConLeche.C
   refine hk _ s3 _ H4 hp04 (fun y hy => ?_) (by simp +decide only [Env.get_cons, ite_true, ite_false]) (get_head _ _ _)
   simp only [atEqW, List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
   obtain ⟨y1, y2, y3, y4, y5, y6⟩ := hy
-  simp only [Env.get_cons, if_neg y1, if_neg y2, if_neg y3, if_neg y4, if_neg y5, if_neg y6]
+  simp only [Env.get_cons, ite_eq_right y1, ite_eq_right y2, ite_eq_right y3, ite_eq_right y4, ite_eq_right y5, ite_eq_right y6]
 
 set_option maxHeartbeats 4000000 in
 /-- **The record against the slot's pin in form `f`** (`quotPinHitAt`), the answer in `kqLf`. -/
@@ -260,10 +260,10 @@ theorem pinHit_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {mode : ConLeche
     (by simp only [sev, sev_vv, hB1.1]; simp; exact cellA_add8 C q) ?_
   refine UD.specR_heapLoadI' (C := ctxH C H1) kqLn (vv kqRL) ol _ (by
       have := (blkAt_mono hb hp01).1; simp only [List.length_map] at this; exact this)
-    (memKq _ (by simp [kqLocals])) (by simp +decide [sev, Env.get_cons]; rfl) ?_
+    (memKq _ (by simp [kqLocals])) (by simp +decide [Env.get_cons]; rfl) ?_
   refine UD.specR_heapLoadI' (C := ctxH C H1) kqPl (vv qL) op _ (by
       have := hPb.1; simp only [List.length_map] at this; exact this)
-    (memKq _ (by simp [kqLocals])) (by simp +decide [sev, Env.get_cons, hPL]; rfl) ?_
+    (memKq _ (by simp [kqLocals])) (by simp +decide [Env.get_cons, hPL]; rfl) ?_
   refine specR_guardNe kqLn kqPl (BitVec.ofNat 64 cv.levelParams.length) (BitVec.ofNat 64 pcv.levelParams.length)
     (by simp +decide only [Env.get_cons, ite_true, ite_false]) (by simp +decide only [Env.get_cons, ite_true, ite_false])
     (fun hlq => ?_)
@@ -274,8 +274,8 @@ theorem pinHit_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {mode : ConLeche
   refine ConPanqueque.T.WC.specR_callPure (C := ctxH C H1) kdX fNdg ndgParams [vv kqRL, .const 0, vv kqLn] ndgBody
     [cellA C ol, BitVec.ofNat 64 0, BitVec.ofNat 64 cv.levelParams.length] (nameNodup (cv.levelParams.drop 0))
     (by decide) rfl (memKq _ (by simp [kqLocals])) hc.d.ndg
-    ⟨by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false], rfl,
-      by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false], trivial⟩
+    ⟨by simp +decide only [sev_vv, Env.get_cons, ite_true, ite_false], rfl,
+      by simp +decide only [sev_vv, Env.get_cons, ite_true, ite_false], trivial⟩
     (PostB (ctxH C H1)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ndgParams _ rfl hlk)
       (ndg_spec C hc.d.ndh hc.d.ndg cv.levelParams ol (by omega) _ 0 H1 s1 hp01 (blkAt_mono hb hp01) rfl
@@ -290,7 +290,7 @@ theorem pinHit_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {mode : ConLeche
     · rfl
   have hcond : (nameNodup cv.levelParams && cv.levelParams.length == pcv.levelParams.length) = true := by
     simp [hnd', hlq']
-  rw [if_pos hcond]
+  rw [ite_eq_left hcond]
   simp only [bind_assoc, pure_bind]
   have hp12 : H1 <+: H2 := hp2
   have hp02 : C.H <+: H2 := hp01.trans hp12
@@ -298,14 +298,14 @@ theorem pinHit_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {mode : ConLeche
   have hlpd1 : Frontend.denoteNList s1.store.ns cv.levelParams = some ks :=
     denoteNList_of_get _ _ hkl (fun j hj => denoteN_ext (hks j hj) hfl1)
   refine atEq_spec ra hok hc kdQ (by decide) cv pcv q ol ks xP H2 rest _ _ s1
-    (by simp +decide only [Env.get_cons, ite_true, ite_false]; exact hB1.1)
+    (by simp +decide only [Env.get_cons, ite_false]; exact hB1.1)
     (get_prefix hn hp02) (get_prefix hl hp02) (get_prefix ht hp02) (blkAt_mono hb hp02) hlen hlpd1 hst1 hxP
-    ⟨by simp +decide only [Env.get_cons, ite_true, ite_false]; exact hPN,
-      ⟨op, by simp +decide only [Env.get_cons, ite_true, ite_false]; exact hPL, blkAt_mono hPb hp12⟩,
-      by simp +decide only [Env.get_cons, ite_true, ite_false]; exact hPT⟩
+    ⟨by simp +decide only [Env.get_cons, ite_false]; exact hPN,
+      ⟨op, by simp +decide only [Env.get_cons, ite_false]; exact hPL, blkAt_mono hPb hp12⟩,
+      by simp +decide only [Env.get_cons, ite_false]; exact hPT⟩
     (fun b s2 Γ2 H3 hp3 g2 hRL hLf => hk b s2 Γ2 H3 (hp02.trans hp3) ⟨?_, ?_⟩ hRL hLf)
-  · rw [g2 kdQ (by decide)]; simp +decide only [Env.get_cons, ite_true, ite_false]; exact hB1.1
-  · rw [g2 lKb (by decide)]; simp +decide only [Env.get_cons, ite_true, ite_false]; exact hB1.2
+  · rw [g2 kdQ (by decide)]; simp +decide only [Env.get_cons, ite_false]; exact hB1.1
+  · rw [g2 lKb (by decide)]; simp +decide only [Env.get_cons, ite_false]; exact hB1.2
 
 /-- **The answer is `f`**, else a hang. -/
 theorem want_spec {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
@@ -391,10 +391,10 @@ theorem stored_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {mode : ConLeche
   have hA0 := hblk.2 0 (by simp [ha])
   simp only [ha, List.map_cons, List.map_nil, List.getElem_cons_zero, Nat.add_zero] at hA0
   refine specR_envLoadI kqB _ (o' + 1) (Enc.idxW a) (memKq _ (by simp [kqLocals]))
-    (sev_ecell (sev_vvG (by rw [Env.get_cons, if_neg (by decide), get_head, hwo]; rfl)) 8 1 rfl) hA0 ?_
+    (sev_ecell (sev_vvG (by rw [Env.get_cons, ite_eq_right (by decide), get_head, hwo]; rfl)) 8 1 rfl) hA0 ?_
   refine specR_alloc3I (C := ctxH C H0) hok0 kqA _ (vv kqB) _ (BitVec.ofNat 64 1) (Enc.idxW a) 0
     (memKq _ (by simp [kqLocals])) (fun _ => rfl)
-    (fun _ => by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false]) (fun _ => rfl)
+    (fun _ => by simp +decide only [sev_vv, Env.get_cons, ite_true, ite_false]) (fun _ => rfl)
     (fun H2 ws hp2 hws => ?_)
   obtain ⟨a0, a1, -⟩ := img3_get H2 ws (BitVec.ofNat 64 1) (Enc.idxW a) 0 hws
   have hpA := hp2.trans (img3_prefix H2 ws (BitVec.ofNat 64 1) (Enc.idxW a) 0 hws)
@@ -405,14 +405,14 @@ theorem stored_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {mode : ConLeche
   have hGs : ∀ (z : BitVec 64) (Γx : Env), Γx.get kqG = Γ1.get kqG → sev Γx (vv kqG) = some (ecell C o) :=
     fun _ Γx h => sev_vvG (h.trans hG1)
   refine specR_envLoadI (C := ctxH C H3) kdN _ (o + 1) _ (memKq _ (by simp [kqLocals]))
-    (sev_ecell (hGs 0 _ (by simp +decide only [Env.get_cons, ite_true, ite_false])) 8 1 rfl) hsn ?_
+    (sev_ecell (hGs 0 _ (by simp +decide only [Env.get_cons, ite_false])) 8 1 rfl) hsn ?_
   refine specR_envLoadI (C := ctxH C H3) kqT2 _ (o + 1 + 2) _ (memKq _ (by simp [kqLocals]))
-    (sev_ecell (hGs 0 _ (by simp +decide only [Env.get_cons, ite_true, ite_false])) 24 3 rfl) hst ?_
+    (sev_ecell (hGs 0 _ (by simp +decide only [Env.get_cons, ite_false])) 24 3 rfl) hst ?_
   refine specR_alloc3I (C := ctxH C H3) (ctxOK_H hok H3) kqQ (vv kdN) (vv kqA) (vv kqT2) (Enc.idxW v.name)
     (cellA C H2.length) (Enc.idxW v.type) (memKq _ (by simp [kqLocals]))
-    (fun _ => by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false])
-    (fun _ => by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false]; rfl)
-    (fun _ => by simp +decide only [sev, sev_vv, Env.get_cons, ite_true, ite_false])
+    (fun _ => by simp +decide only [sev_vv, Env.get_cons, ite_true, ite_false])
+    (fun _ => by simp +decide only [sev_vv, Env.get_cons, ite_true, ite_false]; rfl)
+    (fun _ => by simp +decide only [sev_vv, Env.get_cons, ite_true, ite_false])
     (fun H4 ws4 hp4 hws4 => ?_)
   obtain ⟨b0, b1, b2⟩ := img3_get H4 ws4 (Enc.idxW v.name) (cellA C H2.length) (Enc.idxW v.type) hws4
   have hpB := hp4.trans (img3_prefix H4 ws4 (Enc.idxW v.name) (cellA C H2.length) (Enc.idxW v.type) hws4)
@@ -433,8 +433,8 @@ theorem stored_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {mode : ConLeche
   refine stored_slot ra hok hc G H5 rest _ [] s v H4.length H2.length [na] ?_ b0 b1 b2 hbl (by omega) hlp0
     (fun b s' Γ' H' hp' g' hLf => hk b s' Γ' H' (hH0.trans (hpA'.trans (hpB'.trans hp'))) ⟨?_, ?_⟩ hLf)
   · exact get_head _ _ _
-  · rw [g' kdQ (by simp)]; simp +decide only [Env.get_cons, ite_true, ite_false]; exact hB1.1
-  · rw [g' lKb (by simp)]; simp +decide only [Env.get_cons, ite_true, ite_false]; exact hB1.2
+  · rw [g' kdQ (by simp)]; simp +decide only [Env.get_cons, ite_false]; exact hB1.1
+  · rw [g' lKb (by simp)]; simp +decide only [Env.get_cons, ite_false]; exact hB1.2
 
 end
 

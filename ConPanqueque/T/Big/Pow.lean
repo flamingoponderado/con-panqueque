@@ -137,10 +137,10 @@ theorem blk_small {C : Ctx} (hok : CtxOK C) {s : AState} {t : PState σ} (hsr : 
   have hp0l := hp0.length_le
   omega
 
-theorem pow_spec (e : Nat) : ∀ (C : Ctx) (hok : CtxOK C) (s : AState) (a oa : Nat)
-    (hcm : C.code.lookup fMul = some (mulParams.map (fun p => (p, ShapeHOL.one)), mulBody C, .one))
-    (hcp : C.code.lookup fPow = some (powParams.map (fun p => (p, ShapeHOL.one)), powBody C, .one))
-    (hba : BlkAt C.H oa (limbs a)) (he : e < B),
+theorem pow_spec (e : Nat) : ∀ (C : Ctx) (_hok : CtxOK C) (s : AState) (a oa : Nat)
+    (_hcm : C.code.lookup fMul = some (mulParams.map (fun p => (p, ShapeHOL.one)), mulBody C, .one))
+    (_hcp : C.code.lookup fPow = some (powParams.map (fun p => (p, ShapeHOL.one)), powBody C, .one))
+    (_hba : BlkAt C.H oa (limbs a)) (_he : e < B),
     SpecR (σ := σ) (Pre C s (powParams.zip [cellA C oa, BitVec.ofNat 64 e])) (powBody C) s
       (pure (a ^ e) : AM Nat) (PostH C s) := by
   induction e using Nat.strong_induction_on with
@@ -161,15 +161,15 @@ theorem pow_spec (e : Nat) : ∀ (C : Ctx) (hok : CtxOK C) (s : AState) (a oa : 
     rfl ?_
   refine specR_callPH (k := fun h => (pure (h * h) : AM Nat) >>= fun _ => (pure (a ^ e) : AM Nat))
     pwH fPow powParams _ (powBody C) [cellA C oa, BitVec.ofNat 64 (e / 2)] (a ^ (e / 2)) (by decide) rfl (by decide)
-    hcp ⟨by simp +decide [sev, Env.get, powParams, ctxEnv], by
+    hcp ⟨by simp +decide [Env.get, powParams, ctxEnv], by
       simp +decide [sev, Env.get, powParams, ctxEnv]
-      apply BitVec.eq_of_toNat_eq; simp [Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt heB]; omega, trivial⟩
+      apply BitVec.eq_of_toNat_eq; simp [Nat.shiftRight_eq_div_pow]; omega, trivial⟩
     (ih (e / 2) (by omega) C hok s a oa hcm hcp hba (by unfold B; omega)) (fun H1 o1 hp1 hb1 => ?_)
   refine specR_atEntry fun t1 ht1 => ?_
   have hl1 : (limbs (a ^ (e / 2))).length < 2 ^ 58 := blk_small (C := ctxH C H1) (ctxOK_H hok _) ht1.sr hb1
   refine specR_callPH (C := ctxH C H1) (k := fun _ => (pure (a ^ e) : AM Nat))
     pwS fMul mulParams _ (mulBody C) [cellA C o1, cellA C o1] (a ^ (e / 2) * a ^ (e / 2)) (by decide) rfl (by decide)
-    hcm ⟨by simp [sev], by simp [sev], trivial⟩
+    hcm ⟨by simp, by simp, trivial⟩
     (mul_spec (ctxH C H1) (ctxOK_H hok _) s _ _ o1 o1 hb1 hb1 (by omega)) (fun H2 o2 hp2 hb2 => ?_)
   have hsplit := pow_split a e
   have hand : BitVec.ofNat 64 e &&& 1#64 = BitVec.ofNat 64 (e % 2) := by
@@ -180,7 +180,7 @@ theorem pow_spec (e : Nat) : ∀ (C : Ctx) (hok : CtxOK C) (s : AState) (a oa : 
   rcases Nat.mod_two_eq_zero_or_one e with hodd | hodd
   · refine specR_ifI _ (BitVec.ofNat 64 (e % 2)) (by simp +decide [sev, Env.get, powParams, ctxEnv]; exact hand)
       (fun h => absurd (by rw [hodd]; rfl) h) (fun _ => ?_)
-    refine specR_returnI _ (cellA C o2) (by simp [sev]; rfl) (fun t ht => ?_)
+    refine specR_returnI _ (cellA C o2) (by simp; rfl) (fun t ht => ?_)
     rw [hodd] at hsplit
     simp only [show (0 : Nat) ≠ 1 from by decide, ite_false, Nat.mul_one] at hsplit
     rw [hsplit]
@@ -193,9 +193,9 @@ theorem pow_spec (e : Nat) : ∀ (C : Ctx) (hok : CtxOK C) (s : AState) (a oa : 
     have hla := blk_small (C := ctxH C H2) (ctxOK_H hok _) ht2.sr hba2
     refine specR_callPH (C := ctxH C H2) (k := fun _ => (pure (a ^ e) : AM Nat))
       pwR fMul mulParams _ (mulBody C) [cellA C o2, cellA C oa] (a ^ (e / 2) * a ^ (e / 2) * a) (by decide) rfl
-      (by decide) hcm ⟨by simp [sev]; rfl, by simp +decide [sev, Env.get, powParams, ctxEnv], trivial⟩
+      (by decide) hcm ⟨by simp; rfl, by simp +decide [Env.get, powParams, ctxEnv], trivial⟩
       (mul_spec (ctxH C H2) (ctxOK_H hok _) s _ _ o2 oa hb2 hba2 (by omega)) (fun H3 o3 hp3 hb3 => ?_)
-    refine specR_returnI _ (cellA C o3) (by simp [sev]; rfl) (fun t ht => ?_)
+    refine specR_returnI _ (cellA C o3) (by simp; rfl) (fun t ht => ?_)
     rw [hodd] at hsplit
     simp only [ite_true] at hsplit
     rw [hsplit]

@@ -207,7 +207,7 @@ variable {σ : Type}
 
 /-- The walk's state `c` as words: cache trie `cp` and `c.next` (checked by the caller). The word `mp` is
 threaded but carries nothing: the open-depth memo is the state's `odC`, the memo region `.n .od`. -/
-def IeRep (C : Ctx) (H : List (BitVec 64)) (cp mp : BitVec 64) (c : IEnvCall) : Prop :=
+def IeRep (C : Ctx) (H : List (BitVec 64)) (cp _mp : BitVec 64) (c : IEnvCall) : Prop :=
   (∃ f, PTW C H 0 ptDepth cp f ∧ ∀ (t : EIdx) (e : Nat), e < 2 ^ 62 →
      f (Enc.idxW t, BitVec.ofNat 64 e) = (c.cache[(t, e)]?).map Enc.idxW) ∧
   c.next ≤ 2 ^ 62
@@ -280,24 +280,24 @@ theorem specR_ieRetI {C : Ctx} (hok : CtxOK C) {H : List (BitVec 64)} {s : AStat
   have hp1' : H <+: H1 := hp1
   have hL := hp1'.length_le
   have hW : ∀ (Γ' : Env), Γ'.get ieW = some (cellA C H1.length) → ∀ k, sev Γ' (offE (vv ieW) k) = some (cellA C (H1.length + k)) :=
-    fun Γ' g k => sev_offE C _ k (by simp [sev, g])
+    fun Γ' g k => sev_offE C _ k (by simp [g])
   change SpecR (Inv (ctxH C (H1 ++ ws)) s ((ieW, cellA C H1.length) :: Γ) _ _) _ _ _ _
   refine specR_heapStoreI (ctxOK_H hok _) (vv ieW) ex H1.length (by show _ < (H1 ++ ws).length; simp; omega)
-    (Enc.idxW x) (by simp <;> rfl) (hex _) ?_
+    (Enc.idxW x) (by simp; rfl) (hex _) ?_
   refine specR_heapStoreI (ctxOK_H hok _) (offE (vv ieW) 1) ec (H1.length + 1)
     (by show _ < ((H1 ++ ws).set _ _).length; simp; omega) cp (hW _ (by simp [Env.get]) 1) (hec _) ?_
   refine specR_heapStoreI (ctxOK_H hok _) (offE (vv ieW) 2) em (H1.length + 2)
     (by show _ < (((H1 ++ ws).set _ _).set _ _).length; simp; omega) mp (hW _ (by simp [Env.get]) 2) (hem _) ?_
   refine specR_heapStoreI (ctxOK_H hok _) (offE (vv ieW) 3) en (H1.length + 3)
     (by show _ < ((((H1 ++ ws).set _ _).set _ _).set _ _).length; simp; omega) _ (hW _ (by simp [Env.get]) 3) (hen _) ?_
-  have g0 : (((((H1 ++ ws).set H1.length (Enc.idxW x)).set (H1.length + 1) cp).set (H1.length + 2) mp).set (H1.length + 3) (BitVec.ofNat 64 c.next))[H1.length]? = some (Enc.idxW x) := by simp [List.getElem?_set, hws]
-  have g1 : (((((H1 ++ ws).set H1.length (Enc.idxW x)).set (H1.length + 1) cp).set (H1.length + 2) mp).set (H1.length + 3) (BitVec.ofNat 64 c.next))[H1.length + 1]? = some cp := by simp [List.getElem?_set, hws]
-  have g2 : (((((H1 ++ ws).set H1.length (Enc.idxW x)).set (H1.length + 1) cp).set (H1.length + 2) mp).set (H1.length + 3) (BitVec.ofNat 64 c.next))[H1.length + 2]? = some mp := by simp [List.getElem?_set, hws]
-  have g3 : (((((H1 ++ ws).set H1.length (Enc.idxW x)).set (H1.length + 1) cp).set (H1.length + 2) mp).set (H1.length + 3) (BitVec.ofNat 64 c.next))[H1.length + 3]? = some (BitVec.ofNat 64 c.next) := by simp [List.getElem?_set, hws]
+  have g0 : (((((H1 ++ ws).set H1.length (Enc.idxW x)).set (H1.length + 1) cp).set (H1.length + 2) mp).set (H1.length + 3) (BitVec.ofNat 64 c.next))[H1.length]? = some (Enc.idxW x) := by simp [hws]
+  have g1 : (((((H1 ++ ws).set H1.length (Enc.idxW x)).set (H1.length + 1) cp).set (H1.length + 2) mp).set (H1.length + 3) (BitVec.ofNat 64 c.next))[H1.length + 1]? = some cp := by simp [hws]
+  have g2 : (((((H1 ++ ws).set H1.length (Enc.idxW x)).set (H1.length + 1) cp).set (H1.length + 2) mp).set (H1.length + 3) (BitVec.ofNat 64 c.next))[H1.length + 2]? = some mp := by simp [hws]
+  have g3 : (((((H1 ++ ws).set H1.length (Enc.idxW x)).set (H1.length + 1) cp).set (H1.length + 2) mp).set (H1.length + 3) (BitVec.ofNat 64 c.next))[H1.length + 3]? = some (BitVec.ofNat 64 c.next) := by simp [hws]
   have hpre : H <+: (((((H1 ++ ws).set H1.length (Enc.idxW x)).set (H1.length + 1) cp).set (H1.length + 2) mp).set (H1.length + 3) (BitVec.ofNat 64 c.next)) :=
     prefix_set_ge (prefix_set_ge (prefix_set_ge (prefix_set_ge (hp1'.trans (List.prefix_append _ _)) _
       (by omega) _) _ (by omega) _) _ (by omega) _) _ (by omega) _
-  exact specR_returnI _ (cellA C H1.length) (by simp +decide [Env.get] <;> rfl)
+  exact specR_returnI _ (cellA C H1.length) (by simp +decide [Env.get])
     (fun t ht => ⟨_, H1.length, cp, mp, h0.trans hpre, rfl, g0, g1, g2, g3, ieRep_mono hpre hrep,
       sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -358,7 +358,7 @@ theorem specR_ieCallI {α : Type} {C : Ctx} (hc : IeCodes C) {mode : ConLeche.Ch
   refine specR_callNIA (C := ctxH C H) ieR fIE ieaParams [.op .sub [vv ieaF, .const 1], vv kFu, eD, eT, eV, eE, eC, eM, eN]
     (ieaBody C) [BitVec.ofNat 64 n, BitVec.ofNat 64 kn, BitVec.ofNat 64 d, Enc.idxW t, cellA C ov,
       BitVec.ofNat 64 eid, cp, mp, BitVec.ofNat 64 c.next] (by decide) rfl dR hc.self
-    ⟨by simp [sev, hF]; exact Ex.ofNat_succ_sub_one _, by simp [sev, hK], heD, heT, heV, heE, heC, heM, heN, trivial⟩
+    ⟨by simp [sev, hF]; exact Ex.ofNat_succ_sub_one _, by simp [hK], heD, heT, heV, heE, heC, heM, heN, trivial⟩
     (PostIE C H)
     (fun r w s' H' => H <+: H' ∧ ∃ o cp' mp', w = cellA C o ∧ H'[o]? = some (Enc.idxW r.1) ∧
       H'[o + 1]? = some cp' ∧ H'[o + 2]? = some mp' ∧ H'[o + 3]? = some (BitVec.ofNat 64 r.2.next) ∧
@@ -370,7 +370,7 @@ theorem specR_ieCallI {α : Type} {C : Ctx} (hc : IeCodes C) {mode : ConLeche.Ch
     (fun r w s' H' ⟨hp', o, cp', mp', hw, h0, h1, h2, h3, hrep'⟩ => ?_)
   subst hw
   have hR : ∀ (Γ' : Env), Γ'.get ieR = some (cellA C o) → ∀ j, sev Γ' (offE (vv ieR) j) = some (cellA C (o + j)) :=
-    fun Γ' g j => sev_offE C _ j (by simp [sev, g])
+    fun Γ' g j => sev_offE C _ j (by simp [g])
   refine UD.specR_heapLoadI' (C := ctxH C H') ieX (vv ieR) o _ h0 dX (by simp [Env.get]; rfl) ?_
   refine UD.specR_heapLoadI' (C := ctxH C H') ieC2 _ (o + 1) _ h1 dC2 (hR _ (by simp +decide [Env.get]) 1) ?_
   refine UD.specR_heapLoadI' (C := ctxH C H') ieM2 _ (o + 2) _ h2 dM2 (hR _ (by simp +decide [Env.get]) 2) ?_
@@ -394,9 +394,9 @@ theorem specR_ieInsI {C : Ctx} (hok : CtxOK C) (hc : IeCodes C) {H : List (BitVe
     [cp, Enc.idxW t, BitVec.ofNat 64 eid, Enc.idxW x, hmHash (Enc.idxW t) (BitVec.ofNat 64 eid) >>> (2 * 0),
       BitVec.ofNat 64 ptDepth]
     (by decide) rfl hD.1 hc.od.pti
-    ⟨by simp [sev, hC2], by simp [sev, hT], by simp [sev, hE], by simp [sev, hX],
-      by show sev Γ _ = _; rw [sev_hashE (a := Enc.idxW t) (b := BitVec.ofNat 64 eid) (by simp [sev, hT])
-        (by simp [sev, hE])]; simp, rfl, trivial⟩
+    ⟨by simp [hC2], by simp [hT], by simp [hE], by simp [hX],
+      by show sev Γ _ = _; rw [sev_hashE (a := Enc.idxW t) (b := BitVec.ofNat 64 eid) (by simp [hT])
+        (by simp [hE])]; simp, rfl, trivial⟩
     (PostPI C H s 0 ptDepth f (Enc.idxW t, BitVec.ofNat 64 eid) (Enc.idxW x))
     (fun _ w s' H' => s' = s ∧ PTW C H' 0 ptDepth w (hmUpdW f (Enc.idxW t, BitVec.ofNat 64 eid) (Enc.idxW x)))
     (fun _ w s' st ⟨h1, H', h2, h3, h4⟩ => ⟨H', h2, ⟨h1, h3⟩, by subst h1; exact h4⟩)
@@ -405,8 +405,8 @@ theorem specR_ieInsI {C : Ctx} (hok : CtxOK C) (hc : IeCodes C) {H : List (BitVe
     (fun _ w s' H' hp ⟨hs', hpt'⟩ => ?_)
   subst s'
   exact specR_ieRetI hok H0 (vv ieX) (vv ieC1) (vv ieM2) (vv ieN2) x _ w mp hD.2
-    (fun _ => by simp +decide [sev, Env.get, hX]) (fun _ => by simp +decide [sev, Env.get])
-    (fun _ => by simp +decide [sev, Env.get, hM2]) (fun _ => by simp +decide [sev, Env.get, hN2])
+    (fun _ => by simp +decide [Env.get, hX]) (fun _ => by simp +decide [Env.get])
+    (fun _ => by simp +decide [Env.get, hM2]) (fun _ => by simp +decide [Env.get, hN2])
     (ieRep_insert he hn t eid heid x hpt') (h0.trans hp)
 
 end
@@ -429,7 +429,7 @@ theorem specR_irrCI {β : Type} (ra : ConPanqueque.Hash.RuntimeAssumptions) {C :
     [vv ieV, .const 0, vv ieL, .const (BitVec.ofNat 64 coreWalkFuel), eT, .const 0] (ExQ.irrBody C)
     [cellA C ov, BitVec.ofNat 64 0, BitVec.ofNat 64 vs.size, BitVec.ofNat 64 coreWalkFuel, Enc.idxW e,
       BitVec.ofNat 64 0] (by decide) rfl hx hc.irr
-    ⟨by simp [sev, hV], rfl, by simp [sev, hL], rfl, heT, rfl, trivial⟩
+    ⟨by simp [hV], rfl, by simp [hL], rfl, heT, rfl, trivial⟩
     (ExQ.irr_spec ra (ctxH C H) (ctxOK_H hok H) (codesQ_H hc.q H) vs ov hb (by omega) s coreWalkFuel 0 vs.size 0 e
       CV.coreWalkFuel_lt (by decide) (by omega) (by decide)) hk
 
@@ -447,7 +447,7 @@ theorem specR_ieKI {β : Type} {C : Ctx} {B : ProgHOL 64} {f : MlS} {kn : Nat}
       (g d e >>= k) R :=
   Big.specR_callKC (C := ctxH C H) x f kParams [vv kFu, eD, eT] B
     [BitVec.ofNat 64 kn, BitVec.ofNat 64 d, Enc.idxW e] (by decide) rfl hx hcf
-    ⟨by simp [sev, hK], heD, heT, trivial⟩ (hI H s d e hp hd) (fun a s' H' hp' _ => hk a s' H' hp')
+    ⟨by simp [hK], heD, heT, trivial⟩ (hI H s d e hp hd) (fun a s' H' hp' _ => hk a s' H' hp')
 
 end
 
@@ -505,17 +505,17 @@ theorem specR_ieOtherI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (ho
            pure (res, c)) >>= insK t eid) (PostIE C H0) := by
   unfold ieOther
   simp only [bind_assoc]
-  refine specR_irrCI ra hok hc ieCt (vv ieT) t vs ov (by decide) hb hsz hE.v hE.l (by simp [sev, hE.t])
+  refine specR_irrCI ra hok hc ieCt (vv ieT) t vs ov (by decide) hb hsz hE.v hE.l (by simp [hE.t])
     (fun ct s1 => ?_)
-  refine specR_ieKI hc.i hI ieX (vv kD) (vv ieCt) d ct (by decide) hp hd (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+  refine specR_ieKI hc.i hI ieX (vv kD) (vv ieCt) d ct (by decide) hp hd (by simp +decide [Env.get, hE.k]) (by simp +decide [Env.get, hE.d]) (by simp +decide [Env.get])
     (fun a s2 H2 hp2 => ?_)
   rw [pure_bind]
   unfold insK
-  refine specR_assignI ieC2 (vv ieaC) cp (by decide) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) ?_
-  refine specR_assignI ieM2 (vv ieM1) mp (by decide) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) ?_
-  refine specR_assignI ieN2 (vv ieN) (BitVec.ofNat 64 c.next) (by decide) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) ?_
-  exact specR_ieInsI hok hc H0 t eid heid a c cp mp ⟨by decide, by decide⟩ (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
-    (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (ieRep_mono hp2 hrep) (h0.trans hp2)
+  refine specR_assignI ieC2 (vv ieaC) cp (by decide) (by simp +decide [Env.get, hE.c]) ?_
+  refine specR_assignI ieM2 (vv ieM1) mp (by decide) (by simp +decide [Env.get, hE.m]) ?_
+  refine specR_assignI ieN2 (vv ieN) (BitVec.ofNat 64 c.next) (by decide) (by simp +decide [Env.get, hE.n]) ?_
+  exact specR_ieInsI hok hc H0 t eid heid a c cp mp ⟨by decide, by decide⟩ (by simp +decide [Env.get, hE.t]) (by simp +decide [Env.get, hE.e]) (by simp +decide [Env.get]) (by simp +decide [Env.get]) (by simp +decide [Env.get])
+    (by simp +decide [Env.get]) (ieRep_mono hp2 hrep) (h0.trans hp2)
 
 end
 
@@ -553,7 +553,7 @@ theorem specR_ieDefeqI {β : Type} {C : Ctx} (hc : IeCodes C) {mode : ConLeche.C
       ((knot mode C kn).defeq d a b >>= k) R :=
   specR_callNIH (C := ctxH C H) x fD dParams [vv kFu, vv kD, ea, eb] (dE C)
     [BitVec.ofNat 64 kn, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl hx hc.d
-    ⟨by simp [sev, hKf], by simp [sev, hKd], hea, heb, trivial⟩
+    ⟨by simp [hKf], by simp [hKd], hea, heb, trivial⟩
     (PostB (ctxH C H)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => hK.d H s d a b hp hd u hu (fun i hi _ => hlk i (by omega)))
     (fun q w s' H' hp' hw => by subst hw; exact hk q s' H' hp')
@@ -571,15 +571,15 @@ theorem specR_ieDomOkI {β γ : Type} {C : Ctx} (hc : IeCodes C) {mode : ConLech
       ((knot mode C kn).infer d ty2 >>= fun tty => (knot mode C kn).whnf d tty >>= fun w =>
         (if (w.tag == ETag.sort) = true then k else fail (.invalid "expected a sort")) >>= K) R := by
   unfold ieDomOk
-  refine specR_ieKI hc.i hK.i ieTT (vv kD) (vv ieT2) d ty2 hx.1 hp hd hKf (by simp [sev, hKd])
-    (by simp [sev, hT2]) (fun tty s1 H1 hp1 => ?_)
+  refine specR_ieKI hc.i hK.i ieTT (vv kD) (vv ieT2) d ty2 hx.1 hp hd hKf (by simp [hKd])
+    (by simp [hT2]) (fun tty s1 H1 hp1 => ?_)
   refine specR_ieKI hc.w hK.w ieWh (vv kD) (vv ieTT) d tty hx.2 (hp.trans hp1) hd
-    (by simp +decide [Env.get, hKf]) (by simp +decide [sev, Env.get, hKd]) (by simp +decide [sev, Env.get])
+    (by simp +decide [Env.get, hKf]) (by simp +decide [Env.get, hKd]) (by simp +decide [Env.get])
     (fun w s2 H2 hp2 => ?_)
   refine Knot.specR_tagIteV ieWh w 2 (by decide) (by decide) (by simp [Env.get]) (fun htg => ?_) (fun htg => ?_)
-  · rw [if_pos (by simp [htg, ETag.sort])]
+  · rw [ite_eq_left (by simp [htg, ETag.sort])]
     exact hk tty w s2 H2 (hp1.trans hp2) htg
-  · rw [if_neg (by simpa [ETag.sort] using htg)]
+  · rw [ite_eq_right (by simpa [ETag.sort] using htg)]
     exact specR_hangI
 
 theorem specR_ieLetI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok : CtxOK C) (hc : IeCodes C)
@@ -605,26 +605,26 @@ theorem specR_ieLetI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok 
             inferEnvA (knot mode C kn) n d b (vs.push v2) c.next { c with next := c.next + 1 }
         else fail (.invalid "expected a sort")) >>= insK t eid) (PostIE C H0) := by
   unfold ieLet
-  refine specR_loadI' ieA1 (vv lRp) P _ (Enc.idxW ty) (by decide) (by simp [sev, hP]) (by simp) hm0 ?_
+  refine specR_loadI' ieA1 (vv lRp) P _ (Enc.idxW ty) (by decide) (by simp [hP]) (by simp) hm0 ?_
   refine specR_loadI' ieA2 _ _ _ (Enc.idxW v) (by decide) (by simp +decide [sev, offE, Env.get, hP]) rfl hm1 ?_
   refine specR_loadI' ieA3 _ _ _ (Enc.idxW b) (by decide) (by simp +decide [sev, offE, Env.get, hP]) rfl hm2 ?_
   simp only [bind_assoc]
-  refine specR_irrCI ra hok hc ieT2 (vv ieA1) ty vs ov (by decide) hb hsz (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+  refine specR_irrCI ra hok hc ieT2 (vv ieA1) ty vs ov (by decide) hb hsz (by simp +decide [Env.get, hE.v]) (by simp +decide [Env.get, hE.l]) (by simp +decide [Env.get])
     (fun ty2 s1 => ?_)
-  refine specR_ieDomOkI hc hK d ty2 ⟨by decide, by decide⟩ hp hd (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+  refine specR_ieDomOkI hc hK d ty2 ⟨by decide, by decide⟩ hp hd (by simp +decide [Env.get, hE.k]) (by simp +decide [Env.get, hE.d]) (by simp +decide [Env.get])
     (fun tty w s2 H2 hp2 htg => ?_)
   have hb2 := blkAt_mono hb hp2
   have hrep2 := ieRep_mono hp2 hrep
   simp only [bind_assoc]
   refine specR_ieCallI hc ih (vv kD) (vv ieA2) (vv ieV) (vv ieE) (vv ieaC) (vv ieM1) (vv ieN) d v vs eid c ov cp mp
     ⟨by decide, by decide, by decide, by decide, by decide⟩ (hp.trans hp2) hb2 hsz heid hd hrep2
-    (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+    (by simp +decide [Env.get, hE.f]) (by simp +decide [Env.get, hE.k]) (by simp +decide [Env.get, hE.d]) (by simp +decide [Env.get]) (by simp +decide [Env.get, hE.v]) (by simp +decide [Env.get, hE.e]) (by simp +decide [Env.get, hE.c]) (by simp +decide [Env.get, hE.m]) (by simp +decide [Env.get, hE.n])
     (fun r1 s3 H3 cp1 mp1 w1 hp3 hrep3 => ?_)
   obtain ⟨tv, c1⟩ := r1
   dsimp only at hrep3 ⊢
   have hp3' : H2 <+: H3 := hp3
   refine specR_ieDefeqI hc hK ieQd (vv ieX) (vv ieT2) d tv ty2 (by decide) (hp.trans (hp2.trans hp3')) hd
-    (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (fun q s4 H4 hp4 => ?_)
+    (by simp +decide [Env.get, hE.k]) (by simp +decide [Env.get, hE.d]) (by simp +decide [Env.get]) (by simp +decide [Env.get]) (fun q s4 H4 hp4 => ?_)
   cases q
   · refine specR_ifI _ 1 (by simp [sev, Env.get, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => specR_hangI) (fun h => absurd h (by decide))
@@ -632,7 +632,7 @@ theorem specR_ieLetI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok 
     (fun h => absurd rfl h) (fun _ => ?_)
   simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, bind_assoc]
   have hp24 : H <+: H4 := hp2.trans (hp3'.trans hp4)
-  refine specR_irrCI ra hok hc ieV2 (vv ieA2) v vs ov (by decide) (blkAt_mono hb hp24) hsz (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+  refine specR_irrCI ra hok hc ieV2 (vv ieA2) v vs ov (by decide) (blkAt_mono hb hp24) hsz (by simp +decide [Env.get, hE.v]) (by simp +decide [Env.get, hE.l]) (by simp +decide [Env.get])
     (fun v2 s5 => ?_)
   by_cases g1 : vs.size < 2 ^ 57
   swap
@@ -648,7 +648,7 @@ theorem specR_ieLetI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok 
   refine specR_ifI _ 1 (by simp +decide [sev, Env.get]; rw [ie_ltw _ _ (by omega) (by decide)]; simpa using g2)
     (fun _ => ?_) (fun h => absurd h (by decide))
   refine ExPre.specR_callAppF (C := ctxH C H4) (ctxOK_H hok H4) hc.app ieVs (vv ieV) (vv ieV2) ov
-    (vs.toList.map Enc.idxW) (Enc.idxW v2) (by decide) (blkAt_mono hb hp24) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir] <;> rfl) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+    (vs.toList.map Enc.idxW) (Enc.idxW v2) (by decide) (blkAt_mono hb hp24) (by simp +decide [Env.get, hE.v]; rfl) (by simp +decide [Env.get])
     (fun H5 ov' hp5 _ hb5 => ?_)
   refine specR_assignI ieN1 (.op .add [vv ieN2, .const 1]) (BitVec.ofNat 64 (c1.next + 1)) (by decide)
     (by simp +decide [sev, Env.get]; exact word_add1_eq _) ?_
@@ -657,11 +657,11 @@ theorem specR_ieLetI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok 
     c1.next { c1 with next := c1.next + 1 } ov' cp1 mp1
     ⟨by decide, by decide, by decide, by decide, by decide⟩ ((hp.trans hp24).trans hp5) (blkAt_push hb5)
     (by simp; omega) g2 hd (ieRep_next (ieRep_mono hp35 hrep3) g2)
-    (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir] <;> rfl) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+    (by simp +decide [Env.get, hE.f]) (by simp +decide [Env.get, hE.k]) (by simp +decide [Env.get, hE.d]) (by simp +decide [Env.get]) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get]) (by simp +decide [Env.get]) (by simp +decide [Env.get]) (by simp +decide [Env.get])
     (fun r2 s6 H6 cp2 mp2 w2 hp6 hrep6 => ?_)
   unfold insK
-  exact specR_ieInsI hok hc H0 t eid heid r2.1 r2.2 cp2 mp2 ⟨by decide, by decide⟩ (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
-    (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) hrep6 (((h0.trans hp2).trans (hp3'.trans hp35)).trans hp6)
+  exact specR_ieInsI hok hc H0 t eid heid r2.1 r2.2 cp2 mp2 ⟨by decide, by decide⟩ (by simp +decide [Env.get, hE.t]) (by simp +decide [Env.get, hE.e]) (by simp +decide [Env.get]) (by simp +decide [Env.get]) (by simp +decide [Env.get])
+    (by simp +decide [Env.get]) hrep6 (((h0.trans hp2).trans (hp3'.trans hp35)).trans hp6)
 
 end
 
@@ -695,12 +695,12 @@ theorem specR_ieLamI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok 
           pure (res, c)
         else fail (.invalid "expected a sort")) >>= insK t eid) (PostIE C H0) := by
   unfold ieLam
-  refine specR_loadI' ieA1 (vv lRp) P _ (Enc.idxW ty) (by decide) (by simp [sev, hP]) (by simp) hm0 ?_
+  refine specR_loadI' ieA1 (vv lRp) P _ (Enc.idxW ty) (by decide) (by simp [hP]) (by simp) hm0 ?_
   refine specR_loadI' ieA2 _ _ _ (Enc.idxW b) (by decide) (by simp +decide [sev, offE, Env.get, hP]) rfl hm1 ?_
   simp only [bind_assoc]
-  refine specR_irrCI ra hok hc ieT2 (vv ieA1) ty vs ov (by decide) hb hsz (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+  refine specR_irrCI ra hok hc ieT2 (vv ieA1) ty vs ov (by decide) hb hsz (by simp +decide [Env.get, hE.v]) (by simp +decide [Env.get, hE.l]) (by simp +decide [Env.get])
     (fun ty2 s1 => ?_)
-  refine specR_ieDomOkI hc hK d ty2 ⟨by decide, by decide⟩ hp hd (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+  refine specR_ieDomOkI hc hK d ty2 ⟨by decide, by decide⟩ hp hd (by simp +decide [Env.get, hE.k]) (by simp +decide [Env.get, hE.d]) (by simp +decide [Env.get])
     (fun tty w s2 H2 hp2 htg => ?_)
   simp only [bind_assoc]
   by_cases g0 : d < 2 ^ 62
@@ -723,10 +723,10 @@ theorem specR_ieLamI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok 
   refine specR_ifI _ 1 (by simp +decide [sev, Env.get, hE.n]; rw [ie_ltw _ _ (by omega) (by decide)]; simpa using g2)
     (fun _ => ?_) (fun h => absurd h (by decide))
   refine ILP.specR_internFVarI (C := ctxH C H2) ra (ctxOK_H hok H2) hc.fv ieFv (vv ieT2) (vv kD) ty2 d (by omega)
-    (by decide) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (fun fv s3 => ?_)
+    (by decide) (by simp +decide [Env.get]) (by simp +decide [Env.get, hE.d]) (fun fv s3 => ?_)
   have hp02 : H <+: H2 := hp2
   refine ExPre.specR_callAppF (C := ctxH C H2) (ctxOK_H hok H2) hc.app ieVs (vv ieV) (vv ieFv) ov
-    (vs.toList.map Enc.idxW) (Enc.idxW fv) (by decide) (blkAt_mono hb hp02) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir] <;> rfl) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+    (vs.toList.map Enc.idxW) (Enc.idxW fv) (by decide) (blkAt_mono hb hp02) (by simp +decide [Env.get, hE.v]; rfl) (by simp +decide [Env.get])
     (fun H5 ov' hp5 _ hb5 => ?_)
   have hp5' : H2 <+: H5 := hp5
   refine specR_assignI ieD1 (.op .add [vv kD, .const 1]) (BitVec.ofNat 64 (d + 1)) (by decide)
@@ -737,7 +737,7 @@ theorem specR_ieLamI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok 
     (vs.push fv) c.next { c with next := c.next + 1 } ov' cp mp
     ⟨by decide, by decide, by decide, by decide, by decide⟩ ((hp.trans hp02).trans hp5') (blkAt_push hb5)
     (by simp; omega) g2 (by omega) (ieRep_next (ieRep_mono (hp02.trans hp5') hrep) g2)
-    (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir] <;> rfl) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+    (by simp +decide [Env.get, hE.f]) (by simp +decide [Env.get, hE.k]) (by simp +decide [Env.get]) (by simp +decide [Env.get]) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, hE.n]) (by simp +decide [Env.get, hE.c]) (by simp +decide [Env.get, hE.m]) (by simp +decide [Env.get])
     (fun r2 s6 H6 cp2 mp2 w2 hp6 hrep6 => ?_)
   obtain ⟨bt, c2⟩ := r2
   dsimp only at hrep6 ⊢
@@ -747,14 +747,14 @@ theorem specR_ieLamI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok 
   refine ILP.callE_spec (C := ctxH C H6) ieAb ExA.fAbs1F [pFu, ExA.pAd, ExI.pD, pH]
     [.const (BitVec.ofNat 64 coreWalkFuel), vv kD, .const 0, vv ieX] (ExA.fastBodyA C)
     [BitVec.ofNat 64 coreWalkFuel, BitVec.ofNat 64 d, BitVec.ofNat 64 0, Enc.idxW bt] (by decide) rfl (by decide) hc.A
-    ⟨rfl, (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]), rfl, (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]), trivial⟩
+    ⟨rfl, (by simp +decide [Env.get, hE.d]), rfl, (by simp +decide [Env.get]), trivial⟩
     (ExA.fastA_spec ra (ctxH C H6) (ctxOK_H hok H6) (ieCodesA_H hc.A' H6) s6 coreWalkFuel d 0 bt CV.coreWalkFuel_lt
       (by omega) (by decide)) (fun ab s7 => ?_)
   refine specR_internForallEI ra (ctxOK_H hok H6) hc.A'.internForallE ieX (vv ieT2) (vv ieAb) ty2 ab (by decide)
-    (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (fun res s8 => ?_)
+    (by simp +decide [Env.get]) (by simp +decide [Env.get]) (fun res s8 => ?_)
   rw [pure_bind]
   unfold insK
-  exact specR_ieInsI hok hc H0 t eid heid res c2 cp2 mp2 ⟨by decide, by decide⟩ (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) hrep6
+  exact specR_ieInsI hok hc H0 t eid heid res c2 cp2 mp2 ⟨by decide, by decide⟩ (by simp +decide [Env.get, hE.t]) (by simp +decide [Env.get, hE.e]) (by simp +decide [Env.get]) (by simp +decide [Env.get]) (by simp +decide [Env.get]) (by simp +decide [Env.get]) hrep6
     ((h0.trans hp02).trans (hp5'.trans hp6'))
 
 end
@@ -775,10 +775,10 @@ theorem specR_closedPI {β : Type} {C : Ctx} {H : List (BitVec 64)} {s : AState}
     SpecR (Inv (ctxH C H) s Γ M (ctxLocals ++ ieaLocals)) (closedP x c1 c2) s (instListCutoff h 0 >>= K) R := by
   unfold closedP instListCutoff
   simp only [bind_assoc, pure_bind]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp [sev, hfle]) ?_
-  refine specR_assignI lDh (vv x) (Enc.idxW h) (by decide) (by simp [sev, Env.get, hxn, hx, Ne.symm hxn]) ?_
-  refine specR_derivedEI (C := ctxH C H) h (by simp) (by simp <;> rfl)
-    (by simp +decide [Env.get, hdir] <;> rfl) (by decide) ?_
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp [hfle]) ?_
+  refine specR_assignI lDh (vv x) (Enc.idxW h) (by decide) (by simp [Env.get, hx, Ne.symm hxn]) ?_
+  refine specR_derivedEI (C := ctxH C H) h (by simp) (by simp; rfl)
+    (by simp +decide [Env.get, hdir]; rfl) (by decide) ?_
   have hb15 : (ConLeche.bvarOfData (s.store.derived h)).toNat < 2 ^ 15 := by
     simp only [ConLeche.bvarOfData, UInt64.toNat_mod]; simp; omega
   have hbt : (ConLeche.bvarOfData (s.store.derived h)).toBitVec =
@@ -792,7 +792,7 @@ theorem specR_closedPI {β : Type} {C : Ctx} {H : List (BitVec 64)} {s : AState}
     ((if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower (BitVec.ofNat 64 bb) 32767 then (1 : BitVec 64) else 0) &&&
       (if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .notLower (BitVec.ofNat 64 0) (BitVec.ofNat 64 bb) then 1 else 0))
     ?_ (ExI.cutoff_iff bb 0 hb15 (by decide)) (fun _ => h1 _ _) (fun _ => h2 _ _)
-  simp +decide [sev, cutoffE, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hbt]
+  simp +decide [sev, cutoffE, hbt]
 
 end
 
@@ -827,31 +827,31 @@ theorem specR_ieAppI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok 
               pure (res, c)
         else fail (.invalid "function expected")) >>= insK t eid) (PostIE C H0) := by
   unfold ieApp
-  refine specR_loadI' ieA1 (vv lRp) P _ (Enc.idxW f) (by decide) (by simp [sev, hP]) (by simp) hm0 ?_
+  refine specR_loadI' ieA1 (vv lRp) P _ (Enc.idxW f) (by decide) (by simp [hP]) (by simp) hm0 ?_
   refine specR_loadI' ieA2 _ _ _ (Enc.idxW a) (by decide) (by simp +decide [sev, offE, Env.get, hP]) rfl hm1 ?_
-  try simp only [bind_assoc]
+  simp only [bind_assoc]
   refine specR_ieCallI hc ih (vv kD) (vv ieA1) (vv ieV) (vv ieE) (vv ieaC) (vv ieM1) (vv ieN) d f vs eid c ov cp mp
     ⟨by decide, by decide, by decide, by decide, by decide⟩ hp hb hsz heid hd hrep
-    (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir] <;> rfl) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+    (by simp +decide [Env.get, hE.f]) (by simp +decide [Env.get, hE.k]) (by simp +decide [Env.get, hE.d]) (by simp +decide [Env.get]) (by simp +decide [Env.get, hE.v]) (by simp +decide [Env.get, hE.e]) (by simp +decide [Env.get, hE.c]) (by simp +decide [Env.get, hE.m]) (by simp +decide [Env.get, hE.n])
     (fun r1 s1 H1 cp1 mp1 w1 hp1 hrep1 => ?_)
   obtain ⟨tf, c1⟩ := r1
   dsimp only at hrep1 ⊢
   try simp only [bind_assoc]
-  refine specR_ieKI hc.w hK.w ieWh (vv kD) (vv ieX) d tf (by decide) (hp.trans hp1) hd (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+  refine specR_ieKI hc.w hK.w ieWh (vv kD) (vv ieX) d tf (by decide) (hp.trans hp1) hd (by simp +decide [Env.get, hE.k]) (by simp +decide [Env.get, hE.d]) (by simp +decide [Env.get])
     (fun w s2 H2 hp2 => ?_)
   refine Knot.specR_tagIteV ieWh w 6 (by decide) (by decide) (by simp [Env.get]) (fun htg => ?_) (fun htg => ?_)
   swap
-  · rw [if_neg (by simpa [ETag.forallE] using htg)]
+  · rw [ite_eq_right (by simpa [ETag.forallE] using htg)]
     exact specR_hangI
-  rw [if_pos (by simp [htg, ETag.forallE])]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir] <;> rfl) ?_
-  refine specR_assignI lDh (vv ieWh) (Enc.idxW w) (by decide) (by simp +decide [sev, Env.get]) ?_
-  refine specR_viewP (C := ctxH C H2) w (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir] <;> rfl) (by decide)
+  rw [ite_eq_left (by simp [htg, ETag.forallE])]
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, hE.fle]) ?_
+  refine specR_assignI lDh (vv ieWh) (Enc.idxW w) (by decide) (by simp +decide [Env.get]) ?_
+  refine specR_viewP (C := ctxH C H2) w (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, hE.dir]; rfl) (by decide)
     (fun v P2 hv htn _ => ?_)
   have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
   obtain ⟨dom, bd, rfl⟩ : ∃ dom bd, v = .forallE dom bd := by cases v <;> simp [ENodeView.tagN] at h6 ⊢
   have hvb : s2.store.viewBind w = some (dom, bd) := viewBind_of_view_forallE (by rw [htg]; rfl) hv
-  try simp only [bind_assoc]
+  simp only [bind_assoc]
   refine specR_runBind (by rw [show viewBind w s2 = .ok (s2.store.viewBind w, s2) from rfl, hvb]) ?_
   dsimp only
   refine specR_loadI' ieDom (vv lRp) P2 (P2 + BitVec.ofNat 64 0) (Enc.idxW dom) (by decide) (by simp) (by simp)
@@ -861,22 +861,22 @@ theorem specR_ieAppI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok 
     (by simpa [encEView, Enc.encBind] using wordsAt_mem1 P2 (Enc.idxW dom) (Enc.idxW bd) [] []) ?_
   have hp1' : H <+: H1 := hp1
   have hp2' : H1 <+: H2 := hp2
-  try simp only [bind_assoc]
+  simp only [bind_assoc]
   refine specR_ieCallI hc ih (vv kD) (vv ieA2) (vv ieV) (vv ieE) (vv ieC2) (vv ieM2) (vv ieN2) d a vs eid c1 ov cp1 mp1
     ⟨by decide, by decide, by decide, by decide, by decide⟩ ((hp.trans hp1').trans hp2')
     (blkAt_mono hb (hp1'.trans hp2')) hsz heid hd (ieRep_mono hp2' hrep1)
-    (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir] <;> rfl) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+    (by simp +decide [Env.get, hE.f]) (by simp +decide [Env.get, hE.k]) (by simp +decide [Env.get, hE.d]) (by simp +decide [Env.get]) (by simp +decide [Env.get, hE.v]) (by simp +decide [Env.get, hE.e]) (by simp +decide [Env.get]) (by simp +decide [Env.get]) (by simp +decide [Env.get])
     (fun r2 s3 H3 cp2 mp2 w2 hp3 hrep2 => ?_)
   obtain ⟨ta, c2⟩ := r2
   dsimp only at hrep2 ⊢
   have hp3' : H2 <+: H3 := hp3
   have hp13 : H <+: H3 := hp1'.trans (hp2'.trans hp3')
   unfold envArgChk
-  try simp only [bind_assoc]
+  simp only [bind_assoc]
   refine specR_runBind (show (get : AM AState) s3 = .ok (s3, s3) from rfl) ?_
   refine specR_callPure (C := ctxH C H3) ieSb fSnb snbParams [.const (BitVec.ofNat 64 coreWalkFuel), vv ieA2] snbBody
     [BitVec.ofNat 64 coreWalkFuel, Enc.idxW a] (spineNoBVar s3.store coreWalkFuel a) (by decide) rfl (by decide)
-    hc.snb ⟨rfl, (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]), trivial⟩ (PostSnb (ctxH C H3) s3) (fun b w s' H' => w = boolW b ∧ H' = H3)
+    hc.snb ⟨rfl, (by simp +decide [Env.get]), trivial⟩ (PostSnb (ctxH C H3) s3) (fun b w s' H' => w = boolW b ∧ H' = H3)
     (fun b w s' st ⟨h1, h2, h3⟩ => ⟨H3, List.prefix_refl _, ⟨h2, rfl⟩, by subst h1; exact h3⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu snbParams _ rfl hlk)
       (snb_spec C hc.snb coreWalkFuel CV.coreWalkFuel_lt H3 a s3))
@@ -904,7 +904,7 @@ theorem specR_ieAppI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok 
     have hp4C : C.H <+: H4 := hp.trans (hp13.trans hp4)
     refine specR_callNIH (C := ctxH C H4) ieQd fDaE daPs [vv kFu, vv kD, vv ieAk, vv ieX, vv ieDom] daB
       [BitVec.ofNat 64 kn, BitVec.ofNat 64 d, Enc.idxW aChk, Enc.idxW ta, Enc.idxW dom] hK.dan
-      (by rw [hK.dal]; rfl) (by decide) hK.dac ⟨(by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]), (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]), (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]), (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]), (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]), trivial⟩
+      (by rw [hK.dal]; rfl) (by decide) hK.dac ⟨(by simp +decide [Env.get, hE.k]), (by simp +decide [Env.get, hE.d]), (by simp +decide [Env.get]), (by simp +decide [Env.get]), (by simp +decide [Env.get]), trivial⟩
       (PostB (ctxH C H4)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => hK.da H4 s4 d aChk ta dom hp4C hd u hu (fun i hi _ => hlk i hi))
       (fun q w s5 H5 hp5 hw => ?_)
@@ -918,35 +918,35 @@ theorem specR_ieAppI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok 
     refine specR_ifI _ 0 (by simp [sev, Env.get, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd rfl h) (fun _ => ?_)
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, bind_assoc]
-    refine specR_closedPI (H := H5) ieBd bd (by decide) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir] <;> rfl) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir] <;> rfl) (fun wB wd => ?_) (fun wB wd => ?_)
-    · refine specR_assignI ieX (vv ieBd) (Enc.idxW bd) (by decide) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) ?_
+    refine specR_closedPI (H := H5) ieBd bd (by decide) (by simp +decide [Env.get]) (by simp +decide [Env.get, hE.fle]; rfl) (by simp +decide [Env.get, hE.dir]; rfl) (fun wB wd => ?_) (fun wB wd => ?_)
+    · refine specR_assignI ieX (vv ieBd) (Enc.idxW bd) (by decide) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem]) ?_
       simp only [↓reduceIte, pure_bind]
       unfold insK
-      exact specR_ieInsI hok hc H0 t eid heid bd c2 cp2 mp2 ⟨by decide, by decide⟩ (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+      exact specR_ieInsI hok hc H0 t eid heid bd c2 cp2 mp2 ⟨by decide, by decide⟩ (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.t]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.e]) (by simp +decide [Env.get]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem])
         hrep5 h05
     · simp only [Bool.false_eq_true, ↓reduceIte, bind_assoc]
       refine specR_irrCI ra hok hc ieAc (vv ieA2) a vs ov (by decide) (blkAt_mono hb (hp13.trans (hp4.trans hp5')))
-        hsz (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (fun ac s6 => ?_)
+        hsz (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.v]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.l]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem]) (fun ac s6 => ?_)
       refine ILP.callE_spec (C := ctxH C H5) ieX ExI.fInst1F [pFu, pH, ExI.pV, ExI.pD]
         [.const (BitVec.ofNat 64 coreWalkFuel), vv ieBd, vv ieAc, .const 0] (ExI.fastBody C)
         [BitVec.ofNat 64 coreWalkFuel, Enc.idxW bd, Enc.idxW ac, BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.I
-        ⟨rfl, (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]), (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]), rfl, trivial⟩
+        ⟨rfl, (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem]), (by simp +decide [Env.get]), rfl, trivial⟩
         (ExI.fast_spec ra (ctxH C H5) (ctxOK_H hok H5) (ExIS.codes_H C H5 hc.I') s6 coreWalkFuel bd ac 0
           CV.coreWalkFuel_lt (by decide)) (fun res s7 => ?_)
       rw [pure_bind]
       unfold insK
-      exact specR_ieInsI hok hc H0 t eid heid res c2 cp2 mp2 ⟨by decide, by decide⟩ (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+      exact specR_ieInsI hok hc H0 t eid heid res c2 cp2 mp2 ⟨by decide, by decide⟩ (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.t]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.e]) (by simp +decide [Env.get]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem])
         hrep5 h05
   by_cases hsb : spineNoBVar s3.store coreWalkFuel a = true
   · refine specR_ifI _ 1 (by simp [sev, Env.get, hsb, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => ?_) (fun h => absurd h (by decide))
-    rw [if_pos hsb, pure_bind]
-    refine specR_assignI ieAk (vv ieA2) (Enc.idxW a) (by decide) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) ?_
+    rw [ite_eq_left hsb, pure_bind]
+    refine specR_assignI ieAk (vv ieA2) (Enc.idxW a) (by decide) (by simp +decide [Env.get]) ?_
     exact hKk a s3 H3 (List.prefix_refl _)
   · refine specR_ifI _ 0 (by simp [sev, Env.get, hsb, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd rfl h) (fun _ => ?_)
-    rw [if_neg hsb]
-    refine specR_irrCI ra hok hc ieAk (vv ieA2) a vs ov (by decide) (blkAt_mono hb hp13) hsz (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hE.f, hE.k, hE.d, hE.t, hE.v, hE.e, hE.c, hE.m, hE.n, hE.l, hE.fle, hE.dir])
+    rw [ite_eq_right hsb]
+    refine specR_irrCI ra hok hc ieAk (vv ieA2) a vs ov (by decide) (blkAt_mono hb hp13) hsz (by simp +decide [Env.get, hE.v]) (by simp +decide [Env.get, hE.l]) (by simp +decide [Env.get])
       (fun ak s4 => ?_)
     exact hKk ak s4 H3 (List.prefix_refl _)
 
@@ -961,7 +961,7 @@ variable {σ : Type}
 
 theorem iea_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : IeCodes C)
     {mode : ConLeche.CheckMode} {kn : Nat} {daPs : List MlS} {daB : ProgHOL 64}
-    (hK : IeKnot (σ := σ) mode kn C daPs daB) (hkn : kn < 2 ^ 64) :
+    (hK : IeKnot (σ := σ) mode kn C daPs daB) (_hkn : kn < 2 ^ 64) :
     ∀ n, n < 2 ^ 64 → IeRec (σ := σ) mode kn C n := by
   intro n
   induction n with
@@ -981,29 +981,29 @@ theorem iea_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ieaParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
     (fun h => absurd rfl h) (fun _ => ?_)
   refine UD.specR_heapLoadI' (C := ctxH C H) ieL (vv ieV) ov (BitVec.ofNat 64 vs.size) (by show H[ov]? = _; simpa using hb.1)
-    (by decide) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl) ?_
+    (by decide) (by simp +decide [Env.get, ieaParams, ctxEnv]; rfl) ?_
   have hsz64 : vs.size < 2 ^ 64 := by omega
   by_cases hv0 : vs.size = 0
   · refine specR_ifI _ 1 (by simp [sev, Env.get, hv0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
       (fun h => absurd h (by decide))
-    rw [if_pos (by simp [hv0])]
-    refine specR_ieKI hc.i hK.i ieX (vv kD) (vv ieT) d t (by decide) hp hd (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv])
+    rw [ite_eq_left (by simp [hv0])]
+    refine specR_ieKI hc.i hK.i ieX (vv kD) (vv ieT) d t (by decide) hp hd (by simp +decide [Env.get, ieaParams, ctxEnv]) (by simp +decide [Env.get, ieaParams, ctxEnv]) (by simp +decide [Env.get, ieaParams, ctxEnv])
       (fun a s1 H1 hp1 => ?_)
-    exact specR_ieRetI hok H (vv ieX) (vv ieaC) (vv ieM) (vv ieN) a c cp mp (by decide) (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv])
-      (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (ieRep_mono hp1 hrep) hp1
+    exact specR_ieRetI hok H (vv ieX) (vv ieaC) (vv ieM) (vv ieN) a c cp mp (by decide) (fun _ => by simp +decide [Env.get, ieaParams, ctxEnv])
+      (fun _ => by simp +decide [Env.get, ieaParams, ctxEnv]) (fun _ => by simp +decide [Env.get, ieaParams, ctxEnv]) (fun _ => by simp +decide [Env.get, ieaParams, ctxEnv]) (ieRep_mono hp1 hrep) hp1
   refine specR_ifI _ 0 (by simp [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact fun h => hv0 (ofNat_inj62 (b := 0) (by omega) (by decide) h)) (fun h => absurd rfl h) (fun _ => ?_)
-  rw [if_neg (by simpa using hv0)]
-  refine specR_closedPI (H := H) ieT t (by decide) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl)
+  rw [ite_eq_right (by simpa using hv0)]
+  refine specR_closedPI (H := H) ieT t (by decide) (by simp +decide [Env.get, ieaParams, ctxEnv]) (by simp +decide [Env.get, ieaParams, ctxEnv]; rfl) (by simp +decide [Env.get, ieaParams, ctxEnv]; rfl)
     (fun wB wd => ?_) (fun wB wd => ?_)
   · simp only [↓reduceIte]
-    refine specR_ieKI hc.i hK.i ieX (vv kD) (vv ieT) d t (by decide) hp hd (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv])
+    refine specR_ieKI hc.i hK.i ieX (vv kD) (vv ieT) d t (by decide) hp hd (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv])
       (fun a s1 H1 hp1 => ?_)
-    exact specR_ieRetI hok H (vv ieX) (vv ieaC) (vv ieM) (vv ieN) a c cp mp (by decide) (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv])
-      (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (ieRep_mono hp1 hrep) hp1
+    exact specR_ieRetI hok H (vv ieX) (vv ieaC) (vv ieM) (vv ieN) a c cp mp (by decide) (fun _ => by simp +decide [Env.get, ieaParams, ctxEnv])
+      (fun _ => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun _ => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun _ => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (ieRep_mono hp1 hrep) hp1
   simp only [Bool.false_eq_true, ↓reduceIte]
   refine specR_callNIA (C := ctxH C H) ieO fOd odParams [.const (BitVec.ofNat 64 coreWalkFuel), vv ieT]
     (odBody C) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW t] (by decide) rfl (by decide) hc.od.self
-    ⟨rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], trivial⟩
+    ⟨rfl, by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], trivial⟩
     (ExF.PostN (ctxH C H))
     (fun km w _ H' => H' = H ∧ w = natW km ∧ km < 2 ^ 63)
     (fun km w s' st ⟨hw, hlt, hsr⟩ => ⟨H, ⟨rfl, hw, hlt⟩, hsr⟩)
@@ -1014,30 +1014,30 @@ theorem iea_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   have hp'' : H <+: H' := by rw [hH']; exact List.prefix_refl _
   refine specR_assignI ieK (vv ieO) (natW km) (by decide) (by simp [Env.get]) ?_
   refine specR_assignI ieM1 (vv ieM) mp (by decide)
-    (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) ?_
+    (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) ?_
   have hrepD : IeRep C H' cp mp c := ieRep_mono hp'' hrep
   have hbD := blkAt_mono hb hp''
   by_cases g : km ≤ ienvDepthMax
   · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, natW]; rw [ie_ltw _ _ (by omega) (by decide)]; simpa using
       (show km < 129 from Nat.lt_succ_of_le g)) (fun _ => ?_) (fun h => absurd h (by decide))
-    rw [if_pos g]
-    refine specR_irrCI ra hok hc ieCt (vv ieT) t vs ov (by decide) hbD hsz (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv])
-      (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun ct s1 => ?_)
-    refine specR_ieKI hc.i hK.i ieX (vv kD) (vv ieCt) d ct (by decide) (hp.trans hp'') hd (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv])
-      (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun a s2 H2 hp2 => ?_)
+    rw [ite_eq_left g]
+    refine specR_irrCI ra hok hc ieCt (vv ieT) t vs ov (by decide) hbD hsz (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv])
+      (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun ct s1 => ?_)
+    refine specR_ieKI hc.i hK.i ieX (vv kD) (vv ieCt) d ct (by decide) (hp.trans hp'') hd (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv])
+      (by simp +decide [Env.get, ieaParams, ctxEnv]) (fun a s2 H2 hp2 => ?_)
     exact specR_ieRetI hok H (vv ieX) (vv ieaC) (vv ieM1) (vv ieN) a c cp mp (by decide)
-      (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (ieRep_mono hp2 hrepD) (hp''.trans hp2)
+      (fun _ => by simp +decide [Env.get, ieaParams, ctxEnv]) (fun _ => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun _ => by simp +decide [Env.get, ieaParams, ctxEnv]) (fun _ => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (ieRep_mono hp2 hrepD) (hp''.trans hp2)
   refine specR_ifI _ 0 (by simp +decide [sev, Env.get, natW]; rw [ie_ltw _ _ (by omega) (by decide)]; simp; have : ¬ km ≤ 128 := g; omega)
     (fun h => absurd rfl h) (fun _ => ?_)
-  rw [if_neg g]
+  rw [ite_eq_right g]
   obtain ⟨⟨f, hpt, hfe⟩, hnx⟩ := hrepD
   refine specR_callPure (C := ctxH C H') ieQ fPtl ptlParams
     [vv ieaC, vv ieT, vv ieE, hashE (vv ieT) (vv ieE), .const (BitVec.ofNat 64 ptDepth)] ptlBody
     [cp, Enc.idxW t, BitVec.ofNat 64 eid, hmHash (Enc.idxW t) (BitVec.ofNat 64 eid) >>> (2 * 0),
       BitVec.ofNat 64 ptDepth] (f (Enc.idxW t, BitVec.ofNat 64 eid))
     (by decide) rfl (by decide) hc.od.ptl
-    ⟨by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv],
-      by show sev _ _ = _; rw [sev_hashE (a := Enc.idxW t) (b := BitVec.ofNat 64 eid) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv])]; simp,
+    ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv],
+      by show sev _ _ = _; rw [sev_hashE (a := Enc.idxW t) (b := BitVec.ofNat 64 eid) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv])]; simp,
       rfl, trivial⟩
     (PostWVW (ctxH C H') s') (fun o w s' H'' => w = optWG id o ∧ H'' = H')
     (fun o w s' st ⟨h1, h2, h3⟩ => ⟨H', List.prefix_refl _, ⟨h2, rfl⟩, by subst h1; exact h3⟩)
@@ -1051,8 +1051,8 @@ theorem iea_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne x)
       (fun _ => ?_) (fun h => absurd h (by decide))
     exact specR_ieRetI hok H (.op .sub [vv ieQ, .const 1]) (vv ieaC) (vv ieM1) (vv ieN) x c cp mp
-      (by decide) (fun _ => by simp +decide [sev, Env.get, optWG]; exact BitVec.add_sub_cancel _ _) (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv])
-      (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) (fun _ => by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) ⟨⟨f, hpt, hfe⟩, hnx⟩ hp''
+      (by decide) (fun _ => by simp +decide [sev, Env.get, optWG]; exact BitVec.add_sub_cancel _ _) (fun _ => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv])
+      (fun _ => by simp +decide [Env.get, ieaParams, ctxEnv]) (fun _ => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) ⟨⟨f, hpt, hfe⟩, hnx⟩ hp''
   | none =>
   refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
     (fun _ => ?_)
@@ -1060,68 +1060,68 @@ theorem iea_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   refine specR_congr (m' := inferEnvStep (knot mode C kn) (inferEnvA (knot mode C kn) n) d t vs eid
     c >>= insK t eid) rfl ?_
   unfold ieStep
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl) ?_
-  refine specR_assignI lDh (vv ieT) (Enc.idxW t) (by decide) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) ?_
-  refine specR_viewP (C := ctxH C H') t (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl) (by decide)
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl) ?_
+  refine specR_assignI lDh (vv ieT) (Enc.idxW t) (by decide) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]) ?_
+  refine specR_viewP (C := ctxH C H') t (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl) (by decide)
     (fun v P hv htn hsh => ?_)
   unfold inferEnvStep
   simp only [bind_assoc]
   refine specR_congr (view_bind_eq t v _ s' hv) ?_
   rcases v with i | ⟨idx, ty⟩ | u | ⟨cn, cus⟩ | ⟨fx, ax⟩ | ⟨ty, b⟩ | ⟨ty, b⟩ | ⟨ty, vl, b⟩ | l | ⟨pn, pi, sub⟩
-  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl⟩
-  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl⟩
-  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl⟩
-  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl⟩
-  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact specR_ieAppI ra hok hc hK ih' d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl⟩ fx ax P (by simp [Env.get])
+  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl, by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl⟩
+  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl, by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl⟩
+  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl, by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl⟩
+  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl, by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl⟩
+  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    dsimp only
+    exact specR_ieAppI ra hok hc hK ih' d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl, by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl⟩ fx ax P (by simp [Env.get])
       (by simpa [encEView, Enc.encApp] using wordsAt_get P [Enc.idxW fx, Enc.idxW ax] 0 (by simp) [])
       (by simpa [encEView, Enc.encApp] using wordsAt_get P [Enc.idxW fx, Enc.idxW ax] 1 (by simp) [])
-  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact specR_ieLamI ra hok hc hK ih' d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl⟩ ty b P (by simp [Env.get])
+  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    dsimp only
+    exact specR_ieLamI ra hok hc hK ih' d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl, by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl⟩ ty b P (by simp [Env.get])
       (by simpa [encEView, Enc.encBind] using wordsAt_get P [Enc.idxW ty, Enc.idxW b] 0 (by simp) [])
       (by simpa [encEView, Enc.encBind] using wordsAt_get P [Enc.idxW ty, Enc.idxW b] 1 (by simp) [])
-  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl⟩
-  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact specR_ieLetI ra hok hc hK ih' d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl⟩ ty vl b P (by simp [Env.get])
+  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl, by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl⟩
+  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    dsimp only
+    exact specR_ieLetI ra hok hc hK ih' d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl, by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl⟩ ty vl b P (by simp [Env.get])
       (by simpa [encEView, Enc.encLet] using wordsAt_get P [Enc.idxW ty, Enc.idxW vl, Enc.idxW b] 0 (by simp) [])
       (by simpa [encEView, Enc.encLet] using wordsAt_get P [Enc.idxW ty, Enc.idxW vl, Enc.idxW b] 1 (by simp) [])
       (by simpa [encEView, Enc.encLet] using wordsAt_get P [Enc.idxW ty, Enc.idxW vl, Enc.idxW b] 2 (by simp) [])
-  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl⟩
-  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv] <;> rfl⟩
+  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl, by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl⟩
+  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    dsimp only
+    exact specR_ieOtherI (n := n) ra hok hc hK.i d t vs ov eid cp mp c (hp.trans hp'') hp'' hbD hsz heid hd hrepD ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl, by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ieaParams, ctxEnv]; rfl⟩
 
 end
 
@@ -1184,7 +1184,7 @@ theorem iew_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       vv ieV, .const 0, .const 0, .const 0, .const 1] (ieaBody C)
     [BitVec.ofNat 64 coreWalkFuel, BitVec.ofNat 64 kn, BitVec.ofNat 64 d, Enc.idxW t, cellA C ov, BitVec.ofNat 64 0,
       0, 0, BitVec.ofNat 64 ({} : IEnvCall).next] (by decide) rfl (by decide) hc.self
-    ⟨rfl, by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, iewParams, ie1Params, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, iewParams, ie1Params, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, iewParams, ie1Params, ctxEnv], by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, iewParams, ie1Params, ctxEnv] <;> rfl, rfl, rfl, rfl, rfl, trivial⟩
+    ⟨rfl, by simp +decide [Env.get, iewParams, ctxEnv], by simp +decide [Env.get, iewParams, ctxEnv], by simp +decide [Env.get, iewParams, ctxEnv], by simp +decide [Env.get, iewParams, ctxEnv], rfl, rfl, rfl, rfl, trivial⟩
     (PostIE C H) (fun r w s' H' => H <+: H' ∧ ∃ o, w = cellA C o ∧ H'[o]? = some (Enc.idxW r.1))
     (fun r w s' st ⟨H', o, cp', mp', hp', hw, h0, _, _, _, _, hsr⟩ => ⟨H', ⟨hp', o, hw, h0⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ieaParams _ rfl hlk)
@@ -1235,18 +1235,18 @@ theorem ie1_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   have hL := hp1'.length_le
   change SpecR (Inv (ctxH C (H1 ++ ws)) s ((ieW, cellA C H1.length) :: _) _ _) _ _ _ _
   refine specR_heapStoreI (ctxOK_H hok _) (vv ieW) (.const 1) H1.length (by show _ < (H1 ++ ws).length; simp; omega)
-    1 (by simp <;> rfl) rfl ?_
+    1 (by simp; rfl) rfl ?_
   refine specR_heapStoreI (ctxOK_H hok _) (offE (vv ieW) 1) (vv ieA1) (H1.length + 1)
     (by show _ < ((H1 ++ ws).set _ _).length; simp; omega) (Enc.idxW a)
-    (sev_offE C _ 1 (by simp [sev, Env.get])) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, iewParams, ie1Params, ctxEnv]) ?_
+    (sev_offE C _ 1 (by simp [Env.get])) (by simp +decide [Env.get, ie1Params, ctxEnv]) ?_
   have hpre : H <+: ((H1 ++ ws).set H1.length 1).set (H1.length + 1) (Enc.idxW a) :=
     prefix_set_ge (prefix_set_ge (hp1'.trans (List.prefix_append _ _)) _ (by omega) _) _ (by omega) _
   have hblk : BlkAt (((H1 ++ ws).set H1.length 1).set (H1.length + 1) (Enc.idxW a)) H1.length
       ((#[a] : Array EIdx).toList.map Enc.idxW) := by
-    refine ⟨by simp [List.getElem?_set, hws], fun i hi => ?_⟩
-    simp at hi; subst hi; simp [List.getElem?_set, hws]
+    refine ⟨by simp [hws], fun i hi => ?_⟩
+    simp at hi; subst hi; simp [hws]
   refine specR_iewI ra hok hc.ie hc.w hK hkn ieR (vv kFu) (vv kD) (vv ieT) (vv ieW) d t #[a] H1.length (by decide)
-    (hp.trans hpre) hblk (by simp) hd (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, iewParams, ie1Params, ctxEnv]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, iewParams, ie1Params, ctxEnv]) (by simp +decide [sev, offE, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, iewParams, ie1Params, ctxEnv]) (by simp [sev, Env.get]) (fun r s' H' hp' => ?_)
+    (hp.trans hpre) hblk (by simp) hd (by simp +decide [Env.get, ie1Params, ctxEnv]) (by simp +decide [Env.get, ie1Params, ctxEnv]) (by simp +decide [Env.get, ie1Params, ctxEnv]) (by simp [Env.get]) (fun r s' H' hp' => ?_)
   exact specR_returnI _ (Enc.idxW r.1) (by simp +decide [Env.get])
     (fun t ht => ⟨H', hpre.trans hp', rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 

@@ -318,7 +318,7 @@ theorem step_post4 {α : Type} {m : AM α} {s : AState} {C : Ctx} {Γ : Env} {D 
   fun t ⟨a, w, s', H', h1, h2, h3, h4⟩ => h a w s' H' h1 h2 h3 t h4
 
 /-- One iteration from a stepping point. -/
-theorem wb_iter (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C)
+theorem wb_iter (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (_hok : CtxOK C)
     (hcwc : C.code.lookup fWC = some (pmap wcParams, wcE, .one))
     (hcrn : C.code.lookup fRN = some (pmap kParams, rdBody C, .one))
     (hcuf : C.code.lookup UD.fUnfold = some (pmap [UD.uE], UD.ufBody C, .one))
@@ -438,7 +438,7 @@ theorem wb_iter (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C)
           (fun z hz => by
             simp only [wbLocals, List.mem_cons, List.not_mem_nil, or_false, not_or] at hz
             obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hz
-            simp [Env.get_cons, contEnv, h1, h2, h3, h4, h5, h6])
+            simp [Env.get_cons, contEnv, h1, h2, h3, h4, h5])
     · have ht8 : ¬ (e2.tag == ETag.lit) = true := by
         intro h; exact (hiff.mpr (by simp at h; rw [h]; rfl)) hw
       refine step_skipI (fun t ht => ?_)
@@ -450,7 +450,7 @@ theorem wb_iter (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C)
           (fun z hz => by
             simp only [wbLocals, List.mem_cons, List.not_mem_nil, or_false, not_or] at hz
             obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hz
-            simp [Env.get_cons, contEnv, h1, h2, h3, h4, h5, h6])
+            simp [Env.get_cons, contEnv, h1, h2, h3, h4, h5])
 
 end
 

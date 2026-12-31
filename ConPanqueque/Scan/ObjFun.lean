@@ -262,7 +262,7 @@ theorem advance_spec (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ
     Or.inl ⟨by lk [u3, u2, u1]; exact lg, hR⟩⟩
   · intro x hx
     obtain ⟨w, hw⟩ := scratch x hx
-    simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     refine ⟨w, ?_⟩
     rcases hx with rfl | rfl | rfl | rfl | rfl <;> (lk [u3, u2, u1]; exact hw)
   · intro k hk
@@ -396,7 +396,7 @@ theorem act_natSet (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) 
       by_cases hxe : x = sE2
       · subst hxe; exact ⟨_, by rw [lo2 sE2 (Ne.symm (hfx sE2 (by simp [fixedLocals])))]; exact le1⟩
       · have hxs : x ≠ slotName sl := fun h => hfx x (by
-          simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
           simp only [fixedLocals, List.mem_cons, List.not_mem_nil, or_false]
           rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp) h.symm
         rw [hlo x hxs hxe]; exact hk.scratch x hx)
@@ -450,7 +450,7 @@ theorem adv_from_ctx (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ
       · subst hxe; exact ⟨_, le⟩
       · obtain ⟨w, hw⟩ := hk.scratch x hx
         refine ⟨w, q x ?_ hxe w hw⟩
-        simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
         simp only [fixedLocals, List.mem_cons, List.not_mem_nil, or_false]
         rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp)
     (q sS (by simp [fixedLocals]) (by decide) _ hk.ls) le (q sG (by simp [fixedLocals]) (by decide) _ hk.lg)
@@ -459,7 +459,7 @@ theorem adv_from_ctx (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ
 
 /-- The slots of a state that changed only fixed locals. -/
 theorem slots_keep (b : ByteArray) (u u2 : PanSemStateFiniteExact 64 σ) (slots : List SVal) (hshort : slots.length ≤ 15)
-    (hlo : ∀ y, (∀ k, k < 15 → y ≠ slotName k) → u2.locals.lookup y = u.locals.lookup y)
+    (_hlo : ∀ y, (∀ k, k < 15 → y ≠ slotName k) → u2.locals.lookup y = u.locals.lookup y)
     (hs : ∀ k (hk : k < slots.length), ∃ w, u.locals.lookup (slotName k) = some (.val (.word w)) ∧ SlotOK b w slots[k])
     (hkeep : ∀ k, k < 15 → u2.locals.lookup (slotName k) = u.locals.lookup (slotName k)) :
     ∀ k (hk : k < slots.length), ∃ w, u2.locals.lookup (slotName k) = some (.val (.word w)) ∧ SlotOK b w slots[k] :=
@@ -1091,7 +1091,7 @@ theorem dispatch_spec (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 �
         have hlt : (seen &&& bit).toNat < 2 ^ 64 := by have := (seen &&& bit).toNat_lt; omega
         by_cases h0 : (seen &&& bit).toNat = 0
         · have e0 : (BitVec.ofNat 64 (seen &&& bit).toNat == BitVec.ofNat 64 0) = true := by rw [h0]; rfl
-          simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e0, Bool.not_true, Bool.false_eq_true,
+          simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL,
             ↓reduceIte, bw, h0, ne_eq, not_true_eq_false]
           rfl
         · have : ¬ BitVec.ofNat 64 (seen &&& bit).toNat = BitVec.ofNat 64 0 :=
@@ -1192,7 +1192,7 @@ theorem obj_step (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A
       obtain ⟨wx, hwx⟩ := hscr1 x hx
       refine ⟨wx, ?_⟩
       have : x ≠ sI := by
-        simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl | rfl | rfl <;> decide
       show (setVarHOLFinite _ _ v1).locals.lookup _ = _
       rw [lookup_setVar_other _ _ this]; exact hwx
@@ -1221,14 +1221,14 @@ theorem obj_step (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A
       obtain ⟨wx, hwx⟩ := hscr1 x hx
       refine ⟨wx, ?_⟩
       have : x ∉ [sI, sW, sG] := by
-        simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl | rfl | rfl <;> decide
       rw [hlo x this]; exact hwx
     · intro k hk
       obtain ⟨wx, hwx, hok⟩ := hslv1 k hk
       refine ⟨wx, ?_, hok⟩
       have : slotName k ∉ [sI, sW, sG] := by
-        simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false, not_or]
+        simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]
         exact ⟨hfx k (by omega) sI (by simp [fixedLocals]), hfx k (by omega) sW (by simp [fixedLocals]),
           hfx k (by omega) sG (by simp [fixedLocals])⟩
       rw [hlo _ this]; exact hwx
@@ -1246,7 +1246,7 @@ theorem obj_step (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A
       have hlt : seen.toNat < 2 ^ 64 := by have := seen.toNat_lt; omega
       by_cases h0 : seen.toNat = 0
       · have e0 : (BitVec.ofNat 64 seen.toNat == BitVec.ofNat 64 0) = true := by rw [h0]; rfl
-        simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e0, Bool.not_true, Bool.false_eq_true, ↓reduceIte, bw,
+        simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, ↓reduceIte, bw,
           h0, ne_eq, not_true_eq_false]; rfl
       · have e0 : (BitVec.ofNat 64 seen.toNat == BitVec.ofNat 64 0) = false :=
           beq_eq_false_iff_ne.mpr (fun e => h0 ((ofNat_inj _ 0 hlt (by decide)).mp e))
@@ -1303,7 +1303,7 @@ theorem obj_step (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A
     rw [ConsLoop.assign_local w1 sG (.const 0) 0 1 (by simp [evalHOLExact]) (by lk [w1]; exact lg1)]
     refine Or.inr ⟨rfl, mk _ (j + 1) wm rfl rfl rfl rfl rfl (fun y hy => ?_) (by omega) (by lk [w1])
       (by lk [w1]; exact lw1) (Or.inr ⟨by lk, by rw [← hR, hstep]⟩)⟩
-    simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false, not_or] at hy
+    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
     show (setVarHOLFinite _ _ (setVarHOLFinite _ _ v1)).locals.lookup y = _
     rw [lookup_setVar_other _ _ hy.2.2, lookup_setVar_other _ _ hy.1]
   simp only [bw, h125, ↓reduceIte, ne_eq, not_true_eq_false]
@@ -1329,7 +1329,7 @@ theorem obj_step (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A
         simp [BitVec.toNat_add]; try omega) li2]
       refine Or.inr ⟨rfl, mk _ (j + 1) true rfl rfl rfl rfl rfl (fun y hy => ?_) (by omega) (by lk)
         (by lk [w1]; rfl) (Or.inl ⟨by lk [w1]; exact lg1, by rw [← hR, hstep]⟩)⟩
-      simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false, not_or] at hy
+      simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
       show (setVarHOLFinite _ _ (setVarHOLFinite _ _ v1)).locals.lookup y = _
       rw [lookup_setVar_other _ _ hy.1, lookup_setVar_other _ _ hy.2.1]
     · simp only [bw, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
@@ -1459,7 +1459,7 @@ theorem obj_step (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A
       lw := ⟨_, by rw [lo sW (by decide) (by decide) (by decide)]; exact lw1⟩,
       scratch := by
         intro x hx
-        simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl | rfl | rfl
         · exact ⟨_, by rw [lo sC (by decide) (by decide) (by decide)]; exact lc1⟩
         · exact ⟨_, by rw [lo3 sK (by decide), lo2 sK (by decide)]; exact lke⟩
@@ -1579,7 +1579,7 @@ theorem objStmt_specX (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 �
       · subst hxc; exact ⟨BitVec.ofNat 64 (byteL b.data.toList i.toNat).toNat, by lk [u2, u1]⟩
       · obtain ⟨w, hw⟩ := scr x hx
         have : x ≠ sI := by
-          simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
           rcases hx with rfl | rfl | rfl | rfl | rfl <;> decide
         exact ⟨w, by show (setVarHOLFinite _ _ (setVarHOLFinite _ _ u)).locals.lookup _ = _
                      rw [lookup_setVar_other _ _ this, lookup_setVar_other _ _ hxc]; exact hw⟩

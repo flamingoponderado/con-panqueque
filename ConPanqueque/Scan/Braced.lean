@@ -125,7 +125,7 @@ theorem js_ws {A : BitVec 64} {b : ByteArray} (hp : Plat b) {i e k : USize} {u :
   · rw [e]; have := skipL_le_length isWsN b.data.toList _ k.toNat rfl (by simpa using hk); simpa using this
 
 /-- The byte at a position into `c`, then a test of it. -/
-theorem js_byte {A : BitVec 64} {b : ByteArray} (hp : Plat b) {i e k : USize} {u : PanSemStateFiniteExact 64 σ}
+theorem js_byte {A : BitVec 64} {b : ByteArray} (_hp : Plat b) {i e k : USize} {u : PanSemStateFiniteExact 64 σ}
     {q : ProgHOL 64} {a : ExpHOL 64} {Q : BitVec 64 → Prop} (h : JS A b i e u) (ha : PosE u a k)
     (kk : ∀ u' : PanSemStateFiniteExact 64 σ, JS A b i e u' → u'.locals.lookup sC =
       some (.val (.word (BitVec.ofNat 64 (byteL b.data.toList k.toNat).toNat))) → RetP u' q Q) :
@@ -183,8 +183,8 @@ theorem retP_pos {u : PanSemStateFiniteExact 64 σ} {a : ExpHOL 64} {k : USize} 
   unfold RetP
   rw [evaluateHOLFiniteState_eq_evaluate_def u (.return _)]
   refine Or.inr ⟨BitVec.ofNat 64 k.toNat, ?_, hQ, ?_⟩
-  · simp [h, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
-  · simp [h, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite] <;>
+  · simp [h, shapeOfHOLExact]
+  · simp [h, shapeOfHOLExact, emptyLocalsHOLFinite] <;>
       exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 /-- The value at `i` ends at `j`. -/

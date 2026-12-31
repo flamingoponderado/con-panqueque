@@ -79,7 +79,7 @@ structure BHCodes (C : Ctx) : Prop where
 /-! ## Slices -/
 
 theorem eq_of_bsqVal {blk : List IConstantInfo} {rs : List NIdx} {a : Nat} (h : bsqVal blk rs a 0 = true)
-    (hle : a + blk.length ≤ rs.length) : (rs.drop a).take blk.length = blk.map (·.name) := by
+    (_hle : a + blk.length ≤ rs.length) : (rs.drop a).take blk.length = blk.map (·.name) := by
   unfold bsqVal at h
   simp only [List.drop_zero, Nat.add_zero, Nat.sub_zero, Bool.and_eq_true, List.all_eq_true, beq_iff_eq,
     decide_eq_true_eq] at h
@@ -124,25 +124,25 @@ theorem noHit_of_hitW {C : Ctx} {blk : List IConstantInfo} (hrs : C.pins.reserve
   unfold hitW at h
   rcases hk with rfl | rfl | rfl | rfl
   · have hl3 : blk.length = 3 := by rw [← hl]; simp [resSlice, hrs]
-    simp only [hl3, if_true] at h
+    simp only [hl3, ite_true] at h
     split at h
     · cases h
     · rename_i hb
       exact ne_of_bsqVal (by simpa using hb) (by omega) (by rw [hl3]; exact e)
   · have hl4 : blk.length = 4 := by rw [← hl]; simp [resSlice, hrs]
-    simp only [hl4, show (4 : Nat) ≠ 3 by decide, if_false, if_true] at h
+    simp only [hl4, show (4 : Nat) ≠ 3 by decide, ite_false, ite_true] at h
     split at h
     · cases h
     · rename_i hb
       exact ne_of_bsqVal (by simpa using hb) (by omega) (by rw [hl4]; exact e)
   · have hl2 : blk.length = 2 := by rw [← hl]; simp [resSlice, hrs]
-    simp only [hl2, show (2 : Nat) ≠ 3 by decide, show (2 : Nat) ≠ 4 by decide, if_false, if_true] at h
+    simp only [hl2, show (2 : Nat) ≠ 3 by decide, show (2 : Nat) ≠ 4 by decide, ite_false, ite_true] at h
     split at h
     · cases h
     · rename_i hb
       exact ne_of_bsqVal (by simpa using hb) (by omega) (by rw [hl2]; exact e)
   · have hl2 : blk.length = 2 := by rw [← hl]; simp [resSlice, hrs]
-    simp only [hl2, show (2 : Nat) ≠ 3 by decide, show (2 : Nat) ≠ 4 by decide, if_false, if_true] at h
+    simp only [hl2, show (2 : Nat) ≠ 3 by decide, show (2 : Nat) ≠ 4 by decide, ite_false, ite_true] at h
     split at h
     · cases h
     · split at h
@@ -162,14 +162,14 @@ theorem hitAt_of_hitW {blk : List IConstantInfo} {rs : List NIdx} (hrs : rs.leng
       resSlice k rs ≠ blk.map (·.name) := fun k m hm hb e => hb (by rw [← hm, e]; simp)
   unfold hitW at h ⊢
   by_cases h3 : blk.length = 3
-  · simp only [h3, if_true] at h ⊢
+  · simp only [h3, ite_true] at h ⊢
     split at h
     · rename_i hb
       refine ⟨.eqK, by simp [hb, basisWord], by decide, ?_, by rw [h3]; rfl, fun k' hk' => by simp [basisWord] at hk'⟩
       have := eq_of_bsqVal hb (by omega); rw [h3] at this; simpa [resSlice] using this
     · exact absurd rfl h
   by_cases h4 : blk.length = 4
-  · simp only [h4, show (4 : Nat) ≠ 3 by decide, if_false, if_true] at h ⊢
+  · simp only [h4, show (4 : Nat) ≠ 3 by decide, ite_false, ite_true] at h ⊢
     split at h
     · rename_i hb
       refine ⟨.natK, by simp [hb, basisWord], by decide, ?_, by rw [h4]; rfl, fun k' hk' => ?_⟩
@@ -177,7 +177,7 @@ theorem hitAt_of_hitW {blk : List IConstantInfo} {rs : List NIdx} (hrs : rs.leng
       · simp [basisWord] at hk'; subst hk'; exact neq _ 3 (by simp [resSlice, hrs]) (by omega)
     · exact absurd rfl h
   by_cases h2 : blk.length = 2
-  · simp only [h2, show (2 : Nat) ≠ 3 by decide, show (2 : Nat) ≠ 4 by decide, if_false, if_true] at h ⊢
+  · simp only [h2, show (2 : Nat) ≠ 3 by decide, show (2 : Nat) ≠ 4 by decide, ite_false, ite_true] at h ⊢
     split at h
     · rename_i hb
       refine ⟨.emptyK, by simp [hb, basisWord], by decide, ?_, by rw [h2]; rfl, fun k' hk' => ?_⟩
@@ -280,16 +280,16 @@ theorem specR_bhTest {α : Type} {C : Ctx} (hok : CtxOK C) (hc : BHCodes C) {s :
   refine specR_callPure (C := C) bhX fBsq bsqParams [vv bhO, .const 0, vv bhN, vv bhR, .const (BitVec.ofNat 64 a)]
     bsqBody [cellA C ob, BitVec.ofNat 64 0, BitVec.ofNat 64 blk.length, ecell C oR, BitVec.ofNat 64 a]
     (bsqVal blk rs a 0) (by decide) rfl hD hc.bsq.self
-    ⟨by simp [sev, hob], by simp [sev], by simp [sev, hn], by simp [sev, hr], by simp [sev], trivial⟩
+    ⟨by simp [hob], by simp [sev], by simp [hn], by simp [hr], by simp [sev], trivial⟩
     (PostB C) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu bsqParams _ rfl hlk)
       (bsq_spec C hok hc.bsq blk ob hblk rs oR hR a hle hRl _ 0 C.H s rfl (Nat.zero_le _) (List.prefix_refl _)))
     (fun w' H' hp' hw => ?_)
   subst hw
   cases hv : bsqVal blk rs a 0
-  · refine specR_ifI _ 0 (by simp [sev, Env.get_cons, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+  · refine specR_ifI _ 0 (by simp [Env.get_cons, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     exact hno _ H' hp' (fun x hx => by simp [Env.get_cons, hx]) hv
-  · refine specR_ifI _ 1 (by simp [sev, Env.get_cons, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+  · refine specR_ifI _ 1 (by simp [Env.get_cons, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     exact hyes _ H' hp' (fun x hx => by simp [Env.get_cons, hx]) hv
 
 
@@ -315,30 +315,30 @@ theorem bhit_spec (C : Ctx) (hok : CtxOK C) (hc : BHCodes C) (blk : List IConsta
     fun m hm h e => h ((ofNat_eq_small61 hbl hm).mp e)
   unfold hitW
   by_cases h3 : blk.length = 3
-  · refine specR_ifI _ 1 (by simp +decide [sev, n0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> simp [h3])
+  · refine specR_ifI _ 1 (by simp +decide [sev, n0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; simp [h3])
       (fun _ => ?_)
       (fun h => absurd h (by decide))
-    rw [if_pos h3]
+    rw [ite_eq_left h3]
     refine specR_bhTest hok hc blk ob hblk rs oR hR (by omega) 0 1 (by omega) n0 o0 r0 hD
       (fun Γ' H' hp' _ hv => by rw [hv]; exact g1 Γ' H' hp' 1)
       (fun Γ' H' hp' _ hv => by rw [hv]; exact g1 Γ' H' hp' 0)
   refine specR_ifI _ 0 (by simp +decide [sev, n0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact ne 3 (by decide) h3)
     (fun h => absurd rfl h) (fun _ => ?_)
   by_cases h4 : blk.length = 4
-  · refine specR_ifI _ 1 (by simp +decide [sev, n0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> simp [h4])
+  · refine specR_ifI _ 1 (by simp +decide [sev, n0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; simp [h4])
       (fun _ => ?_)
       (fun h => absurd h (by decide))
-    rw [if_neg h3, if_pos h4]
+    rw [ite_eq_right h3, ite_eq_left h4]
     refine specR_bhTest hok hc blk ob hblk rs oR hR (by omega) 3 2 (by omega) n0 o0 r0 hD
       (fun Γ' H' hp' _ hv => by rw [hv]; exact g1 Γ' H' hp' 2)
       (fun Γ' H' hp' _ hv => by rw [hv]; exact g1 Γ' H' hp' 0)
   refine specR_ifI _ 0 (by simp +decide [sev, n0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact ne 4 (by decide) h4)
     (fun h => absurd rfl h) (fun _ => ?_)
   by_cases h2 : blk.length = 2
-  · refine specR_ifI _ 1 (by simp +decide [sev, n0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> simp [h2])
+  · refine specR_ifI _ 1 (by simp +decide [sev, n0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; simp [h2])
       (fun _ => ?_)
       (fun h => absurd h (by decide))
-    rw [if_neg h3, if_neg h4, if_pos h2]
+    rw [ite_eq_right h3, ite_eq_right h4, ite_eq_left h2]
     refine specR_bhTest hok hc blk ob hblk rs oR hR (by omega) 7 3 (by omega) n0 o0 r0 hD
       (fun Γ' H' hp' _ hv => by rw [hv]; exact g1 Γ' H' hp' 3) (fun Γ' H' hp' hag hv => ?_)
     rw [hv]
@@ -351,7 +351,7 @@ theorem bhit_spec (C : Ctx) (hok : CtxOK C) (hc : BHCodes C) (blk : List IConsta
       (fun Γ2 H2 hp2 _ hv2 => by rw [hv2]; exact g1 Γ2 H2 (hp'.trans hp2) 0)
   refine specR_ifI _ 0 (by simp +decide [sev, n0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact ne 2 (by decide) h2)
     (fun h => absurd rfl h) (fun _ => ?_)
-  rw [if_neg h3, if_neg h4, if_neg h2]
+  rw [ite_eq_right h3, ite_eq_right h4, ite_eq_right h2]
   exact g1 _ C.H (List.prefix_refl _) 0
 
 /-- **The block's names free when no pinned block matched.** -/
@@ -370,8 +370,8 @@ theorem ibk_spec (C : Ctx) (hok : CtxOK C) (hc : BHCodes C) (blk : List IConstan
     refine specR_callNIH (C := C) ikX fIbn ibnParams [vv ikO, .const 0, vv ikN, vv ikR, vv ikL] ibnBody
       [cellA C ob, BitVec.ofNat 64 0, BitVec.ofNat 64 blk.length, ecell C oR, BitVec.ofNat 64 C.pins.reserved.length]
       (by decide) rfl (by decide) hc.ibn.self
-      ⟨by simp +decide [sev, Env.get, ibkParams, ctxEnv], rfl, by simp +decide [sev, Env.get, ibkParams, ctxEnv],
-        by simp +decide [sev, Env.get, ibkParams, ctxEnv], by simp +decide [sev, Env.get, ibkParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, ibkParams, ctxEnv], rfl, by simp +decide [Env.get, ibkParams, ctxEnv],
+        by simp +decide [Env.get, ibkParams, ctxEnv], by simp +decide [Env.get, ibkParams, ctxEnv], trivial⟩
       (PostKFH C s (∀ c ∈ blk.drop 0, NameFree C c.name))
       (fun _ _ s' _ => s' = s ∧ ∀ c ∈ blk, NameFree C c.name)
       (fun a w s' st ⟨hs', hP, H', hp', hsr⟩ => ⟨H', hp', ⟨hs', fun c hc' => hP c (by simpa using hc')⟩, hsr⟩)

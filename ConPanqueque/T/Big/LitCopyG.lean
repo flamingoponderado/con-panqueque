@@ -75,7 +75,7 @@ theorem litg_spec (C : Ctx) (hok : CtxOK C) (s : AState) (h : EIdx) (v : ENodeVi
     by_cases e7 : x = lDh
     · subst e7; simp at hx; subst hx; simp
     by_cases e8 : x = lDir
-    · subst e8; simp at hx; subst hx; simp [Env.get, ctxEnv]
+    · subst e8; simp at hx; subst hx; simp [ctxEnv]
     by_cases e9 : x = lRp
     · subst e9; simp at hx; subst hx; simp
     simp [e1, e2, e3, e4, e5, e6, e7, e8, e9, Env.get] at hx

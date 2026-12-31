@@ -88,8 +88,8 @@ theorem eView_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitVec 
       (eval_const t 31)) (eval_const t 4)]
     simp only [show (26 : BitVec 64).toNat = 26 from rfl]
     by_cases h : (Enc.idxW i >>> (26 : Nat)) &&& 31 = 4
-    · simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-    · simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+    · simp [bw, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+    · simp [bw, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
   by_cases hn : (Enc.idxW i >>> (26 : Nat)) &&& 31 = 4
   · left
     apply seq_stop
@@ -147,71 +147,71 @@ theorem eView_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitVec 
     · exact Or.inl hs
     right
     refine ⟨.bvar (et.bvars.nodes[i.idxNat]'hlt).i, ?_, ?_, hr⟩
-    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Array.getElem?_eq_getElem hlt]
-    · simp [ENodeView.tagN, hmt]
+    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, Array.getElem?_eq_getElem hlt]
+    · simp [ENodeView.tagN]
   · rcases rowAtE_spec t u L 9 1 i.tier.toNat i.idxNat Enc.encFVar dWN et.fvars _ (tabAt_eq hT1 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr (by decide) (fun h => absurd h (by decide)) with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right
     refine ⟨.fvar (et.fvars.nodes[i.idxNat]'hlt).idx (et.fvars.nodes[i.idxNat]'hlt).ty, ?_, ?_, hr⟩
-    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Array.getElem?_eq_getElem hlt]
-    · simp [ENodeView.tagN, hmt]
+    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, Array.getElem?_eq_getElem hlt]
+    · simp [ENodeView.tagN]
   · rcases rowAtE_spec t u L 9 2 i.tier.toNat i.idxNat Enc.encSort dWN et.sorts _ (tabAt_eq hT2 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr (by decide) (fun h => absurd h (by decide)) with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right
     refine ⟨.sort (et.sorts.nodes[i.idxNat]'hlt).u, ?_, ?_, hr⟩
-    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Array.getElem?_eq_getElem hlt]
-    · simp [ENodeView.tagN, hmt]
+    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, Array.getElem?_eq_getElem hlt]
+    · simp [ENodeView.tagN]
   · rcases rowAtE_spec t u L 9 3 i.tier.toNat i.idxNat Enc.encConst dWN et.consts _ (tabAt_eq hT3 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr (by decide) (fun h => absurd h (by decide)) with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right
     refine ⟨.const (et.consts.nodes[i.idxNat]'hlt).n (et.consts.nodes[i.idxNat]'hlt).us, ?_, ?_, hr⟩
-    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Array.getElem?_eq_getElem hlt]
-    · simp [ENodeView.tagN, hmt]
+    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, Array.getElem?_eq_getElem hlt]
+    · simp [ENodeView.tagN]
   · rcases rowAtE_spec t u L 9 4 i.tier.toNat i.idxNat Enc.encApp dZ et.apps _ (tabAt_eq hT4 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr (by decide) (fun _ => ka_congr hKA (fun c => by rw [um]) ud) with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right
     refine ⟨.app (et.apps.nodes[i.idxNat]'hlt).f (et.apps.nodes[i.idxNat]'hlt).a, ?_, ?_, hr⟩
-    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, hwide, Array.getElem?_eq_getElem hlt]
-    · simp [ENodeView.tagN, hmt]
+    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, hwide, Array.getElem?_eq_getElem hlt]
+    · simp [ENodeView.tagN]
   · rcases rowAtE_spec t u L 9 5 i.tier.toNat i.idxNat Enc.encBind dWN et.lams _ (tabAt_eq hT5 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr (by decide) (fun h => absurd h (by decide)) with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right
     refine ⟨.lam (et.lams.nodes[i.idxNat]'hlt).ty (et.lams.nodes[i.idxNat]'hlt).body, ?_, ?_, hr⟩
-    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Array.getElem?_eq_getElem hlt]
-    · simp [ENodeView.tagN, hmt]
+    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, Array.getElem?_eq_getElem hlt]
+    · simp [ENodeView.tagN]
   · rcases rowAtE_spec t u L 9 6 i.tier.toNat i.idxNat Enc.encBind dWN et.foralls _ (tabAt_eq hT6 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr (by decide) (fun h => absurd h (by decide)) with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right
     refine ⟨.forallE (et.foralls.nodes[i.idxNat]'hlt).ty (et.foralls.nodes[i.idxNat]'hlt).body, ?_, ?_, hr⟩
-    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Array.getElem?_eq_getElem hlt]
-    · simp [ENodeView.tagN, hmt]
+    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, Array.getElem?_eq_getElem hlt]
+    · simp [ENodeView.tagN]
   · rcases rowAtE_spec t u L 9 7 i.tier.toNat i.idxNat Enc.encLet dWN et.lets _ (tabAt_eq hT7 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr (by decide) (fun h => absurd h (by decide)) with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right
     refine ⟨.letE (et.lets.nodes[i.idxNat]'hlt).ty (et.lets.nodes[i.idxNat]'hlt).val (et.lets.nodes[i.idxNat]'hlt).body, ?_, ?_, hr⟩
-    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Array.getElem?_eq_getElem hlt]
-    · simp [ENodeView.tagN, hmt]
+    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, Array.getElem?_eq_getElem hlt]
+    · simp [ENodeView.tagN]
   · rcases rowAtE_spec t u L 9 8 i.tier.toNat i.idxNat Enc.encLit dWN et.lits _ (tabAt_eq hT8 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr (by decide) (fun h => absurd h (by decide)) with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right
     refine ⟨.lit (et.lits.nodes[i.idxNat]'hlt).l, ?_, ?_, hr⟩
-    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Array.getElem?_eq_getElem hlt]
-    · simp [ENodeView.tagN, hmt]
+    · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, Array.getElem?_eq_getElem hlt]
+    · simp [ENodeView.tagN]
   · rcases rowAtE_spec t u L 9 9 i.tier.toNat i.idxNat Enc.encProj dWN et.projs _ (tabAt_eq hT9 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr (by decide) (fun h => absurd h (by decide)) with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right
     refine ⟨.proj (et.projs.nodes[i.idxNat]'hlt).n (et.projs.nodes[i.idxNat]'hlt).i (et.projs.nodes[i.idxNat]'hlt).e, ?_, ?_, hr⟩
     · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Array.getElem?_eq_getElem hlt]
-    · simp [ENodeView.tagN, hmt]
+    · simp [ENodeView.tagN]
 
 end
 

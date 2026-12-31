@@ -87,7 +87,7 @@ theorem semInfer_ok {env : Env} {d : Nat} {e t : Expr} (h : InfRow V env₀ M₀
   · exact ⟨_, rfl⟩
   split
   · exact ⟨_, rfl⟩
-  · rw [dif_pos ⟨t, h⟩]; exact ⟨_, rfl⟩
+  · rw [dite_eq_left ⟨t, h⟩]; exact ⟨_, rfl⟩
 
 /-- **`inferType`, then `ensureSort`, at a type**: a sort, `0` if `0` is one, and at most `s` if a sort
 at most `s` is one. -/
@@ -105,7 +105,7 @@ theorem semSort_ok {env : Env} {d : Nat} {e : Expr} {u : Level}
   · rename_i q
     exact ⟨_, _, rfl, rfl, fun z => absurd ⟨u, z, h⟩ n0, fun _ => .inr q.choose_spec.1⟩
   rename_i n1
-  rw [dif_pos ⟨u, h⟩]
+  rw [dite_eq_left ⟨u, h⟩]
   exact ⟨_, _, rfl, rfl, fun z => absurd ⟨u, z, h⟩ n0, fun z => absurd ⟨u, z, h⟩ n1⟩
 
 open Classical in

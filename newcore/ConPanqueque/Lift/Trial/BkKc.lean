@@ -64,7 +64,7 @@ theorem Kx.keyCheck (x : Kx V G g0 s) (Y : Gy G) (hw : x.Wc) {q : QCtx} {T : Nat
   have ht := y3 (semOps V G.env m.M s0) env' h2 rfl
   have hr := familyTelescope_res rfl h3 (h2.1 _ _ hI) ht
   rw [familyKeyCheck, hf.1 _ _ hI]
-  simp only [hlen, ht, bind, Except.bind, ite_true, pure, Except.pure]
+  simp only [hlen, ht, bind, Except.bind, ite_true]
   exact m2 env' ps s0 d h1 (ConLeche.Verify.res_inst _ _ hr)
 /-! ### The type of a container at a key -/
 

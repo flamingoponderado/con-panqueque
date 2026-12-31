@@ -118,7 +118,7 @@ theorem recRulesG_spec {α : Type} (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ 
   let H4' := (H4 ++ wsR).set rp (BitVec.ofNat 64 r.rules.length)
   have hl4' : H4'.length = H4.length + (r.rules.length + 1) := by simp [H4', hwl]
   have hp4' : Hc <+: H4' := prefix_set_ge (hp4.trans (List.prefix_append _ _)) rp (by show Hc.length ≤ H4.length; omega) _
-  have hrp4 : H4'[rp]? = some (BitVec.ofNat 64 r.rules.length) := by simp [H4', List.getElem?_set, hwl, rp]
+  have hrp4 : H4'[rp]? = some (BitVec.ofNat 64 r.rules.length) := by simp [H4', hwl, rp]
   -- the rules
   let Γ4 : Env := (ilRP, cellA C0 rp) :: Γ3
   have g4 : ∀ y, y ∉ [ilRP, ilNu, ilRl, ilK] → Γ4.get y = Γ.get y := fun y hy => by
@@ -174,7 +174,7 @@ theorem recRulesG_spec {α : Type} (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ 
     exact g4 y (by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]; exact hy.2)
   refine specR_assignI ilA (.op .add [.op .add [vv ilRpP, vv ilRpM], vv ilRpN])
     (BitVec.ofNat 64 (r.numParams + r.numMotives + r.numMinors)) (hD ilA (by simp [recModsG])) (by
-      simp only [sev, vv, Γ5, Γ4, Γ3]; envg; rw [hP, hNt, hNc]
+      simp only [sev, vv]; envg; rw [hP, hNt, hNc]
       simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
       congr 1; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]) ?_
   refine specR_assignI ilB (.op .add [vv ilA, vv ilD])
@@ -702,7 +702,7 @@ theorem recCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0) (ac : All
       rcs[Ri] qR eR hqR hsR hnP hnT hnC ob oR0 Ri (by show oR0 + 1 + Ri < H.length; omega) (by unfold B55 at *; omega)
       (fun i hi => let ⟨o, _, h1, h2, h3⟩ := hcell i hi; ⟨o, h1, h2, h3⟩)
       ((g0 _ (by decide)).trans gBA) ((g0 _ (by decide)).trans gBN) ((g0 _ (by decide)).trans gTN)
-      ((g0 _ (by decide)).trans gTE) ((g0 _ (by decide)).trans gC) (by simp [Γ0, Env.get_cons])
+      ((g0 _ (by decide)).trans gTE) ((g0 _ (by decide)).trans gC) (by simp [Γ0])
       ((g0 _ (by decide)).trans gP) ((g0 _ (by decide)).trans gNt) ((g0 _ (by decide)).trans gNc)
       ((g0 _ (by decide)).trans gOT) ((g0 _ (by decide)).trans gOR) ((g0 _ (by decide)).trans gR)
       ((g0 _ (by decide)).trans gNs) _

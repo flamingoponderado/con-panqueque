@@ -527,13 +527,13 @@ def fNpf := ofString "notProofFast"
 
 def pqParams : List MlS := [pqF, pqE]
 def pqLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, pqB, pqS]
-def pqBody (C : Ctx) : ProgHOL 64 := prologue pqLocals (.ite (.cmp .equal (vv pqF) (.const 0)) hang (.ite (tagIsE pqE 5) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pqE)) (.seq eViewP (.seq (.assign .local pqB (.load .one (.op .add [(vv lRp), (.const 8)]))) (.seq (.call (some (some (.local, pqS), none)) fPq [(.op .sub [(vv pqF), (.const 1)]), (vv pqB)]) (.return (vv pqS))))))) (.ite (tagIsE pqE 7) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pqE)) (.seq eViewP (.seq (.assign .local pqB (.load .one (.op .add [(vv lRp), (.const 16)]))) (.seq (.call (some (some (.local, pqS), none)) fPq [(.op .sub [(vv pqF), (.const 1)]), (vv pqB)]) (.return (vv pqS))))))) (.ite (isAppE (vv pqE)) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pqE)) (.seq eViewP (.seq (.assign .local pqB (.load .one (.op .add [(vv lRp), (.const 0)]))) (.seq (.call (some (some (.local, pqS), none)) fPq [(.op .sub [(vv pqF), (.const 1)]), (vv pqB)]) (.return (vv pqS))))))) (.seq (.call (some (some (.local, pqS), none)) fHq [(.op .sub [(vv pqF), (.const 1)]), (vv pqE)]) (.return (vv pqS)))))))
+def pqBody (_C : Ctx) : ProgHOL 64 := prologue pqLocals (.ite (.cmp .equal (vv pqF) (.const 0)) hang (.ite (tagIsE pqE 5) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pqE)) (.seq eViewP (.seq (.assign .local pqB (.load .one (.op .add [(vv lRp), (.const 8)]))) (.seq (.call (some (some (.local, pqS), none)) fPq [(.op .sub [(vv pqF), (.const 1)]), (vv pqB)]) (.return (vv pqS))))))) (.ite (tagIsE pqE 7) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pqE)) (.seq eViewP (.seq (.assign .local pqB (.load .one (.op .add [(vv lRp), (.const 16)]))) (.seq (.call (some (some (.local, pqS), none)) fPq [(.op .sub [(vv pqF), (.const 1)]), (vv pqB)]) (.return (vv pqS))))))) (.ite (isAppE (vv pqE)) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pqE)) (.seq eViewP (.seq (.assign .local pqB (.load .one (.op .add [(vv lRp), (.const 0)]))) (.seq (.call (some (some (.local, pqS), none)) fPq [(.op .sub [(vv pqF), (.const 1)]), (vv pqB)]) (.return (vv pqS))))))) (.seq (.call (some (some (.local, pqS), none)) fHq [(.op .sub [(vv pqF), (.const 1)]), (vv pqE)]) (.return (vv pqS)))))))
 def ipfParams : List MlS := [ipfF, ipfE]
 def ipfLocals : List MlS := [ipfW, ipfL]
-def ipfBody (C : Ctx) : ProgHOL 64 := prologue ipfLocals (.seq (.call (some (some (.local, ipfW), none)) fPq [(vv ipfF), (vv ipfE)]) (.ite (.cmp .equal (vv ipfW) (.const 0)) (.return (.const 0)) (.ite (.cmp .equal (vv ipfW) (.const 1)) (.return (.const 0)) (.seq (.assign .local ipfL (.load .one (vv ipfW))) (.ite (.cmp .equal (vv ipfL) (.const 0)) (.return (.const 1)) (.return (.const 0)))))))
+def ipfBody (_C : Ctx) : ProgHOL 64 := prologue ipfLocals (.seq (.call (some (some (.local, ipfW), none)) fPq [(vv ipfF), (vv ipfE)]) (.ite (.cmp .equal (vv ipfW) (.const 0)) (.return (.const 0)) (.ite (.cmp .equal (vv ipfW) (.const 1)) (.return (.const 0)) (.seq (.assign .local ipfL (.load .one (vv ipfW))) (.ite (.cmp .equal (vv ipfL) (.const 0)) (.return (.const 1)) (.return (.const 0)))))))
 def npfParams : List MlS := [npfF, npfE]
 def npfLocals : List MlS := [npfW, npfL]
-def npfBody (C : Ctx) : ProgHOL 64 := prologue npfLocals (.seq (.call (some (some (.local, npfW), none)) fPq [(vv npfF), (vv npfE)]) (.ite (.cmp .equal (vv npfW) (.const 0)) (.return (.const 0)) (.ite (.cmp .equal (vv npfW) (.const 1)) (.return (.const 1)) (.seq (.assign .local npfL (.load .one (vv npfW))) (.ite (.cmp .equal (vv npfL) (.const 0)) (.return (.const 0)) (.return (.const 1)))))))
+def npfBody (_C : Ctx) : ProgHOL 64 := prologue npfLocals (.seq (.call (some (some (.local, npfW), none)) fPq [(vv npfF), (vv npfE)]) (.ite (.cmp .equal (vv npfW) (.const 0)) (.return (.const 0)) (.ite (.cmp .equal (vv npfW) (.const 1)) (.return (.const 1)) (.seq (.assign .local npfL (.load .one (vv npfW))) (.ite (.cmp .equal (vv npfL) (.const 0)) (.return (.const 0)) (.return (.const 1)))))))
 
 structure PqCodes (C : Ctx) : Prop where
   hq : C.code.lookup fHq = some (hqParams.map (fun p => (p, ShapeHOL.one)), hqBody C, .one)
@@ -599,9 +599,9 @@ theorem pq_spec (C : Ctx) (hok : CtxOK C) (hc : PqCodes C) (s : AState) (hwf : L
     rw [proofPW]
     refine Knot.specR_tagIteV pqE e 5 (by decide) (by decide) (by simp +decide [Env.get, pqParams, ctxEnv]) (fun htg => ?_) (fun htg5 => ?_)
     · rw [ite_eq_left (show (e.tag == ETag.lam) = true by simp [htg, ETag.lam])]
-      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
       refine specR_assignI lDh (vv pqE) (Enc.idxW e) (by decide) (by simp +decide [Env.get, pqParams, ctxEnv]) ?_
-      refine specR_viewP (C := ctxH C H) e (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+      refine specR_viewP (C := ctxH C H) e (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]) (by decide)
         (fun v P hv htn _ => ?_)
       have h5 : v.tagN = 5 := by rw [htn, htg]; rfl
       obtain ⟨ty, b, rfl⟩ : ∃ ty b, v = .lam ty b := by cases v <;> simp [ENodeView.tagN] at h5 ⊢
@@ -624,9 +624,9 @@ theorem pq_spec (C : Ctx) (hok : CtxOK C) (hc : PqCodes C) (s : AState) (hwf : L
     rw [ite_eq_right (show ¬ (e.tag == ETag.lam) = true by simpa [ETag.lam] using htg5)]
     refine Knot.specR_tagIteV pqE e 7 (by decide) (by decide) (by simp +decide [Env.get, pqParams, ctxEnv]) (fun htg => ?_) (fun htg7 => ?_)
     · rw [ite_eq_left (show (e.tag == ETag.letE) = true by simp [htg, ETag.letE])]
-      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
       refine specR_assignI lDh (vv pqE) (Enc.idxW e) (by decide) (by simp +decide [Env.get, pqParams, ctxEnv]) ?_
-      refine specR_viewP (C := ctxH C H) e (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+      refine specR_viewP (C := ctxH C H) e (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]) (by decide)
         (fun v P hv htn _ => ?_)
       have h7 : v.tagN = 7 := by rw [htn, htg]; rfl
       obtain ⟨ty, v1, b, rfl⟩ : ∃ ty v1 b, v = .letE ty v1 b := by cases v <;> simp [ENodeView.tagN] at h7 ⊢
@@ -650,9 +650,9 @@ theorem pq_spec (C : Ctx) (hok : CtxOK C) (hc : PqCodes C) (s : AState) (hwf : L
     rw [ite_eq_right (show ¬ (e.tag == ETag.letE) = true by simpa [ETag.letE] using htg7)]
     refine specR_appIteX pqE e (by simp +decide [Env.get, pqParams, ctxEnv]) (fun htg => ?_) (fun htg4 => ?_)
     · rw [ite_eq_left (show (e.tag == ETag.app) = true by simp [htg, ETag.app])]
-      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+      refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
       refine specR_assignI lDh (vv pqE) (Enc.idxW e) (by decide) (by simp +decide [Env.get, pqParams, ctxEnv]) ?_
-      refine specR_viewP (C := ctxH C H) e (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+      refine specR_viewP (C := ctxH C H) e (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]) (by decide)
         (fun v P hv htn _ => ?_)
       have h4 : v.tagN = 4 := by rw [htn, htg]; rfl
       obtain ⟨b, a1, rfl⟩ : ∃ f a, v = .app f a := by cases v <;> simp [ENodeView.tagN] at h4 ⊢

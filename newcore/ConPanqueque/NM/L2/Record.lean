@@ -190,9 +190,9 @@ theorem sim_engineRecord {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {cm
               chkS v Tv T) _
     rw [hcmp.zero _ _ hl]
     by_cases hz : isThm = true ∧ Level.isEquiv (s3'.atoms.lvl l) .zero = false
-    · rw [if_pos hz, if_pos hz]
+    · rw [ite_eq_left hz, ite_eq_left hz]
       exact Sim.pure fun _ _ _ => rfl
-    rw [if_neg hz, if_neg hz, hv]
+    rw [ite_eq_right hz, ite_eq_right hz, hv]
     dsimp only
     have hle13 := hle2.trans hle3
     refine Sim.bindLF (b := T) (R := VR) ((sim_evalP hops hk hcovT hT).pre (by
@@ -462,7 +462,7 @@ theorem rec2_run (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
     ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
       fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩, rfl, ?_, hclk, hI', hT'.toN⟩
   unfold checkRecordS
-  rw [if_pos hg, engineRecordS_eq, hS]
+  rw [ite_eq_left hg, engineRecordS_eq, hS]
 
 /-- **An axiom's type accepted by the flat machine is accepted by L1's stateful machine**
 (`rec2_run` for the type alone). -/

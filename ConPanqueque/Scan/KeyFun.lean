@@ -162,7 +162,7 @@ theorem genLit_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : Lis
       rw [lo']; simp only [litsL, e, hc, decide_true, Bool.true_and, bw]
     · simp only [bw, hc, ↓reduceIte, ne_eq, not_true_eq_false]
       rw [ConsLoop.assign_local u1 sOk (.const 0) 0 _ (by simp [evalHOLExact]) lo1]
-      refine ⟨_, rfl, kf_set t u1 A bs j kl hu1 sOk _ (Or.inr (Or.inr rfl)), by lk; simp [litsL, e, hc, bw], by lk [u1]⟩
+      refine ⟨_, rfl, kf_set t u1 A bs j kl hu1 sOk _ (Or.inr (Or.inr rfl)), by lk; simp [litsL, e, hc], by lk [u1]⟩
 
 
 theorem retSpec_seq {u u1 : PanSemStateFiniteExact 64 σ} {p q : ProgHOL 64} {v : BitVec 64}
@@ -190,12 +190,12 @@ theorem retK_spec (u : PanSemStateFiniteExact 64 σ) (k : ConLeche.Frontend.Key)
   right
   unfold retK
   rw [evaluateHOLFiniteState_eq_evaluate_def u (.return _)]
-  simp [evalHOLExact, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL,
+  simp [evalHOLExact, shapeOfHOLExact,
     emptyLocalsHOLFinite]
 
 theorem retSpec_frame {t u : PanSemStateFiniteExact 64 σ} {c : ProgHOL 64} {v : BitVec 64}
-    (h : RetSpec u c v) (m : u.memory = t.memory) (d : u.memaddrs = t.memaddrs) (g : u.globals = t.globals)
-    (cc : u.code = t.code) (b : u.be = t.be) : RetSpec u c v := h
+    (h : RetSpec u c v) (_m : u.memory = t.memory) (_d : u.memaddrs = t.memaddrs) (_g : u.globals = t.globals)
+    (_cc : u.code = t.code) (_b : u.be = t.be) : RetSpec u c v := h
 
 /-- The code answers a table's key `k`: it returns its index, or `k` is `kUnknown` and it stops. -/
 def RetKey (u : PanSemStateFiniteExact 64 σ) (c : ProgHOL 64) (k : ConLeche.Frontend.Key) : Prop :=

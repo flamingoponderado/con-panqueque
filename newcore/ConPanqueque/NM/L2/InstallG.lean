@@ -60,11 +60,11 @@ theorem CtOK'.installG {env : Env} {ct : CTab} {cfg cfg' : LitCfg} {a : Atoms} {
   have fT : ∀ n, (env.consC ci).findTable? n = env.findTable? n := fun n => h.wf.findTable?_cons hfr n
   have cs : ∀ k, (k = c ∧ (env.consC ci).find? (a.name k) = some ci) ∨ (k ≠ c ∧ (env.consC ci).find? (a.name k) = env.find? (a.name k)) := fun k => by
     by_cases q : k = c
-    · subst q; exact .inl ⟨rfl, by rw [fnd, if_pos hc.symm]⟩
-    · exact .inr ⟨q, by rw [fnd, if_neg fun q' => q (hinj _ _ (q'.symm.trans hc.symm))]⟩
+    · subst q; exact .inl ⟨rfl, by rw [fnd, ite_eq_left hc.symm]⟩
+    · exact .inr ⟨q, by rw [fnd, ite_eq_right fun q' => q (hinj _ _ (q'.symm.trans hc.symm))]⟩
   have t0 : env.findTable? (a.name c) = none := by unfold Env.findTable?; rw [hc, hfr]; rfl
-  have hself : (fun k => if k = c then e else ct k) c = e := if_pos rfl
-  have hne : ∀ {k}, k ≠ c → (fun k => if k = c then e else ct k) k = ct k := fun q => if_neg q
+  have hself : (fun k => if k = c then e else ct k) c = e := ite_eq_left rfl
+  have hne : ∀ {k}, k ≠ c → (fun k => if k = c then e else ct k) k = ct k := fun q => ite_eq_right q
   generalize hct : (fun k => if k = c then e else ct k) = ct' at hself hne ⊢
   exact {
     wf := hwf
@@ -170,13 +170,13 @@ theorem CfgIs.consC {env : Env} {cfg : LitCfg} {a : Atoms} (h : CfgIs env cfg a)
   have fP : ∀ n i, (env.consC ci).findProj? n i = env.findProj? n i := fun n i => hwf.findProj?_cons hfr n i
   simp only [litNeeds, List.mem_cons, List.not_mem_nil, or_false, not_or] at hsp
   obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, d1, d2, d3, d4, d5, b3, b4, d6⟩ := hsp
-  have eN : natLitStored (env.consC ci) = natLitStored env := by simp only [natLitStored, fnd, if_neg c1, if_neg c2, if_neg c3]
+  have eN : natLitStored (env.consC ci) = natLitStored env := by simp only [natLitStored, fnd, ite_eq_right c1, ite_eq_right c2, ite_eq_right c3]
   have eB : byteLitStored (env.consC ci) = byteLitStored env := by
-    simp only [byteLitStored, eN, fnd, if_neg c6, if_neg c7, if_neg c8, if_neg c9, if_neg d1, if_neg d2, if_neg d3, if_neg d4, if_neg d5]
-  have eS : strLitStored (env.consC ci) = strLitStored env := by simp only [strLitStored, eB, fnd, if_neg c4, if_neg c5]
+    simp only [byteLitStored, eN, fnd, ite_eq_right c6, ite_eq_right c7, ite_eq_right c8, ite_eq_right c9, ite_eq_right d1, ite_eq_right d2, ite_eq_right d3, ite_eq_right d4, ite_eq_right d5]
+  have eS : strLitStored (env.consC ci) = strLitStored env := by simp only [strLitStored, eB, fnd, ite_eq_right c4, ite_eq_right c5]
   have eT : strTableOk (env.consC ci) = strTableOk env := by simp only [strTableOk, fP]
   have eU : byteTableOk (env.consC ci) = byteTableOk env := by simp only [byteTableOk, fP]
-  have eO : ofListOn (env.consC ci) = ofListOn env := by simp only [ofListOn, eT, fnd, if_neg b3, if_neg b4, if_neg d6]
+  have eO : ofListOn (env.consC ci) = ofListOn env := by simp only [ofListOn, eT, fnd, ite_eq_right b3, ite_eq_right b4, ite_eq_right d6]
   exact ⟨⟨h.natLit.trans eN.symm, h.byteLit.trans eB.symm, by rw [eS, eT]; exact h.strOk, by rw [eB, eU]; exact h.bytesOk, h.natTy, h.strTy, h.bytesTy, h.boolT, h.boolF,
     by rw [eO]; exact h.lits, h.natC⟩, eN, eB, eS⟩
 

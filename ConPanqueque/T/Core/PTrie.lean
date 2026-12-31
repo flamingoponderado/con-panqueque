@@ -147,15 +147,15 @@ theorem ptl_spec (C : Ctx) (hok : CtxOK C)
     refine specR_congr (m' := (pure (xs.lookup (a, b)) : AM (Option (BitVec 64))) >>= fun r => pure r) (by simp) ?_
     refine specR_callNIH (C := ctxH C H) ptR fMl mlParams [vv ptP, vv ptA, vv ptB] mlBody [p, a, b]
       (by decide) rfl (by decide) hcl
-      ⟨by simp +decide [sev, Env.get, ptlParams, ctxEnv], by simp +decide [sev, Env.get, ptlParams, ctxEnv],
-        by simp +decide [sev, Env.get, ptlParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, ptlParams, ctxEnv], by simp +decide [Env.get, ptlParams, ctxEnv],
+        by simp +decide [Env.get, ptlParams, ctxEnv], trivial⟩
       (PostWVW (ctxH C H) s) (fun r w s' H' => w = optWG id r ∧ s' = s ∧ H' = H)
       (fun r w s' st ⟨h1, h2, h3⟩ => ⟨H, List.prefix_refl _, ⟨h2, h1, rfl⟩, by subst h1; exact h3⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu mlParams _ rfl hlk)
         (ml_specW C hok hcl a b xs p H s (mnodes_toHW hxs)))
       (fun r w s' H' _ ⟨hw, hs', hH'⟩ => ?_)
     subst hw hs' hH'
-    exact specR_returnI _ (optWG id r) (by simp [sev, Env.get]) (fun t ht => ⟨rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ (optWG id r) (by simp [Env.get]) (fun t ht => ⟨rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ n ih =>
     intro j H p f s hn hp
     refine specR_prologue (postWV_localsW _ _) (ptl_none _ _) ?_
@@ -190,8 +190,8 @@ theorem ptl_spec (C : Ctx) (hok : CtxOK C)
     refine specR_callNIH (C := ctxH C H) ptR fPtl ptlParams
       [vv ptC, vv ptA, vv ptB, .shift .lsr (vv ptH) (.const 2), .op .sub [vv ptN, .const 1]] ptlBody
       [c, a, b, hmHash a b >>> (2 * (j + 1)), BitVec.ofNat 64 n] (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get, ptlParams, ctxEnv],
-        by simp +decide [sev, Env.get, ptlParams, ctxEnv],
+      ⟨by simp +decide [Env.get], by simp +decide [Env.get, ptlParams, ctxEnv],
+        by simp +decide [Env.get, ptlParams, ctxEnv],
         by simp +decide [sev, Env.get, ptlParams, ctxEnv]; exact pt_hash_shr a b j,
         by simp +decide [sev, Env.get, ptlParams, ctxEnv]; exact Ex.ofNat_succ_sub_one _, trivial⟩
       (PostWVW (ctxH C H) s) (fun r w s' H' => w = optWG id r ∧ s' = s ∧ H' = H)
@@ -200,7 +200,7 @@ theorem ptl_spec (C : Ctx) (hok : CtxOK C)
         (ih (j + 1) H c g s (by omega) hpc))
       (fun r w s' H' _ ⟨hw, hs', hH'⟩ => ?_)
     subst hw hs' hH'
-    exact specR_returnI _ (optWG id r) (by simp [sev, Env.get]) (fun t ht => ⟨rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ (optWG id r) (by simp [Env.get]) (fun t ht => ⟨rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 
@@ -283,7 +283,7 @@ theorem specR_ptZI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env}
 /-- One copied cell. -/
 theorem specR_ptCpI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {D : List MlS} {rest : ProgHOL 64}
     {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} {H1 B : List (BitVec 64)} {wv : Nat → BitVec 64}
-    (o k : Nat) (hk : k < 4) (hD : ptX ∈ D) (hp : Γ.get ptP = some (cellA C o)) (ho : o + 4 ≤ H1.length)
+    (o k : Nat) (hk : k < 4) (hD : ptX ∈ D) (hp : Γ.get ptP = some (cellA C o)) (_ho : o + 4 ≤ H1.length)
     (hw : H1[o + k]? = some (wv k)) (hq : Γ.get ptQ = some (cellA C H1.length)) (hn : NodeK H1 B wv k)
     (hc : ∀ B' Γ', NodeK H1 B' wv (k + 1) → (∀ y, y ≠ ptX → Γ'.get y = Γ.get y) →
       SpecR (Inv (ctxH C B') s Γ' [] D) rest s m R) :
@@ -292,7 +292,7 @@ theorem specR_ptCpI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env
   refine UD.specR_heapLoadI' (C := ctxH C B) ptX _ (o + k) (wv k) (by show B[o + k]? = _; exact pfx_get hn.1 hw) hD
     (by simp [sev, hp]; exact pt_off C o k) ?_
   refine specR_heapStoreI (ctxOK_H hok _) _ _ (H1.length + k) (by show _ < B.length; rw [hn.2.1]; omega) (wv k)
-    (by simp [sev, Env.get, hq, show ptQ ≠ ptX by decide]; exact pt_off C _ k) (by simp [sev, Env.get]) ?_
+    (by simp [sev, Env.get, hq, show ptQ ≠ ptX by decide]; exact pt_off C _ k) (by simp [Env.get]) ?_
   exact hc _ _ (nodeK_set hn hk) (fun y hy => by simp [Env.get, hy])
 
 end
@@ -342,7 +342,7 @@ theorem specR_ptiKI (C : Ctx) (hok : CtxOK C)
     [vv ptC, vv ptA, vv ptB, vv ptV, .shift .lsr (vv ptH) (.const 2), .op .sub [vv ptN, .const 1]] (ptiBody C)
     [if z then 0 else (H[o + dg]?).getD 0, a, b, v, hmHash a b >>> (2 * (j + 1)), BitVec.ofNat 64 n]
     (by decide) rfl (by decide) hc
-    ⟨by simp [sev, hC], by simp [sev, hA], by simp [sev, hB], by simp [sev, hV],
+    ⟨by simp [hC], by simp [hA], by simp [hB], by simp [hV],
       by simp [sev, hH]; exact pt_hash_shr a b j, by simp [sev, hN]; exact Ex.ofNat_succ_sub_one _, trivial⟩
     (PostPI C H s (j + 1) n (gs dg) (a, b) v)
     (fun _ w s' H' => s' = s ∧ PTW C H' (j + 1) n w (hmUpdW (gs dg) (a, b) v))
@@ -373,8 +373,8 @@ theorem specR_ptiKI (C : Ctx) (hok : CtxOK C)
       (by
         simp [sev, gQ, gI]
         exact (pt_child_addr C H3.length _ (by rw [← hdg] at hdl; exact hdl)).trans (by rw [← hdg]; rfl))
-      (by simp [sev, gR]) ?_
-    refine specR_returnI _ (cellA C H3.length) (by simp [sev, gQ]) (fun t ht => ⟨rfl, _, ?_, ?_, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      (by simp [gR]) ?_
+    refine specR_returnI _ (cellA C H3.length) (by simp [gQ]) (fun t ht => ⟨rfl, _, ?_, ?_, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     · exact hpH3.trans (prefix_set_ge hn4.1 _ (by omega) _)
     · have hpB : H3 <+: B4.set (H3.length + dg) w' := prefix_set_ge hn4.1 _ (by omega) _
       refine Or.inr ⟨H3.length, rfl, by omega, fun i hi => ?_⟩
@@ -450,10 +450,10 @@ theorem pti_spec (C : Ctx) (hok : CtxOK C)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ptiParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_mlInsIW hok ptQ (vv ptA) (vv ptB) (vv ptV) (vv ptP) a b p v xs (by decide)
-      (fun _ => by simp +decide [sev, Env.get, ptiParams, ctxEnv]) (fun _ => by simp +decide [sev, Env.get, ptiParams, ctxEnv])
-      (fun _ => by simp +decide [sev, Env.get, ptiParams, ctxEnv]) (fun _ => by simp +decide [sev, Env.get, ptiParams, ctxEnv])
+      (fun _ => by simp +decide [Env.get, ptiParams, ctxEnv]) (fun _ => by simp +decide [Env.get, ptiParams, ctxEnv])
+      (fun _ => by simp +decide [Env.get, ptiParams, ctxEnv]) (fun _ => by simp +decide [Env.get, ptiParams, ctxEnv])
       hxs (fun H' o hp' hm' => ?_)
-    exact specR_returnI _ (cellA C o) (by simp +decide [sev, Env.get])
+    exact specR_returnI _ (cellA C o) (by simp +decide [Env.get])
       (fun t ht => ⟨rfl, H', hp', ⟨_, hm', hmUpdW_cons f xs hf (a, b) v⟩, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ n ih =>
     intro hn j H p f s hp
@@ -476,8 +476,8 @@ theorem pti_spec (C : Ctx) (hok : CtxOK C)
         (by simp +decide [Env.get, ptiParams, ctxEnv]) (fun h => absurd h (by decide))
         (by simp +decide [Env.get, ptiParams, ctxEnv]) (by simp +decide [Env.get, ptiParams, ctxEnv])
         (by simp +decide [Env.get, ptiParams, ctxEnv]) (by simp +decide [Env.get, ptiParams, ctxEnv])
-        (by simp +decide [Env.get, ptiParams, ctxEnv]) (by simp +decide [Env.get, ptiParams, ctxEnv])
-        (by simp +decide [Env.get, ptiParams, ctxEnv])
+        (by simp +decide [Env.get, ptiParams, ctxEnv]) (by simp +decide [Env.get])
+        (by simp +decide [Env.get])
     · subst hpo
       have hne := ExSP.cellA_ne0 C hok o hoN
       refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ptiParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
@@ -494,7 +494,7 @@ theorem pti_spec (C : Ctx) (hok : CtxOK C)
           ∀ k, ptDig j k = i → f k = gs i k := by
         intro i hi
         have := Classical.choose_spec (hch' i hi)
-        simp only [gs, dif_pos hi]; exact this
+        simp only [gs, dite_eq_left hi]; exact this
       have hdl := ptDig_lt j (a, b)
       obtain ⟨_, hsome, _⟩ := hgs _ hdl
       obtain ⟨c, hc0⟩ := Option.isSome_iff_exists.mp hsome
@@ -506,8 +506,8 @@ theorem pti_spec (C : Ctx) (hok : CtxOK C)
         (by simp +decide [Env.get, ptiParams, ctxEnv]) (fun _ => rfl)
         (by simp +decide [Env.get, ptiParams, ctxEnv]) (by simp +decide [Env.get, ptiParams, ctxEnv])
         (by simp +decide [Env.get, ptiParams, ctxEnv]) (by simp +decide [Env.get, ptiParams, ctxEnv])
-        (by simp +decide [Env.get, ptiParams, ctxEnv]) (by simp +decide [Env.get, ptiParams, ctxEnv])
-        (by simp +decide [Env.get, ptiParams, ctxEnv, hc0])
+        (by simp +decide [Env.get, ptiParams, ctxEnv]) (by simp +decide [Env.get])
+        (by simp +decide [Env.get, hc0])
 
 end
 

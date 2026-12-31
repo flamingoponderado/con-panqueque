@@ -181,12 +181,12 @@ theorem specR_inferEnsI (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C)
   have hac8 := allCodes_H hac H8
   refine Big.specR_callKC (C := ctxH C H8) cvX fI kParams [.const (BitVec.ofNat 64 checkFuel), .const 0, vv cvT]
     (inferE (ctxH C H8) fIB) [BitVec.ofNat 64 checkFuel, BitVec.ofNat 64 0, Enc.idxW e] (by decide) rfl
-    hD hk8.ei ⟨rfl, rfl, by simp [sev, hT], trivial⟩ (Comp.inferTop ra mode hok8 hk8 hac8 hs s 0 (by decide) e)
+    hD hk8.ei ⟨rfl, rfl, by simp [hT], trivial⟩ (Comp.inferTop ra mode hok8 hk8 hac8 hs s 0 (by decide) e)
     (fun st s9 H9 hp9 _ => ?_)
   have hok9 := ctxOK_H hok H9
   refine specR_callNIH (C := ctxH C H9) cvX fEns kParams [.const (BitVec.ofNat 64 checkFuel), .const 0, vv cvX]
     ensBody [BitVec.ofNat 64 checkFuel, BitVec.ofNat 64 0, Enc.idxW st] (by decide) rfl hD hens
-    ⟨rfl, rfl, by simp [sev, Env.get], trivial⟩ (PostLH (ctxH C H9)) (fun _ _ _ _ => True)
+    ⟨rfl, rfl, by simp [Env.get], trivial⟩ (PostLH (ctxH C H9)) (fun _ _ _ _ => True)
     (fun u w s' st' ⟨H', hp', _, hsr, _⟩ => ⟨H', hp', trivial, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu kParams _ rfl hlk)
       (ens_top ra mode hok9 (kcodes_H hk H9) (allCodes_H hac H9) hs s9 st))
@@ -345,7 +345,7 @@ theorem ccv_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C)
     refine specR_failIteF (c := b) _ (boolW (!b)) (by simp +decide [sev, Env.get]; exact eqz_b b)
       (boolW_not_eq _) (boolW_not_ne _) (fun _ => ?_)
     exact specR_inferEnsI mode C hok ra hs hk hac hens H8 (hp03.trans (hp4.trans (hp7.trans hp8))) cv.type
-      (by simp +decide [Env.get, ccvParams, ctxEnv]) (by decide)
+      (by simp +decide [Env.get]) (by decide)
   · intro ⟨o', hm, hci⟩
     rw [hm]
     refine specR_atEntry fun t ht => ?_

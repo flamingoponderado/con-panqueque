@@ -78,24 +78,24 @@ theorem lh_spec (C : Ctx) (hc : C.code.lookup fLpsHas = some (lhParams.map (fun 
       (by simp +decide [sev, Env.get, lhParams, ctxEnv]; exact cellA_mulIdx C ob i (by omega)) ?_
     rw [List.drop_eq_getElem_cons hix, List.contains_cons]
     by_cases he : xs[i] = x
-    · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, he, Env.get, lhParams, ctxEnv,
+    · refine specR_ifI _ 1 (by simp +decide [sev, he, Env.get, lhParams, ctxEnv,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
       have : (x == xs[i]) = true := by simp [he]
       rw [this, Bool.true_or]
       exact specR_returnI _ 1 rfl (fun t ht => ⟨H, List.prefix_refl _, by simp [boolW], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     · have hne : Enc.idxW xs[i] ≠ Enc.idxW x := fun h => he (ConPanqueque.V.Enc.idxW_inj h)
-      refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, lhParams, ctxEnv, hne,
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, lhParams, ctxEnv, hne,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       have : (x == xs[i]) = false := by simp; exact fun e => he e.symm
       rw [this, Bool.false_or]
       refine specR_congr (m' := (pure ((xs.drop (i + 1)).contains x) : AM Bool) >>= fun b => pure b) (by simp) ?_
       refine specR_callNIH (C := ctxH C H) lhR fLpsHas lhParams [vv lhB, vv lhX, .op .add [vv lhI, .const 1], vv lhN]
         lhBody [cellA C ob, Enc.idxW x, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 xs.length] (by decide) rfl
-        (by simp +decide [ctxLocals, lhLocals]) hc
-        ⟨by simp +decide [sev, Env.get_cons, Env.get, lhParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, lhParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, lhParams, ctxEnv]; exact word_add1_eq i,
-          by simp +decide [sev, Env.get_cons, Env.get, lhParams, ctxEnv], trivial⟩
+        (by simp +decide) hc
+        ⟨by simp +decide [Env.get, lhParams, ctxEnv],
+          by simp +decide [Env.get, lhParams, ctxEnv],
+          by simp +decide [sev, Env.get, lhParams, ctxEnv]; exact word_add1_eq i,
+          by simp +decide [Env.get, lhParams, ctxEnv], trivial⟩
         (PostB (ctxH C H)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lhParams _ rfl hlk)
           (ih (i + 1) H s hp hb (by omega) (by omega)))
@@ -136,7 +136,7 @@ theorem lg_none (C : Ctx) (vals : List (BitVec 64)) :
 
 /-- **`largeChk`**: `large?` is `some`. -/
 theorem lg_spec (C : Ctx)
-    (hc : C.code.lookup fLargeChk = some (lgParams.map (fun p => (p, ShapeHOL.one)), lgBody, .one))
+    (_hc : C.code.lookup fLargeChk = some (lgParams.map (fun p => (p, ShapeHOL.one)), lgBody, .one))
     (hcg : C.code.lookup fLpsEqGo = some (legParams.map (fun p => (p, ShapeHOL.one)), legBody, .one))
     (hch : C.code.lookup fLpsHas = some (lhParams.map (fun p => (p, ShapeHOL.one)), lhBody, .one))
     (rl lps : List NIdx) (orl ol : Nat) (hr : rl.length < 2 ^ 59) (hl : lps.length < 2 ^ 59)
@@ -148,15 +148,15 @@ theorem lg_spec (C : Ctx)
   have hla : (ctxH C H).H[orl]? = some (BitVec.ofNat 64 rl.length) := by show H[orl]? = _; rw [hbr.1]; simp
   have hlb : (ctxH C H).H[ol]? = some (BitVec.ofNat 64 lps.length) := by show H[ol]? = _; rw [hbl.1]; simp
   refine UD.specR_heapLoadI' (C := ctxH C H) lgA (vv lgR) orl _ hla (by decide)
-    (by simp +decide [sev, Env.get, lgParams, ctxEnv]; rfl) ?_
+    (by simp +decide [Env.get, lgParams, ctxEnv]; rfl) ?_
   refine UD.specR_heapLoadI' (C := ctxH C H) lgB (vv lgL) ol _ hlb (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, lgParams, ctxEnv]; rfl) ?_
+    (by simp +decide [Env.get, lgParams, ctxEnv]; rfl) ?_
   have hadd : sev ((lgB, BitVec.ofNat 64 lps.length) :: (lgA, BitVec.ofNat 64 rl.length) ::
       (ctxEnv (ctxH C H) ++ lgParams.zip [cellA C orl, cellA C ol])) (.op .add [vv lgB, .const 1]) =
       some (BitVec.ofNat 64 (lps.length + 1)) := by
     simp [sev, Env.get_cons]; exact word_add1_eq _
   refine specR_ifI _ _ (ConPanqueque.T.WC.sev_eqNatB (x := rl.length) (y := lps.length + 1) (by omega) (by omega)
-    (by simp +decide [sev, Env.get_cons]) hadd) (fun h => ?_) (fun h => ?_)
+    (by simp +decide [Env.get_cons]) hadd) (fun h => ?_) (fun h => ?_)
   · have hlen : rl.length = lps.length + 1 := by
       by_cases c : rl.length = lps.length + 1; exact c; simp [boolW, c] at h
     obtain ⟨elim, relps, rfl⟩ : ∃ e r, rl = e :: r := by
@@ -175,10 +175,10 @@ theorem lg_spec (C : Ctx)
         pure (if q && !lps.contains elim then some elim else none).isSome) (by simp [hd]) ?_
     refine specR_callNIH (C := ctxH C H) lgQ fLpsEqGo legParams [.op .add [vv lgR, .const 8], vv lgL, .const 0, vv lgB]
       legBody [cellA C (orl + 1), cellA C ol, BitVec.ofNat 64 0, BitVec.ofNat 64 relps.length] (by decide) rfl
-      (by simp +decide [ctxLocals, lgLocals]) hcg
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, lgParams, ctxEnv]; exact cellA_add8 C orl,
-        by simp +decide [sev, Env.get_cons, Env.get, lgParams, ctxEnv], rfl,
-        by simp +decide [sev, Env.get_cons, hlen], trivial⟩
+      (by simp +decide) hcg
+      ⟨by simp +decide [sev, Env.get, lgParams, ctxEnv]; exact cellA_add8 C orl,
+        by simp +decide [Env.get, lgParams, ctxEnv], rfl,
+        by simp +decide [Env.get_cons, hlen], trivial⟩
       (PostB (ctxH C H)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu legParams _ rfl hlk)
         (leg_spec C hcg relps lps (orl + 1) ol hlen (by simp at hr; omega) relps.length 0 H s hp hel
@@ -196,15 +196,15 @@ theorem lg_spec (C : Ctx)
         show H1[orl + 1]? = _
         have := hbr.2 0 (by simp); simp at this; exact get_prefix this hpH
       refine UD.specR_heapLoadI' (C := ctxH C H1) lgA _ (orl + 1) _ he (by decide)
-        (by simp +decide [sev, Env.get_cons, Env.get, lgParams, ctxEnv]; exact cellA_add8 C orl) ?_
+        (by simp +decide [sev, Env.get, lgParams, ctxEnv]; exact cellA_add8 C orl) ?_
       simp only [Bool.true_and]
       refine specR_congr (m' := (pure ((lps.drop 0).contains elim) : AM Bool) >>= fun c =>
           pure (if !c then some elim else none).isSome) (by simp) ?_
       refine specR_callNIH (C := ctxH C H1) lgQ fLpsHas lhParams [vv lgL, vv lgA, .const 0, vv lgB]
         lhBody [cellA C ol, Enc.idxW elim, BitVec.ofNat 64 0, BitVec.ofNat 64 lps.length] (by decide) rfl
-        (by simp +decide [ctxLocals, lgLocals]) hch
-        ⟨by simp +decide [sev, Env.get_cons, Env.get, lgParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons], rfl, by simp +decide [sev, Env.get_cons], trivial⟩
+        (by simp +decide) hch
+        ⟨by simp +decide [Env.get, lgParams, ctxEnv],
+          by simp +decide [Env.get_cons], rfl, by simp +decide [Env.get_cons], trivial⟩
         (PostB (ctxH C H1)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lhParams _ rfl hlk)
           (lh_spec C hch lps ol elim hl lps.length 0 H1 s1 (hp.trans hpH) (fun j hj => get_prefix (elems_of_eblk hbl j hj) hpH)

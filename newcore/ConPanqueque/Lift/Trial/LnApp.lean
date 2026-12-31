@@ -396,7 +396,7 @@ theorem fe_app_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s
 
 open Classical in
 /-- **After room was made**, the line is the same. -/
-theorem LnPost.room {k : Nat} {a b c : W} {t : Expr} {i : Nat} {s sR s' : St σ} (hA : DomAll C) (h : NdM C s.mem A env cnt ps n P sl hn) (hφ : SameF s.ffi sR.ffi) (e : ∀ q, ¬ InT q → q ≠ 68719478024 → q ≠ 68719478144 → q ≠ 68719483496 → sR.mem q = s.mem q)
+theorem LnPost.room {k : Nat} {a b c : W} {t : Expr} {i : Nat} {s sR s' : St σ} (_hA : DomAll C) (h : NdM C s.mem A env cnt ps n P sl hn) (hφ : SameF s.ffi sR.ffi) (e : ∀ q, ¬ InT q → q ≠ 68719478024 → q ≠ 68719478144 → q ≠ 68719483496 → sR.mem q = s.mem q)
     (ha : k = 4 → 2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 32) (hp : LnPost C A env cnt ps n P k a b c t i sR s') : LnPost C A env cnt ps n P k a b c t i s s' := by
   obtain ⟨w, m0, κ, h1, h2, h3⟩ := hp
   have c27 := h.t.tab.cap

@@ -134,7 +134,7 @@ theorem am_congr {α β : Type} {x : AM α} {f g : α → AM β} (h : ∀ a, f a
 /-- A sum of counts that fits a word. -/
 theorem addWord_ok {a b : Nat} (h : a + b < 2 ^ 64) : addWord a b = pure (a + b) := by
   unfold addWord
-  rw [if_neg (by omega)]
+  rw [ite_eq_right (by omega)]
 
 /-- A loop and its continuation, compared step by step (task #201). -/
 theorem forIn_bind_congr {α σ β : Type} {l : List α} {b : σ} {f g : α → σ → AM (ForInStep σ)}
@@ -589,8 +589,7 @@ theorem processInd_ok (st : StateD) (s : AState) (t : IndTypeRec) (cts : List In
       pure_bind, List.flatten_cons, List.flatten_nil, List.append_nil, hnd, hns, List.zip_cons_cons,
       List.zip_nil_left, beq_self_eq_true, Bool.or_false, Bool.and_true, ↓reduceIte, Bool.false_eq_true, bne_self_eq_false]
     rw [bind_ok _ _ s _ ham]
-    simp only [hTy, hlist, hcn, pure_bind, List.flatten_cons, List.flatten_nil, List.append_nil, hnd, hns,
-      List.zip_cons_cons, List.zip_nil_left, beq_self_eq_true, ↓reduceIte]
+    simp only
     rw [bind_ok _ _ s _ (rfl : storeFuel s = .ok (s.store.nodeCount + 1, s))]
     rw [bind_ok _ _ s _ hout]
     dsimp only

@@ -401,7 +401,7 @@ theorem lv_mk_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {a : A
     · have : t ≠ 3 := fun e => q (by rw [e]; rfl)
       unfold flagW; rw [ite_eq_right this]
   rintro vs s' ⟨rfl, rfl⟩
-  simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
+  simp only [List.getD_cons_zero, List.getD_cons_succ]
   generalize hfl : flagW t fa fb = fl at g1 g2 g2' ⊢
   have G : (68719476752 : W).toNat = 68719476752 := rfl
   have cG : C.dom 68719476752 = true := hD.reg.glob _ (by decide) (by decide) (by decide)

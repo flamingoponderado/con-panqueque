@@ -225,7 +225,7 @@ theorem popLoop_eq : ∀ (f x w : Nat), x < 2 ^ w → popBelow x w ≤ f → pop
     rw [popLoop]
     by_cases h0 : x = 0
     · subst h0; simp [popBelow_zero]
-    · rw [if_neg h0, popBelow_lowClr w x (Nat.pos_of_ne_zero h0) hx]
+    · rw [ite_eq_right h0, popBelow_lowClr w x (Nat.pos_of_ne_zero h0) hx]
       have := popBelow_lowClr w x (Nat.pos_of_ne_zero h0) hx
       rw [popLoop_eq f (lowClr x) w (Nat.lt_of_le_of_lt (lowClr_le x) hx) (by omega)]
 
@@ -297,8 +297,8 @@ theorem fLookupW_eq (p : FPk) (i : Nat) :
       rw [popLoop_eq 64 _ 64 hlt (popBelow_le 64 _), popBelow_mod i 64 p.low (by omega)]
     rw [hcnt]
     by_cases hb : p.low.testBit i = false
-    · rw [if_pos (hbit ▸ hb)]; simp [hb]
-    · rw [if_neg (fun h => hb (hbit ▸ h))]
+    · rw [ite_eq_left (hbit ▸ hb)]; simp [hb]
+    · rw [ite_eq_right (fun h => hb (hbit ▸ h))]
       simp only [Bool.not_eq_false] at hb
       simp [hb]
   · simp only [hi, ↓reduceIte]

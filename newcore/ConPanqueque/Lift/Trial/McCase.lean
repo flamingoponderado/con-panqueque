@@ -185,7 +185,7 @@ theorem Fd_margs {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a b : W) : Fd (σ := �
 /-- `wp_seqI`, where the clock's bound is kept. -/
 theorem wp_seqC {c : Nat} {s : St σ} (hc : s.clock ≤ c) (M : List W → St σ → Prop) {m : PM σ SR} {k : List W → PM σ SR} {Q : SR → St σ → Prop} {X : MlS → W → St σ → Prop} (h : wp m (midQ M Q) X s)
     (hk : ∀ vs s', s'.clock ≤ c → M vs s' → wp (k vs) Q X s') : wp (PM.seqS m k) Q X s :=
-  wp_seqI (fun vs s' => s'.clock ≤ c ∧ M vs s') (Sat.mono h (Nat.le_refl _) (fun r s' h1 hr => match r, hr with
+  wp_seqI (fun vs s' => s'.clock ≤ c ∧ M vs s') (Sat.mono h (Nat.le_refl _) (fun r _s' h1 hr => match r, hr with
     | .norm _, hr => ⟨Nat.le_trans h1 hc, hr⟩
     | .brk _, hr => hr
     | .cont _, hr => hr
@@ -293,7 +293,7 @@ set_option maxHeartbeats 2000000 in
 /-- **`m_case`.** -/
 theorem case_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (X := X) (lvlSvc hctx hD hX slot S) T Sx nn N) (h : MIni (lvlSvc hctx hD hX slot S) T nn (N + 1) v0 ty b s I fs) {n ii L top : Nat} {l : List Val} {e : W} {ws : List W}
     (hn : n < fs.nodes.size) (he : EnvM ty.pool.ms.at_ I fs e ii l) (hS : Stk C s.mem b ws) (hrea : Rea v0 fs (clo (absN fs.atoms fs.nodes n) (fs.atoms.inst ii) l))
-    (hL : ListP C s.mem I fs n L top) (h27 : top ≤ 2 ^ 27) (h31 : ∀ cw, ld32 C s.mem (tpA (L + 1)) = some cw → 2 ^ 31 ≤ cw.toNat) :
+    (hL : ListP C s.mem I fs n L top) (_h27 : top ≤ 2 ^ 27) (h31 : ∀ cw, ld32 C s.mem (tpA (L + 1)) = some cw → 2 ^ 31 ≤ cw.toNat) :
     wp (Nm.l_m_case C (I.N n) e (tpA L)) (CaseR hctx hD hX slot S T Sx nn v0 b ty s.mem s.ffi I fs (clo (absN fs.atoms fs.nodes n) (fs.atoms.inst ii) l) e ws) X s := by
   have hP := h.pre.pre
   have hwf := hP.wf

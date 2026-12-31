@@ -20,8 +20,8 @@ theorem tab_empty {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (k tier : 
     {kh : α → BitVec 64} : TabAt (tI t) layout k tier enc dW (Tbl.empty : Tbl α ι δ) mkI kh :=
   have e := geo_nar hA
   tabAt_empty _ _ _ _ _ _ _ (descV_store hm k tier hk ht) (by rw [e]; simp [geoAt, gCap])
-    ((emptyMem_store hm _ (by omega) h0 h6 (fun h => hA ⟨by omega, by omega⟩)).congr _ (by rw [e]; try exact Nat.le_refl _)
-      (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl))
+    ((emptyMem_store hm _ (by omega) h0 h6 (fun h => hA ⟨by omega, by omega⟩)).congr _ (by rw [e]; exact Nat.le_refl _)
+      (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl))
     (geoOK_layout k tier hk ht) (bOf_le k tier) (mask_store hm k tier hk ht)
 
 /-- The persistent `app` table, empty, in its own band. -/
@@ -30,8 +30,8 @@ theorem tab_emptyA {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) {α ι δ
     TabAt (tI t) layout 13 0 enc dW (Tbl.empty : Tbl α ι δ) mkI :=
   have e := geo_app (k := 13) (tier := 0) ⟨rfl, rfl⟩
   tabAt_empty _ _ _ _ _ _ _ (descV_store hm 13 0 (by decide) (by decide)) (by rw [e]; simp [geoA, gCapA])
-    ((emptyMem_app hm).congr _ (by rw [e]; try exact Nat.le_refl _)
-      (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl))
+    ((emptyMem_app hm).congr _ (by rw [e]; exact Nat.le_refl _)
+      (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl))
     (geoOK_layout 13 0 (by decide) (by decide)) (bOf_le 13 0) (mask_store hm 13 0 (by decide) (by decide))
 
 /-- The two `app` tables' derived arrays are not written (an app row's derived pair is in its record). -/

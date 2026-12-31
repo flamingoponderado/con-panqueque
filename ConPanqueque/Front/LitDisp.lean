@@ -73,10 +73,10 @@ theorem exStrVG_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
   let C1 := ctxH C (H' ++ ws)
   have hl1 : (H' ++ ws).length = H'.length + (len + 1) := by simp [hwl]
   refine specR_assignI kKA _ (cellA C (o + 1)) (hD kKA (by simp))
-    (by simp [sev, vv, Env.get_cons]; exact cellA_add8 C o) ?_
+    (by simp [sev, vv]; exact cellA_add8 C o) ?_
   refine specR_assignI kK (.const 0) 0 (hD kK (by simp)) rfl ?_
   refine specR_heapStoreI (C := C1) (ctxOK_H hok _) (vv kKA0) (.const 1) o (by simp only [C1, ctxH]; omega)
-    1 (by simp [sev, vv, Env.get_cons]; rfl) rfl ?_
+    1 (by simp [sev, vv]; rfl) rfl ?_
   let H2 := (H' ++ ws).set o 1
   have hl2 : H2.length = H'.length + (len + 1) := by simp [H2, hl1]
   have hp2 : C.H <+: H2 := prefix_set_ge (hpre'.trans (List.prefix_append _ _)) o hCH _
@@ -124,7 +124,7 @@ theorem exStrVG_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
   refine specR_callNIA fh fInternLitStr [pKeyN, lEn, lHn] [vv kKA0, vv kL1, vv kN] litStrBody
     [cellA C o, BitVec.ofNat 64 (len + 1), BitVec.ofNat 64 len] (by decide) rfl (hD fh (by simp)) hcN
     ⟨by simp only [sev, vv, Env.get_cons, show (kKA0 = kL1) = False from by decide, ite_false]; exact hka0,
-     by simp [sev, vv, Env.get_cons],
+     by simp [sev, vv],
      by simp only [sev, vv, Env.get_cons, show (kN = kL1) = False from by decide, ite_false]
         rw [gG _ (by decide) (by decide)]; exact hN, trivial⟩
     (fun a w s' st => internE (.lit (.strVal str)) s = .ok (a, s') ∧ PostE (ctxH (ctxH (ctxH C1 H2) H3) C.H) a w s' st)
@@ -148,7 +148,7 @@ theorem exStrVG_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
   refine specR_tblSetI hok jE cap st.exprs hrel hcap (vv fTE) (vv fI) (vv fh)
     (by simp only [sev, vv]; rw [gF _ (by decide) (by decide) (by decide)]; exact hTE) i hic h
     (by simp only [sev, vv]; rw [gF _ (by decide) (by decide) (by decide)]; exact hI)
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+    (by simp [sev, vv]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 /-- A `strVal` line: the string scanner gives the closing quote, so `kN` is the body's length, and the
@@ -192,7 +192,7 @@ theorem strVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
   have g3 : ∀ y, y ≠ kSE → Γ3.get y = Γ.get y := fun y h0 => by simp only [Γ3, Env.get_cons, ite_eq_right h0]
   -- the body's length
   refine specR_assignI kN _ (BitVec.ofNat 64 (ee.toNat - (pos.toNat + 1))) (hD _ (by simp))
-    (by simp only [sev, vv, Γ3, Env.get_cons, ite_eq_right (show kPos ≠ kSE by decide), ite_eq_left, hw3, hP]
+    (by simp only [sev, vv, Env.get_cons, ite_eq_right (show kPos ≠ kSE by decide), ite_eq_left, hw3, hP]
         simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [show (1 : BitVec 64) = BitVec.ofNat 64 1 from rfl, BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega),
           BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)]
@@ -224,7 +224,7 @@ theorem strVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
   let len := str.toByteArray.data.toList.length
   have hlen : len ≤ ee.toNat - (pos.toNat + 1) := hle4
   have hw4' : w4 = BitVec.ofNat 64 len := by
-    rw [hw4]; congr 1; exact dif_neg (by omega)
+    rw [hw4]; congr 1; exact dite_eq_right (by omega)
   subst hw4'
   let Γ5 : Env := (kSE, BitVec.ofNat 64 len) :: Γ4
   have g5 : ∀ y, y ≠ kSE → y ≠ kN → Γ5.get y = Γ.get y := fun y h0 hn => by
@@ -265,11 +265,11 @@ theorem strVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
           have h2 : b.data.toList.length = b.size := by simp
           omega) (by simpa using hsmall)
       (by simpa using hbuf.len)
-      (by rw [show str.toByteArray.data.toList.length = ee.toNat - (pos.toNat + 1) from hl]; exact hbody) (by simp only [Γ6, Env.get_cons, ite_eq_left])
+      (by rw [show str.toByteArray.data.toList.length = ee.toNat - (pos.toNat + 1) from hl]; exact hbody) (by simp only [Env.get_cons, ite_eq_left])
       (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hBA) _ (by decide) (by decide)
   · -- an escape: the decoder fills the key
     refine specR_assignI kN _ (BitVec.ofNat 64 len) (hD _ (by simp))
-      (by simp only [sev, vv, Γ5, Env.get_cons, ite_eq_left]) ?_
+      (by simp only [sev, vv, Env.get_cons, ite_eq_left]) ?_
     refine specR_assignI kQ _ (BitVec.ofNat 64 pos.toNat) (hD _ (by simp))
       (by simp only [sev, vv]
           rw [show Env.get ((kN, BitVec.ofNat 64 len) :: Γ5) kPos = Γ5.get kPos from by
@@ -285,13 +285,13 @@ theorem strVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
       st jE cap hrel hcap len (by omega) i str (by omega) rfl dcLoop ?_
       (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hTE)
       (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hC) hI'
-      (by simp only [Γ6, Env.get_cons, ite_eq_right (show kN ≠ kQ by decide), ite_eq_left])
+      (by simp only [Env.get_cons, ite_eq_right (show kN ≠ kQ by decide), ite_eq_left])
     exact nmFill_dc hok (fun x hx => hD x (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
         rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp)) hsc bufJ b hbuf pos (ee + 1) str hs'
       (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hBA)
       (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hBN)
-      (by simp only [Γ6, Env.get_cons, ite_eq_left]) _ (by decide) (by decide) (by decide)
+      (by simp only [Env.get_cons, ite_eq_left]) _ (by decide) (by decide) (by decide)
 
 /-! ## `natVal` -/
 
@@ -345,7 +345,7 @@ theorem exNatV_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
   refine specR_tblSetI hok jE cap st.exprs hrel hcap (vv fTE) (vv fI) (vv fh)
     (by simp only [sev, vv]; rw [g2 _ (by decide) (by decide)]; exact hTE) i hic a
     (by simp only [sev, vv]; rw [g2 _ (by decide) (by decide)]; exact hI)
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+    (by simp [sev, vv]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 /-- A `natVal` line: the quoted-number scanner gives the end, `readNatSat` the value of the digits
@@ -401,7 +401,7 @@ theorem natVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
         rw [show (1 : BitVec 64) = BitVec.ofNat 64 1 from rfl, ofNat_add64]) ?_
   let Γ4 : Env := (kQ, BitVec.ofNat 64 (pos.toNat + 1)) :: Γ3
   refine specR_assignI kN _ (BitVec.ofNat 64 c.toNat) (hD _ (by simp))
-    (by simp only [sev, vv, Γ4, Γ3, Env.get_cons, ite_eq_right (show kSE ≠ kQ by decide), ite_eq_left, hw3]
+    (by simp only [sev, vv, Env.get_cons, ite_eq_right (show kSE ≠ kQ by decide), ite_eq_left, hw3]
         simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [show (1 : BitVec 64) = BitVec.ofNat 64 1 from rfl,
           BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega), hec]; simp) ?_
@@ -412,8 +412,8 @@ theorem natVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
     (BitVec.ofNat 64 (pos.toNat + 1)) (BitVec.ofNat 64 c.toNat) _ (by decide) (by decide) (by decide)
     (hD _ (by simp)) hcR
     (by simp only [sev, vv]; rw [g5 _ (by decide) (by decide) (by decide)]; exact hBA)
-    (by simp only [sev, vv, Γ5, Γ4, Env.get_cons, ite_eq_right (show kQ ≠ kN by decide), ite_eq_left])
-    (by simp only [sev, vv, Γ5, Env.get_cons, ite_eq_left])
+    (by simp only [sev, vv, Env.get_cons, ite_eq_right (show kQ ≠ kN by decide), ite_eq_left])
+    (by simp only [sev, vv, Env.get_cons, ite_eq_left])
     (fun t callee ht c1 c2 c3 => by
       have hb := bytesAt_congr (t := t)
         (bufOK_bytes (H := C.H) hok hbuf (by rw [ctxH_self]; exact ht) hbuf.pk (Nat.le_refl _))
@@ -424,7 +424,7 @@ theorem natVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
   subst hw4
   let Γ6 : Env := (kW, BitVec.ofNat 64 (min n natCap)) :: Γ5
   refine specR_ifI _ _ (sev_lower Γ6 (vv kW) _ (min n natCap) natCap
-    (by simp [sev, vv, Γ6, Env.get_cons]) rfl
+    (by simp [sev, vv, Γ6]) rfl
     (Nat.lt_of_le_of_lt (Nat.min_le_right _ _) natCap_lt) natCap_lt) (fun hw => ?_) (fun hw => ?big)
   case big =>
     have hbig : natCap ≤ n := by
@@ -445,8 +445,8 @@ theorem natVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
       (by rw [g6' _ (by decide) (by decide) (by decide) (by decide)]; exact hTE)
       (by rw [g6' _ (by decide) (by decide) (by decide) (by decide)]; exact hC)
       (by rw [g6' _ (by decide) (by decide) (by decide) (by decide)]; exact hI)
-      (by simp (config := {decide := true}) [Γ6, Γ5, Γ4, Env.get_cons])
-      (by simp (config := {decide := true}) [Γ6, Γ5, Env.get_cons])
+      (by simp (config := {decide := true}) [Γ6, Γ5, Γ4])
+      (by simp (config := {decide := true}) [Γ6, Γ5])
       (by rw [g6' _ (by decide) (by decide) (by decide) (by decide)]; exact hBA)
   have hl : min n natCap < natCap := by
     by_cases h : min n natCap < natCap
@@ -463,7 +463,7 @@ theorem natVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
       rcases hx with rfl | rfl <;> simp)) st jE cap hrel hcap i n (by omega) (by omega)
     (by rw [g6 _ (by decide) (by decide) (by decide) (by decide)]; exact hTE)
     (by rw [g6 _ (by decide) (by decide) (by decide) (by decide)]; exact hC) hI'
-    (by simp [Γ6, Env.get_cons, hmn])
+    (by simp [hmn])
 
 /-! ## The line functions and the dispatcher's branches -/
 
@@ -497,7 +497,7 @@ theorem strVCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-        simp +decide [strVL, ctxLocals])
+        simp +decide)
     st jE cap hrel hcap bufJ b hbuf pos e str hr i (lineEnv_TE ..) (lineEnv_Cap ..) (lineEnv_I ..)
     (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..)
 
@@ -523,7 +523,7 @@ theorem natVCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-        simp +decide [natVL, ctxLocals])
+        simp +decide)
     st jE cap hrel hcap bufJ b hbuf pos e hpos n hr i (lineEnv_TE ..) (lineEnv_Cap ..) (lineEnv_I ..)
     (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..)
 

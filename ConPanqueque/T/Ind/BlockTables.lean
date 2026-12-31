@@ -103,7 +103,7 @@ theorem bt_empty_spec (C : Ctx) (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem
   refine specR_alloc1I hok lW (.const 0) 0 (by decide) (fun _ => rfl) (fun H2 ws hp2 hws => ?_)
   have hg : ((H2 ++ ws).set H2.length (0 : BitVec 64))[H2.length]? = some 0 := List.getElem?_set_self (by simp [hws])
   have hpr' : H2 <+: (H2 ++ ws).set H2.length (0 : BitVec 64) := prefix_set (List.prefix_append _ _) (Nat.le_refl _) _
-  exact specR_returnI _ (cellA C H2.length) (by simp [sev, Env.get_cons]) (fun t ht => ⟨[], _, H2.length, rfl,
+  exact specR_returnI _ (cellA C H2.length) (by simp [Env.get_cons]) (fun t ht => ⟨[], _, H2.length, rfl,
     (hp2 : C.H <+: H2).trans hpr', rfl, ⟨[], rfl, ⟨by simpa using hg, fun i hi => absurd hi (by simp)⟩,
       fun i hi => absurd hi (by simp)⟩, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -119,27 +119,27 @@ theorem bt_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   obtain ⟨⟨oc, hoc, hcvT⟩, ⟨od, hod, hcvD⟩, hniw, ⟨ol, hol, hcr⟩⟩ := hmr
   obtain ⟨-, ⟨wl, hwl, olp, hwlo, hebl⟩, -⟩ := hcvT
   subst hwlo
-  refine UD.specR_heapLoadI' (C := C) btCv _ om _ hoc (by decide) (by simp +decide [sev, Env.get, btParams, ctxEnv]) ?_
+  refine UD.specR_heapLoadI' (C := C) btCv _ om _ hoc (by decide) (by simp +decide [Env.get, btParams, ctxEnv]) ?_
   refine UD.specR_heapLoadI' (C := C) btLp _ (oc + 1) _ hwl (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C oc) ?_
   refine UD.specR_heapLoadI' (C := C) btDc _ (om + 1) _ hod (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, btParams, ctxEnv]; exact cellA_add8 C om) ?_
-  refine UD.specR_heapLoadI' (C := C) btDn (vv btDc) od _ hcvD.1 (by decide) (by simp [sev, Env.get_cons]) ?_
+    (by simp +decide [sev, Env.get, btParams, ctxEnv]; exact cellA_add8 C om) ?_
+  refine UD.specR_heapLoadI' (C := C) btDn (vv btDc) od _ hcvD.1 (by decide) (by simp [Env.get_cons]) ?_
   refine UD.specR_heapLoadI' (C := C) btNi _ (om + 2) _ hniw (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, btParams, ctxEnv]; exact cellA_add_ofNat C om 2) ?_
+    (by simp +decide [sev, Env.get, btParams, ctxEnv]; exact cellA_add_ofNat C om 2) ?_
   refine UD.specR_heapLoadI' (C := C) btCs _ (om + 3) _ hol (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, btParams, ctxEnv]; exact cellA_add_ofNat C om 3) ?_
-  refine UD.specR_heapLoadI' (C := C) btNc (vv btCs) ol _ hcr.1 (by decide) (by simp [sev, Env.get_cons]) ?_
+    (by simp +decide [sev, Env.get, btParams, ctxEnv]; exact cellA_add_ofNat C om 3) ?_
+  refine UD.specR_heapLoadI' (C := C) btNc (vv btCs) ol _ hcr.1 (by decide) (by simp [Env.get_cons]) ?_
   simp only [blockTables, MemberShape.structCtor?]
   rcases hcs : ms0.ctors with _ | ⟨c, _ | ⟨c', cs'⟩⟩
   · simp only
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, hcs, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
       (fun _ => bt_empty_spec C hok)
   swap
   · simp only
     have hne : BitVec.ofNat 64 (c :: c' :: cs').length ≠ 1#64 := fun e => by
       have := congrArg BitVec.toNat e; rw [hcs] at hcl; simp at this hcl; omega
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, hcs, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
       (fun h => absurd rfl h) (fun _ => bt_empty_spec C hok)
   rw [hcs] at hcr
   refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
@@ -159,15 +159,15 @@ theorem bt_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C ol) ?_
   refine UD.specR_heapLoadI' (C := C) btCt _ (oc0 + 2) _ hcv0.2.2 (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oc0 2) ?_
-  refine UD.specR_heapLoadI' (C := C) btCn (vv btC0) oc0 _ hcv0.1 (by decide) (by simp +decide [sev, Env.get_cons]) ?_
+  refine UD.specR_heapLoadI' (C := C) btCn (vv btC0) oc0 _ hcv0.1 (by decide) (by simp +decide [Env.get_cons]) ?_
   refine UD.specR_heapLoadI' (C := C) btNf _ (ol + 2 + 2 * 0) _ hnf0 (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C ol 2) ?_
   have hnfc := hnf c (by rw [hcs]; exact List.mem_cons_self ..)
   refine specR_callNIH (C := C) btBs fSpb spbParams [vv btDn, vv btNp, vv btNf, vv btCt] spbBody
     [Enc.idxW ms0.declared.name, BitVec.ofNat 64 p.nP, BitVec.ofNat 64 c.2, Enc.idxW c.1.type] (by decide) rfl (by decide)
     hc.spb.self
-    ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, btParams, ctxEnv],
-      by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
+    ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get, btParams, ctxEnv],
+      by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], trivial⟩
     (PostSA C) (fun o w _ H' => ∃ arr ob, o = some arr ∧ w = cellA C ob ∧ BlkAt H' ob (arr.toList.map Enc.idxW))
     (fun o w s' st ⟨arr, H', ob, h0, hp', hw, hb, hsr⟩ => ⟨H', hp', ⟨arr, ob, h0, hw, hb⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu spbParams _ rfl hlk)
@@ -178,19 +178,19 @@ theorem bt_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   simp only [pure_bind, Option.map_some]
   refine specR_alloc6I (ctxOK_H hok H1) btT (vv btDn) (vv btLp) (vv btNp) (vv btCn) (vv btNf) (vv btBs)
     (Enc.idxW ms0.declared.name) (cellA C olp) (BitVec.ofNat 64 p.nP) (Enc.idxW c.1.name) (BitVec.ofNat 64 c.2) (cellA C ob)
-    (by decide) (fun _ => by simp +decide [sev, Env.get_cons]) (fun _ => by simp +decide [sev, Env.get_cons]; rfl)
-    (fun _ => by simp +decide [sev, Env.get_cons, Env.get, btParams, ctxEnv]) (fun _ => by simp +decide [sev, Env.get_cons])
-    (fun _ => by simp +decide [sev, Env.get_cons]) (fun _ => by simp +decide [sev, Env.get_cons])
+    (by decide) (fun _ => by simp +decide [Env.get_cons]) (fun _ => by simp +decide [Env.get_cons]; rfl)
+    (fun _ => by simp +decide [Env.get, btParams, ctxEnv]) (fun _ => by simp +decide [Env.get_cons])
+    (fun _ => by simp +decide [Env.get_cons]) (fun _ => by simp +decide [Env.get_cons])
     (fun H2 ws hp2 hws hroom => ?_)
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := img6_get H2 ws (Enc.idxW ms0.declared.name) (cellA C olp) (BitVec.ofNat 64 p.nP)
     (Enc.idxW c.1.name) (BitVec.ofNat 64 c.2) (cellA C ob) hws
   have hp2' : H1 <+: img6 H2 ws (Enc.idxW ms0.declared.name) (cellA C olp) (BitVec.ofNat 64 p.nP)
       (Enc.idxW c.1.name) (BitVec.ofNat 64 c.2) (cellA C ob) := (hp2 : H1 <+: H2).trans (img6_prefix H2 ws _ _ _ _ _ _ hws)
   refine specR_alloc2I (ctxOK_H hok _) btQ (.const 1) (vv btT) 1 (cellA C H2.length) (by decide) (fun _ => rfl)
-    (fun _ => by simp +decide [sev, Env.get_cons]; rfl) (fun H3 ws3 hp3 hws3 => ?_)
+    (fun _ => by simp +decide [Env.get_cons]; rfl) (fun H3 ws3 hp3 hws3 => ?_)
   obtain ⟨k0, k1⟩ := img2_get H3 ws3 (1 : BitVec 64) (cellA C H2.length) hws3
   have hp3' : _ <+: _ := (hp3 : _ <+: H3).trans (img2_prefix H3 ws3 (1 : BitVec 64) (cellA C H2.length) hws3)
-  exact specR_returnI _ (cellA C H3.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨_, _, H3.length, rfl,
+  exact specR_returnI _ (cellA C H3.length) (by simp [Env.get_cons]; rfl) (fun t ht => ⟨_, _, H3.length, rfl,
     hp1'.trans (hp2'.trans hp3'), rfl,
     ⟨[H2.length], rfl, ⟨by simpa using k0, fun i hi => by simp at hi; subst hi; simpa using k1⟩,
       fun i hi hio => by

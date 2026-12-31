@@ -68,7 +68,7 @@ theorem nl8 {y : W} {r : Nat} (hr : r < 8) (h : ((y ^^^ 723401728380766730 ||| n
 /-- The search, as it stands in `rk_add`. -/
 noncomputable def scanP (C : Ctx) (a b v : W) : PM σ SR :=
   PM.popS (fun vs => vs.tail.tail)
-    ((PM.while (fun x1 x2 => some 1)
+    ((PM.while (fun _x1 _x2 => some 1)
         (fun x =>
           PM.ev (fun s => ld64 C s.mem (x.getD 2 0)) fun y =>
             PM.popS List.tail

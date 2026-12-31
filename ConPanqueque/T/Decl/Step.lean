@@ -179,7 +179,7 @@ theorem step_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ct
         (Ind.ki_spec mode pins ra C hok hs hpl hic.kc hie.fr hg hF hL heqA hLE hie.an hA hie.bi block nP o ob hq1 hq2
           hblk hlen hnP hlp hie.run s hmode env hseq bP hbP pinsP hpins wS hS))
       (fun a w s5 C5 ⟨EH, envM, tblM, H, eC, hpE, hpH, hokN, hgt, hfl, hlp⟩ => ?_)
-    · exact ⟨by simp +decide [sev, Env.get, ctxEnv], by simp +decide [sev, Env.get, ctxEnv], trivial⟩
+    · exact ⟨by simp +decide [Env.get, ctxEnv], by simp +decide [Env.get, ctxEnv], trivial⟩
     subst eC
     exact specR_returnI _ w (by simp +decide [Env.get])
       (fun t ht => ⟨EH, envM, tblM, H, hpE, hpH, hokN, sr_of_eq ht.sr rfl rfl rfl rfl, hgt, hfl, hlp⟩)

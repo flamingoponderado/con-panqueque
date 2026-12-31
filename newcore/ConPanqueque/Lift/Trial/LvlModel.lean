@@ -84,7 +84,7 @@ theorem putLvl_new {a : Atoms} {L : Level} (h : ¬ Sto a L) :
   | some i => exact absurd ⟨i, findLvl_some hf⟩ h
 
 theorem pushLvl_ext (a : Atoms) (L : Level) : LExt a { a with nl := a.nl + 1, lvl := fun j => if j = a.nl then L else a.lvl j } :=
-  ⟨⟨Nat.le_succ _, fun j hj => ite_eq_right (Nat.ne_of_lt hj), Nat.le_refl _, fun _ _ => rfl, Nat.le_refl _, fun _ _ => rfl, rfl, fun _ _ h => ⟨h, rfl⟩⟩,
+  ⟨⟨Nat.le_succ _, fun _j hj => ite_eq_right (Nat.ne_of_lt hj), Nat.le_refl _, fun _ _ => rfl, Nat.le_refl _, fun _ _ => rfl, rfl, fun _ _ h => ⟨h, rfl⟩⟩,
     rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- What the storing of a level gives. -/

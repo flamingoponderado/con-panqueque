@@ -278,7 +278,7 @@ theorem sev_ilSize (Γ : Env) (len : Nat) (hl : len < 2 ^ 61) (h : Γ.get ilN = 
   · subst h0; simp
   · have : BitVec.ofNat 64 len ≠ 0#64 := by
       intro e; have := congrArg BitVec.toNat e; simp at this; omega
-    simp [this, Nat.mod_eq_of_lt (show len < 2 ^ 64 by omega)]
+    simp [this]
     rw [Nat.mod_eq_of_lt (by omega), Nat.max_eq_left (by omega)]; omega
 
 theorem il_const (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok : CtxOK C)
@@ -373,8 +373,8 @@ theorem il_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       refine Str.callBR_spec (Str.ROk.strTable _) ilR Str.fStrTbl [] [] (Str.strTblBody C) [] (by decide) rfl
         (by decide) hcp.st trivial (Str.st_spec C hok hcp s) (fun b => ?_)
       cases b
-      · exact specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => specR_hangI)
-      refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+      · exact specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => specR_hangI)
+      refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       rw [ite_eq_left rfl]
       unfold pinString
       refine specR_pinAtI hok PIN_STRING (by decide) ilS (by decide) ?_
@@ -400,14 +400,14 @@ theorem il_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     refine Str.callBR_spec (Str.ROk.pure _) ilR Str.fLitByte [] [] B [] (by decide) rfl (by decide) hLB.1 trivial
       (hfl ▸ hLB.2 C.H (List.prefix_refl _) s) (fun g => ?_)
     cases g
-    · exact specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => specR_hangI)
-    refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · exact specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => specR_hangI)
+    refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     rw [ite_eq_left rfl]
     refine Str.callBR_spec (Str.ROk.byteTable _) ilR Str.fByteTbl [] [] (Str.byteTblBody C) [] (by decide) rfl
       (by decide) hcp.bt trivial (Str.bt_spec C hok hcp s) (fun g => ?_)
     cases g
-    · exact specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => specR_hangI)
-    refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · exact specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => specR_hangI)
+    refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     rw [ite_eq_left rfl]
     unfold pinByteArray
     refine specR_pinAtI hok PIN_BYTE_ARRAY (by decide) ilS (by decide) ?_

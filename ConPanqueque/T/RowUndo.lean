@@ -34,7 +34,7 @@ theorem curL_of_succ {slots : List Nat} {lo i j : Nat} (h : slots[j]? = some (i 
   have hv : slots.getD j 0 = i + 1 := by simp [List.getD_eq_getElem?_getD, h]
   unfold curL; rw [hv]; simp
 
-theorem curL_step {slots : List Nat} {lo i j j' : Nat} (hlo : lo ≤ i) (hj : slots[j]? = some (i + 1))
+theorem curL_step {slots : List Nat} {lo i j : Nat} (hlo : lo ≤ i) (hj : slots[j]? = some (i + 1))
     (hu : ∀ x, slots[x]? = some (i + 1) → x = j) (x : Nat) :
     curL slots lo (i + 1) x = if x = j then 0 else curL slots lo i x := by
   by_cases e : x = j
@@ -69,7 +69,7 @@ theorem curL_done {α : Type} {home : α → Nat} {rows : List α} {slots : List
     curL slots lo rows.length j = if lo < slots.getD j 0 then 0 else slots.getD j 0 := by
   unfold curL
   by_cases h : lo < slots.getD j 0
-  · rw [if_pos h]
+  · rw [ite_eq_left h]
     by_cases hj : j < slots.length
     · have hv := List.getElem?_eq_getElem hj
       generalize hw : slots[j] = w at hv
@@ -77,9 +77,9 @@ theorem curL_done {α : Type} {home : α → Nat} {rows : List α} {slots : List
       | zero => simp [List.getD_eq_getElem?_getD, hv] at h
       | succ k =>
         have := hinv.named j k hv
-        rw [if_pos ⟨h, by simp [List.getD_eq_getElem?_getD, hv]; omega⟩]
+        rw [ite_eq_left ⟨h, by simp [List.getD_eq_getElem?_getD, hv]; omega⟩]
     · simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega : slots.length ≤ j)] at h
-  · rw [if_neg h, if_neg (fun h' => h h'.1)]
+  · rw [ite_eq_right h, ite_eq_right (fun h' => h h'.1)]
 
 section
 variable {σ : Type}
@@ -106,7 +106,7 @@ theorem findSlot_specL (u : PState σ) (g : VGeo) (slots : List Nat) (W : Nat �
     (hsd : slots[at_ g.n h d]? = some (i + 1))
     (huq : ∀ x, slots[x]? = some (i + 1) → x = at_ g.n h d)
     (hsl : ∀ j, j < g.n → ∀ v, slots[j]? = some v → v < 2 ^ 32)
-    (hS : g.S.toNat + 8 * g.n < 2 ^ 64)
+    (_hS : g.S.toNat + 8 * g.n < 2 ^ 64)
     (hM : u.memaddrs (g.C + 16) ∧ u.memory (g.C + 16) = .word (BitVec.ofNat 64 (g.n - 1)))
     (hmem : ∀ j, j < g.n → u.memaddrs (g.S + BitVec.ofNat 64 (8 * j)) ∧
       u.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word (W (curL slots lo i j)))
@@ -387,7 +387,7 @@ theorem rowBody_specL {α : Type} (b : PState σ) (g : VGeo) (enc : α → List 
     · exact absurd rfl ej
     · exact absurd rfl ev
   · show (if _ then _ else _) = _
-    have hcs := curL_step (j' := 0) hlo0 hsd (fun x hx => hinv.uniq x _ i hx hsd) j
+    have hcs := curL_step hlo0 hsd (fun x hx => hinv.uniq x _ i hx hsd) j
     split
     · rename_i e
       have := slot_inj g hS hj hjd e

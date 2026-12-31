@@ -323,9 +323,9 @@ theorem zc_spec (C : Ctx) (hok : CtxOK C) (hc : ZcCodes C) (s : AState) (hwf : L
   all_goals
     intro u H acc oa hpH hd hb
     refine specR_prologue (postZc_locals _ s acc) (Knot.params_none _ zcLocals zcParams _ (by decide) (by decide)) ?_
-    refine specR_assignI lFl (vv lFll) C.FLl (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFll) C.FLl (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv zcU) (Enc.idxW u) (by decide) (by simp +decide [Env.get, zcParams, ctxEnv]) ?_
-    refine specR_lviewPI (C := ctxH C H) u (by simp) (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+    refine specR_lviewPI (C := ctxH C H) u (by simp) (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, ctxEnv]) (by decide)
       (fun v P hv _ _ => ?_)
   -- zero
   · rcases v with _ | ⟨a⟩ | ⟨a, b⟩ | ⟨a, b⟩ | ⟨n⟩
@@ -367,7 +367,7 @@ theorem zc_spec (C : Ctx) (hok : CtxOK C) (hc : ZcCodes C) (s : AState) (hwf : L
         (by simpa [encLView, Enc.encBinL] using wordsAt_mem1 P (Enc.idxW a) (Enc.idxW b) [] []) ?_
       refine specR_dropM ?_
       refine specR_callPure (C := ctxH C H) zcR1 fZc zcParams [vv zcX, vv zcA] zcBody [Enc.idxW a, cellA C oa] (zps _) (by decide) rfl (by decide) hc.self
-        ⟨by simp, by simp <;> rfl, trivial⟩ (PostZc (ctxH C H) s (acc))
+        ⟨by simp, by simp; rfl, trivial⟩ (PostZc (ctxH C H) s (acc))
         (fun r w _ H' => ∃ o ns, w = cellA C o ∧ BlkAt H' o (((acc) ++ ns).map Enc.idxW) ∧ Frontend.denoteNList s.store.ls.ns ns = some r)
         (fun r w s' st ⟨hs, H', o, ns, hp, hw, hb, hdn, hsr⟩ => ⟨H', hp, ⟨o, ns, hw, hb, hdn⟩, by rw [hs]; exact hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu zcParams _ rfl hlk) (ihp _ H _ _ hpH hda hb))
@@ -375,14 +375,14 @@ theorem zc_spec (C : Ctx) (hok : CtxOK C) (hc : ZcCodes C) (s : AState) (hwf : L
         (fun w H1 hp1 ⟨o1, ns1, hw, hb1, hdn1⟩ => ?_)
       subst hw
       refine specR_callPure (C := ctxH C H1) zcR fZc zcParams [vv zcY, vv zcR1] zcBody [Enc.idxW b, cellA C o1] (zps _) (by decide) rfl (by decide) hc.self
-        ⟨by simp, by simp <;> rfl, trivial⟩ (PostZc (ctxH C H1) s (acc ++ ns1))
+        ⟨by simp, by simp, trivial⟩ (PostZc (ctxH C H1) s (acc ++ ns1))
         (fun r w _ H' => ∃ o ns, w = cellA C o ∧ BlkAt H' o (((acc ++ ns1) ++ ns).map Enc.idxW) ∧ Frontend.denoteNList s.store.ls.ns ns = some r)
         (fun r w s' st ⟨hs, H', o, ns, hp, hw, hb, hdn, hsr⟩ => ⟨H', hp, ⟨o, ns, hw, hb, hdn⟩, by rw [hs]; exact hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu zcParams _ rfl hlk) (ihq _ H1 _ _ (hpH.trans hp1) hdb (by simpa using hb1)))
 
         (fun w H2 hp2 ⟨o2, ns2, hw, hb2, hdn2⟩ => ?_)
       subst hw
-      exact specR_returnI _ (cellA C o2) (by simp <;> rfl) (fun t ht => ⟨rfl, H2, o2, ns1 ++ ns2, hp1.trans hp2, rfl,
+      exact specR_returnI _ (cellA C o2) (by simp) (fun t ht => ⟨rfl, H2, o2, ns1 ++ ns2, hp1.trans hp2, rfl,
         by simpa [List.append_assoc] using hb2, dnl_append hdn1 hdn2, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     all_goals first
       | (have h := ConRon.Bridge.denoteL_zero_inv hwf hv hd; cases h)
@@ -402,14 +402,14 @@ theorem zc_spec (C : Ctx) (hok : CtxOK C) (hc : ZcCodes C) (s : AState) (hwf : L
         (by simpa [encLView, Enc.encBinL] using wordsAt_mem1 P (Enc.idxW a) (Enc.idxW b) [] []) ?_
       refine specR_dropM ?_
       refine specR_callPure (C := ctxH C H) zcR fZc zcParams [vv zcY, vv zcA] zcBody [Enc.idxW b, cellA C oa] (zps _) (by decide) rfl (by decide) hc.self
-        ⟨by simp, by simp <;> rfl, trivial⟩ (PostZc (ctxH C H) s (acc))
+        ⟨by simp, by simp; rfl, trivial⟩ (PostZc (ctxH C H) s (acc))
         (fun r w _ H' => ∃ o ns, w = cellA C o ∧ BlkAt H' o (((acc) ++ ns).map Enc.idxW) ∧ Frontend.denoteNList s.store.ls.ns ns = some r)
         (fun r w s' st ⟨hs, H', o, ns, hp, hw, hb, hdn, hsr⟩ => ⟨H', hp, ⟨o, ns, hw, hb, hdn⟩, by rw [hs]; exact hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu zcParams _ rfl hlk) (ihq _ H _ _ hpH hdb hb))
 
         (fun w H1 hp1 ⟨o1, ns1, hw, hb1, hdn1⟩ => ?_)
       subst hw
-      exact specR_returnI _ (cellA C o1) (by simp <;> rfl) (fun t ht => ⟨rfl, H1, o1, ns1, hp1, rfl, hb1, hdn1, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      exact specR_returnI _ (cellA C o1) (by simp) (fun t ht => ⟨rfl, H1, o1, ns1, hp1, rfl, hb1, hdn1, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     all_goals first
       | (have h := ConRon.Bridge.denoteL_zero_inv hwf hv hd; cases h)
       | (obtain ⟨_, h, _⟩ := ConRon.Bridge.denoteL_succ_inv hwf hv hd; cases h)
@@ -426,8 +426,8 @@ theorem zc_spec (C : Ctx) (hok : CtxOK C) (hc : ZcCodes C) (s : AState) (hwf : L
         (by simpa [encLView, Enc.encParam] using wordsAt_mem0 P (Enc.idxW n) [] []) ?_
       refine specR_dropM ?_
       refine ExPre.specR_callApp (C := ctxH C H) (ctxOK_H hok H) hc.app zcR (vv zcA) (vv zcN) oa (acc.map Enc.idxW) (Enc.idxW n)
-        (by decide) hb (by simp <;> rfl) (by simp) (fun H1 o1 hp1 hb1 => ?_)
-      exact specR_returnI _ (cellA C o1) (by simp <;> rfl) (fun t ht => ⟨rfl, H1, o1, [n], hp1, rfl, by simpa using hb1,
+        (by decide) hb (by simp; rfl) (by simp) (fun H1 o1 hp1 hb1 => ?_)
+      exact specR_returnI _ (cellA C o1) (by simp; rfl) (fun t ht => ⟨rfl, H1, o1, [n], hp1, rfl, by simpa using hb1,
         by simp [Frontend.denoteNList, hdn, zps], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     all_goals first
       | (have h := ConRon.Bridge.denoteL_zero_inv hwf hv hd; cases h)

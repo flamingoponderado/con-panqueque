@@ -354,7 +354,7 @@ theorem fold_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : C
       fun j hj hij => recOK_new (hrec j hj hij) hp0
     -- the record's kind tag
     refine UD.specR_heapLoadI' (C := C0) foT (vv foQ) rs[i].1 _ (recOK_tag (hrec0 i hil (le_refl _))) (by decide)
-      (by simp +decide [sev, Env.get]; rfl) ?_
+      (by simp +decide [Env.get]; rfl) ?_
     -- after the record: the reset, the release, the next records
     have common : ∀ (Γ' : Env) (a : IFEnv) (s2 : AState) (EH : List (BitVec 64))
         (envM tblM : Std.HashMap NIdx (BitVec 64)) (H1 : List (BitVec 64)),
@@ -466,14 +466,14 @@ theorem fold_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : C
       rw [ConPanqueque.Bridge.checkDeclsBGo_cons_other _ _ _ _ _ hv]
       refine specR_requireOffI (fun hoff => ?_)
       refine specR_valE rs[i].2 (by simp [Env.get]) (fun h0 => absurd hv (by simp [h0])) (fun _ => ?_)
-      refine stepAt _ _ _ _ _ (by simp +decide [sev, Env.get]) (by simp +decide [sev, Env.get, foParams, ctxEnv])
+      refine stepAt _ _ _ _ _ (by simp +decide [Env.get]) (by simp +decide [Env.get, foParams, ctxEnv])
         (by decide) hseq ⟨di, hdi⟩ hpins ?_
       intro a w1 s1 EH envM tblM H1 hstr hpH hokN hgt hfl hlp
       refine common _ a _ EH envM tblM H1 (by simp +decide [Env.get]) ?_ hpH hokN hgt hfl hlp
         (ConPanqueque.Bridge.stepB_other hv hoff hstr)
-      exact ⟨by simp +decide [sev, Env.get, foParams, ctxEnv],
+      exact ⟨by simp +decide [Env.get, foParams, ctxEnv],
         by simp +decide [sev, Env.get, foParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get, foParams, ctxEnv], by simp +decide [sev, Env.get, foParams, ctxEnv], trivial⟩
+        by simp +decide [Env.get, foParams, ctxEnv], by simp +decide [Env.get, foParams, ctxEnv], trivial⟩
 
 end
 

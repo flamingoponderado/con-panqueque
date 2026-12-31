@@ -358,7 +358,7 @@ theorem sa_spec (C : Ctx) (hok : CtxOK C) (hc : SaCodes C) (s : AState) (hwf : L
     have hbig := cellA_big hok ht.sr (blkAt_lt hb)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, saParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hbig.2.1) (fun h => absurd rfl h) (fun _ => ?_)
     refine UD.specR_heapLoadI' (C := ctxH C H) saN (vv saW) o _ (by have h := hb.1; simp only [List.length_map] at h; exact h)
-      (by decide) (by simp +decide [Env.get, saParams, ctxEnv] <;> rfl) ?_
+      (by decide) (by simp +decide [Env.get, saParams, ctxEnv]; rfl) ?_
     obtain ⟨hlen, hget⟩ := LSub.denoteNList_get _ ns ps hdn
     have hsz := blk_small0 (ctxOK_H hok H) ht.sr hb
     simp only [List.length_map] at hsz
@@ -367,7 +367,7 @@ theorem sa_spec (C : Ctx) (hok : CtxOK C) (hc : SaCodes C) (s : AState) (hwf : L
       have hns : ns = [] := List.eq_nil_of_length_eq_zero (by simp at hlen; omega)
       subst hns
       refine specR_ifI _ 1 (by simp +decide [sev, Env.get, saParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-      exact specR_returnI _ (cellA C o) (by simp +decide [Env.get, saParams, ctxEnv] <;> rfl)
+      exact specR_returnI _ (cellA C o) (by simp +decide [Env.get, saParams, ctxEnv])
         (fun t ht => ⟨rdStep_refl hrd, H, List.prefix_refl _, ⟨o, [], rfl, hb, hdn⟩, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     | cons n rest =>
       have hne : BitVec.ofNat 64 ns.length ≠ 0 := by
@@ -395,7 +395,7 @@ theorem sa_spec (C : Ctx) (hok : CtxOK C) (hc : SaCodes C) (s : AState) (hwf : L
       refine specR_callNIH (C := ctxH C H2) saR fSb sbParams [vv saW, .const 0, vv saN, vv saK, vv saL, vv saU, vv saA] sbBody
         [cellA C o, BitVec.ofNat 64 0, BitVec.ofNat 64 ns.length, ecell C ok, BitVec.ofNat 64 khs.length, Enc.idxW us, cellA C oe]
         (by decide) rfl (by decide) hc.sb.self
-        ⟨by simp +decide [Env.get, saParams, ctxEnv] <;> rfl, rfl, by simp, by simp +decide [Env.get, saParams, ctxEnv] <;> rfl, by simp +decide [Env.get, saParams, ctxEnv], by simp +decide [Env.get, saParams, ctxEnv], by simp <;> rfl, trivial⟩
+        ⟨by simp +decide [Env.get, saParams, ctxEnv], rfl, by simp, by simp +decide [Env.get, saParams, ctxEnv], by simp +decide [Env.get, saParams, ctxEnv], by simp +decide [Env.get, saParams, ctxEnv], by simp, trivial⟩
         (PostSB (ctxH C H2) s) (fun r w s' H' => s' = s ∧ pwEnc C H' s r w)
         (fun r w s' st ⟨hs, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hs, hw⟩, by rw [hs]; exact hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu sbParams _ rfl hlk)

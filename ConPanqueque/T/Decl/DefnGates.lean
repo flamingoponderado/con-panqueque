@@ -39,7 +39,7 @@ def cvP (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (.assign .local dgL (.load .one (vv dgP))) <|
   .seq (.assign .local dgT (.load .one (.op .add [vv npC, .const 16]))) rest
 
-def byoBody (C : Ctx) : ProgHOL 64 := prologue dgLocals <|
+def byoBody (_C : Ctx) : ProgHOL 64 := prologue dgLocals <|
   .seq (.assign .local dgN (.load .one (vv npC))) <|
   callX dgR fBon [vv dgN] <| orF dgR <| cvP <|
   callX dgR fBo2 [vv dgN, vv dgL, vv dgT] <| orStop dgR <|
@@ -200,7 +200,7 @@ theorem dg_none (C : Ctx) (ps : List MlS) (vals : List (BitVec 64)) (h1 : ∀ x 
 /-- The definition is read back from the pushed environment; the other names answer as before. -/
 theorem push_defn (fe : IFEnv) (cv : IConstantVal) (v : EIdx) (hint : ConLeche.ReducibilityHint) :
     (fe.push (.defnInfo cv v hint)).find? cv.name = some (.defnInfo cv v hint) := by
-  rw [IFEnv.find?_push]; simp [IConstantInfo.name, IConstantInfo.toConstantVal]
+  rw [IFEnv.find?_push]; simp [IConstantInfo.name]
 
 theorem push_other (fe : IFEnv) (cv : IConstantVal) (v : EIdx) (hint : ConLeche.ReducibilityHint) (n : NIdx)
     (h : n ≠ cv.name) : (fe.push (.defnInfo cv v hint)).find? n = fe.find? n := by
@@ -275,8 +275,8 @@ theorem ofg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   refine specR_ldPI (C := ctxH C H1) (D := ctxLocals ++ dgLocals) dgA (by decide) PIN_STRING_OF_LIST _ (name_cell (ctxOK_H hok H1) _ (by decide)) ?_
   refine specR_assignI dgK _ (boolW (cv.name == C.pins.names[PIN_STRING_OF_LIST]!)) (by decide)
     (Str.sev_eqB (v1 := Enc.idxW cv.name) (v2 := Enc.idxW C.pins.names[PIN_STRING_OF_LIST]!) (by simp +decide [Env.get])
-      (by simp +decide [Env.get]; try rfl) (Str.idx_eqB _ _)) ?_
-  simp only [checkOfListGateAtFe2, defnValue, push_defn, bind_assoc, pure_bind]
+      (by simp +decide [Env.get]; rfl) (Str.idx_eqB _ _)) ?_
+  simp only [checkOfListGateAtFe2, defnValue, push_defn]
   have hpt := Str.tyT_defn cv v hint (by omega : cv.levelParams.length < 2 ^ 63)
   -- the type's test done: the certificates, at the environment without the definition
   have hrest : ∀ (b k : Bool) (hk : b = (cv.name == C.pins.names[PIN_STRING_OF_LIST]!)) (s2 : AState) (H2 : List (BitVec 64)) (Γ : Env), C.H <+: H2 →
@@ -308,7 +308,7 @@ theorem ofg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
         cv.name false k (some v) >>= fun _ => pure (feBack C.fe (.defnInfo cv v hint))) (by simp only [bind_assoc]; rfl) ?_
     refine specR_fnB (C := ctxH C H1) (fn_of (C := ctxH C H1) Str.arrowParams Str.arrowBody hc.w.ls.aw (by decide) rfl (fun s =>
       Str.arrow_spec ra (ctxH C H1) (ctxOK_H hok H1) (by ctx_tr hc.w.ls.amc.s.p) s _ _ _ hpt _ _)) dgR _ (by decide)
-      ⟨by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get]; try rfl, by simp +decide [Env.get]; try rfl, trivial⟩
+      ⟨by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get]; rfl, by simp +decide [Env.get]; rfl, trivial⟩
       (fun k s2 H2 hp2 => ?_)
     exact hrest false k rfl s2 H2 _ (hp1.trans hp2) (by simp +decide [Env.get]) (by simp +decide [Env.get, dmParams, ctxEnv])
       (by simp +decide [Env.get]) (by simp) (by simp +decide [Env.get, dmParams, ctxEnv])

@@ -171,7 +171,7 @@ theorem instQ_spec (C : Ctx) (hok : CtxOK C)
   have hp1 : C.EH <+: C.EH ++ ws1 := List.prefix_append _ _
   have hj1 : C.EH.length < (ctxE C (C.EH ++ ws1)).EH.length := by show _ < (C.EH ++ ws1).length; simp; omega
   refine specR_envStoreI (ctxOK_E hok hp1) (vv iqB) (vv iqLn) C.EH.length hj1 (BitVec.ofNat 64 lps.length)
-    (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get]) ?_
+    (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get]) ?_
   have hp2 : C.EH <+: (C.EH ++ ws1).set C.EH.length (BitVec.ofNat 64 lps.length) :=
     prefix_set_ge hp1 C.EH.length (le_refl _) _
   have hE2len : ((C.EH ++ ws1).set C.EH.length (BitVec.ofNat 64 lps.length)).length = C.EH.length + (lps.length + 1) := by
@@ -191,7 +191,7 @@ theorem instQ_spec (C : Ctx) (hok : CtxOK C)
       (specR_pureState (cpy_spec C hok hcp o C.EH.length (lps.map Enc.idxW) hb (le_refl _) (by simp; omega) s _ 0 E2
         hp2 (by simp [hE2len]; omega) rfl (Nat.zero_le _))))
     (fun _ w s3 C3 ⟨hs3, E3, eC, h1, h2, h3⟩ => ?_)
-  · exact ⟨by simp +decide [Env.get, iqParams, ctxEnv] <;> rfl, by simp +decide [Env.get], rfl,
+  · exact ⟨by simp +decide [Env.get, iqParams, ctxEnv], by simp +decide [Env.get], rfl,
       by simp +decide [Env.get], trivial⟩
   subst eC hs3
   have hp3 : C.EH <+: E3 := by
@@ -211,7 +211,7 @@ theorem instQ_spec (C : Ctx) (hok : CtxOK C)
   refine specR_envStoresI (C := C) hok iqX E3.length (by simp [Env.get_cons]; rfl)
     (by have := hp3.length_le; omega) _ ws 0 (E3 ++ ws2) _ hp4 (by simp [hws2])
     ⟨by simp +decide [Env.get, iqParams, ctxEnv], by simp +decide [Env.get],
-      by simp +decide [Env.get] <;> rfl, by simp +decide [Env.get],
+      by simp +decide [Env.get], by simp +decide [Env.get],
       by simp +decide [Env.get, iqParams, ctxEnv], by simp +decide [Env.get, iqParams, ctxEnv],
       by simp +decide [Env.get, iqParams, ctxEnv], by simp +decide [Env.get, iqParams, ctxEnv],
       by simp +decide [Env.get, iqParams, ctxEnv], by simp +decide [Env.get, iqParams, ctxEnv], trivial⟩
@@ -229,7 +229,7 @@ theorem instQ_spec (C : Ctx) (hok : CtxOK C)
   have hcie' := hcie E4 E3.length C.EH.length hpE hlay
   -- the key, then the table
   refine specR_storeKBI (ctxOK_E hok hpE) 0 (by decide) (vv iqN) (Enc.idxW ci.name) (by simp +decide [Env.get])
-    (by simp +decide [Env.get, iqParams, ctxEnv] <;> rfl) ?_
+    (by simp +decide [Env.get, iqParams, ctxEnv]; rfl) ?_
   set fe' := (C.fe.push ci).setFlags C.fe.natLit C.fe.strLit with hfe'
   refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure (C.fe.push ci)) rfl ?_
   refine specR_memoSetGIC (C := ctxE C E4) (C' := ctxIns C fe' E4 (C.envM.insert ci.name (ecell C E3.length)))
@@ -245,9 +245,9 @@ theorem instQ_spec (C : Ctx) (hok : CtxOK C)
       subst e; exact hM _ (Enc.idxW ci.name) (by simp)) (fun w => ?_)
   · rfl
   · rfl
-  · simp +decide [Env.get] <;> rfl
+  · simp +decide [Env.get]; rfl
   try simp only [pure_bind]
-  exact specR_returnI _ (ecell C E3.length) (by simp +decide [Env.get] <;> rfl)
+  exact specR_returnI _ (ecell C E3.length) (by simp +decide [Env.get]; rfl)
     (fun t ht => ⟨E4, E3.length, hpE, hcie', sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end

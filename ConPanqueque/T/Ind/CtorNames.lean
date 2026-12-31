@@ -118,11 +118,11 @@ theorem cnf_spec (C : Ctx) (hok : CtxOK C)
     refine UD.specR_heapLoadI' (C := ctxH C H) cnfX _ (om + 1 + 2 * i) _ (ConPanqueque.T.Decl.get_prefix h1 h0H) (by decide)
       (by simp +decide [sev, Env.get, cnfParams, ctxEnv]; exact cellA_pair1 C om i (by omega)) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) cnfY _ oc _ (ConPanqueque.T.Decl.get_prefix hcv.1 h0H) (by decide)
-      (by simp +decide [sev, Env.get_cons]; rfl) ?_
+      (by simp +decide [Env.get_cons]; rfl) ?_
     have hj : o + 1 + i < (ctxH C H).H.length := by show o + 1 + i < H.length; omega
     refine specR_heapStoreI (ctxOK_H hok H) _ (vv cnfY) (o + 1 + i) hj (Enc.idxW ms[i].1.name)
-      (by simp +decide [sev, Env.get_cons, Env.get, cnfParams, ctxEnv]; exact cellA_mulIdx C o i (by omega))
-      (by simp [sev, Env.get_cons]) ?_
+      (by simp +decide [sev, Env.get, cnfParams, ctxEnv]; exact cellA_mulIdx C o i (by omega))
+      (by simp [Env.get_cons]) ?_
     change SpecR (Inv (ctxH C (H.set (o + 1 + i) (Enc.idxW ms[i].1.name))) _ _ _ _) _ _ _ _
     generalize hB : H.set (o + 1 + i) (Enc.idxW ms[i].1.name) = B
     have hBl : B.length = H.length := by rw [← hB]; simp
@@ -140,10 +140,10 @@ theorem cnf_spec (C : Ctx) (hok : CtxOK C)
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNIG (C := ctxH C B) cnfR fCnFillN cnfParams [vv cnfQ, vv cnfD, .op .add [vv cnfI, .const 1], vv cnfK]
       cnfBody [cellA C om, cellA C o, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 ms.length] (by decide) rfl (by decide) hcode
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, cnfParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cnfParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, cnfParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, cnfParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, cnfParams, ctxEnv],
+        by simp +decide [Env.get, cnfParams, ctxEnv],
+        by simp +decide [sev, Env.get, cnfParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, cnfParams, ctxEnv], trivial⟩
       (fun a w s' st => (pure () : AM Unit) s = .ok (a, s') ∧ PostCNF C Hc' o ms (i + 1) B.length a w s' st)
       (fun a w s' H' => s' = s ∧ Hc' <+: H' ∧ H.length ≤ H'.length ∧
         ∀ j (hj : j < ms.length), i + 1 ≤ j → H'[o + 1 + j]? = some (Enc.idxW ms[j].1.name))
@@ -185,12 +185,12 @@ theorem cnn_spec (C : Ctx) (hok : CtxOK C) (hc : CNNCodes C)
     (fun hm58 => ?_)
   refine specR_allocI (C := ctxH C H) cnnNb _ (cs.length + 1) (by omega) (by decide) (fun v => ?_)
     (fun H2 ws hp2 hws hroom => ?_)
-  · simp +decide [sev, Env.get_cons, Env.get, cnnParams, ctxEnv]
+  · simp +decide [sev, Env.get, cnnParams, ctxEnv]
     apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
   have hp2' : H <+: H2 := hp2
   have hq0 : H2.length < (ctxH (ctxH C H) (H2 ++ ws)).H.length := by show H2.length < (H2 ++ ws).length; simp; omega
   refine specR_heapStoreI (ctxOK_H hok _) (vv cnnNb) (vv cnnK) H2.length hq0 (BitVec.ofNat 64 cs.length)
-    (by simp +decide [sev, Env.get_cons] <;> rfl) (by simp +decide [sev, Env.get_cons, Env.get, cnnParams, ctxEnv]) ?_
+    (by simp +decide [Env.get_cons]; rfl) (by simp +decide [Env.get, cnnParams, ctxEnv]) ?_
   change SpecR (Inv (ctxH C ((H2 ++ ws).set H2.length (BitVec.ofNat 64 cs.length))) _ _ _ _) _ _ _ _
   generalize hB : (H2 ++ ws).set H2.length (BitVec.ofNat 64 cs.length) = B
   have hBlen : B.length = H2.length + (cs.length + 1) := by rw [← hB]; simp [hws]
@@ -205,8 +205,8 @@ theorem cnn_spec (C : Ctx) (hok : CtxOK C) (hc : CNNCodes C)
   refine specR_pureBind () ?_
   refine specR_callNIG (C := ctxH C B) cnnX fCnFillN cnfParams [vv cnnQ, vv cnnNb, .const 0, vv cnnK] cnfBody
     [cellA C om, cellA C H2.length, BitVec.ofNat 64 0, BitVec.ofNat 64 cs.length] (by decide) rfl (by decide) hc.fill
-    ⟨by simp +decide [sev, Env.get_cons, Env.get, cnnParams, ctxEnv], by simp +decide [sev, Env.get_cons]; rfl, rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, cnnParams, ctxEnv], trivial⟩
+    ⟨by simp +decide [Env.get, cnnParams, ctxEnv], by simp +decide [Env.get_cons]; rfl, rfl,
+      by simp +decide [Env.get, cnnParams, ctxEnv], trivial⟩
     (fun a w s' st => (pure () : AM Unit) s = .ok (a, s') ∧ PostCNF C Hc H2.length cs 0 B.length a w s' st)
     (fun a w s' H' => s' = s ∧ Hc <+: H' ∧
       ∀ j (hj : j < cs.length), 0 ≤ j → H'[H2.length + 1 + j]? = some (Enc.idxW cs[j].1.name))
@@ -236,8 +236,8 @@ theorem cnn_spec (C : Ctx) (hok : CtxOK C) (hc : CNNCodes C)
     (by rw [List.drop_zero, bind_pure]) ?_
   refine specR_callNIH (C := ctxH C H3) cnnR fNdg ndgParams [vv cnnNb, .const 0, vv cnnK] ndgBody
     [cellA C H2.length, BitVec.ofNat 64 0, BitVec.ofNat 64 (cs.map (·.1.name)).length] (by decide) rfl (by decide) hc.ndg
-    ⟨by simp +decide [sev, Env.get_cons]; rfl, rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, cnnParams, ctxEnv], trivial⟩
+    ⟨by simp +decide [Env.get_cons]; rfl, rfl,
+      by simp +decide [Env.get, cnnParams, ctxEnv], trivial⟩
     (PostB (ctxH C H3)) (fun r w _ _ => w = boolW r) (fun r w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ndgParams _ rfl hlk)
       (ndg_spec C hc.ndh hc.ndg (cs.map (fun x => x.1.name)) H2.length (by simp; omega) _ 0 H3 s (hp.trans hp3')
@@ -245,7 +245,7 @@ theorem cnn_spec (C : Ctx) (hok : CtxOK C) (hc : CNNCodes C)
     (fun r w s4 H4 hp4 hw => ?_)
   subst hw
   have hp4' : H3 <+: H4 := hp4
-  exact specR_returnI _ _ (by simp [sev, Env.get_cons])
+  exact specR_returnI _ _ (by simp [Env.get_cons])
     (fun t ht => ⟨H4, hp3'.trans hp4', rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end

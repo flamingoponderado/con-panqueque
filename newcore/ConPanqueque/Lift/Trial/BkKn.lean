@@ -44,7 +44,7 @@ theorem DomP.sbs {Q : Expr → Prop} (h : Sbs Q) : ∀ n, Sbs (DomP Q n)
       fun ⟨t, b, e, q⟩ i m c => ⟨t.abstractRange i m c, b.abstractRange i m (c + 1), by rw [e]; rfl, (DomP.sbs h n).abs q _ _ _⟩⟩
 
 theorem TlP.close {P : Expr → Prop} (h : Sbs P) (i : Nat) {body : Expr} (hb : P body) : ∀ (ds : List Expr) (m : Nat), TlP P ds.length (closeB .forallE i ds m body)
-  | [], m => h.abs hb _ _ _
+  | [], _m => h.abs hb _ _ _
   | _ :: ds, m => ⟨_, _, rfl, TlP.close h i hb ds (m + 1)⟩
 
 theorem DomP.close {Q : Expr → Prop} (h : Sbs Q) (i : Nat) {body D : Expr} (hD : Q D) : ∀ (ds : List Expr) (m k : Nat), ds[k]? = some D → DomP Q k (closeB .forallE i ds m body)

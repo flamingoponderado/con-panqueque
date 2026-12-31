@@ -103,7 +103,7 @@ theorem decodeH_spec (t : PanSemStateFiniteExact 64 σ) (i : Idx k)
       (eval_const t2 _), hx]) (by lk [t2, t1]; exact hwi)]
     exact restore _ 4 _ rfl (by lk [t2, t1]) (by lk [t2]) (by lk) (fun y a b c => by lk [t2, t1])
       (by simp [Idx.tag, hw]) rfl rfl
-  · simp only [bw, hw, ↓reduceIte, ne_eq, not_true_eq_false, eq_self_iff_true, Bool.false_eq_true]
+  · simp only [bw, hw, ↓reduceIte, ne_eq, not_true_eq_false, Bool.false_eq_true]
     have hgv : (Enc.idxW i >>> (26 : BitVec 64).toNat) &&& 15 = BitVec.ofNat 64 i.tag.toNat := by
       apply BitVec.eq_of_toNat_eq
       rw [show (15 : BitVec 64) = BitVec.ofNat 64 (2 ^ 4 - 1) from rfl, and_mask_nat _ 4 (by decide),

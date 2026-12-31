@@ -1086,7 +1086,7 @@ structure ReCodes (C : Ctx) (Bfab : ProgHOL 64) : Prop where
 
 theorem re_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
     (hok : CtxOK C) (Bfab : ProgHOL 64) (hc : ReCodes C Bfab)
-    (s : AState) (d : Nat) (rl : IRecRule) (qr : Nat) (cvj : IConstantVal) (cnP nF : Nat) (T : NIdx) (qj : Nat)
+    (s : AState) (d : Nat) (rl : IRecRule) (qr : Nat) (cvj : IConstantVal) (cnP _nF : Nat) (T : NIdx) (qj : Nat)
     (m : EIdx) (cvT : IConstantVal) (caps : IIndCaps) (qT : Nat) (tbl : IProjTable) (o : Nat)
     (hcT : CIE C.EB C.EH qT (.indInfo cvT caps)) (htb : TblE C.EB C.EH o tbl)
     (hIO : ∀ (H : List (BitVec 64)) s1, C.H <+: H → ∀ e', Callee (σ := σ) (ctxH C H) kParams
@@ -1138,8 +1138,8 @@ theorem re_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   rw [ite_eq_left (show (hh.tag == ETag.const) = true by simp [htg, ETag.const])]
   refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lDh (vv eqHh) (Enc.idxW hh) (by decide) (by simp) ?_
-  refine ILP.specR_viewIv (C := ctxH C H2) hh (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl)
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+  refine ILP.specR_viewIv (C := ctxH C H2) hh (by simp) (by simp +decide [Env.get]; rfl)
+    (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun v P hv htn _ => ?_)
   have h3 : v.tagN = 3 := by rw [htn, htg]; rfl
   obtain ⟨T', ust, rfl⟩ := UD.tagN_const h3
   dsimp only
@@ -1150,8 +1150,8 @@ theorem re_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   refine specR_dropM ?_
   refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lDh (vv eqUs) (Enc.idxW ust) (by decide) (by simp) ?_
-  refine specR_lsviewPI (C := ctxH C H2) ust (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl)
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vl Pl hvl _ hvll => ?_)
+  refine specR_lsviewPI (C := ctxH C H2) ust (by simp) (by simp +decide [Env.get]; rfl)
+    (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun vl Pl hvl _ hvll => ?_)
   refine specR_runBind (viewLs_run ust s2 vl hvl) ?_
   refine specR_callNIH (C := ctxH C H2) eqTa ExG.fGaa [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv eqTm]
     (ExG.gaaBody C) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW tm] (by decide) rfl (by decide) hc.gaa

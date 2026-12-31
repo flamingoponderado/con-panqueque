@@ -451,11 +451,11 @@ theorem cmpN_step {a b j : Nat} :
   · simp [h1, div_lt_succ h1]
   by_cases h2 : a / B ^ (j + 1) = b / B ^ (j + 1)
   · obtain ⟨hl, he⟩ := cmp_step h2
-    simp only [h1, h2, ite_false, ite_true]
+    simp only [h2, ite_true]
     by_cases h3 : a / B ^ j % B < b / B ^ j % B
     · simp [h3, hl.mpr h3]
     · by_cases h4 : a / B ^ j % B = b / B ^ j % B
-      · simp [h3, h4, he.mpr h4]
+      · simp [he.mpr h4]
       · have : ¬ a / B ^ j < b / B ^ j := fun x => h3 (hl.mp x)
         have : ¬ a / B ^ j = b / B ^ j := fun x => h4 (he.mp x)
         simp [*]
@@ -575,7 +575,7 @@ theorem cmp_loop {α : Type} {C : Ctx} {s : AState} {Γ0 : Env} {M : Mem} {D : L
   simp only [h1, h2, h3, h4, ite_false] at hx
   have h5 : x ≠ bY := by intro e; subst e; rw [hY0] at hx; simp at hx
   have h6 : x ≠ bX := by intro e; subst e; rw [hX0] at hx; simp at hx
-  simp [h1, h2, h3, h4, h5, h6, cmpG, hx]
+  simp [h1, h2, h3, h4, h5, h6, hx]
 
 theorem add8_eq (l : Nat) : BitVec.ofNat 64 l * 8#64 + 8#64 = BitVec.ofNat 64 (8 * (l + 1)) := by
   rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, BitVec.ofNat_mul_ofNat, BitVec.ofNat_add_ofNat]

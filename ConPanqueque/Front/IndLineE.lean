@@ -19,7 +19,7 @@ set_option autoImplicit false
 
 variable {σ : Type}
 
-theorem prefix_of_agree {A B : List (BitVec 64)} (hl : A.length ≤ B.length)
+theorem prefix_of_agree {A B : List (BitVec 64)} (_hl : A.length ≤ B.length)
     (h : ∀ c, c < A.length → B[c]? = A[c]?) : A <+: B := by
   refine ⟨B.drop A.length, ?_⟩
   apply List.ext_getElem?

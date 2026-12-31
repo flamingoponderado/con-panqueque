@@ -2055,7 +2055,7 @@ theorem wordBlk_spec {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {D : List
   have hj2 : H'.length + 1 < (ctxH C ((H' ++ ws).set H'.length hdr)).H.length := by
     show _ < ((H' ++ ws).set _ _).length; simp; omega
   refine specR_heapStoreI (ctxOK_H hok _) _ (vv v) _ hj2 (BitVec.ofNat 64 w)
-    (by simp [sev, hvz]; exact cellA_add8 C _) (by simp [sev, hv, hvz]) ?_
+    (by simp [sev]; exact cellA_add8 C _) (by simp [hv, hvz]) ?_
   refine specR_returnI _ (cellA C H'.length) (by simp) (fun t ht => ?_)
   have hp1 := prefix_set_ge (hpre.trans (List.prefix_append _ ws)) _ hpre.length_le hdr
   have hp2 := prefix_set_ge hp1 (H'.length + 1) (by have := hpre.length_le; omega) (BitVec.ofNat 64 w)
@@ -2461,7 +2461,7 @@ theorem bit_step {C : Ctx} (hok : CtxOK C) {s : AState} (a b k m w oT oB oR oQ n
     simp [sev, vv, Gm, hG.d, h63, show 63 - m < 64 by omega, shc_zero]
     rw [bit_word' _ _ hdk (by omega), bit_limb a k (63 - m) (by omega), he, hc]
   refine step_seq (step_assignI dvP _ (cellA C (oR + 1 + 0)) (by decide)
-    (by simp [sev, Gm, nS, nC, hG.r]; exact cellA_add8 C _)) ?_
+    (by simp [sev, Gm, hG.r]; exact cellA_add8 C _)) ?_
   refine step_seq (step_assignI dvK (.const 0) (BitVec.ofNat 64 0) (by decide) rfl) ?_
   -- the shift
   have hRl : oR + 1 + w ≤ H.length := by omega
@@ -2476,10 +2476,10 @@ theorem bit_step {C : Ctx} (hok : CtxOK C) {s : AState} (a b k m w oT oB oR oQ n
   refine step_seq (step_assignI sB (.const 0) (BitVec.ofNat 64 (bor (t + B ^ w) b 0)) (by decide)
     (by rw [bor_zero]; rfl)) ?_
   refine step_seq (step_assignI sQo _ (cellA C (oT + 1 + 0)) (by decide)
-    (by simp [sev, shG, Gm, nS, hG.t]; exact cellA_add8 C _)) ?_
-  refine step_seq (step_assignI dvP2 _ (cellA C (oB + 0)) (by decide) (by simp [sev, shG, Gm, nS, hG.b])) ?_
+    (by simp [sev, shG, Gm, hG.t]; exact cellA_add8 C _)) ?_
+  refine step_seq (step_assignI dvP2 _ (cellA C (oB + 0)) (by decide) (by simp [shG, Gm, hG.b])) ?_
   refine step_seq (step_assignI dvP _ (cellA C (oR + 1 + 0)) (by decide)
-    (by simp [sev, shG, Gm, nS, hG.r]; exact cellA_add8 C _)) ?_
+    (by simp [sev, shG, Gm, hG.r]; exact cellA_add8 C _)) ?_
   refine step_seq (step_assignI dvK (.const 0) (BitVec.ofNat 64 0) (by decide) rfl) ?_
   have hTl : oT + 1 + w ≤ H1.length := by omega
   refine step_seq (sb_loop (Γ0 := shG ((dvS, BitVec.ofNat 64 (63 - m)) :: Gm Γo m (p / b % 2 ^ m)) C (oR + 1) r c0 w)
@@ -2512,17 +2512,17 @@ theorem bit_step {C : Ctx} (hok : CtxOK C) {s : AState} (a b k m w oT oB oR oQ n
     have hsl : (subW (t + B ^ w) b w).length = w := by simp [subW]
     unfold cpBlk
     refine step_seq (step_assignI lSrc _ (cellA C (oT + 1 + 0)) (by decide)
-      (by simp [sev, Γs, sbG, shG, Gm, nS, hG.t]; exact cellA_add8 C _)) ?_
+      (by simp [sev, Γs, sbG, shG, Gm, hG.t]; exact cellA_add8 C _)) ?_
     refine step_seq (step_assignI lDst _ (cellA C (oR + 1 + 0)) (by decide)
-      (by simp [sev, Γs, sbG, shG, Gm, nS, hG.r]; exact cellA_add8 C _)) ?_
+      (by simp [sev, Γs, sbG, shG, Gm, hG.r]; exact cellA_add8 C _)) ?_
     refine step_seq (step_assignI lCi (.const 0) (BitVec.ofNat 64 0) (by decide) rfl) ?_
     have hsrc : ∀ j (hj : j < (subW (t + B ^ w) b w).length), H2[oT + 1 + j]? = some (subW (t + B ^ w) b w)[j] := by
       intro j hj
       rw [← hH2, fill_in _ _ _ _ _ (by omega) (by omega)]
       simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]
     refine step_mono (cp_loop (Γ := Γs) hok H2 (subW (t + B ^ w) b w) (oT + 1) (oR + 1) (by decide) hsrc
-      (Or.inl (by omega)) (by omega) (by omega) (by rw [hsl]; simp [Γs, sbG, shG, Gm, nS, hG.cn])
-      (by simp [Γs, sbG, shG, Gm, nS, nCz])) (fun _ h => h) (fun st hst' => ?_)
+      (Or.inl (by omega)) (by omega) (by omega) (by rw [hsl]; simp [Γs, sbG, shG, Gm, hG.cn])
+      (by simp [Γs, sbG, shG, Gm, nCz])) (fun _ h => h) (fun st hst' => ?_)
     rw [hsl] at hst'
     refine ⟨fillI H2 (subW (t + B ^ w) b w) (oR + 1) w, ⟨dlay_fill hlay2 _ _ _ (by omega) (Or.inr (by omega)), ?_,
       qd_fill hq2 _ _ _ (by omega)⟩, inv_envMono hst' ?_⟩
@@ -2533,7 +2533,7 @@ theorem bit_step {C : Ctx} (hok : CtxOK C) {s : AState} (a b k m w oT oB oR oQ n
       rw [show (t + B ^ w - b) / B ^ k % B = dg (t + B ^ w - b) k from rfl, dg_sub_top t b w k hbt hk]
     · refine env_drop (Γ := Γs) [(lCi, BitVec.ofNat 64 w), (lDst, cellA C (oR + 1 + w)),
         (lSrc, cellA C (oT + 1 + w))] ?_
-      simp [Γs, sbG, shG, Gm, nS, nCi, nDst, nSrc]
+      simp [Γs, sbG, shG, Gm, nCi, nDst, nSrc]
   · -- a borrow: `R` keeps `t`
     have hbt : t < b := by
       by_cases h : t < b
@@ -2549,11 +2549,11 @@ theorem bit_step {C : Ctx} (hok : CtxOK C) {s : AState} (a b k m w oT oB oR oQ n
   have h2m : 2 ^ (m + 1) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega)
   refine step_seq (step_assignI dvQw _ (BitVec.ofNat 64 (2 * (p / b % 2 ^ m) + (if b ≤ t then 1 else 0)))
     (by decide) ?_) ?_
-  · simp only [sev, sev_vv, Env.get_cons]
-    simp [Γs, sbG, shG, Gm, nS, bor_top t b w htB hbB]
+  · simp only [sev, sev_vv]
+    simp [Γs, sbG, shG, Gm, bor_top t b w htB hbB]
     rw [one_sub_bor t b, qw_word _ _ (by rw [Nat.pow_succ] at h2m; split <;> omega)]
   refine step_mono (step_assignI dvM _ (BitVec.ofNat 64 (m + 1)) (by decide)
-    (by simp [sev, Γs, sbG, shG, Gm, nS]; exact word_add1_eq m)) (fun _ h => h) (fun st hst' => ?_)
+    (by simp [sev, Γs, sbG, shG, Gm]; exact word_add1_eq m)) (fun _ h => h) (fun st hst' => ?_)
   refine ⟨H3, hlay3, ?_, hq3, inv_envMono hst' ?_⟩
   · rw [hst.1]; exact hraw3
   · have hq' : a / 2 ^ e / b % 2 ^ (m + 1) = 2 * (p / b % 2 ^ m) + (if b ≤ t then 1 else 0) := by
@@ -2860,7 +2860,7 @@ theorem dm_spec (C : Ctx) (hok : CtxOK C) (s : AState) (isMod : Bool) (a b : Nat
   have hHfl : Hf.length = oQ + (nq + 1) := by rw [← hHf, List.length_append, hoQ, hws3]
   change SpecR (Inv (ctxH C Hf) s _ [] _) _ _ _ _
   -- zero the remainder
-  refine specR_assignI mN _ (BitVec.ofNat 64 (lb + 1)) (by decide) (by simp [sev]) ?_
+  refine specR_assignI mN _ (BitVec.ofNat 64 (lb + 1)) (by decide) (by simp) ?_
   refine specR_assignI mQz _ (cellA C (oR + 1 + 0)) (by decide) (by simp [sev]; exact cellA_add8 C _) ?_
   refine specR_assignI mZi (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
   refine mul_zero hok (lb + 1) Hf oR (by omega) (by omega) (by decide) (by simp) ?_
@@ -2869,13 +2869,13 @@ theorem dm_spec (C : Ctx) (hok : CtxOK C) (s : AState) (isMod : Bool) (a b : Nat
   have hzR : RawAt Hz (oR + 1) (lb + 1) 0 := by
     intro k hk
     rw [← hHz, fill_in _ _ _ _ _ hk (by omega)]
-    simp [dg, List.getD_eq_getElem?_getD, List.getElem?_replicate, hk]
+    simp [dg, List.getD_eq_getElem?_getD, hk]
   have hpz : C.H <+: Hz := by rw [← hHz]; exact CV.prefix_fillI _ _ _ C.H (by omega) hpf _
   -- copy the divisor
-  refine specR_assignI lCn _ (BitVec.ofNat 64 lb) (by decide) (by simp [sev, mulGz]) ?_
+  refine specR_assignI lCn _ (BitVec.ofNat 64 lb) (by decide) (by simp [mulGz]) ?_
   refine specR_assignI lSrc _ (cellA C (ob + 1 + 0)) (by decide)
     (by simp [sev, mulGz]; simp +decide [Env.get, dmParams, ctxEnv]; exact cellA_add8 C _) ?_
-  refine specR_assignI lDst _ (cellA C (oB + 0)) (by decide) (by simp [sev, mulGz]) ?_
+  refine specR_assignI lDst _ (cellA C (oB + 0)) (by decide) (by simp [mulGz]) ?_
   refine specR_assignI lCi (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
   have hbbz : BlkAt Hz ob (limbs b) := blkAt_mono hbb hpz
   refine specR_copyI hok Hz (limbs b) (ob + 1) oB (by decide) (fun j hj => hbbz.2 j hj) (by omega)
@@ -2902,16 +2902,15 @@ theorem dm_spec (C : Ctx) (hok : CtxOK C) (s : AState) (isMod : Bool) (a b : Nat
   have hps : C.H <+: Hs := by
     rw [← hHs, ← hHc]; exact prefix_set_ge (CV.prefix_fillI _ _ _ C.H (by omega) hpz _) _ (by omega) _
   have hL : DLay C oT oB oR oQ (lb + 1) nq b Hs := ⟨hps, by omega, by omega, by omega, by omega, by omega, hrawB⟩
-  refine specR_assignI lCn _ (BitVec.ofNat 64 (lb + 1)) (by decide) (by simp [sev, mulGz]) ?_
+  refine specR_assignI lCn _ (BitVec.ofNat 64 (lb + 1)) (by decide) (by simp [mulGz]) ?_
   -- the limbs
   refine specR_assignI dvPq _ (cellA C (oQ + nq - 0)) (by decide) (by
     simp [sev, mulGz]
-    try simp +decide [Env.get, dmParams, ctxEnv]
     have m8 : BitVec.ofNat 64 nq * 8#64 = BitVec.ofNat 64 (8 * nq) := CV.mul8_eq _
     rw [m8]; unfold cellA; rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]; congr 2; omega) ?_
   refine specR_assignI dvPa _ (cellA C (oa + nq - 0)) (by decide) (by
     simp [sev, mulGz]
-    try simp +decide [Env.get, dmParams, ctxEnv]
+    simp +decide [Env.get, dmParams, ctxEnv]
     have m8 : BitVec.ofNat 64 nq * 8#64 = BitVec.ofNat 64 (8 * nq) := CV.mul8_eq _
     rw [m8]; unfold cellA; rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]; congr 2; omega) ?_
   refine specR_assignI dvJ (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_

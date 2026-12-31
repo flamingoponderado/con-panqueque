@@ -441,7 +441,7 @@ section
 variable {σ : Type}
 
 /-- A `Unit` answer; the heap may have grown. -/
-def PostU (C : Ctx) (a : Unit) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
+def PostU (C : Ctx) (_a : Unit) (_w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
   ∃ H', C.H <+: H' ∧ SR (ctxH C H') s' st
 
 theorem postU_locals (C : Ctx) : ∀ (a : Unit) w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
@@ -461,7 +461,7 @@ structure CgCodes (C : Ctx) : Prop where
   zw : ZwCodes C
   self : C.code.lookup fCg = some (cgParams.map (fun p => (p, ShapeHOL.one)), cgBody, .one)
 
-theorem cg_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) (hc : CgCodes C)
+theorem cg_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (_hok : CtxOK C) (hc : CgCodes C)
     (gs : Level) (gh : LIdx) (hfl : denoteL C.St.ls gh = some gs)
     (hIO : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW e'] (inferIOE C fIOB) s1 ((knot mode C n).inferIO d' e')
@@ -521,10 +521,10 @@ theorem cg_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) 
     · rw [ite_eq_right (show ¬ (w.tag == ETag.sort) = true by simpa [ETag.sort] using htg)]
       exact specR_hangI
     rw [ite_eq_left (show (w.tag == ETag.sort) = true by simp [htg, ETag.sort])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv cgW) (Enc.idxW w) (by decide) (by simp) ?_
-    refine specR_viewP (C := ctxH C H3) w (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vw P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H3) w (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun vw P hv htn _ => ?_)
     have h2' : vw.tagN = 2 := by rw [htn, htg]; rfl
     obtain ⟨u, rfl⟩ : ∃ u, vw = .sort u := by cases vw <;> simp [ENodeView.tagN] at h2' ⊢
     have hvs : s3.store.viewSort w = some u := viewSort_of_view (by rw [htg]; rfl) hv
@@ -547,16 +547,16 @@ theorem cg_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) 
       (fun wz H4 _ ⟨eH, hwz⟩ => ?_)
     subst H4; subst hwz
     cases hz : ConLeche.Level.zeroWhereZero gs ul
-    · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
       exact specR_hangI
-    refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     simp only [↓reduceIte]
     refine specR_congr (m' := checkGuardRows (knot mode C n) gs rows.toArray (i + 1) >>= fun r => pure r) (by simp) ?_
     refine specR_callNIH (C := ctxH C H3) cgX fCg cgParams
       [vv kFu, vv cgG, vv cgR, vv cgN, .op .add [vv cgI, .const 1]] cgBody
       [BitVec.ofNat 64 n, Enc.idxW gh, cellA C o, BitVec.ofNat 64 rows.length, BitVec.ofNat 64 (i + 1)]
       (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [Env.get, cgParams, ctxEnv], by simp +decide [Env.get, cgParams, ctxEnv], by simp +decide [Env.get, cgParams, ctxEnv] <;> rfl, by simp +decide [Env.get, cgParams, ctxEnv], by simp +decide [sev, Env.get, cgParams, ctxEnv]; exact word_add1_eq i,
+      ⟨by simp +decide [Env.get, cgParams, ctxEnv], by simp +decide [Env.get, cgParams, ctxEnv], by simp +decide [Env.get, cgParams, ctxEnv], by simp +decide [Env.get, cgParams, ctxEnv], by simp +decide [sev, Env.get, cgParams, ctxEnv]; exact word_add1_eq i,
         trivial⟩
       (PostU (ctxH C H3)) (fun a w _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu cgParams _ rfl hlk)

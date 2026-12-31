@@ -34,7 +34,7 @@ def ciK := ofString "cbk_nm0"
 def fTablesInstall := ofString "tablesInstall"
 
 /-- The install: the recursors, then every table. -/
-def cbkInst (C : Ctx) : ProgHOL 64 :=
+def cbkInst (_C : Ctx) : ProgHOL 64 :=
   .seq (.call (some (some (.local, ciX), none)) fRia [vv ciOr1, .const 0, vv ciNrl, vv ciK])
   (.seq (.call (some (some (.local, ciY), none)) fTablesInstall [vv ciTq, .const 0, vv ciNqq]) (.return (.const 0)))
 
@@ -154,9 +154,9 @@ theorem ti_spec (Q : List IProjTable) (oQ : Nat) (hQl : Q.length < 2 ^ 58) :
     refine UD.specR_heapLoadI' (C := K) tiT _ (oQ + 1 + i) _ hq0 (by decide)
       (by simp +decide [sev, Env.get, tiParams, ctxEnv]; exact cellA_mulIdx K oQ i (by omega)) ?_
     have htv : TblVRep K K.H (qps[i]'(by omega)) Q[i] := hqQr i hin (by omega)
-    refine UD.specR_heapLoadI' (C := K) tiTn (vv tiT) _ _ htv.1 (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
+    refine UD.specR_heapLoadI' (C := K) tiTn (vv tiT) _ _ htv.1 (by decide) (by simp [Env.get_cons]) ?_
     refine specR_envFindI hok hc.mG hc.mP tiY (vv tiTn) Q[i].structName (by decide)
-      (by simp +decide [sev, Env.get_cons]) (by simp +decide [Env.get_cons, Env.get, tiParams, ctxEnv] <;> rfl) ?_
+      (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons, Env.get, tiParams, ctxEnv]) ?_
     have hrel := find_rel hok Q[i].structName
     revert hrel
     rcases hfn : K.fe.find? Q[i].structName with _ | ci0
@@ -176,7 +176,7 @@ theorem ti_spec (Q : List IProjTable) (oQ : Nat) (hQl : Q.length < 2 ^ 58) :
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure (IFEnv.pushTables (Q.drop (i + 1)) (K.fe.pushTable Q[i])))
       (by rw [pure_bind]) ?_
     refine specR_callNC (C := K) tiX fTw twParams [vv tiT] (twBody K) [cellA K (qps[i]'(by omega))]
-      (by decide) rfl (by decide) hc.tw ⟨by simp +decide [sev, Env.get_cons] <;> rfl, trivial⟩
+      (by decide) rfl (by decide) hc.tw ⟨by simp +decide [Env.get_cons], trivial⟩
       (PostTW K Q[i] s)
       (fun _ w s' C' => s' = s ∧ ∃ EH tblM, C' = ctxTb K (K.fe.pushTable Q[i]) EH tblM ∧ K.EH <+: EH ∧
         CtxOK (ctxTb K (K.fe.pushTable Q[i]) EH tblM))
@@ -195,9 +195,9 @@ theorem ti_spec (Q : List IProjTable) (oQ : Nat) (hQl : Q.length < 2 ^ 58) :
     refine specR_callNC (C := ctxTb K (K.fe.pushTable Q[i]) EH9 tblM9) tiR fTablesInstall tiParams
       [vv tiQ, .op .add [vv tiI, .const 1], vv tiN] (tiBody K)
       [cellA K oQ, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 Q.length] (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, tiParams, ctxEnv] <;> rfl,
-        by simp +decide [sev, Env.get_cons, Env.get, tiParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, tiParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, tiParams, ctxEnv],
+        by simp +decide [sev, Env.get, tiParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, tiParams, ctxEnv], trivial⟩
       (PostBlk (ctxTb K (K.fe.pushTable Q[i]) EH9 tblM9))
       (fun a w s' C' => ∃ EH envM tblM H, C' = ctxNT K a EH envM tblM H ∧ K.EH <+: EH ∧ K.H <+: H ∧
         CtxOK (ctxNT K a EH envM tblM H) ∧ TblGate a ∧ FlagsOK a ∧ LitsPinned a K.pins)
@@ -217,11 +217,11 @@ set_option maxHeartbeats 8000000 in
 /-- **The block's install** at a plain context. -/
 theorem ci_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (K : Ctx) (hok : CtxOK K) (hcR : RIACodes K)
     (hti : TICodes K)
-    (hcp : K.code.lookup fCpy = some (Decl.cpParams.map (fun p => (p, ShapeHOL.one)), cpyBody, .one))
-    (hcS : K.code.lookup fMemoSet = some ([(pG, .one), (pLen, .one), (pVal, .one)], memoSetBody, .one))
-    (hcI : K.code.lookup fMemoIns = some ([(pG, .one), (pLen, .one), (pVal, .one)], memoInsBody, .one))
-    (hcG : K.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one))
-    (hcP : K.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one))
+    (_hcp : K.code.lookup fCpy = some (Decl.cpParams.map (fun p => (p, ShapeHOL.one)), cpyBody, .one))
+    (_hcS : K.code.lookup fMemoSet = some ([(pG, .one), (pLen, .one), (pVal, .one)], memoSetBody, .one))
+    (_hcI : K.code.lookup fMemoIns = some ([(pG, .one), (pLen, .one), (pVal, .one)], memoInsBody, .one))
+    (_hcG : K.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one))
+    (_hcP : K.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one))
     (hg : TblGate K.fe) (hF : FlagsOK K.fe) (hL : LitsPinned K.fe K.pins)
     (p : BlockShape) (hkb : p.k < 2 ^ 63)
     (rcs : List RecShape) (or1 : Nat) (hR : PtrsRep K K.H or1 (RecRep K K.H) rcs) (hrl : rcs.length < 2 ^ 58)
@@ -233,7 +233,7 @@ theorem ci_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (K : Ctx) (hok : Ctx
       t.numParams < 2 ^ 63 ∧ t.numFields < 2 ^ 63)
     (s : AState) (Γ : Env) (D : List MlS) (hD : ciX ∈ D ∧ ciT ∈ D ∧ ciTn ∈ D ∧ ciY ∈ D)
     (hor : Γ.get ciOr1 = some (cellA K or1)) (hnr : Γ.get ciNrl = some (BitVec.ofNat 64 rcs.length)) (htq : Γ.get ciTq = some (cellA K oQ))
-    (hnq : Γ.get ciNqq = some (BitVec.ofNat 64 Q.length)) (hkb' : Γ.get lKb = some K.KB)
+    (hnq : Γ.get ciNqq = some (BitVec.ofNat 64 Q.length)) (_hkb' : Γ.get lKb = some K.KB)
     (hk : Γ.get ciK = some (BitVec.ofNat 64 p.k)) :
     SpecR (σ := σ) (Inv K s Γ [] D) (cbkInst K) s
       (blockRecs p rcs >>= fun recs => pure (IFEnv.pushTables Q (IFEnv.pushAll recs K.fe))) (PostBlk K) := by
@@ -243,7 +243,7 @@ theorem ci_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (K : Ctx) (hok : Ctx
       fun fe' => pure (IFEnv.pushTables Q fe')) (by simp only [bind_assoc, pure_bind]) ?_
   refine specR_callNC (C := K) ciX fRia riaParams [vv ciOr1, .const 0, vv ciNrl, vv ciK] riaBody
     [cellA K or1, BitVec.ofNat 64 0, BitVec.ofNat 64 rcs.length, BitVec.ofNat 64 p.k]
-    (by decide) rfl hdX hcR.self ⟨by simp [sev, hor], by simp [sev], by simp [sev, hnr], by simp [sev, hk], trivial⟩
+    (by decide) rfl hdX hcR.self ⟨by simp [hor], by simp [sev], by simp [hnr], by simp [hk], trivial⟩
     (PostEnv K)
     (fun r w s' C' => ∃ EH envM H, C' = ctxNew K r EH envM H ∧
       K.EH <+: EH ∧ K.H <+: H ∧ CtxOK (ctxNew K r EH envM H) ∧ TblGate r ∧ FlagsOK r ∧ LitsPinned r K.pins)
@@ -268,7 +268,7 @@ theorem ci_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (K : Ctx) (hok : Ctx
     fun a => pure a) (by simp) ?_
   refine specR_callNC (C := ctxNew K fe' EH8 envM8 H8) ciY fTablesInstall tiParams
     [vv ciTq, .const 0, vv ciNqq] (tiBody K) [cellA K oQ, BitVec.ofNat 64 0, BitVec.ofNat 64 Q.length] (by decide) rfl
-    hdY hti.self ⟨by simp +decide [sev, Env.get_cons, htq], rfl, by simp +decide [sev, Env.get_cons, hnq], trivial⟩
+    hdY hti.self ⟨by simp +decide [Env.get_cons, htq], rfl, by simp +decide [Env.get_cons, hnq], trivial⟩
     (PostBlk (ctxNew K fe' EH8 envM8 H8))
     (fun a w s' C' => ∃ EH envM tblM H, C' = ctxNT K a EH envM tblM H ∧ K.EH <+: EH ∧ K.H <+: H ∧
       CtxOK (ctxNT K a EH envM tblM H) ∧ TblGate a ∧ FlagsOK a ∧ LitsPinned a K.pins)

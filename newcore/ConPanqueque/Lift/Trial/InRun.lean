@@ -73,7 +73,7 @@ section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {R : RdC σ C X} {S S' : Sm} {s0 s : St σ} {slot : Nat → Nat → Nat} {B : Nat} {P : SPar} {nn : Nat} {ty : Gh} {I : IdMap} {fs : State}
   {K : W → Expr → Prop} {x0 y0 : Nat} {Q : W → St σ → Prop}
 
-theorem PreV.at {C : Ctx} {m m' : W → W} {f : Nat → Name} {n0 : Nat} {A : Atoms} {B : Nat} (h : PreV C m f n0 K x0 y0 m A B) (hy : y0 ≤ 317827579904) (hx : x0 ≤ 33554416) (o : ∀ q, ¬ HdW q → m' q = m q) : PreV C m' f n0 K x0 y0 m' A B := by
+theorem PreV.at {C : Ctx} {m m' : W → W} {f : Nat → Name} {n0 : Nat} {A : Atoms} {B : Nat} (h : PreV C m f n0 K x0 y0 m A B) (_hy : y0 ≤ 317827579904) (hx : x0 ≤ 33554416) (o : ∀ q, ¬ HdW q → m' q = m q) : PreV C m' f n0 K x0 y0 m' A B := by
   have hd : ∀ w e, Den C m A B w e → Den C m' A B w e := fun w e hd => Nd.den_mem (fun q q1 q2 => o q fun c => by unfold HdW at c; omega) hd
   refine ⟨fun w e hk => hd _ _ (h.1 w e hk), fun r hr => ?_⟩
   obtain ⟨t, b, t1, t2⟩ := h.2 r hr

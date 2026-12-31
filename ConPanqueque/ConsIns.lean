@@ -43,7 +43,7 @@ def insMem (m : BitVec 64 → HolWordLab 64) (C R D S kf ka dv : BitVec 64) (cnt
     (S + BitVec.ofNat 64 (8 * j)) (BitVec.ofNat 64 (cnt + 1))) C (BitVec.ofNat 64 (cnt + 1))
 
 theorem ins_spec {σ : Type} (t : PanSemStateFiniteExact 64 σ) (C R D S kf ka dv : BitVec 64) (cnt cap j : Nat)
-    (hcap : cap < 2 ^ 56) (hcnt : cnt ≤ cap) (hj : j < 2 ^ 56)
+    (hcap : cap < 2 ^ 56) (hcnt : cnt ≤ cap) (_hj : j < 2 ^ 56)
     (lc : t.locals.lookup lC0 = some (.val (.word C))) (lcap : t.locals.lookup lCap = some (.val (.word (BitVec.ofNat 64 cap))))
     (lr : t.locals.lookup lR = some (.val (.word R))) (ld : t.locals.lookup lD = some (.val (.word D)))
     (ls : t.locals.lookup lS = some (.val (.word S))) (lj : t.locals.lookup lJ = some (.val (.word (BitVec.ofNat 64 j))))
@@ -158,6 +158,7 @@ theorem off16 (B : BitVec 64) (k : Nat) (h : B.toNat + 16 * k + 8 < 2 ^ 64) :
   rw [BitVec.toNat_add, h1]; simp; omega
 
 
+omit [DecidableEq α] in
 theorem ins_rel (t t' : PanSemStateFiniteExact 64 σ) (enc : α → BitVec 64 × BitVec 64) (rows : List α)
     (ders : List (BitVec 64)) (slots : List Nat) (n cap : Nat) (C S R D : BitVec 64) (home : α → Nat)
     (hT : TMem t enc rows ders slots n cap C S R D) (hinv : Inv (α := α) home rows slots n)
@@ -254,6 +255,7 @@ theorem toNat_ofNat_lt (k : Nat) (h : k < 2 ^ 64) : (BitVec.ofNat 64 k).toNat = 
 section
 variable {σ : Type} {α : Type} [DecidableEq α]
 
+omit [DecidableEq α] in
 theorem tmem_frame {t t' : PanSemStateFiniteExact 64 σ} {enc : α → BitVec 64 × BitVec 64} {rows : List α}
     {ders : List (BitVec 64)} {slots : List Nat} {n cap : Nat} {C S R D : BitVec 64}
     (h : TMem t enc rows ders slots n cap C S R D) (hm : ∀ a, inReg C D cap a → t'.memory a = t.memory a)

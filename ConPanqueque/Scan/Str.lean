@@ -72,7 +72,7 @@ theorem strClose_plain {b : ByteArray} (hp : Plat b) (e : USize) (he : e.toNat <
     exact ih (j + 1) (by rw [hs]; omega) (by rw [hs]; omega)
       (fun k hk h1 h2 => hpl k hk (by rw [hs] at h1; omega) h2)
 
-theorem hasEscape_plain {b : ByteArray} (hp : Plat b) (e : USize) (he : e.toNat ≤ b.size) :
+theorem hasEscape_plain {b : ByteArray} (hp : Plat b) (e : USize) (_he : e.toNat ≤ b.size) :
     ∀ n (j : USize), b.size - j.toNat = n →
       (∀ k (hk : k < b.data.toList.length), j.toNat ≤ k → k < e.toNat → isStrN b.data.toList[k].toNat = true) →
       ConLeche.Frontend.hasEscape b j e = false := by
@@ -482,10 +482,10 @@ theorem decFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : Lis
       · exact h
       · simp [bw, h] at hw
     obtain ⟨r1, r2, r3, r4, r5, r6⟩ := return_vv u sRb _ lr
-    exact Or.inr ⟨_, r1, ⟨e, out, hend, by rw [dif_pos hlt, ← hrk hlt]⟩, r2, r3, r4, r5, r6⟩
+    exact Or.inr ⟨_, r1, ⟨e, out, hend, by rw [dite_eq_left hlt, ← hrk hlt]⟩, r2, r3, r4, r5, r6⟩
   · have hlt : ¬ kk < out.length := by intro h; simp [bw, h] at hw
     obtain ⟨r1, r2, r3, r4, r5, r6⟩ := return_vv u sOc _ lo
-    exact Or.inr ⟨_, r1, ⟨e, out, hend, by rw [dif_neg hlt]⟩, r2, r3, r4, r5, r6⟩
+    exact Or.inr ⟨_, r1, ⟨e, out, hend, by rw [dite_eq_right hlt]⟩, r2, r3, r4, r5, r6⟩
 
 theorem extract_toList (b : ByteArray) (a e : Nat) :
     (b.extract a e).data.toList = (b.data.toList.drop a).take (e - a) := extract_toList' b a e

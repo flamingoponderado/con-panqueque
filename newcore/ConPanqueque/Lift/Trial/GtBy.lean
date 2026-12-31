@@ -39,7 +39,7 @@ theorem baSup_of {env : Env} (h0 : natLitSupported env = true) (h1 : StOk env 1 
   obtain ⟨c8, i1, -, i2⟩ := h8; obtain ⟨p8, i3, i4⟩ := i2.one rfl
   rw [a1, b1, d1, e1, f1, g1, i1]
   simp only [shE] at b4 d4 e4 f4 g4 i4
-  simp only [byteArrayTyOk, byteArrayMkTyOk, arrayTyOk, arrayMkTyOk, listTyOk, listNilTyOk, listConsTyOk, a2, a3, b3, b4, d3, d4, e3, e4, f3, f4, g3, g4, i3, i4, List.isEmpty_nil, beq_self_eq_true, Bool.and_self, Bool.true_and]
+  simp only [byteArrayTyOk, byteArrayMkTyOk, arrayTyOk, arrayMkTyOk, listTyOk, listNilTyOk, listConsTyOk, a2, a3, b3, b4, d3, d4, e3, e4, f3, f4, g3, g4, i3, i4, List.isEmpty_nil, beq_self_eq_true, Bool.and_self]
 
 universe w
 section

@@ -56,7 +56,7 @@ theorem capP_spec {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : L
   refine specR_assignI kZn (.op .add [vv fCap, .op .add [vv fCap, vv fCap]]) (BitVec.ofNat 64 (3 * cap))
     (hD _ (by simp)) (by
       simp only [sev, vv, T.Env.get_cons, ite_eq_left, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
-      congr 1; apply BitVec.eq_of_toNat_eq; simp <;> omega) ?_
+      congr 1; apply BitVec.eq_of_toNat_eq; simp; omega) ?_
   have hTN2 : T.Env.get ((kZn, BitVec.ofNat 64 (3 * cap)) :: (fCap, BitVec.ofNat 64 cap) :: Γ) fTN =
       some (cellA C jN) := by
     simp only [T.Env.get_cons, ite_eq_right (show fTN ≠ kZn by decide), ite_eq_right (show fTN ≠ fCap by decide)]
@@ -66,18 +66,18 @@ theorem capP_spec {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : L
   refine specR_assignI fTL (.op .add [vv fTN, .shift .lsl (vv fCap) (.const 3)]) (cellA C (jN + cap))
       (hD _ (by simp)) (by
         simp only [sev, vv, hTN2, T.Env.get_cons, ite_eq_right (show fCap ≠ kZn by decide), ite_eq_left,
-          show (3 : BitVec 64).toNat < 64 by decide, ite_true, Option.map_some, Option.bind_eq_bind, Option.bind_some,
+          show (3 : BitVec 64).toNat < 64 by decide, Option.map_some, Option.bind_eq_bind, Option.bind_some,
           Option.pure_def]
         rw [show (3 : BitVec 64).toNat = 3 from rfl, shl_ofNat _ _ (by omega), ← hcl cap (by omega)]) ?_
   refine specR_assignI fTE (.op .add [vv fTL, .shift .lsl (vv fCap) (.const 3)]) (cellA C (jN + 2 * cap))
       (hD _ (by simp)) (by
         simp only [sev, vv, T.Env.get_cons, ite_eq_right (show fCap ≠ kZn by decide),
           ite_eq_right (show fCap ≠ fTL by decide), ite_eq_left,
-          show (3 : BitVec 64).toNat < 64 by decide, ite_true, Option.map_some, Option.bind_eq_bind, Option.bind_some,
+          show (3 : BitVec 64).toNat < 64 by decide, Option.map_some, Option.bind_eq_bind, Option.bind_some,
           Option.pure_def]
         rw [show (3 : BitVec 64).toNat = 3 from rfl, shl_ofNat _ _ (by omega), ← hcl cap (by omega),
           ← hcl (2 * cap) (by omega), BitVec.add_assoc]
-        congr 1; apply BitVec.eq_of_toNat_eq; simp <;> omega) ?_
+        congr 1; apply BitVec.eq_of_toNat_eq; simp; omega) ?_
   refine hk _ (fun y hy => ?_) (by simp (config := {decide := true}) [T.Env.get_cons, cap, capOf, c0])
     (by simp (config := {decide := true}) [T.Env.get_cons, cap, capOf, c0])
     (by simp (config := {decide := true}) [T.Env.get_cons, cap, capOf, c0])

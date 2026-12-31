@@ -204,7 +204,7 @@ theorem wp_args {s : St σ} (h : NodeRep C s.mem I nn nodes) (hN : ∀ n, n < nn
     {rest : List W} (hr : rest.getD 3 0 = b) {Q : SR → St σ → Prop}
     (hQ : ∀ (s' : St σ) x p, s'.clock ≤ s.clock → s'.ffi = s.ffi → Scr C b s.mem s'.mem →
       (∀ j x, xs[j]? = some x → ld32 C s'.mem (slot4 (b + 8) j) = some (I.N x)) → Q (.norm (x :: p :: rest)) s') :
-    wp (PM.while (fun x1 x2 => some 1)
+    wp (PM.while (fun _x1 _x2 => some 1)
       (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 + 4)) fun v =>
         PM.upd (fun x_1 => st32 C x_1 ((x.set 1 (x.getD 1 0 - 4)).getD 1 0) v)
           ((if (x.set 1 (x.getD 1 0 - 4)).getD 1 0 = x.getD 5 0 + 8 then PM.pure (SR.brk (x.set 1 (x.getD 1 0 - 4)))

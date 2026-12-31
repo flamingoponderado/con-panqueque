@@ -467,7 +467,7 @@ theorem fza_none (C : Ctx) (vals : List (BitVec 64)) :
   Knot.params_none C fzaLocals fzParams vals (by decide) (by decide)
 
 theorem fza_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
-    (hok : CtxOK C) (hc : FzCodes C) (hn : n < 2 ^ 64)
+    (hok : CtxOK C) (hc : FzCodes C) (_hn : n < 2 ^ 64)
     (hW : ∀ (H : List (BitVec 64)) s1, C.H <+: H → ∀ d e', d < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW e'] (whnfE C fWB) s1 ((knot mode C n).whnf d e')
       (PostK (ctxH C H)))
@@ -486,9 +486,9 @@ theorem fza_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   subst hwl'
   refine specR_prologue (postB_locals C) (fza_none C _) ?_
   refine specR_assignI lDh (vv fzU) (Enc.idxW us) (by decide) (by simp +decide [Env.get, fzParams, ctxEnv]) ?_
-  refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, fzParams, ctxEnv] <;> rfl) ?_
-  refine specR_lsviewPI us (by simp +decide) (by simp +decide <;> rfl)
-    (by simp +decide [Env.get, fzParams, ctxEnv] <;> rfl) ⟨by decide, by decide, by decide, by decide, by decide⟩
+  refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, fzParams, ctxEnv]) ?_
+  refine specR_lsviewPI us (by simp +decide) (by simp +decide)
+    (by simp +decide [Env.get, fzParams, ctxEnv]) ⟨by decide, by decide, by decide, by decide, by decide⟩
     (fun v0 P0 hv0 _ _ => ?_)
   refine specR_atEntry fun t0 ht0 => ?_
   obtain ⟨vs, hus⟩ := Option.isSome_iff_exists.mp (denoteLs_total' (sr_lswf ht0.sr) (by rw [hv0]; rfl))
@@ -509,9 +509,9 @@ theorem fza_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
           match o with
           | some s => readLevelM s >>= fun l => pure (ConLeche.Level.zeronessOf l).isNever
           | none => pure false)
-    (by simp only [formerNeverZeroAt, bind_assoc] <;> rfl) ?_
+    (by simp only [formerNeverZeroAt]; rfl) ?_
   refine specR_callNIH fzR fFs [fsT] [vv fzT] fsBody [Enc.idxW cvT.type] (by decide) rfl (by decide) hc.fs
-    ⟨by simp +decide [sev, Env.get], trivial⟩
+    ⟨by simp +decide [Env.get], trivial⟩
     (fun a w s' st => formerResSort cvT.type s = .ok (a, s') ∧ PostOL C s a w s' st)
     (fun a w s' _ => formerResSort cvT.type s = .ok (a, s') ∧ s' = s ∧ w = optWG Enc.idxW a)
     (fun a w s' st ⟨hrun, h1, h2, H', hp, h3⟩ => ⟨H', hp, ⟨hrun, h1, h2⟩, by subst h1; exact h3⟩)
@@ -532,8 +532,8 @@ theorem fza_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     refine specR_allocI (C := ctxH C H1) fzB (.panop .mul [vv lCn, .const 8]) (cvT.levelParams.length + 1)
       (by omega) (by decide) (fun v => by simp +decide [sev, Env.get]; exact mul8_eq _)
       (fun H' wsN hpre hwl2 hcap => ?_)
-    refine specR_assignI lSrc (vv fzP) (ecell C o') (by decide) (by simp +decide [sev, Env.get]; rfl) ?_
-    refine specR_assignI lDst (vv fzB) (cellA C H'.length) (by decide) (by simp +decide [sev, Env.get]; rfl) ?_
+    refine specR_assignI lSrc (vv fzP) (ecell C o') (by decide) (by simp +decide [Env.get]; rfl) ?_
+    refine specR_assignI lDst (vv fzB) (cellA C H'.length) (by decide) (by simp +decide [Env.get]; rfl) ?_
     refine specR_assignI lCi (.const 0) 0 (by decide) rfl ?_
     have hws : (BitVec.ofNat 64 cvT.levelParams.length :: cvT.levelParams.map Enc.idxW).length =
         cvT.levelParams.length + 1 := by simp
@@ -553,8 +553,8 @@ theorem fza_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     refine specR_callNIH fzY fInstLPF ilpParams [.const (BitVec.ofNat 64 coreWalkFuel), vv fzT, vv fzB, vv fzU]
       (ilpfBody C) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW cvT.type, cellA C H'.length, Enc.idxW us] (by decide) rfl
       (by decide) hc.ilpf
-      ⟨rfl, by simp +decide [sev, Env.get], by simp +decide [sev, Env.get]; rfl,
-        by simp +decide [sev, Env.get, fzParams, ctxEnv], trivial⟩
+      ⟨rfl, by simp +decide [Env.get], by simp +decide [Env.get]; rfl,
+        by simp +decide [Env.get, fzParams, ctxEnv], trivial⟩
       (fun a w s' st => instLPFast coreWalkFuel cvT.levelParams us cvT.type s = .ok (a, s') ∧
         PostILP (ctxH C _) a w s' st)
       (fun a w s' _ => instLPFast coreWalkFuel cvT.levelParams us cvT.type s = .ok (a, s') ∧ w = Enc.idxW a)
@@ -573,7 +573,7 @@ theorem fza_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       fqBody [BitVec.ofNat 64 n, BitVec.ofNat 64 0, BitVec.ofNat 64 (caps.nparams + caps.nIdx), Enc.idxW ty]
       (by decide) rfl (by decide) hc.fq.self
       ⟨by simp +decide [Env.get, fzParams, ctxEnv], rfl,
-        by simp +decide [sev, Env.get]; exact BitVec.ofNat_add_ofNat .., by simp +decide [sev, Env.get], trivial⟩
+        by simp +decide [sev, Env.get]; exact BitVec.ofNat_add_ofNat .., by simp +decide [Env.get], trivial⟩
       (fun a w s' st => formerSortLoop (knot mode C n) 0 (caps.nparams + caps.nIdx) ty s2 = .ok (a, s') ∧
         PostOK (ctxH C H2) a w s' st)
       (fun a w s' _ => formerSortLoop (knot mode C n) 0 (caps.nparams + caps.nIdx) ty s2 = .ok (a, s') ∧
@@ -618,7 +618,7 @@ theorem fza_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     refine specR_bindPure ?_
     refine specR_callNIH (C := ctxH C H1) fzX fFnz fnParams [vv fzQ, vv fzU] fnBody [ecell C o, Enc.idxW us]
       (by decide) rfl (by decide) hc.fn
-      ⟨by simp +decide [sev, Env.get, fzParams, ctxEnv], by simp +decide [sev, Env.get, fzParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, fzParams, ctxEnv], by simp +decide [Env.get, fzParams, ctxEnv], trivial⟩
       (PostB (ctxH C H1)) (fun a w _ _ => w = boolW a)
       (fun a w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
       (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu fnParams _ rfl hlk)

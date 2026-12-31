@@ -26,10 +26,10 @@ theorem litView {st : EStore} {i : EIdx} {l : ConLeche.Literal}
     revert h hc
     simp only [EStore.view, EStore.viewLit, EStore.persGetLit]
     split <;> [skip; split] <;> simp [ETables.get, ETables.getLit, htg] <;>
-      (try simp only [show ETag.lit ≠ ETag.bvar by decide, show ETag.lit ≠ ETag.fvar by decide,
+      (simp only [show ETag.lit ≠ ETag.bvar by decide, show ETag.lit ≠ ETag.fvar by decide,
         show ETag.lit ≠ ETag.sort by decide, show ETag.lit ≠ ETag.const by decide, show ETag.lit ≠ ETag.app by decide,
         show ETag.lit ≠ ETag.lam by decide, show ETag.lit ≠ ETag.forallE by decide, show ETag.lit ≠ ETag.letE by decide,
-        ite_false]) <;> intro h1 h2 <;> (try rw [Option.map_eq_none_iff] at h2) <;> (try rw [h2] at h1) <;> simp at h1
+        ite_false]) <;> intro h1 h2 <;> (rw [h2] at h1) <;> simp at h1
 
 theorem constView {st : EStore} {i : EIdx} {n : NIdx} {us : LsIdx}
     (htg : i.tag = ETag.const) (h : st.view i = some (.const n us)) : st.viewConst i = some (n, us) := by
@@ -59,7 +59,7 @@ theorem appView {st : EStore} {i f a : EIdx}
     simp only [EStore.view, EStore.viewApp, EStore.persGetApp]
     split <;> [skip; split] <;> simp [ETables.get, ETables.getApp, htg] <;>
       (simp only [show ETag.app ≠ ETag.bvar by decide, show ETag.app ≠ ETag.fvar by decide,
-        show ETag.app ≠ ETag.sort by decide, show ETag.app ≠ ETag.const by decide, ite_false]; intro h1; split at h1 <;> simp_all <;> intro h2 <;> simp_all)
+        show ETag.app ≠ ETag.sort by decide, show ETag.app ≠ ETag.const by decide, ite_false]; intro h1; split at h1 <;> simp_all <;> intro h2; simp_all)
 
 def vwLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn]
 

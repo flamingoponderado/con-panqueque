@@ -264,10 +264,10 @@ theorem sim_headTy {infp2 : Nat → K (T2 × Pend2)} {infpS : Val → NM.M St (T
   refine Sim.readL fun s0 hI0 hh => ?_
   have hkd := VR.kind hI0 hh
   by_cases h8 : (rowD s0 h).kind = 8
-  · rw [if_pos h8, headTyS_proj _ _ (hkd.trans h8)]
+  · rw [ite_eq_left h8, headTyS_proj _ _ (hkd.trans h8)]
     refine Sim.bindF ((hio h H).pre (by rintro s - rfl; exact hh)) fun t X s1 hI1 hle1 ht => ?_
     exact Sim.pure fun s _ hs => by subst hs; exact ⟨X, ht, rfl⟩
-  · rw [if_neg h8, headTyS_other _ _ (by rw [hkd]; exact h8)]
+  · rw [ite_eq_right h8, headTyS_other _ _ (by rw [hkd]; exact h8)]
     unfold dropOg
     refine Sim.bindF ((hinf h H).pre (by rintro s - rfl; exact hh))
       fun p P s1 hI1 hle1 hp => ?_

@@ -628,10 +628,10 @@ theorem lt_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   have hp12 : C.H <+: H2 := hp1.trans hp2
   refine Knot.specR_tagIteV ltH hh 2 (by decide) (by decide) (by simp) (fun htg => ?_) (fun htg => ?_)
   · rw [ite_eq_left (show (hh.tag == ETag.sort) = true by simp [htg, ETag.sort])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv ltH) (Enc.idxW hh) (by decide) (by simp) ?_
-    refine specR_viewP (C := ctxH C H2) hh (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vw P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H2) hh (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun vw P hv htn _ => ?_)
     simp only [bind_assoc]
     refine specR_congr (view_bind_eq hh vw _ s2 hv) ?_
     have h2 : vw.tagN = 2 := by rw [htn, htg]; rfl

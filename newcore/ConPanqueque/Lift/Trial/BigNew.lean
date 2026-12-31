@@ -177,7 +177,7 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
     · rintro vs ⟨m1, c1, f1⟩ ⟨e, rfl, e1, e2⟩
       obtain rfl : m1 = s.mem := e1
       obtain rfl : f1 = s.ffi := e2
-      simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
+      simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
       refine wp_seqI (fun vs s' => vs = [p + Z, p + Z, Z, htail l (hblk l h0 b8) (8 * b8) (l.length / 2 - 8 * b8), p, nw l.length] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ?_
       · refine wp_it (s := ⟨s.mem, c1, s.ffi⟩) (n := l.length / 2 - 8 * b8) (lo := 0) (fun k (r : W) => [p + Z, p + off4 (2 * (8 * b8 + k)), Z, r, p, nw l.length])
             (fun k r s' => r = htail l (hblk l h0 b8) (8 * b8) k ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ?_ ?_ (Nat.zero_le _)
@@ -263,7 +263,7 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
     · exact pw _ (.inl (by omega))
     · have := congrArg BitVec.toNat hap; exact pw _ (.inr (by omega))))
   have hr1 := hl1.rep
-  simp only [List.getD_cons_zero, List.getD_cons_succ]
+  simp only [List.getD_cons_zero]
   have hsh : (BitVec.ofNat 64 (64 - bits)).toNat = 64 - bits := by rw [BitVec.toNat_ofNat]; omega
   refine wp_ev ((hL.rd0 m1).trans (congrArg some hR.desc.d0)) (wp_ev ((hL.rd m1 (k := 8) (by decide) (by decide)).trans (congrArg some hR.desc.d1)) ?_)
   refine wp_ite (fun _ => ?_) fun hn => absurd (by rw [hsh]; omega) hn
@@ -311,7 +311,7 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
     have hj := T8.lt_len hR ho
     obtain ⟨-, nd1⟩ := hR.sides.slot hL (j := j) (by omega)
     refine ⟨1, rfl, fun e => absurd e (by decide), fun _ => ?_⟩
-    simp only [List.getD_cons_zero, List.getD_cons_succ]
+    simp only [List.getD_cons_zero]
     refine wp_ev (a := T8.sw o) (by show ld64 C m2 (T8.s8 b j) = _; rw [ld64, ite_eq_left nd1]; exact congrArg some (hR.key j o ho)) (wp_popS ?_)
     cases o with
     | none =>
@@ -379,7 +379,7 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
             rw [hZ, off4_toNat (by omega), off4_toNat (by omega)]; omega
           · rintro k _ s1 hk ⟨e1, e2, hw⟩
             have m1 : s1.dec.mem = m2 := e1
-            simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
+            simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
             refine wp_ev (a := wd (L i) k) (by rw [m1]; exact ha1.rd2 (by omega) (by omega)) (wp_ev (a := wd l k) (by rw [m1]; exact hp1'.rd2 hp8 (by omega)) ?_)
             refine wp_seqS (wp_ite (fun z => wp_pure ?_) fun z => wp_pure ?_)
             · exact ⟨_, 0, rfl, e1, e2, .inr ⟨rfl, fun h => z (by rw [h])⟩⟩

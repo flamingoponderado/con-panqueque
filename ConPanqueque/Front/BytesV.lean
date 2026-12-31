@@ -173,7 +173,7 @@ theorem exBytes_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
   let C1 := ctxH C (H' ++ ws)
   have hl1 : (H' ++ ws).length = H'.length + (len + 1) := by simp [hwl]
   refine specR_assignI kKA _ (cellA C (o + 1)) (hD kKA (by simp))
-    (by simp [sev, vv, Env.get_cons]; exact cellA_add8 C o) ?_
+    (by simp [sev, vv]; exact cellA_add8 C o) ?_
   refine specR_assignI kK (.const 0) 0 (hD kK (by simp)) rfl ?_
   let Γ0 : Env := (kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) :: (fx, 0) :: Γ
   have g5 : ∀ y, y ∉ [kK, kKA, kKA0, fx] → Env.get Γ0 y = Env.get Γ y := by
@@ -181,7 +181,7 @@ theorem exBytes_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
     simp only [Γ0, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2]
   refine specR_heapStoreI (C := C1) (ctxOK_H hok _) (vv kKA0) (vv kL1) o (by simp only [C1, ctxH]; omega)
-    (BitVec.ofNat 64 len) (by simp [sev, vv, Env.get_cons]; rfl)
+    (BitVec.ofNat 64 len) (by simp [sev, vv]; rfl)
     (by simp only [sev, vv]; exact (g5 _ (by decide)).trans hL) ?_
   let H2 := (H' ++ ws).set o (BitVec.ofNat 64 len)
   have hl2 : H2.length = H'.length + (len + 1) := by simp [H2, hl1]
@@ -234,7 +234,7 @@ theorem exBytes_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
   refine specR_tblSetI hok jE cap st.exprs hrel hcap (vv fTE) (vv fI) (vv fh)
     (by simp only [sev, vv]; rw [gF _ (by decide) (by decide) (by decide)]; exact hTE) i hic h
     (by simp only [sev, vv]; rw [gF _ (by decide) (by decide) (by decide)]; exact hI)
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+    (by simp [sev, vv]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 def bytVL : List MlS := [kQ, kSE, kN, fx, fh, kKA0, kKA, kK, kC, kL1]
@@ -303,7 +303,7 @@ theorem bytVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
   have hsz : b.size < 2 ^ 59 := hsmall
   have hlen : 2 * len ≤ ee.toNat - (pos.toNat + 1) := by rw [← hlen2]; exact hle4
   have hw4' : w4 = BitVec.ofNat 64 (2 * len) := by
-    rw [hw4, ← hlen2]; congr 1; exact dif_neg (by omega)
+    rw [hw4, ← hlen2]; congr 1; exact dite_eq_right (by omega)
   subst hw4'
   let Γ4 : Env := (kN, BitVec.ofNat 64 (2 * len)) :: Γ3
   have g4 : ∀ y, y ≠ kN → y ≠ kSE → Γ4.get y = Γ.get y := fun y hn h0 => by
@@ -353,7 +353,7 @@ theorem bytVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
   refine specR_ifI _ _ (sev_eq2 Γ6 kSE kN (BitVec.ofNat 64 (ee.toNat - (pos.toNat + 1))) (BitVec.ofNat 64 (2 * len)) (by simp only [Γ6, Env.get_cons, ite_true]) hN6)
     (fun heq => ?_) (fun _ => ?_)
   · have heq' : BitVec.ofNat 64 (ee.toNat - (pos.toNat + 1)) = BitVec.ofNat 64 (2 * len) :=
-      Decidable.byContradiction (fun h => heq (by simp only [bw, if_neg h]))
+      Decidable.byContradiction (fun h => heq (by simp only [bw, ite_eq_right h]))
     have hl : ee.toNat - (pos.toNat + 1) = 2 * len :=
       (Scan.ofNat_inj _ _ (by omega) (by omega)).mp heq'
     exact specR_assignI kQ _ (BitVec.ofNat 64 0) (hD _ (by simp [bytVL])) rfl

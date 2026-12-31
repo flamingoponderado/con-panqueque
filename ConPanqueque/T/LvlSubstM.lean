@@ -125,7 +125,7 @@ theorem goIdx_end (ks : List Name) (vs : List Level) (n : Name) (i : Nat) (h : �
   · rw [List.drop_eq_nil_of_le (show vs.length ≤ i by omega)]; cases ks.drop i <;> rfl
   · rw [List.drop_eq_nil_of_le h1]; rfl
 
-theorem cellA_idxH (C : Ctx) (o i : Nat) (h : C.HB.toNat + 8 * (o + 1 + i) < 2 ^ 64) :
+theorem cellA_idxH (C : Ctx) (o i : Nat) (_h : C.HB.toNat + 8 * (o + 1 + i) < 2 ^ 64) :
     cellA C o + (BitVec.ofNat 64 i <<< 3 + 8#64) = cellA C (o + 1 + i) := by
   apply BitVec.eq_of_toNat_eq
   simp [cellA, BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]

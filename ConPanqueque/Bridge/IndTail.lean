@@ -274,7 +274,7 @@ theorem env_findTable?_cons (env : Env) (pt : ProjTable) (nm : Name) :
   unfold Env.findTable?
   simp only [Env.find?]
   split
-  · by_cases h : pt.structName = nm <;> simp [List.find?_cons, h]
+  · by_cases h : pt.structName = nm <;> simp [h]
   · rfl
 
 /-- **One projection table pushed**, at a stored structure. -/
@@ -292,14 +292,14 @@ theorem IFEnvOK.pushTable {env : Env} {fe : IFEnv} {s : AState} (h : IFEnvOK env
       rw [pushTable_rawTable?] at hf
       by_cases e : t.structName = n
       · subst e
-        rw [if_pos rfl] at hf; cases hf
+        rw [ite_eq_left rfl] at hf; cases hf
         obtain ⟨ci, hci⟩ := Option.isSome_iff_exists.mp hs
         obtain ⟨nm, c, hd, -, hc⟩ := h.hit _ ci hci
         rw [hT] at hd; cases hd
         refine ⟨pt.structName, pt, hT, ht, ?_, hok⟩
-        rw [env_findTable?_cons, if_pos (by rw [hc]; rfl), if_pos rfl]
-      · rw [if_neg e] at hf
-        have hold : fe.findTable? n = some t' := by unfold IFEnv.findTable?; rw [if_pos hs]; exact hf
+        rw [env_findTable?_cons, ite_eq_left (by rw [hc]; rfl), ite_eq_left rfl]
+      · rw [ite_eq_right e] at hf
+        have hold : fe.findTable? n = some t' := by unfold IFEnv.findTable?; rw [ite_eq_left hs]; exact hf
         obtain ⟨nm, pt'', hd, hpt, he, hok'⟩ := h.tblHit n t' hold
         refine ⟨nm, pt'', hd, hpt, ?_, hok'⟩
         have hne : pt.structName ≠ nm := fun e' => e (denoteN_injS hst.wf hT (e' ▸ hd))
@@ -307,14 +307,14 @@ theorem IFEnvOK.pushTable {env : Env} {fe : IFEnv} {s : AState} (h : IFEnvOK env
           unfold Env.findTable? at he; split at he
           · assumption
           · cases he
-        rw [env_findTable?_cons, if_pos hs', if_neg hne]; exact he
+        rw [env_findTable?_cons, ite_eq_left hs', ite_eq_right hne]; exact he
     · cases hf
   · rw [env_findTable?_cons] at hf
     split at hf
     · rename_i hs
       by_cases e : pt.structName = nm
       · subst e
-        rw [if_pos rfl] at hf; cases hf
+        rw [ite_eq_left rfl] at hf; cases hf
         obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp hs
         obtain ⟨n, ci, hd, hf', -⟩ := h.cover _ c hc
         have := denoteN_injS hst.wf hd hT; subst this
@@ -322,15 +322,15 @@ theorem IFEnvOK.pushTable {env : Env} {fe : IFEnv} {s : AState} (h : IFEnvOK env
         unfold IFEnv.findTable?
         rw [pushTable_find?, hf']
         simp only [Option.isSome_some, ite_true]
-        rw [pushTable_rawTable?, if_pos rfl]
-      · rw [if_neg e] at hf
+        rw [pushTable_rawTable?, ite_eq_left rfl]
+      · rw [ite_eq_right e] at hf
         obtain ⟨n, t'', hd, hf', hpt⟩ := h.tblCover nm pt' hf
         refine ⟨n, t'', hd, ?_, hpt⟩
         have hne : t.structName ≠ n := fun e' => e (by rw [← e'] at hd; rw [hT] at hd; exact Option.some.inj hd)
         unfold IFEnv.findTable? at hf' ⊢
         rw [pushTable_find?]
         split at hf'
-        · rename_i hs'; rw [if_pos hs', pushTable_rawTable?, if_neg hne]; exact hf'
+        · rename_i hs'; rw [ite_eq_left hs', pushTable_rawTable?, ite_eq_right hne]; exact hf'
         · cases hf'
     · cases hf
 
@@ -356,7 +356,7 @@ theorem IFEnvOK.pushTables {s : AState} (hst : StateOK s) :
 theorem consBlockRecsTemp_fst : ∀ (L : List IConstantInfo) (fe : IFEnv) (prevs : List (NIdx × Option IConstantInfo)),
     (Arena.consBlockRecsTemp L fe prevs).1 = IFEnv.pushAll L fe
   | [], _, _ => rfl
-  | ci :: L, fe, prevs => consBlockRecsTemp_fst L (fe.push ci) _
+  | ci :: L, fe, _prevs => consBlockRecsTemp_fst L (fe.push ci) _
 
 theorem IFEnvOK.pushAll {s : AState} (hst : StateOK s) (L : List IConstantInfo) (LP : List ConstantInfo)
     {env : Env} {fe : IFEnv} (h : IFEnvOK env fe s) (hg : TblGate fe) (hts : TablesStored env)

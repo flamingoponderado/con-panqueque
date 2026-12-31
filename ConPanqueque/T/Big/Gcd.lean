@@ -72,10 +72,10 @@ theorem dmBody_H (C : Ctx) (H : List (BitVec 64)) (isMod : Bool) : dmBody (ctxH 
 theorem gcd_rec' (a b : Nat) : Nat.gcd a b = Nat.gcd b (a % b) := by
   rw [Nat.gcd_comm a b, Nat.gcd_rec b a, Nat.gcd_comm]
 
-theorem gcd_spec_aux (b : Nat) : ∀ (C : Ctx) (hok : CtxOK C)
-    (hcd : C.code.lookup (fDm true) = some (dmParams.map (fun p => (p, ShapeHOL.one)), dmBody C true, .one))
-    (hcg : C.code.lookup fGcd = some (dmParams.map (fun p => (p, ShapeHOL.one)), gcdBody C, .one))
-    (s : AState) (a oa ob : Nat) (hba : BlkAt C.H oa (limbs a)) (hbb : BlkAt C.H ob (limbs b)),
+theorem gcd_spec_aux (b : Nat) : ∀ (C : Ctx) (_hok : CtxOK C)
+    (_hcd : C.code.lookup (fDm true) = some (dmParams.map (fun p => (p, ShapeHOL.one)), dmBody C true, .one))
+    (_hcg : C.code.lookup fGcd = some (dmParams.map (fun p => (p, ShapeHOL.one)), gcdBody C, .one))
+    (s : AState) (a oa ob : Nat) (_hba : BlkAt C.H oa (limbs a)) (_hbb : BlkAt C.H ob (limbs b)),
     SpecR (σ := σ) (Pre C s (dmParams.zip [cellA C oa, cellA C ob])) (gcdBody C) s
       (pure (Nat.gcd a b) : AM Nat) (PostH C s) := by
   induction b using Nat.strong_induction_on with
@@ -94,7 +94,7 @@ theorem gcd_spec_aux (b : Nat) : ∀ (C : Ctx) (hok : CtxOK C)
     refine specR_ifI _ 1 (by simp [sev, Env.get, hb0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
       (fun h => absurd h (by decide))
     rw [Nat.gcd_zero_right]
-    refine specR_returnI _ (cellA C oa) (by simp +decide [sev, Env.get, dmParams, ctxEnv]) (fun t ht => ?_)
+    refine specR_returnI _ (cellA C oa) (by simp +decide [Env.get, dmParams, ctxEnv]) (fun t ht => ?_)
     exact ⟨C.H, oa, List.prefix_refl _, rfl, hba, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
   have hb0w : BitVec.ofNat 64 (limbs b).length ≠ 0 := fun e => hb0 (by
     have := congrArg BitVec.toNat e; simp at this; omega)
@@ -108,14 +108,14 @@ theorem gcd_spec_aux (b : Nat) : ∀ (C : Ctx) (hok : CtxOK C)
     (a % b)) rfl ?_
   refine specR_callPH (k := fun r => (pure (Nat.gcd b r) : AM Nat) >>= fun _ => (pure (Nat.gcd a b) : AM Nat))
     gcR (fDm true) dmParams _ (dmBody C true) [cellA C oa, cellA C ob] (a % b) (by decide) rfl (by decide)
-    hcd ⟨by simp +decide [sev, Env.get, dmParams, ctxEnv], by simp +decide [sev, Env.get, dmParams, ctxEnv], trivial⟩
+    hcd ⟨by simp +decide [Env.get, dmParams, ctxEnv], by simp +decide [Env.get, dmParams, ctxEnv], trivial⟩
     (dm_spec C hok s true a b oa ob hba hbb) (fun H1 o1 hp1 hb1 => ?_)
   refine specR_callPH (C := ctxH C H1) (k := fun _ => (pure (Nat.gcd a b) : AM Nat))
     gcG fGcd dmParams _ (gcdBody C) [cellA C ob, cellA C o1] (Nat.gcd b (a % b)) (by decide) rfl (by decide)
-    hcg ⟨by simp +decide [sev, Env.get, dmParams, ctxEnv], by simp [sev], trivial⟩
+    hcg ⟨by simp +decide [Env.get, dmParams, ctxEnv], by simp, trivial⟩
     (ih (a % b) (Nat.mod_lt _ hbpos) (ctxH C H1) (ctxOK_H hok _) (by rw [dmBody_H]; exact hcd) hcg s b ob o1
       (blkAt_mono hbb hp1) hb1) (fun H2 o2 hp2 hb2 => ?_)
-  refine specR_returnI _ (cellA C o2) (by simp [sev]; rfl) (fun t ht => ?_)
+  refine specR_returnI _ (cellA C o2) (by simp; rfl) (fun t ht => ?_)
   rw [gcd_rec' a b]
   exact ⟨H2, o2, hp1.trans hp2, rfl, hb2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
 

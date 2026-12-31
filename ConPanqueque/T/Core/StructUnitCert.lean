@@ -81,7 +81,7 @@ theorem suc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   refine Knot.specR_tagIteV sucWa wa 6 (by decide) (by decide) (by simp) (fun htga => ?_) (fun htga => ?_)
   swap
   · rw [ite_eq_right (show ¬ isForallE wa = true by simpa [isForallE, ETag.forallE] using htga)]
-    try simp only [pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    simp only [pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     refine specR_callNIH (C := ctxH C H2) sucU fUll ullParams [vv kFu, vv kD, .const (BitVec.ofNat 64 unitLikeFuel), vv sucWa]
       ullBody [BitVec.ofNat 64 n, BitVec.ofNat 64 d, BitVec.ofNat 64 unitLikeFuel, Enc.idxW wa] (by decide) rfl (by decide) hc.ull
       ⟨by simp +decide [Env.get, sucParams, ctxEnv], by simp +decide [Env.get, sucParams, ctxEnv], rfl, by simp, trivial⟩
@@ -93,7 +93,7 @@ theorem suc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     subst hw
     have hp04 : H <+: H4 := hp02.trans hp4
     rcases Bool.eq_false_or_eq_true u with rfl | rfl
-    · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [↓reduceIte]
       refine Big.specR_callKC (C := ctxH C H4) sucTb fIO kParams [vv kFu, vv kD, vv (ofString "suc_b")] (inferIOE C fIOB)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b] (by decide) rfl (by decide) hc.io
@@ -127,7 +127,7 @@ theorem suc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       subst hw8
       have hp08 : H <+: H8 := hp06.trans hp8
       rcases Bool.eq_false_or_eq_true g with rfl | rfl
-      · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+      · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
         simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
         refine specR_congr (m' := (knot mode C n).defeq d wa wb >>= fun r => pure r) (by simp) ?_
         refine specR_callNIH (C := ctxH C H8) sucR fD dParams [vv kFu, vv kD, vv sucWa, vv sucWb] (dE C)
@@ -138,11 +138,11 @@ theorem suc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
           (fun r w7 s7 H7 hp7 hw => ?_)
         exact specR_returnI _ w7 (by simp) (fun t ht => ⟨H7, hp08.trans hp7, hw, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-      refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
       simp only [Bool.not_false, ↓reduceIte]
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H8, hp08, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-    refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [Bool.false_eq_true, ↓reduceIte]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H4, hp04, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -159,7 +159,7 @@ theorem suc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   subst s3
   have hp03 : H <+: H3 := hp02.trans hp3
   rcases Bool.eq_false_or_eq_true g with rfl | rfl
-  · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+  · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     refine specR_callNIH (C := ctxH C H3) sucU fUll ullParams [vv kFu, vv kD, .const (BitVec.ofNat 64 unitLikeFuel), vv sucWa]
       ullBody [BitVec.ofNat 64 n, BitVec.ofNat 64 d, BitVec.ofNat 64 unitLikeFuel, Enc.idxW wa] (by decide) rfl (by decide) hc.ull
@@ -172,7 +172,7 @@ theorem suc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     subst hw
     have hp04 : H <+: H4 := hp03.trans hp4
     rcases Bool.eq_false_or_eq_true u with rfl | rfl
-    · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [↓reduceIte]
       refine Big.specR_callKC (C := ctxH C H4) sucTb fIO kParams [vv kFu, vv kD, vv (ofString "suc_b")] (inferIOE C fIOB)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b] (by decide) rfl (by decide) hc.io
@@ -185,7 +185,7 @@ theorem suc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       refine Knot.specR_tagIteV sucWb wb 6 (by decide) (by decide) (by simp) (fun htgb => ?_) (fun htgb => ?_)
       swap
       · rw [ite_eq_right (show ¬ isForallE wb = true by simpa [isForallE, ETag.forallE] using htgb)]
-        try simp only [pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+        simp only [pure_bind, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
         refine specR_congr (m' := (knot mode C n).defeq d wa wb >>= fun r => pure r) (by simp) ?_
         refine specR_callNIH (C := ctxH C H6) sucR fD dParams [vv kFu, vv kD, vv sucWa, vv sucWb] (dE C)
           [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW wa, Enc.idxW wb] (by decide) rfl (by decide) hc.d
@@ -206,7 +206,7 @@ theorem suc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       subst hw8
       have hp08 : H <+: H8 := hp06.trans hp8
       rcases Bool.eq_false_or_eq_true g with rfl | rfl
-      · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+      · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
         simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
         refine specR_congr (m' := (knot mode C n).defeq d wa wb >>= fun r => pure r) (by simp) ?_
         refine specR_callNIH (C := ctxH C H8) sucR fD dParams [vv kFu, vv kD, vv sucWa, vv sucWb] (dE C)
@@ -217,15 +217,15 @@ theorem suc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
           (fun r w7 s7 H7 hp7 hw => ?_)
         exact specR_returnI _ w7 (by simp) (fun t ht => ⟨H7, hp08.trans hp7, hw, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-      refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
       simp only [Bool.not_false, ↓reduceIte]
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H8, hp08, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-    refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [Bool.false_eq_true, ↓reduceIte]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H4, hp04, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-  refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+  refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
   simp only [Bool.not_false, ↓reduceIte]
   exact specR_returnI _ 0 rfl (fun t ht => ⟨H3, hp03, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 

@@ -121,10 +121,10 @@ theorem aw_facts {C : Ctx} {s : AState} {t : PState σ} (hsr : SR C s t) (h : EI
       simp only [EStore.viewApp, EStore.persGetApp, ETables.getApp, hw, ↓reduceIte, Tbl.node?, Idx.isPersistent, beq_iff_eq]
       by_cases h0 : h.tier = 0
       · have : tr = 0 := by simp [tr, h0]
-        rw [if_pos h0]; simp only [appsAt, this, ↓reduceIte] at hget; rw [hget]; rfl
+        rw [ite_eq_left h0]; simp only [appsAt, this, ↓reduceIte] at hget; rw [hget]; rfl
       · have : tr ≠ 0 := by intro e; apply h0; exact UInt32.toNat_inj.mp (by simpa [tr] using e)
         have hon : s.store.scratchOn = true := by rcases hlive with e | e; exact absurd e this; exact e
-        rw [if_neg h0, if_pos hon]; simp only [appsAt, this, ↓reduceIte] at hget; rw [hget]; rfl
+        rw [ite_eq_right h0, ite_eq_left hon]; simp only [appsAt, this, ↓reduceIte] at hget; rw [hget]; rfl
     · rw [← eP]; exact a5
 
 theorem Env.get_kill_of (Γ : Env) (xs : List MlS) (y : MlS) (hy : y ∉ xs) : (Γ.kill xs).get y = Γ.get y := by
@@ -140,7 +140,7 @@ theorem Env.get_kill_of (Γ : Env) (xs : List MlS) (y : MlS) (hy : y ∉ xs) : (
     · rename_i hx
       simp only [Env.get]
       have : y ≠ x := by intro e; subst e; exact hy (by simpa using hx)
-      rw [if_neg this]; exact ih
+      rw [ite_eq_right this]; exact ih
 
 /-! ## Steps -/
 
@@ -175,7 +175,7 @@ theorem step_pure {P Q : PState σ → Prop} {c : ProgHOL 64} {p : Prop} (h : p 
     Step (fun t => P t ∧ p) c Q := fun t ⟨ht, hp⟩ => h hp t ht
 
 theorem step_mono' {P Q Q' : PState σ → Prop} {c : ProgHOL 64} (h : Step P c Q) (hQ : ∀ t, Q t → Q' t) :
-    Step P c Q' := step_mono h (fun t ht => ht) hQ
+    Step P c Q' := step_mono h (fun _t ht => ht) hQ
 
 theorem descAddr13 (C : Ctx) (tr : Nat) (htr : tr < 2) :
     C.L.DIR + (BitVec.ofNat 64 tr * 19 + 13) <<< (6 : BitVec 64).toNat + 24 = descAddr C.L 13 tr + 24 := by
@@ -240,7 +240,7 @@ theorem step_viewAW {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (
         · rfl
       refine step_mono' step_skipW (fun t ht => ⟨inv_envMono ht (fun x v hx => ?_), Or.inr hon'⟩)
       obtain ⟨hx1, hx2⟩ := Env.get_kill _ _ x v hx
-      simp only [Env.get]; rw [if_neg (by simpa using hx1)]; exact hx2
+      simp only [Env.get]; rw [ite_eq_right (by simpa using hx1)]; exact hx2
     · have h0 : tr = 0 := by
         have := congrArg BitVec.toNat hz; rw [toNat_ofNat_lt _ (by omega)] at this; exact this
       refine step_mono' step_skipW (fun t ht => ⟨inv_envMono ht (fun x v hx => (Env.get_kill _ _ x v hx).2), Or.inl h0⟩)
@@ -311,7 +311,7 @@ theorem step_viewAW {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (
     refine step_mono' (step_assignI (Γ := Γ6) lRp _ P dRp ?_) ?_
     · simp only [sev, vv, Γ6, Γ5, Env.get, ↓reduceIte, show lDn ≠ lRp from by decide, show lDi ≠ lRp from by decide,
         show lDi ≠ lDn from by decide, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
-        show (5 : BitVec 64).toNat < 64 from by decide, Option.map_some]
+        show (5 : BitVec 64).toNat < 64 from by decide]
       rw [show Γ4.get lDi = some (BitVec.ofNat 64 i) by
         simp only [Γ4, Env.get, show lDi ≠ lDc from by decide, ↓reduceIte]; exact g3di]
       simp only [Option.map_some, Option.bind_some, Option.some.injEq]; exact hP
@@ -319,7 +319,7 @@ theorem step_viewAW {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (
     obtain ⟨f, a, hv, hW⟩ := (F t ht.sr).2.2.2.2.2 hin' hlive
     refine ⟨f, a, P, hv, ?_⟩
     have w0 := hW 0 (by simp [Enc.encApp]); have w1 := hW 1 (by simp [Enc.encApp])
-    simp only [Nat.mul_zero, BitVec.ofNat_eq_ofNat, BitVec.add_zero] at w0
+    simp only [Nat.mul_zero, BitVec.add_zero] at w0
     refine ⟨ht.sr, fun y v hy => ?_, fun b v hb => ?_, ht.decl⟩
     · apply ht.env
       simp only [Env.get] at hy ⊢
@@ -329,9 +329,9 @@ theorem step_viewAW {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (
         obtain ⟨hy1, hy2⟩ := Env.get_kill _ _ y v hy
         simp only [awOut, List.mem_cons, List.not_mem_nil, or_false, not_or] at hy1
         obtain ⟨_, n1, n2, n3, n4⟩ := hy1
-        rw [if_neg e]
-        simp only [Γ6, Γ5, Γ4, Env.get, if_neg e, if_neg n1, if_neg n2]
-        rw [g3 _ n2]; simp only [Γ2, Γ1, Env.get, if_neg n3, if_neg n4]; exact hy2
+        rw [ite_eq_right e]
+        simp only [Γ6, Γ5, Γ4, Env.get, ite_eq_right e, ite_eq_right n1, ite_eq_right n2]
+        rw [g3 _ n2]; simp only [Γ2, Γ1, Env.get, ite_eq_right n3, ite_eq_right n4]; exact hy2
     · simp only [List.mem_cons] at hb
       rcases hb with hb | hb | hb
       · simp only [Prod.mk.injEq] at hb; obtain ⟨rfl, rfl⟩ := hb; exact w0

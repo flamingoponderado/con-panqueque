@@ -147,8 +147,8 @@ theorem poolCall_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.Runtime
   refine specR_allocI kZ _ 1 (by decide) (hD _ (by simp)) (fun v => rfl) (fun H' ws hpH' hws hroom => ?_)
   have hHN : H'.length + 1 ≤ C.HN := hroom
   refine specR_heapStoreI (ctxOK_H (ctxOK_St hok _) _) (vv kZ) (vv kN0) H'.length (by simp [ctxH, hws])
-    (BitVec.ofNat 64 rs.length) (by simp [sev, Env.get]; rfl)
-    (by simp +decide [sev, Env.get]) ?_
+    (BitVec.ofNat 64 rs.length) (by simp [Env.get]; rfl)
+    (by simp +decide [Env.get]) ?_
   show SpecR (Inv (ctxH C' ((H' ++ ws).set H'.length (BitVec.ofNat 64 rs.length))) s _ [] D) _ s _ _
   generalize hH1 : (H' ++ ws).set H'.length (BitVec.ofNat 64 rs.length) = H1
   have hH1l : H1.length = H'.length + 1 := by rw [← hH1]; simp [hws]
@@ -171,7 +171,7 @@ theorem poolCall_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.Runtime
     (fun t ht => ht) (fun a w s' st ⟨h1, he, hb'⟩ => h1 hb' he)
   have hj : H'.length < Hw.length := by omega
   refine UD.specR_heapLoadI' (C := ctxH C' Hw) kBN (vv kZ) H'.length (Hw[H'.length]'hj)
-    (List.getElem?_eq_getElem hj) (hD _ (by simp)) (by simp [sev, Env.get]; rfl) ?_
+    (List.getElem?_eq_getElem hj) (hD _ (by simp)) (by simp [Env.get]; rfl) ?_
   refine specR_resetI kR0 H0 hp0w (by simp +decide [Env.get]; rfl) ?_
   generalize hwn : Hw[H'.length]'hj = wn
   refine specR_ifI _ (if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .notEqual wn (BitVec.ofNat 64 rs.length) then 1 else 0)
@@ -203,9 +203,9 @@ theorem poolCall_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.Runtime
   refine specR_callRetP (C := C0) kR1 fJobs joParams [vv kRB, .const 0, vv kN0, vv xPS] joBody
     [cellA C rb, BitVec.ofNat 64 0, BitVec.ofNat 64 rs.length, wPS] (by decide) rfl (hD _ (by simp))
     (jobsCodes_H (jobsCodes_St hjc s.store) H0).jobs
-    ⟨(by simp +decide [sev, vv, Env.get_cons]; exact hRB), rfl,
-      (by simp +decide [sev, vv, Env.get_cons]),
-      (by simp only [sev, vv, Env.get_cons, if_neg hxPS.1, if_neg hxPS.2.1, if_neg hxPS.2.2.1, if_neg hxPS.2.2.2]
+    ⟨(by simp +decide [sev, vv]; exact hRB), rfl,
+      (by simp +decide [sev, vv]),
+      (by simp only [sev, vv, Env.get_cons, ite_eq_right hxPS.1, ite_eq_right hxPS.2.1, ite_eq_right hxPS.2.2.1, ite_eq_right hxPS.2.2.2]
           exact hePS), trivial⟩
     (JobsPost x.1 x.2 rs.length 0) (jobsPost_mono _ _ _ _) (fun u hu _ hlk => ?_)
   refine Knot.specR_of_pre u (pre_of_lookups hu joParams _ rfl hlk) ?_

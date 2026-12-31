@@ -65,7 +65,7 @@ def RxPost (C : Ctx) (s : AState) (Ts : List NIdx) (tyhs : List EIdx) (P : NIdx)
     ∀ i (hi : I ≤ i) (hT : i < Ts.length) (hy : i < tyhs.length), Ts[i] = P →
       ∃ o, piSortTeleLen? (s.store.nodeCount + 1) tyhs[i] s = .ok (o, s) ∧ ∀ n, o = some n → nPd + ni = n
 
-theorem rxCore_spec (C0 : Ctx) (hok : CtxOK C0)
+theorem rxCore_spec (C0 : Ctx) (_hok : CtxOK C0)
     (hcX : C0.code.lookup fRecIdx = some (rxPs.map (fun p => (p, ShapeHOL.one)), prologue rxL rxCore, .one))
     (hcP : C0.code.lookup T.Ind.fPiSortTele = some ([(T.Ex.pFu, .one), (T.Ex.pH, .one)],
       T.Ind.pstBody T.Ind.fPiSortTele, .one))
@@ -153,7 +153,7 @@ theorem rxCore_spec (C0 : Ctx) (hok : CtxOK C0)
           simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
           rw [show (24 : BitVec 64) = BitVec.ofNat 64 (8 * 3) from rfl, ← cellA_add]; rfl) ?_
       refine T.Ind.specR_pstI (ctxH C0 H) hcP ilD ilB (tyhs[I]'(by omega)) B55 (by unfold B55; decide)
-        (hD ilD (by decide)) (by simp [Env.get_cons]) (fun ox H3 hp3 hoK hrun3 hden3 => ?_)
+        (hD ilD (by decide)) (by simp) (fun ox H3 hp3 hoK hrun3 hden3 => ?_)
       let Γ3 : Env := (ilD, T.Ind.optW ox) :: (ilB, Enc.idxW (tyhs[I]'(by omega))) :: Γ2
       have g3 : ∀ y, y ∉ rxL → Γ3.get y = (rxEnv (ctxH C0 H) ob I nT P (nPd + ni + 1)).get y := fun y hy => by
         simp only [rxL, List.mem_cons, List.not_mem_nil, or_false, not_or] at hy

@@ -64,8 +64,8 @@ theorem runall_any {V : Type w} [SetTheory V] {ans : W → BitVec 8} {ord : Nat 
         SameF s1.ffi s2.ffi ∧ ∀ q, Kp3 q → s2.mem q = s1.mem q) X s1)
     (hQ : Ann C PA PS s.mem nb n → ∀ s' i, i ≤ (s.mem 68719478424).toNat → (i = 0 ∨ s.mem 68719478424 = N) → (∀ k, k < i → ans (nw k) ≠ 2) → (i = (s.mem 68719478424).toNat ∨ (s.mem 68719478424 = N ∧ ans (nw i) = 2)) → NM.L2.AllG V (Pfx ord i) → (i = (s.mem 68719478424).toNat → ∀ r, nb ≤ r → r < n → (T r).D ∈ Pfx ord i) → Q 0 s') :
     wp (Nm.l_rk_run_all C) Q X s :=
-  runall_wp hK hg hg0 h hnn hI hM h1 hag hsp ho hsk (fun r hr Dy e1 g1 s1 kd i0 iG iS i1 i2 i3 i5 => rec3_any i1 i2 i3 (fun c => i0.sto hK hg hg0 iG (iS c))
-    (fun o => (hO r hr e1 g1 s1 kd (i0.mdl hK hg hg0 iG) i1 i2 i3 i5 o fun c => i0.sto hK hg hg0 iG (iS c))) fun s' env' g' a1 a2 a3 a4 => ⟨env', g', a1, a2, a3, a4⟩) hQ
+  runall_wp hK hg hg0 h hnn hI hM h1 hag hsp ho hsk (fun r hr _Dy e1 g1 s1 kd i0 iG iS i1 i2 i3 i5 => rec3_any i1 i2 i3 (fun c => i0.sto hK hg hg0 iG (iS c))
+    (fun o => (hO r hr e1 g1 s1 kd (i0.mdl hK hg hg0 iG) i1 i2 i3 i5 o fun c => i0.sto hK hg hg0 iG (iS c))) fun _s' env' g' a1 a2 a3 a4 => ⟨env', g', a1, a2, a3, a4⟩) hQ
 
 end
 end ConPanqueque.Lift.Front

@@ -220,7 +220,7 @@ theorem dcG_get (bs : List UInt8) (q : Nat) (ws : List (BitVec 64)) (w0 : BitVec
   obtain ⟨h1, h2, h3, h4, h5⟩ := hx
   intro i
   induction i with
-  | zero => simp [dcG, h1, h2, h3, h4, h5]
+  | zero => simp [dcG, h3, h4, h5]
   | succ i ih => simp [dcG, h1, h2, h3, h4, h5, ih]
 
 theorem dcG_k (bs : List UInt8) (q : Nat) (ws : List (BitVec 64)) (w0 : BitVec 64) (Γ0 : Env)
@@ -399,8 +399,8 @@ theorem dcFill {C0 : Ctx} (hok : CtxOK C0) {H2 : List (BitVec 64)} (hp2 : C0.H <
     simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, beq_iff_eq]
     rw [show 8 * O / 2 ^ 3 = O by omega]
     by_cases hf : O + 1 = (tokL bs J).2.1
-    · rw [if_pos hf, if_pos ((ofNat_eq_iff _ _ (by omega) (by omega)).mpr hf)]
-    · rw [if_neg hf, if_neg (fun h => hf ((ofNat_eq_iff _ _ (by omega) (by omega)).mp h))])) ?_
+    · rw [ite_eq_left hf, ite_eq_left ((ofNat_eq_iff _ _ (by omega) (by omega)).mpr hf)]
+    · rw [ite_eq_right hf, ite_eq_right (fun h => hf ((ofNat_eq_iff _ _ (by omega) (by omega)).mp h))])) ?_
   -- kJ := kJ + ((kW >>> 36) & -kC)
   refine step_seq (step_assignI (C := ctxH C0 (kcH H2 o ws (i + 1))) kJ _
     (BitVec.ofNat 64 (if O + 1 = (tokL bs J).2.1 then (J + (tokL bs J).1, 0) else (J, O + 1)).1)
@@ -412,9 +412,9 @@ theorem dcFill {C0 : Ctx} (hok : CtxOK C0) {H2 : List (BitVec 64)} (hp2 : C0.H <
     rw [shr_ofNat _ _ hWl, tokW_uk]
     congr 1
     by_cases hf : O + 1 = (tokL bs J).2.1
-    · rw [if_pos hf, if_pos hf, BitVec.and_comm, show BitVec.ofNat 64 0 - 1 = (0 - 1 : BitVec 64) from rfl,
+    · rw [ite_eq_left hf, ite_eq_left hf, BitVec.and_comm, show BitVec.ofNat 64 0 - 1 = (0 - 1 : BitVec 64) from rfl,
         allOnes_and', bvAdd]
-    · rw [if_neg hf, if_neg hf]; simp)) ?_
+    · rw [ite_eq_right hf, ite_eq_right hf]; simp)) ?_
   -- kS := (kS + 8) & (kC - 1)
   refine step_seq (step_assignI (C := ctxH C0 (kcH H2 o ws (i + 1))) kS _
     (BitVec.ofNat 64 (8 * (if O + 1 = (tokL bs J).2.1 then (J + (tokL bs J).1, 0) else (J, O + 1)).2))
@@ -426,8 +426,8 @@ theorem dcFill {C0 : Ctx} (hok : CtxOK C0) {H2 : List (BitVec 64)} (hp2 : C0.H <
     rw [bvAdd]
     congr 1
     by_cases hf : O + 1 = (tokL bs J).2.1
-    · rw [if_pos hf, if_pos hf]; simp
-    · rw [if_neg hf, if_neg hf, BitVec.and_comm, show (0 : BitVec 64) - BitVec.ofNat 64 1 = (0 - 1 : BitVec 64) from rfl,
+    · rw [ite_eq_left hf, ite_eq_left hf]; simp
+    · rw [ite_eq_right hf, ite_eq_right hf, BitVec.and_comm, show (0 : BitVec 64) - BitVec.ofNat 64 1 = (0 - 1 : BitVec 64) from rfl,
         allOnes_and']; congr 1)) ?_
   -- kK := kK + 1
   intro t ht

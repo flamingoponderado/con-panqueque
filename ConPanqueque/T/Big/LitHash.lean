@@ -136,11 +136,11 @@ theorem lh_spec (C : Ctx) (hok : CtxOK C) (s : AState) (n o : Nat) (hb : BlkAt C
   suffices H : SpecR (Inv (ctxH C (H' ++ ws)) s Γ2 M0 (ctxLocals ++ lhLocals)) _ s (pure n : AM Nat) (PostLH C s) from
     H t ⟨ht.sr, ht.env, hM0, ht.decl⟩
   -- the flag and the descriptor
-  refine specR_step (step_loadI lhGt (vv lFle) C.FLe fW (by decide) (by simp +decide [sev, Env.get, Γ2, ctxEnv])
+  refine specR_step (step_loadI lhGt (vv lFle) C.FLe fW (by decide) (by simp +decide [Env.get, Γ2, ctxEnv])
     (by simp [M0])) ?_
   refine specR_assignI lhGd (descK 17 0) (descAddr C.L 17 0) (by decide)
     (by simp +decide [sev, Env.get, Γ2, ctxEnv, descK, descAddr]) ?_
-  refine specR_step (step_ifCH (vv lhGt) fW (by simp +decide [sev, Env.get]) (Q := Inv (ctxH C (H' ++ ws)) s
+  refine specR_step (step_ifCH (vv lhGt) fW (by simp +decide [Env.get]) (Q := Inv (ctxH C (H' ++ ws)) s
       ((lhGd, descAddr C.L 17 T) :: (lhGt, fW) :: Γ2) M0 (ctxLocals ++ lhLocals)) (fun hw => ?_) (fun hw => ?_)) ?_
   · have hon : s.store.scratchOn = true := by
       by_contra hc; simp [fW, hc] at hw
@@ -180,14 +180,14 @@ theorem lh_spec (C : Ctx) (hok : CtxOK C) (s : AState) (n o : Nat) (hb : BlkAt C
       tK _ hule, toNat_ofNat_lt _ (by omega), Nat.shiftRight_eq_div_pow]
     omega
   refine specR_hangIfI _ (if (C.L.geo 17 T).kcap - hu < len + 1 then 1 else 0) (by
-    simp only [sev, Env.get, Γ2, List.cons_append, beq_iff_eq]
+    simp only [sev, Γ2]
     simp +decide [hroomv]
     rw [word_add1_eq]
     have e : (BitVec.ofNat 64 ((C.L.geo 17 T).kcap - hu) < BitVec.ofNat 64 (len + 1)) ↔ (C.L.geo 17 T).kcap - hu < len + 1 := by
       rw [BitVec.lt_def, toNat_ofNat_lt _ (by omega), toNat_ofNat_lt _ (by omega)]
     by_cases h : (C.L.geo 17 T).kcap - hu < len + 1
-    · simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hroomv, e.mpr h, h]
-    · simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hroomv, (not_congr e).mpr h, h]) (fun hv => ?_)
+    · simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e.mpr h, h]
+    · simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, (not_congr e).mpr h, h]) (fun hv => ?_)
   have hfit : hu + 1 + len ≤ (C.L.geo 17 T).kcap := by
     by_contra hc; simp [show (C.L.geo 17 T).kcap - hu < len + 1 by omega] at hv
   -- the key's leading zero, at the old top
@@ -208,7 +208,7 @@ theorem lh_spec (C : Ctx) (hok : CtxOK C) (s : AState) (n o : Nat) (hb : BlkAt C
     · simp only [T, h, Bool.false_eq_true, ↓reduceIte] at this ⊢; exact this.1
   refine specR_step (step_storeFreeI (C := ctxH C (H' ++ ws)) (ctxOK_H hok _) T hT2 K (M' := (K, 0) :: M0)
     (by simp [M0, ctxH]) (vv lhIk) (.const 0) K 0
-    (by simp +decide [sev, Env.get]) rfl hu (by show hu < (C.L.geo 17 T).kcap; omega) rfl (Nat.le_refl _) (fun b v hb => ?_)) ?_
+    (by simp +decide [Env.get]) rfl hu (by show hu < (C.L.geo 17 T).kcap; omega) rfl (Nat.le_refl _) (fun b v hb => ?_)) ?_
   · simp only [List.mem_cons, Prod.mk.injEq] at hb
     rcases hb with ⟨rfl, rfl⟩ | hb
     · exact Or.inl ⟨rfl, rfl⟩
@@ -234,7 +234,7 @@ theorem lh_spec (C : Ctx) (hok : CtxOK C) (s : AState) (n o : Nat) (hb : BlkAt C
     · exact ⟨17, T, by decide, hT2, hKin⟩
     · exact ⟨17, T, by decide, hT2, hC8in⟩
   refine specR_heapStoreOI (ctxOK_H hok _) (.op .add [vv lKb, .const 16]) (vv lhIk) _ hj K
-    (by simp +decide [sev, Env.get, Γ2]; exact cellA_addK C _ 2) (by simp +decide [sev, Env.get]) hM1 ?_
+    (by simp +decide [sev, Env.get, Γ2]; exact cellA_addK C _ 2) (by simp +decide [Env.get]) hM1 ?_
   let B0 := (H' ++ ws).set (H'.length + 2) K
   have hB0 : B0.length = H'.length + 3 := by simp [B0, hwl]
   refine specR_assignI lSrc _ (cellA C (o + 1 + 0)) (by decide)
@@ -242,7 +242,7 @@ theorem lh_spec (C : Ctx) (hok : CtxOK C) (s : AState) (n o : Nat) (hb : BlkAt C
   refine specR_assignI lDst _ ((C.L.geo 17 T).KH + BitVec.ofNat 64 (8 * (hu + 1 + 0))) (by decide)
     (by simp +decide [sev, Env.get]; exact add8_succ (C.L.geo 17 T).KH hu) ?_
   refine specR_assignI lCi (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
-  refine specR_assignI lCn (vv lNn) (BitVec.ofNat 64 len) (by decide) (by simp +decide [sev, Env.get, Γ2]) ?_
+  refine specR_assignI lCn (vv lNn) (BitVec.ofNat 64 len) (by decide) (by simp +decide [Env.get, Γ2]) ?_
   refine specR_assignI lFw (.const 0) (0 : BitVec 64) (by decide) rfl ?_
   refine specR_assignI lNh (.const 0) (0 : BitVec 64) (by decide) rfl ?_
   let Γc : Env := [(lCn, BitVec.ofNat 64 len), (lKb, cellA C H'.length)]
@@ -296,13 +296,13 @@ theorem lh_spec (C : Ctx) (hok : CtxOK C) (s : AState) (n o : Nat) (hb : BlkAt C
     · exact hM1 a v ha
   have hj0 : H'.length < (ctxH C B0).H.length := by show _ < B0.length; rw [hB0]; omega
   refine specR_heapStoreOI (ctxOK_H hok _) (vv lKb) (vv lNh) _ hj0 (foldW (natWords n)).toBitVec
-    (by simp +decide [sev, Env.get, Γc]; rfl) (by simp +decide [sev, Env.get]) hMk ?_
+    (by simp +decide [Env.get, Γc]; rfl) (by simp +decide [Env.get]) hMk ?_
   let B1 := B0.set H'.length (foldW (natWords n)).toBitVec
   have hj1 : H'.length + 1 < (ctxH C B1).H.length := by show _ < B1.length; simp [B1, hB0]
   refine specR_heapStoreOI (ctxOK_H hok _) (.op .add [vv lKb, .const 8]) (vv lFw) _ hj1 0
-    (by simp +decide [sev, Env.get, Γc]; exact cellA_add8 C _) (by simp +decide [sev, Env.get]) hMk ?_
+    (by simp +decide [sev, Env.get, Γc]; exact cellA_add8 C _) (by simp +decide [Env.get]) hMk ?_
   let B2 := B1.set (H'.length + 1) 0
-  refine specR_returnI _ (cellA C H'.length) (by simp +decide [sev, Env.get, Γc]) (fun t ht => ?_)
+  refine specR_returnI _ (cellA C H'.length) (by simp +decide [Env.get, Γc]) (fun t ht => ?_)
   have hp0 : H' <+: B0 := prefix_set_ge (List.prefix_append H' ws) _ (by omega) _
   have hp2 : H' <+: B2 := prefix_set_ge (prefix_set_ge hp0 _ (Nat.le_refl _) _) _ (by omega) _
   refine ⟨H', B2, hu, hpre, hp2, rfl, fun k hk => ?_, rfl, sr_of_eq ht.sr rfl rfl rfl rfl,

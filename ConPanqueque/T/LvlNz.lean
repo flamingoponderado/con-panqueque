@@ -184,7 +184,7 @@ theorem orKids_spec {C : Ctx} {s : AState} {Γ : Env} {M : Mem} (f : MlS) (B : P
 theorem ret_postW {C : Ctx} {s : AState} {Γ : Env} {M : Mem} (e : ExpHOL 64) (w : BitVec 64) (he : sev Γ e = some w)
     {Q : BitVec 64 → Prop} (hq : Q w) :
     SpecR (Inv (σ := σ) C s Γ M DL) (.return e) s (pure ()) (PostW C Q) :=
-  specR_returnI e w he (fun t ht => ⟨hq, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  specR_returnI e w he (fun _t ht => ⟨hq, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 theorem nzW_spec (C : Ctx) (hok : CtxOK C) (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one)) :
     ∀ (l : ConLeche.Level) (H : List (BitVec 64)) (w : BitVec 64) (s : AState), LRep C.HB H s.store.ls w l →

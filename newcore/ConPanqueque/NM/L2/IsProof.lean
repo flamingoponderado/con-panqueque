@@ -185,7 +185,7 @@ theorem sim_isProofFilter {cmp : LvlCmp} (hcmp : cmp.OK) {P : Policy} {O : Oracl
   cases isLam2 s0 v with
   | true => exact Sim.pure fun _ _ _ => rfl
   | false =>
-    simp only [Bool.false_eq_true, if_false]
+    simp only [Bool.false_eq_true, ite_false]
     refine Sim.bindF ((hwc v X).pre (by rintro s - rfl; exact hv)) fun r R s1 hI1 hle1 hr => ?_
     refine Sim.readL fun s1' _ hs => ?_
     subst hs
@@ -193,7 +193,7 @@ theorem sim_isProofFilter {cmp : LvlCmp} (hcmp : cmp.OK) {P : Policy} {O : Oracl
     cases isLam2 s1' r with
     | true => exact Sim.pure fun _ _ _ => rfl
     | false =>
-      simp only [Bool.false_eq_true, if_false]
+      simp only [Bool.false_eq_true, ite_false]
       refine Sim.bindF ((hio r R).pre (by rintro s - rfl; exact hr)) fun t T s2 hI2 hle2 ht => ?_
       refine Sim.bindF ((hio t T).pre (by rintro s - rfl; exact ht))
         fun tt TT s3 hI3 hle3 htt => ?_

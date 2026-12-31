@@ -45,6 +45,7 @@ theorem vresA_locals {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitV
     (h : VResA t enc dW dR hwd mkI tb g x d (r1, st)) : VResA t enc dW dR hwd mkI tb g x d (r1, { st with locals := L }) :=
   ⟨vres_locals L h.1, h.2.imp id id⟩
 
+omit [LawfulBEq α] in
 theorem vresA_stop {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW dR : δ → BitVec 64 × BitVec 64}
     {hwd : ι → BitVec 64} {mkI : Nat → ι} {tb : Tbl α ι δ} {g : VGeo} {x : α} {d : δ}
     {r : Option (PanSemResultExact 64) × PanSemStateFiniteExact 64 σ} (h : Stop r.1) :
@@ -67,7 +68,7 @@ theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
     (ls : t.locals.lookup lS = some (.val (.word g.S))) (lr : t.locals.lookup lR = some (.val (.word g.R)))
     (lc : t.locals.lookup lC0 = some (.val (.word g.C)))
     (lcap : t.locals.lookup lCap = some (.val (.word (BitVec.ofNat 64 g.cap))))
-    (ld : t.locals.lookup lD = some (.val (.word g.D)))
+    (_ld : t.locals.lookup lD = some (.val (.word g.D)))
     (E1 : ExpHOL 64) (v0 dfv dav : BitVec 64) (ldv : t.locals.lookup lDv = some (.val (.word v0)))
     (ldf : t.locals.lookup (ofString "df") = some (.val (.word dfv)))
     (lda : t.locals.lookup (ofString "da") = some (.val (.word dav)))

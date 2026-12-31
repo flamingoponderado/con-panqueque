@@ -34,7 +34,7 @@ theorem motPos_snoc (sl : List ClassSlot) (c : ClassSlot) : motPos (sl ++ [c]) =
   · rw [List.filter_cons, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]
     cases c <;> rfl
 
-theorem motPos_lt (sl : List ClassSlot) : ∀ i ∈ motPos sl, i < sl.length := fun i hi => List.mem_range.1 (List.mem_filter.1 hi).1
+theorem motPos_lt (sl : List ClassSlot) : ∀ i ∈ motPos sl, i < sl.length := fun _i hi => List.mem_range.1 (List.mem_filter.1 hi).1
 
 theorem motNext_eq (sl : List ClassSlot) (c : ClassSlot) (np : Nat) : motNext np (motPos sl) (np + sl.length) c = motPos (sl ++ [c]) := by
   rw [motPos_snoc]

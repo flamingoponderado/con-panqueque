@@ -75,7 +75,7 @@ variable {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α
 
 /-- The record address of row `i`, from the table's count and top words. -/
 theorem eval_recE (s : PanSemStateFiniteExact 64 σ) (g : VGeo) (n i off : Nat) (hn : n < 2 ^ 30) (hi : i < n)
-    (hoff : off < 32) (htop : s.memaddrs (g.C + 8) ∧ s.memory (g.C + 8) = .word (g.KH + BitVec.ofNat 64 (32 * n)))
+    (_hoff : off < 32) (htop : s.memaddrs (g.C + 8) ∧ s.memory (g.C + 8) = .word (g.KH + BitVec.ofNat 64 (32 * n)))
     (lc : s.locals.lookup lDc = some (.val (.word g.C)))
     (ln : s.locals.lookup lDn = some (.val (.word (BitVec.ofNat 64 n))))
     (li : s.locals.lookup lDi = some (.val (.word (BitVec.ofNat 64 i)))) :
@@ -184,7 +184,7 @@ theorem derReadA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
     (slots : List Nat) (hu : Nat) (mkI : Nat → ι) (G base : BitVec 64) (gn : MlS) (i : Nat)
     (hR : TierRepV t enc dW g tb rows ders slots hu mkI) (hKA : KA t g) (hKD : KD t g (tb.der.toList.map dR))
     (hd : DescV t G g base) (hcap : g.cap < 2 ^ 30)
-    (hg : t.locals.lookup gn = some (.val (.word G))) (hgn : gn ≠ lDc)
+    (hg : t.locals.lookup gn = some (.val (.word G))) (_hgn : gn ≠ lDc)
     (hi : t.locals.lookup lDi = some (.val (.word (BitVec.ofNat 64 i)))) (hil : i < 2 ^ 60)
     (h1 : ∃ w, t.locals.lookup lDo1 = some (.val (.word w))) (h2 : ∃ w, t.locals.lookup lDo2 = some (.val (.word w))) :
     ∃ L, evaluateHOLFiniteState t (derReadA gn) =
@@ -248,7 +248,7 @@ theorem derReadCA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bi
     (slots : List Nat) (hu : Nat) (mkI : Nat → ι) (G base : BitVec 64) (gn : MlS) (i : Nat)
     (hR : TierRepV t enc dW g tb rows ders slots hu mkI) (hKA : KA t g) (hKD : KD t g (tb.der.toList.map dR))
     (hd : DescV t G g base) (hcap : g.cap < 2 ^ 30)
-    (hg : t.locals.lookup gn = some (.val (.word G))) (hgn : gn ≠ lDc)
+    (hg : t.locals.lookup gn = some (.val (.word G))) (_hgn : gn ≠ lDc)
     (hi : t.locals.lookup lDi = some (.val (.word (BitVec.ofNat 64 i)))) (hil : i < 2 ^ 60)
     (h1 : ∃ w, t.locals.lookup lDo1 = some (.val (.word w))) (h2 : ∃ w, t.locals.lookup lDo2 = some (.val (.word w))) :
     Stop (evaluateHOLFiniteState t (derReadCA gn)).1 ∨ (i < rows.length ∧ ∃ L, evaluateHOLFiniteState t (derReadCA gn) =

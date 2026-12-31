@@ -76,7 +76,7 @@ theorem specR_copyEI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : En
   by_cases h1 : x = lCi
   · simp_all
   by_cases h2 : x = lDst
-  · subst h2; simp_all [show lDst ≠ lCi by decide, show lDst ≠ lSrc by decide, Nat.add_assoc]
+  · subst h2; simp_all [show lDst ≠ lCi by decide, Nat.add_assoc]
   by_cases h3 : x = lSrc
   · subst h3; simp_all [show lSrc ≠ lCi by decide, show lSrc ≠ lDst by decide, Nat.add_assoc]
   by_cases h4 : x = lCz

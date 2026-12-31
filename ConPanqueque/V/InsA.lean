@@ -48,7 +48,7 @@ section
 variable {σ : Type}
 
 theorem insStoresA_eval (x : PanSemStateFiniteExact 64 σ) (C R S B dv dv2 hk : BitVec 64) (cnt j L : Nat)
-    (hcnt : cnt < 2 ^ 30) (hj : j < 2 ^ 56) (hL : L < 2 ^ 61)
+    (hcnt : cnt < 2 ^ 30) (hj : j < 2 ^ 56) (_hL : L < 2 ^ 61)
     (lR' : x.locals.lookup lR = some (.val (.word R))) (lN' : x.locals.lookup lN = some (.val (.word (BitVec.ofNat 64 cnt))))
     (lH' : x.locals.lookup lH = some (.val (.word B))) (lL' : x.locals.lookup lL = some (.val (.word (BitVec.ofNat 64 L))))
     (lDv' : x.locals.lookup lDv = some (.val (.word dv)))
@@ -98,7 +98,7 @@ theorem insStoresA_eval (x : PanSemStateFiniteExact 64 σ) (C R S B dv dv2 hk : 
 
 end
 
-theorem tnK (X : BitVec 64) (k : Nat) (hk : k < 2 ^ 64) (h : X.toNat + k < 2 ^ 64) :
+theorem tnK (X : BitVec 64) (k : Nat) (_hk : k < 2 ^ 64) (h : X.toNat + k < 2 ^ 64) :
     (X + (BitVec.ofNat 64 k)).toNat = X.toNat + k := tn X k h
 
 section
@@ -227,7 +227,7 @@ theorem vt_insA {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec
   · rw [hm]; simp only [insMA, upd]
     rw [ite_eq_right (ne_of_toNat (by rw [tC8]; omega)), ]; simp [hc]
   · rw [hd]; exact hT.top.1
-  · rw [hm]; simp only [insMA, upd]; rw [if_pos trivial, hB32]
+  · rw [hm]; simp only [insMA, upd]; rw [ite_eq_left trivial, hB32]
   · -- ders: the derived array is not written
     simp only [List.length_append, List.length_singleton] at hi
     have dD : ∀ i', i' < g.cap → t'.memory (g.D + BitVec.ofNat 64 (16 * i')) = t.memory (g.D + BitVec.ofNat 64 (16 * i')) ∧
@@ -485,20 +485,20 @@ theorem ins_specA (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → Li
     rw [ite_eq_right (ne_of_toNat (by rw [tRn, tC8]; omega)), ite_eq_right (ne_of_toNat (by rw [tRn]; omega)),
       ite_eq_right (ne_of_toNat (by rw [tRn, tS]; omega)), ite_eq_right (ne_of_toNat (by rw [tRn, tB24]; omega)),
       ite_eq_right (ne_of_toNat (by rw [tRn, tB16]; omega)), ite_eq_right (ne_of_toNat (by rw [tRn, tR8]; omega)),
-      if_pos trivial, hB]
+      ite_eq_left trivial, hB]
   · -- the record's first derived word
     rw [hB]
     show insMA w.memory _ _ _ _ _ _ _ _ _ _ _ = _
     simp only [insMA, upd]
     rw [ite_eq_right (ne_of_toNat (by rw [tB16, tC8]; omega)), ite_eq_right (ne_of_toNat (by rw [tB16]; omega)),
       ite_eq_right (ne_of_toNat (by rw [tB16, tS]; omega)), ite_eq_right (ne_of_toNat (by rw [tB16, tB24]; omega)),
-      if_pos trivial]
+      ite_eq_left trivial]
   · -- the second
     rw [hB]
     show insMA w.memory _ _ _ _ _ _ _ _ _ _ _ = _
     simp only [insMA, upd]
     rw [ite_eq_right (ne_of_toNat (by rw [tB24, tC8]; omega)), ite_eq_right (ne_of_toNat (by rw [tB24]; omega)),
-      ite_eq_right (ne_of_toNat (by rw [tB24, tS]; omega)), if_pos trivial]
+      ite_eq_right (ne_of_toNat (by rw [tB24, tS]; omega)), ite_eq_left trivial]
   · -- the derived array and the used heap kept
     intro c h1 h2
     exact below _ h2 (ne_of_toNat (by rw [tR _ hlt]; omega)) (ne_of_toNat (by rw [tR8]; omega))

@@ -30,7 +30,7 @@ def fCsr := ofString "classStreamRecs"
 def csrParams : List MlS := [csrO, csrI, csrN]
 def csrLocals : List MlS := [csrR, csrQ, csrX, csrY]
 
-def csrBody (C : Ctx) : ProgHOL 64 := prologue csrLocals
+def csrBody (_C : Ctx) : ProgHOL 64 := prologue csrLocals
   (.ite (.cmp .lower (vv csrI) (vv csrN))
     (.seq (.assign .local csrR (.load .one (.op .add [vv csrO, .op .add [.panop .mul [vv csrI, .const 8], .const 8]])))
     (.seq (.assign .local csrQ (.load .one (vv csrR)))
@@ -97,10 +97,10 @@ theorem csr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       (fun _ => ?_) (fun h => absurd h (by decide))
     obtain ⟨oi, hoi, hrep⟩ := hR.2 i hin
     refine UD.specR_heapLoadI' (C := ctxH C H) csrR _ (or_ + 1 + i) _ (get_prefix hoi hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, csrParams, ctxEnv]; exact cellA_mulIdx C or_ i (by omega)) ?_
+      (by simp +decide [sev, Env.get, csrParams, ctxEnv]; exact cellA_mulIdx C or_ i (by omega)) ?_
     obtain ⟨⟨ocv, hocv, hcvr⟩, -, -, -, -, -⟩ := hrep
     refine UD.specR_heapLoadI' (C := ctxH C H) csrQ (vv csrR) oi _ (get_prefix hocv hp) (by decide)
-      (by simp [sev, Env.get_cons]; rfl) ?_
+      (by simp [Env.get_cons]; rfl) ?_
     rw [List.drop_eq_getElem_cons hin]
     simp only [classStreamRecs, List.map_cons]
     obtain ⟨hn0, ⟨wl, hwl, ol, hwlo, hebl⟩, hty⟩ := hcvr
@@ -110,7 +110,7 @@ theorem csr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     have hok1 := ctxOK_H hok H
     refine specR_callNIH (C := ctxH C H) csrX fCcv ccvParams [vv csrQ, .const 0, .const 0, .const 0] (ccvBody C)
       [cellA C ocv, boolW false, boolW false, boolW false] (by decide) rfl (by decide) (by ctx_tr hc.ccv)
-      ⟨by simp +decide [sev, Env.get_cons], rfl, rfl, rfl, trivial⟩
+      ⟨by simp +decide [Env.get_cons], rfl, rfl, rfl, trivial⟩
       (Decl.PostU (ctxH C H)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccvParams _ rfl hlk)
         (ccv_full mode (ctxH C H) hok1 (by ctx_tr hc.gcc.hg) (by ctx_tr hc.gcc.hpr) (by ctx_tr hc.pim) (by ctx_tr hc.non) ra hs
@@ -126,9 +126,9 @@ theorem csr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     refine specR_callNIH (C := ctxH C H2) csrY fCsr csrParams
       [vv csrO, .op .add [vv csrI, .const 1], vv csrN] (csrBody C)
       [cellA C or_, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 rcs.length] (by decide) rfl (by decide) (by ctx_tr hc.self)
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, csrParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, csrParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, csrParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, csrParams, ctxEnv],
+        by simp +decide [sev, Env.get, csrParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, csrParams, ctxEnv], trivial⟩
       (PostCSR (ctxH C H2) ((rcs.drop (i + 1)).map (·.cvR)))
       (fun r _ _ _ => r = (rcs.drop (i + 1)).map (·.cvR))
       (fun a w s' st ⟨h0, H', hp', hsr⟩ => ⟨H', hp', h0, hsr⟩)

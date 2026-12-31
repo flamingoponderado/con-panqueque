@@ -141,7 +141,7 @@ variable {σ : Type} {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [De
 
 theorem rowAt_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier idx : Nat) (enc : α → List (BitVec 64)) {kh : α → BitVec 64}
     (dW : δ → BitVec 64 × BitVec 64) (tb : Tbl α ι δ) (mkI : Nat → ι)
-    (hT : TabAt u L (kb + tag) tier enc dW tb mkI kh) (htier : tier < 2) (htag : kb + tag < 19) (hidx : idx < 2 ^ 30)
+    (hT : TabAt u L (kb + tag) tier enc dW tb mkI kh) (_htier : tier < 2) (_htag : kb + tag < 19) (hidx : idx < 2 ^ 30)
     (hdir : u.locals.lookup lDir = some (.val (.word L.DIR)))
     (hdt : u.locals.lookup lDt = some (.val (.word (BitVec.ofNat 64 tier))))
     (hdg : u.locals.lookup lDg = some (.val (.word (BitVec.ofNat 64 tag))))

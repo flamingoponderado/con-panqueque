@@ -321,20 +321,20 @@ theorem dq_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
   rcases o with _ | ⟨_ | _⟩
   · refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
+    dsimp only
     refine specR_alloc2I (C := ctxH C H1) (ctxOK_H hok H1) dqW (vv dqA) (vv dqB) (Enc.idxW a) (Enc.idxW b) (by decide)
       (fun _ => by simp +decide [Env.get, dqParams, ctxEnv]) (fun _ => by simp +decide [Env.get, dqParams, ctxEnv])
       (fun H2 ws hp2 hws => ?_)
-    refine specR_returnI (vv dqW) (cellA C H2.length) (by simp +decide <;> rfl) (fun t ht => ?_)
+    refine specR_returnI (vv dqW) (cellA C H2.length) (by simp +decide; rfl) (fun t ht => ?_)
     have hp2' : H1 <+: H2 := hp2
     exact ⟨_, hp1.trans (hp2'.trans (img2_prefix H2 ws _ _ hws)), ⟨H2.length, rfl, (img2_get H2 ws _ _ hws).1, (img2_get H2 ws _ _ hws).2⟩,
       sr_of_eq ht.sr rfl rfl rfl rfl⟩
   · refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
+    dsimp only
     exact specR_returnI _ 2 rfl (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   · refine specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
+    dsimp only
     exact specR_returnI _ 1 rfl (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 theorem tu_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)

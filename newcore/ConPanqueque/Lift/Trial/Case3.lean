@@ -163,7 +163,7 @@ theorem runs_never {lps : List ConLeche.Name} {rs ls i l : Nat} {a1 a2 : Atoms} 
   simp only [h1, h2]
 
 /-- **`former_never_zero_at`.** -/
-theorem former_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hio : io.OK) (hcmp : cmp.OK) (hV : EnvN L) (hId : IndRd L T nn IP) (hIn : InstAt L io IP)
+theorem former_wp (_hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hio : io.OK) (hcmp : cmp.OK) (hV : EnvN L) (hId : IndRd L T nn IP) (hIn : InstAt L io IP)
     (hNv : NeverAt L) {N : Nat} (hWk : WalkAt L T io Wh nn N) (hN : s.clock ≤ N) (h : EPre L T nn ty b s I fs) {c ls : Nat} (hc : c < 2 ^ 27)
     (hk : (fs.ct c).kind = 4) (hls : ls < fs.atoms.nls) (hl : (fs.ct c).nlps = (fs.atoms.lvls ls).length) :
     wp (Nm.l_former_never_zero_at C (nw c) (nw ls)) (fun x s' => ERes L T nn ty b s.mem s.ffi I fs

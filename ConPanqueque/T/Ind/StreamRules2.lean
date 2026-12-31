@@ -114,13 +114,13 @@ theorem sr2_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine UD.specR_heapLoadI' (C := ctxH C H) sr2H _ (q + 5) _ (get_prefix hrh hp) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C q 5) ?_
     refine specR_assignI sr2K _ (BitVec.ofNat 64 (rP + rs[i].nfields)) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, sr2Params, ctxEnv]; rw [BitVec.ofNat_add]) ?_
+      (by simp +decide [sev, Env.get, sr2Params, ctxEnv]; rw [BitVec.ofNat_add]) ?_
     rw [List.drop_eq_getElem_cons hir, List.drop_eq_getElem_cons hin]
     rw [streamRulesCheck_cons]
     simp only [ruleBinds, bind_assoc]
     refine specR_callNIH (C := ctxH C H) sr2Y fStripLams [pFu, pH] [vv sr2K, vv sr2H] (stripBody C fStripLams 5)
       [BitVec.ofNat 64 (rP + rs[i].nfields), Enc.idxW rs[i].rhs] (by decide) rfl (by decide) hcs
-      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
+      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], trivial⟩
       (PostSP (ctxH C H)) (fun o w s' H' => (o = none → w = 0) ∧
         ∀ tys b, o = some (tys, b) → ∃ ob', w = cellA C ob' ∧ BlkAt H' ob' (tys.map Enc.idxW ++ [Enc.idxW b]))
       (fun o w s' st ⟨H', hp', hs', h1, h2⟩ => ⟨H', hp', ⟨h1, h2⟩, hs'⟩)
@@ -140,17 +140,17 @@ theorem sr2_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     have hne : cellA C ob' ≠ 0 := cellA_ne0 C hok ob' (by omega)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
       (fun h => absurd rfl h) (fun _ => ?_)
-    try simp only [pure_bind]
+    simp only [pure_bind]
     have hgi := hg i (by omega)
     try simp only [List.getElem_map] at hgi
     refine UD.specR_heapLoadI' (C := ctxH C H1) sr2Gv _ (og + 1 + i) _ (get_prefix hgi (hp.trans hpH1)) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, sr2Params, ctxEnv]; exact cellA_mulIdx C og i (by omega)) ?_
+      (by simp +decide [sev, Env.get, sr2Params, ctxEnv]; exact cellA_mulIdx C og i (by omega)) ?_
     have hpC1 : C.H <+: H1 := hp.trans hpH1
     refine specR_callNIH (C := ctxH C H1) sr2X fRag ragParams [vv sr2H, vv sr2Gv, vv sr2Lg, vv sr2Lr] ragBody
       [Enc.idxW rs[i].rhs, Enc.idxW gs[i], wg, wr] (by decide) rfl (by decide) hrag.self
-      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
-        by simp +decide [sev, Env.get_cons, Env.get, sr2Params, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, sr2Params, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons],
+        by simp +decide [Env.get, sr2Params, ctxEnv],
+        by simp +decide [Env.get, sr2Params, ctxEnv], trivial⟩
       (Decl.PostU (ctxH C H1)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ragParams _ rfl hlk)
         (rag_spec mode ra (ctxH C H1) (ctxOK_H hok H1) hs (by ctx_trg hrag) lpsG lpsR wg wr (enlist_mono hpC1 hG)
@@ -163,10 +163,10 @@ theorem sr2_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       [vv sr2W, vv sr2G, .op .add [vv sr2I, .const 1], vv sr2N, vv sr2P, vv sr2Lg, vv sr2Lr]
       sr2Body [cellA C orl, cellA C og, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 gs.length, BitVec.ofNat 64 rP, wg, wr]
       (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, sr2Params, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, sr2Params, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, sr2Params, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, sr2Params, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, sr2Params, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, sr2Params, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, sr2Params, ctxEnv],
+      ⟨by simp +decide [Env.get, sr2Params, ctxEnv], by simp +decide [Env.get, sr2Params, ctxEnv],
+        by simp +decide [sev, Env.get, sr2Params, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, sr2Params, ctxEnv], by simp +decide [Env.get, sr2Params, ctxEnv],
+        by simp +decide [Env.get, sr2Params, ctxEnv], by simp +decide [Env.get, sr2Params, ctxEnv],
         trivial⟩
       (Decl.PostU (ctxH C H2)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu sr2Params _ rfl hlk)

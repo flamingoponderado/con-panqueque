@@ -56,7 +56,7 @@ structure EnS (C : Ctx) (a : W) (s s' : St σ) (cs : List Char) : Prop where
 theorem enc_wp (hA : DomAll C) {s : St σ} {cs : List Char} {a : W} {R : List W} (h : ArgsAt C s.mem 132070244352 ((cs.map Char.toNat).map nw)) (hl : cs.length ≤ 268435452) (a8 : a.toNat % 8 = 0) (a1 : 2 ^ 31 ≤ a.toNat)
     (a2 : a.toNat + 4 * cs.length + 16 < 119185342464) {Q : SR → St σ → Prop}
     (hK : ∀ s', EnS C a s s' cs → Q (.norm (nw cs.length :: (a + nw (cs.flatMap String.utf8EncodeChar).length) :: a :: nw cs.length :: R)) s') :
-    wp (PM.while (fun x1 x2 => some (if x1.getD 0 0 < x1.getD 3 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (132070244352 + x.getD 0 0 <<< 2)) fun v => PM.popS List.tail
+    wp (PM.while (fun x1 _x2 => some (if x1.getD 0 0 < x1.getD 3 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (132070244352 + x.getD 0 0 <<< 2)) fun v => PM.popS List.tail
       ((if v < 128 then PM.upd (fun x_1 => st8 C x_1 (x.getD 1 0) v) (PM.pure (SR.norm (v :: x.set 1 (x.getD 1 0 + 1))))
         else if v < 2048 then PM.upd (fun x_1 => st8 C x_1 (x.getD 1 0) (192 ||| v >>> 6)) (PM.upd (fun x_1 => st8 C x_1 (x.getD 1 0 + 1) (128 ||| v &&& 63)) (PM.pure (SR.norm (v :: x.set 1 (x.getD 1 0 + 2)))))
         else if v < 65536 then PM.upd (fun x_1 => st8 C x_1 (x.getD 1 0) (224 ||| v >>> 12)) (PM.upd (fun x_1 => st8 C x_1 (x.getD 1 0 + 1) (128 ||| v >>> 6 &&& 63)) (PM.upd (fun x_1 => st8 C x_1 (x.getD 1 0 + 2) (128 ||| v &&& 63)) (PM.pure (SR.norm (v :: x.set 1 (x.getD 1 0 + 3))))))

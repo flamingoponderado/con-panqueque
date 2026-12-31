@@ -46,7 +46,7 @@ theorem eval_funs (inl : MlS → Bool) : ∀ (P : Prog) (s : PState σ) [Decidab
       by_cases q : f = g
       · subst q
         have : P.lookup f = none := List.lookup_eq_none_iff.2 fun p hp => by
-          simp only [beq_eq_false_iff_ne, ne_eq, bne_iff_ne]
+          simp only [ne_eq, bne_iff_ne]
           exact fun e => n1 (by show f ∈ _; rw [show f = p.1 from e]; exact List.mem_map_of_mem hp)
         simp [this, FUPDATE]
       · rw [show (f == g) = false from beq_eq_false_iff_ne.2 q]

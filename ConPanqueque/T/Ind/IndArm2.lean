@@ -186,17 +186,17 @@ theorem specR_kiHitI {α : Type} {Cx : Ctx} (hok : CtxOK Cx) (hc : BSQCodes Cx) 
   refine specR_callPure (C := Cx) kiX fBsq bsqParams [vv kiOb, .const 0, vv kiN, vv kiR, .const (BitVec.ofNat 64 a)]
     bsqBody [cellA Cx ob, BitVec.ofNat 64 0, BitVec.ofNat 64 blk.length, ecell Cx oR, BitVec.ofNat 64 a]
     (bsqVal blk rs a 0) (by decide) rfl hD hc.self
-    ⟨by simp [sev, hob], by simp [sev], by simp [sev, hn], by simp [sev, hr], by simp [sev], trivial⟩
+    ⟨by simp [hob], by simp [sev], by simp [hn], by simp [hr], by simp [sev], trivial⟩
     (PostB Cx) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu bsqParams _ rfl hlk)
       (bsq_spec Cx hok hc blk ob hblk rs oR hR a hle hRl _ 0 Cx.H s rfl (Nat.zero_le _) (List.prefix_refl _)))
     (fun w H' hp' hw => ?_)
   subst hw
   cases hv : bsqVal blk rs a 0
-  · refine specR_ifI _ 0 (by simp [sev, Env.get_cons, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+  · refine specR_ifI _ 0 (by simp [Env.get_cons, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     refine hk _ H' hp' (fun x hx => by simp [Env.get_cons, hx]) (fun he => ?_)
     rw [bsqVal_of_eq blk rs a hle he] at hv; cases hv
-  · exact specR_ifI _ 1 (by simp [sev, Env.get_cons, boolW]) (fun _ => specR_hangI) (fun h => absurd h (by decide))
+  · exact specR_ifI _ 1 (by simp [Env.get_cons, boolW]) (fun _ => specR_hangI) (fun h => absurd h (by decide))
 
 /-- A bind at a state where its first step agrees with another's. -/
 theorem specR_bindEqAt {β γ : Type} {P : PState σ → Prop} {c : ProgHOL 64} {s : AState} {m m' : AM β}
@@ -245,11 +245,11 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
   refine UD.specR_heapLoadI' (C := C) kiNp _ (o + 1) _ hq1 (by decide)
     (by simp +decide [sev, Env.get, kiParams, ctxEnv]; exact cellA_add8 C o) ?_
   refine UD.specR_heapLoadI' (C := C) kiOb _ (o + 2) _ hq2 (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, kiParams, ctxEnv]; exact cellA_add_ofNat C o 2) ?_
+    (by simp +decide [sev, Env.get, kiParams, ctxEnv]; exact cellA_add_ofNat C o 2) ?_
   have hblk0 := hblk
   obtain ⟨os, hosl, hosb, hosr, -⟩ := hblk0
   have hn0 : C.H[ob]? = some (BitVec.ofNat 64 block.length) := by simpa [hosl] using hosb.1
-  refine UD.specR_heapLoadI' (C := C) kiN (vv kiOb) ob _ hn0 (by decide) (by simp [sev, Env.get_cons]) ?_
+  refine UD.specR_heapLoadI' (C := C) kiN (vv kiOb) ob _ hn0 (by decide) (by simp [Env.get_cons]) ?_
   obtain ⟨wR, hwR, oR, hwoR, hblkR⟩ := hok.pinsRel.2.2.2.2.2.2
   have hblkR' : EBlk C.EH oR (C.pins.reserved.map Enc.idxW) := hblkR
   refine specR_envLoadI kiR _ (C.PO + pinCount + 4) wR (by decide) rfl hwR ?_
@@ -281,8 +281,8 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
     rw [hl _ _ hres0]; rfl
   refine specR_callPure (C := C) kiK fBhit bhitParams [vv kiOb, vv kiN, vv kiR] bhitBody
     [cellA C ob, BitVec.ofNat 64 block.length, ecell C oR] (hitW block C.pins.reserved) (by decide) rfl (by decide)
-    hc.bh.bhit ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
-      by simp +decide [sev, Env.get_cons] <;> rfl, trivial⟩
+    hc.bh.bhit ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons],
+      by simp +decide [Env.get_cons]; rfl, trivial⟩
     (PostNv C) (fun b w _ _ => w = BitVec.ofNat 64 b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu bhitParams _ rfl hlk)
       (bhit_spec C hok hc.bh block ob hblk C.pins.reserved oR hblkR' hrs16 (by omega) s))
@@ -295,9 +295,9 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
     [cellA C ob, BitVec.ofNat 64 block.length, ecell C oR, BitVec.ofNat 64 C.pins.reserved.length,
       BitVec.ofNat 64 (hitW block C.pins.reserved)] ()
     (by decide) rfl (by decide) hc.bh.ibk
-    ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
-      by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons] <;> rfl,
-      by simp +decide [sev, Env.get_cons], trivial⟩
+    ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons],
+      by simp +decide [Env.get_cons]; rfl, by simp +decide [Env.get_cons],
+      by simp +decide [Env.get_cons], trivial⟩
     (PostKFH (ctxH C H0) s (hitW block C.pins.reserved = 0 → ∀ c ∈ block, NameFree (ctxH C H0) c.name))
     (fun _ _ s' _ => s' = s ∧ (hitW block C.pins.reserved = 0 → ∀ c ∈ block, NameFree C c.name))
     (fun a w s' st ⟨hs', hP, H', hp', hsr⟩ => ⟨H', hp', ⟨hs', hP⟩, hsr⟩)
@@ -320,9 +320,9 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
   -- the string gate before the check
   refine specR_callNIH (C := ctxH C H1) kiH fBgb bgbParams [vv kiOb, vv kiN, vv kiS] bgbBody
     [cellA C ob, BitVec.ofNat 64 block.length, wS] (by decide) rfl (by decide) hc.bg.bgb
-    ⟨by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem],
-      by simp +decide [sev, Env.get_cons, Env.get, kiParams, ctxEnv, ConPanqueque.T.ExP.Env.get_kill_of_not_mem], trivial⟩
+    ⟨by simp +decide [Env.get_cons, Env.kill],
+      by simp +decide [Env.get_cons, Env.kill],
+      by simp +decide [Env.get, kiParams, ctxEnv, ConPanqueque.T.ExP.Env.get_kill_of_not_mem], trivial⟩
     (fun a w s' st => strGateBefore .verified pins C.fe (.indDecl block nP) s1 = .ok (a, s') ∧
       w = boolW (hasStr C block) ∧ Decl.PostU (ctxH C H1) () w s' st)
     (fun a w s' _ => strGateBefore .verified pins C.fe (.indDecl block nP) s1 = .ok (a, s') ∧ w = boolW (hasStr C block))
@@ -343,9 +343,9 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
   intro s1 H1 _ _ hF1 hbP1 hp1' hok1
   refine specR_callNIH (C := ctxH C H1) kiOk fIpo ipoParams [vv kiOb, .const 0, vv kiN, vv kiNp] ipoBody
     [cellA C ob, BitVec.ofNat 64 0, BitVec.ofNat 64 block.length, BitVec.ofNat 64 nP] (by decide) rfl (by decide) hc.ipo
-    ⟨by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem] <;> rfl, by simp [sev],
-      by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem],
-      by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem], trivial⟩
+    ⟨by simp +decide [Env.get_cons, Env.kill], by simp [sev],
+      by simp +decide [Env.get_cons, Env.kill],
+      by simp +decide [Env.get_cons, Env.kill], trivial⟩
     (fun b w s' st => indParamsOk nP block s1 = .ok (b, s') ∧ PostB (ctxH C H1) b w s' st)
     (fun b w s' _ => indParamsOk nP block s1 = .ok (b, s') ∧ w = boolW b)
     (fun b w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hr, hw⟩, hsr⟩)
@@ -368,8 +368,8 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
   simp only [bind_assoc]
   refine specR_callNIH (C := ctxH C H2) kiSh fRbf rbfParams [vv kiOb, vv kiNp] (rbfBody C)
     [cellA C ob, BitVec.ofNat 64 nP] (by decide) rfl (by decide) hc.rbf.self
-    ⟨by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem], trivial⟩
+    ⟨by simp +decide [Env.get_cons, Env.kill],
+      by simp +decide [Env.get_cons, Env.kill], trivial⟩
     (fun r w s' st => ∃ a, r = .ok a ∧ unwrapE (readBlock nP block) s2 = .ok (a, s') ∧ PostRBF (ctxH C H2) a w s' st)
     (fun r w s' H' => ∃ p, r = .ok p ∧ unwrapE (readBlock nP block) s2 = .ok (p, s') ∧
       ∃ osh, w = cellA C osh ∧ ShapeRep C H' osh p)
@@ -383,9 +383,9 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
   obtain ⟨hbrf, hspre, hcbkf⟩ := hrun env C.fe bP s2 p s3 hF2 hx2 (sr_nodeCount ht2.sr) hbP2 (unwrapE_ok hrb)
   refine specR_callPure (C := ctxH C H3) kiX fSpk spkParams [vv kiSh, vv kiOb, vv kiN] spkBody
     [cellA C osh, cellA C ob, BitVec.ofNat 64 block.length] () (by decide) rfl (by decide) (by ctx_trg hc.spk.self)
-    ⟨by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem] <;> rfl, trivial⟩
+    ⟨by simp +decide [Env.get_cons, Env.kill],
+      by simp +decide [Env.get_cons, Env.kill],
+      by simp +decide [Env.get_cons, Env.kill], trivial⟩
     (PostKF (ctxH C H3) s3 ((flatCtors p.members).map (·.1.name) =
         ((block.drop p.members.length).take (flatCtors p.members).length).map (·.name) ∧
         p.members.length + (flatCtors p.members).length + p.recs.length = block.length))
@@ -414,7 +414,7 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
   obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8⟩ := hbrf
   simp only [bind_assoc]
   refine specR_callNC (C := C3) kiRd fBlockReadsAt brParams [vv kiSh] (brBody C3) [cellA C osh]
-    (by decide) rfl (by decide) hcBRS ⟨by simp +decide [sev, Env.get_cons] <;> rfl, trivial⟩
+    (by decide) rfl (by decide) hcBRS ⟨by simp +decide [Env.get_cons], trivial⟩
     (fun r w s' st => blockReadsAt C.fe p s3 = .ok (r, s') ∧ PostBR C3 r w s' st)
     (fun r w s' C' => blockReadsAt C.fe p s3 = .ok (r, s') ∧ w = boolW r.1 ∧ ConRon.Bridge.Inductives.GR.FEq r.2 C.fe ∧
       r.2.natLit = C.fe.natLit ∧
@@ -443,7 +443,7 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
   have hg5 : TblGate fe₀ := hfeq.gate hg
   have hF5 : FlagsOK fe₀ := FlagsOK.of_same hF (by rw [hfeq.2.2.1]) hfeq.find? hn4 hs4
   refine specR_callNC (C := C5) kiFe fCbk cbkParams [vv kiSh] (cbkBody C5) [cellA C osh]
-    (by decide) rfl (by decide) hcK.self ⟨by simp +decide [sev, Env.get_cons] <;> rfl, trivial⟩
+    (by decide) rfl (by decide) hcK.self ⟨by simp +decide [Env.get_cons], trivial⟩
     (PostBlk C5)
     (fun fe' w s' C' => ∃ EH envM tblM H, C' = ctxNT C5 fe' EH envM tblM H ∧ EH4 <+: EH ∧ H4 <+: H ∧
       CtxOK (ctxNT C5 fe' EH envM tblM H) ∧ TblGate fe' ∧ FlagsOK fe' ∧ LitsPinned fe' C.pins)
@@ -466,7 +466,7 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
     bgCodes_newS hc.bg (hL6.trans hL.symm) s3.store EH6 envM6 tblM6 H6
   refine specR_callNIH (C := ctxNT C5 fe' EH6 envM6 tblM6 H6) kiX fBga [bgH] [vv kiH] bgaBody
     [boolW (hasStr C block)] (by decide) rfl (by decide) hbg6.bga
-    ⟨by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hwb], trivial⟩
+    ⟨by simp +decide [Env.get_cons, Env.kill, hwb], trivial⟩
     (Decl.PostU (ctxNT C5 fe' EH6 envM6 tblM6 H6)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [bgH] _ rfl hlk)
       (bga_spec (ctxNT C5 fe' EH6 envM6 tblM6 H6) hok6 hbg6 block nP s5))
@@ -487,7 +487,7 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
   have hbC : BasisInv C6 := ⟨st0, hwf0, hx0.trans hx3, hres0, hrun0⟩
   refine specR_atEntry fun t10 ht10 => ?_
   by_cases hk0 : hitW block C.pins.reserved = 0
-  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem,
+  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.kill,
         hk0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     have hnh : NoHit C6 block := noHit_of_hitW hrs16 hk0
     refine specR_runBind (basisNamesOk_res hok6' hbC ht10.sr hoff block nP (hresK hk0) hnh) ?_
@@ -495,7 +495,7 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
     exact specR_returnI _ 0 rfl (fun t ht => ⟨EH6, envM6, tblM6, H6, hpE6, hpH6, hok6',
       sr_of_eq ht.sr rfl rfl rfl rfl, hg6, hF6, hL6⟩)
   · refine specR_ifI _ 0 (by
-      simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem,
+      simp +decide [sev, Env.get_cons, Env.kill,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
       exact fun h => hk0 ((ofNat_eq_small61 (by omega) (by decide)).mp h)) (fun h => absurd rfl h) (fun _ => ?_)
     obtain ⟨k, hkw', hk⟩ := hitAt_of_hitW hrs16 hk0
@@ -506,8 +506,8 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
     have hbP6 : Frontend.denoteCIList s6.store block = some bP := denoteCIList_mono ht10.sr.floor _ _ hbP3
     refine specR_callNIH (C := C6) kiX fBpn bpnParams [vv kiOb, vv kiK] (bpnBody C6)
       [cellA C ob, BitVec.ofNat 64 (basisWord k)] (by decide) rfl (by decide) hcB.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem] <;> rfl,
-        by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, hkw'], trivial⟩
+      ⟨by simp +decide [Env.get_cons, Env.kill],
+        by simp +decide [Env.get_cons, Env.kill, hkw'], trivial⟩
       (PostPin C6 (fun b => b = true)) (fun b _ _ _ => b = true) (fun a w s' st ⟨h0, H', hp', hsr⟩ => ⟨H', hp', h0, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu bpnParams _ rfl hlk)
         (bpn_spec ra C6 hok6' hcB (by obtain ⟨⟩ := hf; constructor <;> assumption) (hx3.lss.ls.ns _ _ hA0)

@@ -105,7 +105,7 @@ theorem runs_record {ops : AtomOps} {cmp : LvlCmp} {In : Nat × Nat → Nat → 
     refine runs_rd ?_
     have hc : ¬ (isThm = true ∧ cmp.zero fs3.atoms l = false) := fun ⟨q1, q2⟩ => by rw [hz q1] at q2; exact nomatch q2
     refine Runs.eq (k := fun i => K.lift (eval ops false i.1 tn f0) >>= fun dt => dropN2 (In i) vn f0 >>= fun Tv => Ck i Tv dt) (runs_ev h4 (h5.bind (g := fun i Tv => Ck i Tv d) h6)) fun i => ?_
-    unfold recTail; rw [if_neg hc]
+    unfold recTail; rw [ite_eq_right hc]
   by_cases hs : ∃ l, rowD fs2 t = .sort l
   · obtain ⟨l0, hs⟩ := hs
     obtain ⟨N4, hw⟩ := hW0 l0 hs

@@ -126,7 +126,7 @@ theorem xa_inj {α : Type} {t : PanSemStateFiniteExact 64 σ} {enc : α → List
 
 /-- What the scatter leaves, relative to the state `b` at its start: the row count `n`, scratch word of each
 row whose slot is among the first `j` set. -/
-def SI {α : Type} (b : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → List (BitVec 64)) (kh : α → BitVec 64) (rows : List α)
+def SI {α : Type} (b : PanSemStateFiniteExact 64 σ) (g : VGeo) (_enc : α → List (BitVec 64)) (kh : α → BitVec 64) (rows : List α)
     (slots : List Nat) (N : Nat) (s : PanSemStateFiniteExact 64 σ) : Prop :=
   s.memaddrs = b.memaddrs ∧ s.code = b.code ∧ s.globals = b.globals ∧ s.topAddr = b.topAddr ∧
   (∀ y, y ≠ lGj → y ≠ lWh → s.locals.lookup y = b.locals.lookup y) ∧
@@ -137,7 +137,7 @@ def SI {α : Type} (b : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → L
     (∀ c, (∀ i, i < rows.length → c ≠ xa g rows.length i) → s.memory c = b.memory c)
 
 /-- The scatter's result: every row's scratch word holds its slot word; the rest of memory as in `b`. -/
-def SQ {α : Type} (b : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → List (BitVec 64)) (kh : α → BitVec 64) (rows : List α)
+def SQ {α : Type} (b : PanSemStateFiniteExact 64 σ) (g : VGeo) (_enc : α → List (BitVec 64)) (kh : α → BitVec 64) (rows : List α)
     (s : PanSemStateFiniteExact 64 σ) : Prop :=
   s.memaddrs = b.memaddrs ∧ s.code = b.code ∧ s.globals = b.globals ∧ s.topAddr = b.topAddr ∧
   (∀ y, y ≠ lGj → y ≠ lWh → s.locals.lookup y = b.locals.lookup y) ∧
@@ -270,7 +270,7 @@ theorem scatLoop_spec {α : Type} [DecidableEq α] (b : PanSemStateFiniteExact 6
           · show (if _ = _ then _ else _) = _
             by_cases ei : i = i0
             · subst ei; simp
-            · rw [if_neg (fun e => ei (xI _ _ (by omega) (by omega) e))]
+            · rw [ite_eq_right (fun e => ei (xI _ _ (by omega) (by omega) e))]
               show s.memory _ = _
               refine hX i hi ⟨j', ?_, hs'⟩
               rcases Nat.lt_or_ge j' j with c | c
@@ -278,7 +278,7 @@ theorem scatLoop_spec {α : Type} [DecidableEq α] (b : PanSemStateFiniteExact 6
               · have : j' = j := by omega
                 subst this; rw [hv] at hs'; simp at hs'; omega
           · show (if _ = _ then _ else _) = _
-            rw [if_neg (hc i0 hi0l)]; exact hout c hc
+            rw [ite_eq_right (hc i0 hi0l)]; exact hout c hc
       · have hjn : j = 2 ^ b' := by omega
         exact ⟨0, by rw [hcmp]; simp [bw, h],
           fun _ => ⟨⟨had, hcd, hgl, hta, hfr, ⟨w0, hw0⟩, j, hjN, hJ, hX, hout⟩, by rw [← hjn]; exact hJ⟩,

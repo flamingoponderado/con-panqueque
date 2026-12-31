@@ -86,6 +86,7 @@ def VRes (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (kh 
         (∀ c, ¬ inR g c → r.2.memory c = t.memory c) ∧
         (g.C.toNat + 24 ≤ g.S.toNat → r.2.memory (g.C + 16) = t.memory (g.C + 16)))
 
+omit [LawfulBEq α] in
 theorem vres_locals {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {dW : δ → BitVec 64 × BitVec 64}
     {hwd : ι → BitVec 64} {mkI : Nat → ι} {tb : Tbl α ι δ} {g : VGeo} {x : α} {d : δ}
     {r1 : Option (PanSemResultExact 64)} {st : PanSemStateFiniteExact 64 σ} (L : HolFiniteMapExact MlS (ValueHOL 64))

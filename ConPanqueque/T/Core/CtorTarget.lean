@@ -1015,12 +1015,12 @@ theorem nu_spec (C : Ctx) (hcaf : C.code.lookup fGetAppFn = some ([(pFu, .one), 
   · simp only [h5, show (UInt32.ofNat 5 == ETag.lam) = true by decide, ↓reduceIte]
     exact hret false 0 rfl
   refine Knot.specR_tagIteV nuH h 7 (by decide) (by decide) (by simp) (fun h7 => ?_) (fun h7 => ?_)
-  · simp only [show (h.tag == ETag.lam) = false by simpa [ETag.lam] using h5, Bool.false_eq_true, ↓reduceIte, h7,
+  · simp only [↓reduceIte, h7,
       show (UInt32.ofNat 7 == ETag.letE) = true by decide]
     exact hret false 0 rfl
   refine Knot.specR_tagIteV nuH h 0 (by decide) (by decide) (by simp) (fun h0 => ?_) (fun h0 => ?_)
-  · simp only [show (h.tag == ETag.lam) = false by simpa [ETag.lam] using h5,
-      show (h.tag == ETag.letE) = false by simpa [ETag.letE] using h7, Bool.false_eq_true, ↓reduceIte, h0,
+  · simp only [
+      ↓reduceIte, h0,
       show (UInt32.ofNat 0 == ETag.bvar) = true by decide]
     exact hret false 0 rfl
   simp only [show (h.tag == ETag.lam) = false by simpa [ETag.lam] using h5,
@@ -1079,7 +1079,7 @@ theorem ch_spec (C : Ctx) (hok : CtxOK C)
   refine specR_ifI _ 0 (by simp +decide [sev, Env.get, chParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne])
     (fun h => absurd rfl h) (fun _ => ?_)
   simp only [show (d == c) = false by simpa using hdc, Bool.false_eq_true, ↓reduceIte]
-  refine specR_envFindI hok hmg hmp chP (vv chD) d (by decide) (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_envFindI hok hmg hmp chP (vv chD) d (by decide) (by simp) (by simp +decide [Env.get, ctxEnv]) ?_
   have hrel := find_rel hok d
   revert hrel
   rcases hfind : C.fe.find? d with _ | ci
@@ -1178,7 +1178,7 @@ theorem cq_spec (C : Ctx) (hok : CtxOK C) (hcF : ExF.CodesF C (ExF.bodyF C))
   refine specR_loadI' cqC (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW c) (by decide) (by simp) (by simp)
     (by simpa [encEView, Enc.encConst] using wordsAt_mem0 P (Enc.idxW c) [Enc.idxW us] []) ?_
   refine specR_dropM ?_
-  refine specR_envFindI hok hmg hmp cqP (vv cqC) c (by decide) (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_envFindI hok hmg hmp cqP (vv cqC) c (by decide) (by simp) (by simp +decide [Env.get, ctxEnv]) ?_
   have hrel := find_rel hok c
   revert hrel
   rcases hfind : C.fe.find? c with _ | ci
@@ -1254,7 +1254,7 @@ theorem cq_spec (C : Ctx) (hok : CtxOK C) (hcF : ExF.CodesF C (ExF.bodyF C))
   subst hnn
   refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hsum]) (fun h => absurd rfl h) (fun _ => ?_)
   simp only [beq_self_eq_true, ↓reduceIte]
-  refine specR_envFindI hok hmg hmp cqP2 (vv cqT) ind (by decide) (by simp) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_envFindI hok hmg hmp cqP2 (vv cqT) ind (by decide) (by simp) (by simp +decide [Env.get, ctxEnv]) ?_
   have hrel := find_rel hok ind
   revert hrel
   rcases hfind : C.fe.find? ind with _ | ci
@@ -1295,15 +1295,15 @@ theorem cq_spec (C : Ctx) (hok : CtxOK C) (hcF : ExF.CodesF C (ExF.bodyF C))
   refine specR_envLoadI cqEt (.op .add [vv cqQ2, .const 32]) (o2 + 4) _ (by decide)
     (by simp [sev, vv]; simpa using ecell_add C o2 4) het ?_
   cases hz : caps.neverZero <;> cases he : caps.eta
-  · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+  · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     exact hret none _ rfl
-  · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+  · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     exact hret none _ rfl
-  · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+  · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     exact hret (some c) _ (by simp [sev, optWG])
-  · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+  · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     exact hret none _ rfl
 
 theorem cf_spec (C : Ctx) (hok : CtxOK C) (hcF : ExF.CodesF C (ExF.bodyF C))

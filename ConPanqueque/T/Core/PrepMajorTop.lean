@@ -151,11 +151,11 @@ theorem pm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     have hp03 : C.H <+: H3 := hp1.trans hp3
     cases b
     swap
-    · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       rw [ite_eq_left rfl]
       exact specR_returnI _ (encMV vE) (by simp)
         (fun t ht => ⟨⟨H3, hp03, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩, fun h => by rw [hct] at h; cases h⟩)
-    refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     rw [ite_eq_right (by decide)]
     exact hwh _ _ H3 s3 hp03 (by simp +decide [Env.get, pmParams, ctxEnv]) (by simp +decide [Env.get, pmParams, ctxEnv])
       (by simp +decide [Env.get, pmParams, ctxEnv]) (by simp +decide [Env.get, pmParams, ctxEnv])
@@ -172,11 +172,11 @@ theorem pm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     subst hs; subst hw
     have hp02 : C.H <+: H2 := hp1.trans hp2
     cases b
-    · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
       simp only [Bool.false_eq_true, ite_false]
       exact specR_returnI _ (encMV vE) (by simp)
         (fun t ht => ⟨⟨H2, hp02, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩, hv⟩)
-    refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     simp only [ite_true]
     unfold prepareMajorProof
     refine specR_callNIH (C := ctxH C H2) pmS fMip mipParams [vv kFu, vv kD, vv pmR, vv pmE] mipBody
@@ -192,9 +192,9 @@ theorem pm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     have hp03 : C.H <+: H3 := hp02.trans hp3
     cases b
     swap
-    · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       exact specR_hangI
-    refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     rw [ite_eq_right (by decide)]
     exact hwh _ _ H3 s3 hp03 (by simp +decide [Env.get, pmParams, ctxEnv]) (by simp +decide [Env.get, pmParams, ctxEnv])
       (by simp +decide [Env.get, pmParams, ctxEnv]) (by simp +decide [Env.get, pmParams, ctxEnv])

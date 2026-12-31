@@ -79,7 +79,7 @@ theorem nestCtors_ext (hx : EnvExt A₁ A₂) (ctx : NestCtx)
     have hcv : Res A₁ cv.type := hcs _ (List.mem_cons_self ..)
     unfold nestCtors at h ⊢
     by_cases hnd : Name.nodup cv.levelParams = true
-    · simp only [hnd, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h ⊢
+    · simp only [hnd, ↓reduceIte] at h ⊢
       try dsimp only at h ⊢
       cases hcr : nestCrest names us ds holes (cv.type.instantiateLevelParams cv.levelParams us) with
       | none => simp [hcr] at h; kill h
@@ -92,11 +92,11 @@ theorem nestCtors_ext (hx : EnvExt A₁ A₂) (ctx : NestCtx)
         simp only [bind, Except.bind] at h ⊢
         obtain ⟨u, hu, h⟩ := exceptBind_ok h
         rw [ops_ensureSort hx hi hrty, hu]
-        simp only [bind, Except.bind] at h ⊢
+        simp only at h ⊢
         obtain ⟨⟨ks, nds, cur, st1⟩, hf, h⟩ := exceptBind_ok h
         obtain ⟨hf', hnds, hcur⟩ := nestFields_ext (hrec crest) prog hi _ nF 0 crest st _ hrc hf
         rw [hf']
-        simp only [bind, Except.bind] at h ⊢
+        simp only at h ⊢
         split at h
         · kill h
         · rename_i hU
@@ -110,7 +110,7 @@ theorem nestCtors_ext (hx : EnvExt A₁ A₂) (ctx : NestCtx)
             obtain ⟨hr', hos⟩ := nestCtors_ext hx ctx hrec prog hi us hds hh names cs _ _
               (fun c hc => hcs c (List.mem_cons_of_mem _ hc)) hr
             rw [hr']
-            simp only [bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h ⊢
+            simp only [pure, Except.pure, Except.ok.injEq] at h ⊢
             subst h
             refine ⟨rfl, fun o ho => ?_⟩
             rcases List.mem_cons.mp ho with rfl | ho
@@ -212,7 +212,7 @@ theorem nestFrame_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {ctx :
   obtain ⟨ctors, h2, h⟩ := exceptBind_ok h
   obtain ⟨h2', hct⟩ := nestGroupCtors_ext hc hx hf nPc _ ctors h2
   rw [h2']
-  simp only [bind, Except.bind] at h ⊢
+  simp only at h ⊢
   obtain ⟨⟨os, st1⟩, h3, h⟩ := exceptBind_ok h
   have hholes : ResL A₁ (grp.mapIdx fun i (p : Name × Expr) => Expr.fvar (hi + i) p.2) := by
     intro x hxm
@@ -221,7 +221,7 @@ theorem nestFrame_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {ctx :
     exact res_fvar.mpr (hg _ (List.getElem_mem _))
   obtain ⟨h3', hos⟩ := nestCtors_ext hx ctx (fun _ => hrec) _ _ us hds hholes _ ctors st _ hct h3
   rw [h3']
-  simp only [bind, Except.bind] at h ⊢
+  simp only at h ⊢
   rw [nestFrameSorts_eq hx ctx.sort (hi + grp.length) ctors os hos]
   exact h
 
@@ -361,7 +361,7 @@ theorem nestPos_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {ctx : N
           obtain ⟨⟨k, nb, st1⟩, h2, h⟩ := exceptBind_ok h
           obtain ⟨h2', hnb⟩ := ih _ _ _ _ _ _ (res_open ha (res_forall.mp hrw).2) h2
           rw [h2']
-          simp only [bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h ⊢
+          simp only [pure, Except.pure, Except.ok.injEq] at h ⊢
           subst h
           exact ⟨rfl, res_forall.mpr ⟨ha, res_abstract1 dep _ 0 hnb⟩⟩
       · rename_i hnf
@@ -387,7 +387,7 @@ theorem nestPos_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {ctx : N
             have hargs : ResL A₁ w.getAppArgs := res_getAppArgs hrw
             rw [nestCont_ext hc hx hf (fun prog dep kb e st r he h => ih prog dep kb e st r he h) prog kb n us
               hargs st _ h2]
-            simp only [bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h ⊢
+            simp only [pure, Except.pure, Except.ok.injEq] at h ⊢
             subst h
             exact ⟨rfl, hrw⟩
         · kill h

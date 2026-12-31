@@ -51,8 +51,8 @@ theorem post3_pool {s : AState} (hst : StateOK s) (hoff : s.store.scratchOn = fa
   have hpo3 : PinsOK s3 := hpo.mono hst13.ext hp3
   have hwf3 : StoreWF s3.store := hstep3.ok.wf
   let nq := stQ.decls.size
-  have hdecls2 : st2.decls = stQ.decls ++ stP.decls := by rw [est2]; try simp [withPre, stInit]
-  have hdecls3 : st3.decls = st2.decls ++ stP3.decls := by rw [est3]; try simp [withPre, stInit]
+  have hdecls2 : st2.decls = stQ.decls ++ stP.decls := by rw [est2]
+  have hdecls3 : st3.decls = st2.decls ++ stP3.decls := by rw [est3]
   have hdrop3 : st3.decls.toList.drop st2.decls.size = stP3.decls.toList := by rw [hdecls3]; simp
   have htake : st2.decls.toList.take nq = stQ.decls.toList := by rw [hdecls2]; simp [nq]
   have hdrop : st2.decls.toList.drop nq = stP.decls.toList := by rw [hdecls2]; simp [nq]

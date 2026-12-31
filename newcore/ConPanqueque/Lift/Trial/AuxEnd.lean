@@ -39,7 +39,7 @@ theorem mset_get {m : W → W} {l : List (W × W)} {q v : W} (h : lastv l q = so
 
 theorem mset_out {q : W} : ∀ {l : List (W × W)} {m : W → W}, (∀ x ∈ l, q ≠ x.1) → mset m l q = m q
   | [], _, _ => rfl
-  | x :: t, m, h => (mset_out (l := t) fun y hy => h y (.tail _ hy)).trans (upd1_ne _ _ (h x (.head _)))
+  | x :: t, _m, h => (mset_out (l := t) fun y hy => h y (.tail _ hy)).trans (upd1_ne _ _ (h x (.head _)))
 
 /-- The cells of a text's beginning. -/
 def AeW (q : W) : Prop := (113816633344 ≤ q.toNat ∧ q.toNat < 114890375168) ∨ q.toNat = 68719483480 ∨ q.toNat = 68719483616 ∨ q.toNat = 68719483568 ∨ q.toNat = 68719483136 ∨ q.toNat = 68719483144 ∨ q.toNat = 68719483152 ∨

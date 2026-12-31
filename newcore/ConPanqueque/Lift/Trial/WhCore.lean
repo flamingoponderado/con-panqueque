@@ -241,7 +241,7 @@ theorem WSt.step {N : Nat} {P : List Nat} (h : WSt L T nn ty b N m φ I fs ty1 b
 def Walk (ops : AtomOps) (Sx : Nat → NM.L2.Steps) (v : Nat) (fs : NM.L2.State) (P : List Nat) (r : Nat) (fs' : NM.L2.State) : Prop :=
   (∀ x ∈ P, Free fs' x r) → Runs (whR ops Sx v) fs r (setT (putsT P r) fs')
 
-theorem Walk.snoc {P : List Nat} {cur r v : Nat} {fs' : NM.L2.State} (hf : Free fs' cur r) (h : Walk ops Sx v fs P r (setT (putsT [cur] r) fs')) :
+theorem Walk.snoc {P : List Nat} {cur r v : Nat} {fs' : NM.L2.State} (_hf : Free fs' cur r) (h : Walk ops Sx v fs P r (setT (putsT [cur] r) fs')) :
     Walk ops Sx v fs (P ++ [cur]) r fs' := fun hP => by
   have q := h fun x hx => ?_
   · have e : setT (putsT P r) (setT (putsT [cur] r) fs') = setT (putsT (P ++ [cur]) r) fs' := by

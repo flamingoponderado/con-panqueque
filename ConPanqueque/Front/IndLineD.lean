@@ -268,7 +268,7 @@ theorem ctorBody_spec {α : Type} (C : Ctx) (hok : CtxOK C) (cc : ILCodes σ C)
         refine step_tblGetI ilY (hD ilY (by simp [ctorMods])) jN cap st.names (tblRel_prefix hreln hp1) hcap
           (vv fTN) (vv fCap) (vv ilX) (by simp only [sev, vv]; rw [g6 _ (by decide)]; exact hTN)
           (by simp only [sev, vv]; rw [g6 _ (by decide)]; exact hC) _ (natW_lt64 iw)
-          (by simp only [sev, vv, Γ6]; envg; rw [hw7]; rfl) (fun h hh => ?_)
+          (by simp only [sev, vv]; envg; rw [hw7]; rfl) (fun h hh => ?_)
         refine step_ifI _ _ (sev_ne_v _ ilY ilTh (Enc.idxW h) (Enc.idxW T) (by envg)
           (by envg; exact hTh6)) (fun _ => step_hangI) (fun hw' => ?_)
         have hhT : h = T := Enc.idxW_inj (Classical.byContradiction fun hne => by simp [bw, hne] at hw')

@@ -158,7 +158,7 @@ theorem tab_le {α : Type} {t t' : IdTable α} {N N' : Nat} {g g' : Nat → α} 
   · exfalso
     have hs := h.size
     unfold IdTable.get? at hx
-    rw [dif_neg (by omega), Std.HashMap.getElem?_of_isEmpty h.sp] at hx; cases hx
+    rw [dite_eq_right (by omega), Std.HashMap.getElem?_of_isEmpty h.sp] at hx; cases hx
 
 /-- A new level. -/
 theorem StLe.level {st : StateD} {N : Nat} {g : Nat → Level} (h : IdR st.levels N g) (e : Level) : StLe st { st with levels := st.levels.insert N e } :=

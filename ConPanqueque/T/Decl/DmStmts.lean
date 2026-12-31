@@ -218,7 +218,7 @@ theorem st2_spec (C : Ctx) (hok : CtxOK C) {s : AState} {Γ : Env} (H : List (Bi
   have q4 := (hp4 : _ <+: H4).trans (img3_prefix H4 ws4 (cellA C H3.length) (Enc.idxW b1) (cellA C H2.length) hws4)
   have r24 := q3.trans q4
   have r14 := q2.trans r24
-  refine specR_returnI _ (cellA C H4.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨_, hp.trans (q1.trans r14),
+  refine specR_returnI _ (cellA C H4.length) (by simp [Env.get_cons]; rfl) (fun t ht => ⟨_, hp.trans (q1.trans r14),
     ⟨H4.length, cellA C H3.length, cellA C H2.length, rfl, p0,
       ⟨H3.length, 0, rfl, get_prefix n0 q4, get_prefix n1 q4, rfl⟩, p1, p2,
       ⟨H2.length, cellA C H1.length, 0, rfl, get_prefix m0 r24,
@@ -267,7 +267,7 @@ theorem st3_spec (C : Ctx) (hok : CtxOK C) {s : AState} {Γ : Env} (H : List (Bi
   have r37 := q4.trans r47
   have r27 := q3.trans r37
   have r17 := q2.trans r27
-  refine specR_returnI _ (cellA C H7.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨_, hp.trans (q1.trans r17),
+  refine specR_returnI _ (cellA C H7.length) (by simp [Env.get_cons]; rfl) (fun t ht => ⟨_, hp.trans (q1.trans r17),
     ⟨H7.length, cellA C H6.length, cellA C H4.length, rfl, x0,
       ⟨H6.length, cellA C H5.length, rfl, get_prefix v0 r67, get_prefix v1 r67,
         ⟨H5.length, 0, rfl, get_prefix u0 r57, get_prefix u1 r57, rfl⟩⟩, x1, x2,

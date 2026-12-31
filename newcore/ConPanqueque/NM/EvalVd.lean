@@ -36,7 +36,7 @@ theorem vds_trimFor_le (e : Expr) (fr : Frame) : vds (trimFor e fr).slots ≤ vd
 
 theorem vds_append_le {d : Nat} {a b : List Val} (ha : vds a ≤ d) (hb : vds b ≤ d) :
     vds (a ++ b) ≤ d :=
-  vds_le fun x hx => (List.mem_append.mp hx).elim (fun h => Nat.le_trans (vd_mem_le h) ha)
+  vds_le fun _x hx => (List.mem_append.mp hx).elim (fun h => Nat.le_trans (vd_mem_le h) ha)
     fun h => Nat.le_trans (vd_mem_le h) hb
 
 theorem vd_mkApp_le {d : Nat} {f : Val} {more : List Val} (hf : f.vd ≤ d) (hm : vds more ≤ d) :

@@ -71,7 +71,7 @@ theorem bytesP_spec {α : Type} (C : Ctx) (hok : CtxOK C) (s : AState) (Γ : Env
               rw [show o + i + (j + 1) = o + (i + 1) + j by omega]
               exact h2 j (by simpa using hj)))
 
-theorem prefix_of_agree {A B B' : List (BitVec 64)} (hp : A <+: B) (hl : A.length ≤ B'.length)
+theorem prefix_of_agree {A B B' : List (BitVec 64)} (hp : A <+: B) (_hl : A.length ≤ B'.length)
     (h : ∀ j, j < A.length → B'[j]? = B[j]?) : A <+: B' := by
   refine ⟨B'.drop A.length, ?_⟩
   apply List.ext_getElem?

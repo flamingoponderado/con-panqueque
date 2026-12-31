@@ -773,7 +773,7 @@ theorem specR_storeKB2I {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ :
   rw [store_word t _ e1 _ w1 (eval_add2 t _ _ _ _ (eval_vv t lKb _ (ht.env _ _ hkb)) (eval_const t _))
     (inv_ev ht he1) hdom]
   have hne : C.KB + BitVec.ofNat 64 (8 * 0) ≠ C.KB + BitVec.ofNat 64 (8 * 1) := by
-    simpa using kb_ne_kb8 C.KB
+    simp
   refine Or.inr ⟨rfl, sr_storeKB hok ht.sr 1 (by decide) w1, fun y v hy => ht.env y v hy, fun a v ha => ?_, ht.decl⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at ha
   rcases ha with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩

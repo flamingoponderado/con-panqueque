@@ -95,7 +95,7 @@ theorem Kx.Pvs.rz {x : Kx V G g0 s} {y : Kx V G g0 s'} (h : x.Pvs pl B ns F cv t
   h.rs (hl.mono (Nat.le_refl _) fun _ => .inl) (hl.im h.ph.ph.im fun q z i => by have := z.num; have := ownIm i; omega) (fun _ => rfl) fun _ => rfl
 
 theorem Kx.ClT.rs {x : Kx V G g0 s} {y : Kx V G g0 s'} {env : Env} {k b : Nat} {tv : List Expr} {sl0 sl : List ClassSlot} {cls : List Nat} {Ms : List TargetMajor} (h : x.ClT env k b tv sl0 sl cls Ms) (hl : x.Le x.top RsI y) : y.ClT env k b tv sl0 sl cls Ms :=
-  h.keep hl (fun q a z => z.cls.1 a) fun z => z.cls.2 rfl
+  h.keep hl (fun _q a z => z.cls.1 a) fun z => z.cls.2 rfl
 
 theorem Kx.Wks.rs {x : Kx V G g0 s} {y : Kx V G g0 s'} {H : Nat → Prop} {st : NestState} {l : List NestKey} {t : Nat} (h : x.Wks H st l t) (hl : x.Le x.top RsI y) : y.Wks H st l t :=
   h.move hl (Nat.le_refl _) fun q z => by
@@ -132,7 +132,7 @@ theorem nfIx_succ (tv : List Expr) (tbl : List NestCtorNf) (M : TargetMajor) (n 
   unfold nfIx
   rw [List.range_succ, List.filter_append, List.filter_cons]; rfl
 
-theorem nfIx_lt {tv : List Expr} {tbl : List NestCtorNf} {M : TargetMajor} {n : Nat} : ∀ i ∈ nfIx tv tbl M n, i < n := fun i h => List.mem_range.1 (List.mem_filter.1 h).1
+theorem nfIx_lt {tv : List Expr} {tbl : List NestCtorNf} {M : TargetMajor} {n : Nat} : ∀ i ∈ nfIx tv tbl M n, i < n := fun _i h => List.mem_range.1 (List.mem_filter.1 h).1
 
 theorem nfIx_len {tv : List Expr} {tbl : List NestCtorNf} {M : TargetMajor} {n : Nat} : (nfIx tv tbl M n).length ≤ n := by
   have := (List.filter_sublist (p := fun i => nfE tv M (tbl.getD i default)) (l := List.range n)).length_le

@@ -159,7 +159,7 @@ def BI (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (h0 
     murmurBlocks H (bs.drop (8 * q)) = murmurBlocks h0 bs
 
 theorem block_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (h0 : UInt64)
-    (hL : bs.length < 2 ^ 61) (hW : Words t A (bs.map byteW))
+    (_hL : bs.length < 2 ^ 61) (hW : Words t A (bs.map byteW))
     (u : PanSemStateFiniteExact 64 σ) (hu : BI t A bs h0 u) (q : Nat)
     (hq : u.locals.lookup lHn = some (.val (.word (BitVec.ofNat 64 (bs.length - 8 * q)))))
     (hqa : u.locals.lookup lHa = some (.val (.word (A + BitVec.ofNat 64 (8 * (8 * q))))))

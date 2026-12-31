@@ -56,7 +56,7 @@ theorem grq_spec (C : Ctx) (hok : CtxOK C)
       (pure ()) (PostRQ C (.recInfo cv mI rP false []) s) := by
   refine specR_prologue (postRQ_locals _ _ _) (grq_none _ _) ?_
   refine specR_envRecI hok gqB [.const 0] [0] (by decide) rfl (by decide)
-    (fun w j hj hj' => by rcases j with _ | j <;> first | rfl | (simp at hj; done)) (fun EH1 hp1 hl1 hv1 => ?_)
+    (fun w j hj hj' => by rcases j with _ | j <;> first | rfl | (simp at hj)) (fun EH1 hp1 hl1 hv1 => ?_)
   have h0 : EH1[C.EH.length]? = some 0 := by simpa using hv1 0 (by simp)
   have hok1 : CtxOK (ctxE C EH1) := ctxOK_E hok hp1
   refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
@@ -64,8 +64,8 @@ theorem grq_spec (C : Ctx) (hok : CtxOK C)
     [vv gqCv, .const 5, vv gqMi, vv gqRp, .const 0, vv gqB, .const 0, .const 0] (cwBody C)
     [cellA C ocv, 5, BitVec.ofNat 64 mI, BitVec.ofNat 64 rP, 0, ecell C C.EH.length, 0, 0]
     (by decide) rfl (by decide) hcw
-    ⟨by simp +decide [sev, Env.get, grqParams, ctxEnv], rfl, by simp +decide [sev, Env.get, grqParams, ctxEnv],
-      by simp +decide [sev, Env.get, grqParams, ctxEnv], rfl, by simp +decide [sev, Env.get] <;> rfl, rfl, rfl, trivial⟩
+    ⟨by simp +decide [Env.get, grqParams, ctxEnv], rfl, by simp +decide [Env.get, grqParams, ctxEnv],
+      by simp +decide [Env.get, grqParams, ctxEnv], rfl, by simp +decide [Env.get], rfl, rfl, trivial⟩
     (fun a w s' st => (pure () : AM Unit) s = .ok (a, s') ∧
       PostCW (ctxE C EH1) cv 5 [BitVec.ofNat 64 mI, BitVec.ofNat 64 rP, 0, ecell C C.EH.length, 0, 0] s a w s' st)
     (fun a w s' C' => s' = s ∧ ∃ EH4 o, C' = ctxE C EH4 ∧ EH1 <+: EH4 ∧ EH1.length ≤ o ∧ w = ecell C o ∧
@@ -81,7 +81,7 @@ theorem grq_spec (C : Ctx) (hok : CtxOK C)
     (fun _ w6 s3 C3 ⟨hs3, EH4, o, eC3, hpe4, hol, hw6, hcve, htg, hfs⟩ => ?_)
   subst eC3 hw6; subst s3
   have hl1 := hp1.length_le
-  exact specR_returnI _ _ (by simp +decide [Env.get] <;> rfl)
+  exact specR_returnI _ _ (by simp +decide [Env.get])
     (fun t ht => ⟨rfl, C.H, EH4, o, List.prefix_refl _, hp1.trans hpe4, by omega, rfl,
       ⟨hcve, htg, ⟨by simpa using hfs 0 (by decide), hmI⟩, ⟨by simpa using hfs 1 (by decide), hrP⟩,
         by simpa [boolW] using hfs 2 (by decide),
@@ -268,10 +268,10 @@ theorem gps_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     refine specR_congr (m' := streamRecsCheck mode C.fe p.recs (out.map (outR z)) >>= fun _ => (pure () : AM Unit)) (congrFun (bind_pure _).symm _) ?_
     refine specR_callNIH (C := C) gsR fSqr sqrParams [vv gsOr, vv gsOo, .const 0, vv gsN, vv gsZ] sqrBody
       [cellA C orr, cellA C oo, BitVec.ofNat 64 0, BitVec.ofNat 64 p.recs.length, boolW z] (by decide) rfl (by decide) hc.sqr.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, Env.kill, gpsParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, Env.kill, gpsParams, ctxEnv], rfl,
-        by simp +decide [sev, Env.get_cons, Env.get, Env.kill, gpsParams, ctxEnv, hlen],
-        by simp +decide [sev, Env.get_cons, Env.get, Env.kill, gpsParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, Env.kill, gpsParams, ctxEnv],
+        by simp +decide [Env.get, Env.kill, gpsParams, ctxEnv], rfl,
+        by simp +decide [Env.get, Env.kill, gpsParams, ctxEnv, hlen],
+        by simp +decide [Env.get, Env.kill, gpsParams, ctxEnv], trivial⟩
       (Decl.PostU C) (fun _ _ _ _ => True)
       (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu sqrParams _ rfl hlk)
@@ -310,16 +310,16 @@ theorem gps_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     refine UD.specR_heapLoadI' (C := C) gsRr _ (orr + 1 + i) _ hori (by decide)
       (by simp +decide [sev, Env.get, gpsParams, ctxEnv]; exact cellA_mulIdx C orr i (by omega)) ?_
     refine UD.specR_heapLoadI' (C := C) gsT _ (oo + 1 + i) _ hot (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, gpsParams, ctxEnv]; exact cellA_mulIdx C oo i (by omega)) ?_
+      (by simp +decide [sev, Env.get, gpsParams, ctxEnv]; exact cellA_mulIdx C oo i (by omega)) ?_
     refine UD.specR_heapLoadI' (C := C) gsOcv _ (os[i] + 1) _ hocv (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C os[i]) ?_
     -- the generated type denotes
     refine UD.specR_heapLoadI' (C := C) gsTy _ (ocv + 2) _ hcv.2.2 (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C ocv 2) ?_
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get_cons, Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv gsTy) (Enc.idxW out[i].1.type) (by decide) (by simp +decide [Env.get_cons]) ?_
-    refine Big.specR_viewP (C := C) out[i].1.type (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get_cons, Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv _ _ => ?_)
+    refine Big.specR_viewP (C := C) out[i].1.type (by simp) (by simp +decide [Env.get])
+      (by simp +decide [Env.get_cons, Env.get, ctxEnv]) (by decide) (fun v P hv _ _ => ?_)
     refine Big.specR_dropM ?_
     refine specR_atEntry fun tv htv => ?_
     have htyD : (denoteE s.store out[i].1.type).isSome = true := denoteE_total' htv.sr.twf (by rw [hv]; rfl)
@@ -327,7 +327,7 @@ theorem gps_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     obtain ⟨wg, hwg, hlg⟩ := hcv.2.1
     obtain ⟨wlr, hwlr, hllr⟩ := hcvr.2.1
     refine UD.specR_heapLoadI' (C := C) gsCr (vv gsRr) ori _ hocr (by decide)
-      (by simp +decide [sev, Env.get_cons] <;> rfl) ?_
+      (by simp +decide [Env.get_cons]) ?_
     refine UD.specR_heapLoadI' (C := C) gsLg _ (ocv + 1) _ hwg (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C ocv) ?_
     refine UD.specR_heapLoadI' (C := C) gsLr _ (ocr + 1) _ hwlr (by decide)
@@ -349,9 +349,9 @@ theorem gps_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       rw [denoteN_ext (hksi j hj) htv.sr.floor]; rfl
     -- the name must be new
     refine UD.specR_heapLoadI' (C := C) gsNm (vv gsOcv) ocv _ hcv.1 (by decide)
-      (by simp +decide [sev, Env.get_cons] <;> rfl) ?_
+      (by simp +decide [Env.get_cons]) ?_
     refine specR_envFindI hok hc.csc.k.g hc.csc.k.p gsY (vv gsNm) out[i].1.name (by decide)
-      (by simp +decide [sev, Env.get_cons]) (by simp +decide [Env.get_cons, Env.get, gpsParams, ctxEnv]) ?_
+      (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons, Env.get, gpsParams, ctxEnv]) ?_
     have hrel := find_rel hok out[i].1.name
     revert hrel
     rcases hfn : C.fe.find? out[i].1.name with _ | ci0
@@ -368,9 +368,9 @@ theorem gps_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     -- recursor `i`'s generated record
     refine UD.specR_heapLoadI' (C := C) gsRp _ (ori + 1) _ hrp.1 (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, gpsParams, ctxEnv]; exact cellA_add8 C ori) ?_
+      (by simp +decide [sev, Env.get, gpsParams, ctxEnv]; exact cellA_add8 C ori) ?_
     refine UD.specR_heapLoadI' (C := C) gsMi _ (ori + 2) _ hmi.1 (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, gpsParams, ctxEnv]; exact cellA_add_ofNat C ori 2) ?_
+      (by simp +decide [sev, Env.get, gpsParams, ctxEnv]; exact cellA_add_ofNat C ori 2) ?_
     have hmaj : p.majorIdxAt i = p.recs[i].mI := by simp [BlockShape.majorIdxAt, List.getElem?_eq_getElem hir]
     have hrpe : p.rulePrefixAt i = p.recs[i].rP := by simp [BlockShape.rulePrefixAt, List.getElem?_eq_getElem hir]
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => _) (by rw [pure_bind]) ?_
@@ -382,7 +382,7 @@ theorem gps_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       [vv gsOcv, vv gsMi, vv gsRp] (grqBody C)
       [cellA C ocv, BitVec.ofNat 64 p.recs[i].mI, BitVec.ofNat 64 p.recs[i].rP]
       (by decide) rfl (by decide) hc.grq
-      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
+      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], by simp +decide [Env.get_cons],
         trivial⟩
       (PostRQ C ci s)
       (fun _ w s' C' => s' = s ∧ ∃ H' EH o, C' = ctxE (ctxH C H') EH ∧ C.H <+: H' ∧ C.EH <+: EH ∧ w = ecell C o ∧
@@ -408,7 +408,7 @@ theorem gps_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         obtain ⟨-, -, -, -, rfl⟩ := h
         exact absurd hrl List.not_mem_nil)
       (vv gsNm) (vv gsX) gsRi (by decide)
-      (by simp +decide [sev, Env.get_cons]; rfl) (by simp +decide [sev, Env.get_cons]; rfl)
+      (by simp +decide [Env.get_cons]; rfl) (by simp +decide [Env.get_cons]; rfl)
       (by simp +decide [Env.get_cons, Env.get, gpsParams, ctxEnv]; rfl) (fun wr2 => ?_)
     have hokI := ctxOK_ins hok2 hpE2 hcie (pushOld_find C.fe ci) (pushOld_findTable hg ci hnew)
     have hfP : ∀ n, (C.fe.push ci).find? n = (ctxIns (ctxH C H2) ((C.fe.push ci).setFlags C.fe.natLit C.fe.strLit)
@@ -443,11 +443,11 @@ theorem gps_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       [vv gsOr, vv gsOo, .op .add [vv gsI, .const 1], vv gsN, vv gsZ] (gpsBody C)
       [cellA C orr, cellA C oo, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 out.length, boolW z]
       (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, Env.kill, gpsParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, Env.kill, gpsParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, Env.kill, gpsParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, Env.kill, gpsParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, Env.kill, gpsParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, gpsParams, ctxEnv],
+        by simp +decide [Env.get, gpsParams, ctxEnv],
+        by simp +decide [sev, Env.get, gpsParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, gpsParams, ctxEnv],
+        by simp +decide [Env.get, gpsParams, ctxEnv], trivial⟩
       (PostGS C')
       (fun _ w s1' C'' => ∃ EH3 envM3 H3, C'' = ctxNew C' C'.fe EH3 envM3 H3 ∧ C'.EH <+: EH3 ∧ C'.H <+: H3 ∧
         (∀ n : NIdx, envM3[n]? = C'.envM[n]?) ∧ CtxOK (ctxNew C' C'.fe EH3 envM3 H3))
@@ -470,9 +470,9 @@ theorem gps_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       by_cases hb : (ci.name == n) = true
       · have : out[i].1.name = n := by simpa [hcin] using hb
         subst this; rw [hfn] at h; cases h
-      · rw [if_neg hb]; exact h
+      · rw [ite_eq_right hb]; exact h
     refine specR_envUndoI (C := ctxNew C' C'.fe EH3 envM3 H3) hok3 out[i].1.name (feMid C.fe ci) rfl hden8 (vv gsNm)
-      (by simp +decide [sev, Env.get_cons, Env.get, Env.kill, gpsParams, ctxEnv]) (by decide) ?_
+      (by simp +decide [Env.get, gpsParams, ctxEnv]) (by decide) ?_
     have hm : ∀ n : NIdx, (envM3.erase out[i].1.name)[n]? = C.envM[n]? := by
       intro n
       rw [Std.HashMap.getElem?_erase, hm3 n, hC']

@@ -69,22 +69,22 @@ theorem eq1_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       (PostK C) := by
   refine specR_prologue (postK_locals C) (eq1_none C _) ?_
   unfold eqAt1
-  simp only [zeroLevel, pinEq, bind_assoc]
+  simp only [zeroLevel, pinEq]
   refine specR_pinXI hok pinZeroLevel 1 C.pins.zeroLevel _ (fun s hp => pinZeroLevel_run hok hp)
     (pin_zeroLevel_cell hok) e1Z (by decide) ?_
-  refine specR_lsuccI ra hok hc.lsu e1Z (vv e1Z) _ (by decide) (by simp +decide [sev, Env.get]) (fun one s1 => ?_)
+  refine specR_lsuccI ra hok hc.lsu e1Z (vv e1Z) _ (by decide) (by simp +decide [Env.get]) (fun one s1 => ?_)
   refine specR_allocI (C := C) e1K (.const 8) 1 (by decide) (by decide) (fun _ => by simp [sev])
     (fun H3 ws3 hpre hwl hcap => ?_)
   have hpl := hpre.length_le
   have hj : H3.length < (ctxH (ctxH C C.H) (H3 ++ ws3)).H.length := by show _ < (H3 ++ ws3).length; simp; omega
   refine specR_heapStoreI (ctxOK_H hok _) (vv e1K) (vv e1Z) _ hj (Enc.idxW one)
-    (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get] <;> rfl) ?_
+    (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get]) ?_
   let H4 := (H3 ++ ws3).set H3.length (Enc.idxW one)
   have hp34 : H3 <+: H4 := prefix_set_ge (List.prefix_append _ _) _ (le_refl _) _
   have hp13 : C.H <+: H3 := hpre
   refine specR_callNIA (C := ctxH C H4) e1Z fInternLs [pKey, lEc] [vv e1K, .const 1] internLsBody
     [cellA C H3.length, BitVec.ofNat 64 1] (by decide) rfl (by decide) hc.ls
-    ⟨by simp +decide [Env.get] <;> rfl, rfl, trivial⟩
+    ⟨by simp +decide [Env.get], rfl, trivial⟩
     (fun a w s' st => internLsNode [one] s1 = .ok (a, s') ∧ PostLs (ctxH (ctxH C H4) H3) a w s' st)
     (fun a w s' H' => H' = H3 ∧ internLsNode [one] s1 = .ok (a, s') ∧ w = Enc.idxW a)
     (fun a w s' st ⟨hr, hw, hsr⟩ => ⟨H3, ⟨rfl, hr, hw⟩, hsr⟩)
@@ -105,16 +105,16 @@ theorem eq1_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   refine specR_pinAtI (C := ctxH C H3) hok3 PIN_EQ (by decide) e1N (by decide) ?_
   refine ILP.callE_spec (C := ctxH C H3) e1E fInternConst [lEn, lEus] [vv e1N, vv e1Z] constBody
     [_, Enc.idxW us] (by decide) rfl (by decide) hc.ic
-    ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩
+    ⟨by first | (simp; rfl) | rfl, by first | (simp) | rfl, trivial⟩
     (by exact const_body_spec ra (ctxH C H3) hok3 s2 _ _) (fun e s3 => ?_)
   refine specR_internAppI (C := ctxH C H3) ra hok3 hc.app e1E (vv e1E) (vv e1T) e ty
-    (by decide) (by simp +decide [Env.get]) (by simp +decide [sev, Env.get, eq1Params, ctxEnv]) (fun e1 s4 => ?_)
+    (by decide) (by simp +decide [Env.get]) (by simp +decide [Env.get, eq1Params, ctxEnv]) (fun e1 s4 => ?_)
   refine specR_internAppI (C := ctxH C H3) ra hok3 hc.app e1E (vv e1E) (vv e1A) e1 a
-    (by decide) (by simp +decide [Env.get]) (by simp +decide [sev, Env.get, eq1Params, ctxEnv]) (fun e2 s5 => ?_)
+    (by decide) (by simp +decide [Env.get]) (by simp +decide [Env.get, eq1Params, ctxEnv]) (fun e2 s5 => ?_)
   refine specR_congr (m' := internAppE e2 b >>= fun z => pure z) (by simp only [bind_pure]; rfl) ?_
   refine specR_internAppI (C := ctxH C H3) ra hok3 hc.app e1E (vv e1E) (vv e1B) e2 b
-    (by decide) (by simp +decide [Env.get]) (by simp +decide [sev, Env.get, eq1Params, ctxEnv]) (fun r s6 => ?_)
-  exact specR_returnI _ _ (by simp +decide [sev, Env.get]) (fun t' ht => ⟨H3, hp13, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    (by decide) (by simp +decide [Env.get]) (by simp +decide [Env.get, eq1Params, ctxEnv]) (fun r s6 => ?_)
+  exact specR_returnI _ _ (by simp +decide [Env.get]) (fun t' ht => ⟨H3, hp13, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 /-- `x := eqAt1(e1, e2, e3); rest`. -/
 theorem specR_eq1I {β : Type} (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok : CtxOK C) (hc : Eq1Codes C)

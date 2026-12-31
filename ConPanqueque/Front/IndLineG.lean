@@ -123,7 +123,7 @@ theorem get_set_ne' {H : List (BitVec 64)} {c d : Nat} {v w : BitVec 64} (h : H[
 
 /-- The block's encoding at the final image, from the head's at `H`, the recursor's, and the slot. -/
 theorem indBlk_final (C0 : Ctx) (F : Nat) (st : StateD) (t : IndTypeRec) (cts : List IndCtorRec) (r : IndRecRec) (T : NIdx)
-    (H Hf : List (BitVec 64)) (ob oR : Nat) (os : List Nat) (hosl : os.length = cts.length + 1)
+    (_H Hf : List (BitVec 64)) (ob oR : Nat) (os : List Nat) (hosl : os.length = cts.length + 1)
     (hob0 : Hf[ob]? = some (BitVec.ofNat 64 (cts.length + 2)))
     (hos : ∀ i (hi : i < os.length), Hf[ob + 1 + i]? = some (cellA C0 os[i]))
     (hslot : Hf[ob + 2 + cts.length]? = some (cellA C0 oR))
@@ -174,7 +174,7 @@ theorem indBlock_lps (st : StateD) (t : IndTypeRec) (cts : List IndCtorRec) (r :
   · simp only [IConstantInfo.toConstantVal, cvOfD, List.length_map]; exact hlpC c hc
   · simp only [IConstantInfo.toConstantVal, cvOfD, List.length_map]; exact hlpR
 
-theorem recRules_spec {α : Type} (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
+theorem recRules_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     (hrL : C0.code.lookup fRuleLoop = some (rulePs.map (fun p => (p, ShapeHOL.one)), prologue ruleL (ruleCore C0), .one))
     (s : AState) (Γ : Env) (D : List MlS) (hD : ∀ x ∈ recMods, x ∈ D)
     (st : StateD) (F rb capD jN jE cap bufJ : Nat) (b : ByteArray)
@@ -261,7 +261,7 @@ theorem recRules_spec {α : Type} (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C
   let H4' := (H4 ++ wsR).set rp (BitVec.ofNat 64 r.rules.length)
   have hl4' : H4'.length = H4.length + (r.rules.length + 1) := by simp [H4', hwl]
   have hp4' : Hc <+: H4' := prefix_set_ge (hp4.trans (List.prefix_append _ _)) rp (by show Hc.length ≤ H4.length; omega) _
-  have hrp4 : H4'[rp]? = some (BitVec.ofNat 64 r.rules.length) := by simp [H4', List.getElem?_set, hwl, rp]
+  have hrp4 : H4'[rp]? = some (BitVec.ofNat 64 r.rules.length) := by simp [H4', hwl, rp]
   -- the rules
   let Γ4 : Env := (ilRP, cellA C0 rp) :: Γ3
   have g4 : ∀ y, y ∉ [ilRP, ilNu, ilRl, ilK] → Γ4.get y = Γ.get y := fun y hy => by
@@ -317,7 +317,7 @@ theorem recRules_spec {α : Type} (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C
     exact g4 y (by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]; exact hy.2)
   refine specR_assignI ilA (.op .add [.op .add [vv ilP, .const 1], vv ilNc])
     (BitVec.ofNat 64 (t.numParams + 1 + cts.length)) (hD ilA (by simp [recMods])) (by
-      simp only [sev, vv, Γ5, Γ4, Γ3]; envg; rw [hP, hNc]
+      simp only [sev, vv]; envg; rw [hP, hNc]
       simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
       congr 1; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]) ?_
   refine specR_assignI ilB (.op .add [vv ilA, vv ilD])
@@ -404,7 +404,7 @@ theorem recRules_spec {α : Type} (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C
     by simpa using hw8 2 (by simp), ?_, by simp [indBlockD]; omega, by omega, fun i hi => ?_⟩
   · intro H' hk'
     exact indBlk_final C0 F st t cts r T H H8 ob oR os hosl (tr _ _ hob0 (by omega))
-      (fun i hi => tr _ _ (hos i hi) (by omega)) (getElem?_prefix hp8 (by show H7[ob + 2 + cts.length]? = _; simp [H7, List.getElem?_set, hslot6]))
+      (fun i hi => tr _ _ (hos i hi) (by omega)) (getElem?_prefix hp8 (by show H7[ob + 2 + cts.length]? = _; simp [H7, hslot6]))
       (fun i hi ho => rcie_keep (hhead i hi ho) (fun c hc v hv => tr c v hv (by omega)))
       (rcie_keep hrecR kX) hFob H' (fun c hc v hv => hk' c hc v (getElem?_prefix (List.prefix_refl _) hv))
   · have := indBlock_lps st t cts r T hlpT hlpC hlpR _ (List.getElem_mem hi)

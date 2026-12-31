@@ -71,7 +71,7 @@ theorem bc_spec (C : Ctx) (hok : CtxOK C) (xs ys : List (BitVec 64)) (oa ob j : 
   obtain ⟨hol, hv0⟩ := blkAt_get0 ha
   obtain ⟨hob, hw0⟩ := blkAt_get0 hb
   refine specR_heapLoadI (C := ctxH C H) lCn (vv bcA) oa hol (by decide)
-    (by simp +decide [sev, Env.get, bcParams, ctxEnv]; rfl) ?_
+    (by simp +decide [Env.get, bcParams, ctxEnv]; rfl) ?_
   rw [show (ctxH C H).H[oa]'hol = BitVec.ofNat 64 xs.length from hv0]
   have hk64 : xs.length < 2 ^ 64 := by omega
   by_cases hbig : xs.length < 2 ^ 59
@@ -79,7 +79,7 @@ theorem bc_spec (C : Ctx) (hok : CtxOK C) (xs ys : List (BitVec 64)) (oa ob j : 
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; rw [Nat.mod_eq_of_lt hk64]; omega) (fun h => absurd rfl h) (fun _ => specR_hangI)
   refine specR_ifI _ 1 (by simp +decide [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; rw [Nat.mod_eq_of_lt hk64]; omega) (fun _ => ?_) (fun h => absurd h (by decide))
   refine specR_heapLoadI (C := ctxH C H) bcL (vv bcB) ob hob (by decide)
-    (by simp +decide [sev, Env.get, bcParams, ctxEnv]; rfl) ?_
+    (by simp +decide [Env.get, bcParams, ctxEnv]; rfl) ?_
   rw [show (ctxH C H).H[ob]'hob = BitVec.ofNat 64 ys.length from hw0]
   have hHl : (ctxH C H).H.length = H.length := rfl
   generalize hm : ys.length - j = m
@@ -98,7 +98,7 @@ theorem bc_spec (C : Ctx) (hok : CtxOK C) (xs ys : List (BitVec 64)) (oa ob j : 
   have hroom' : H2.length + (n + 1) ≤ C.HN := hroom
   have hq0 : H2.length < (ctxH C (H2 ++ ws)).H.length := by show H2.length < (H2 ++ ws).length; simp; omega
   refine specR_heapStoreI (ctxOK_H hok (H2 ++ ws)) (vv lW) (vv bcN) H2.length hq0
-    (BitVec.ofNat 64 n) (by simp +decide [cellA, ctxH, Env.get]) (by simp +decide [sev, Env.get]) ?_
+    (BitVec.ofNat 64 n) (by simp +decide [cellA, ctxH, Env.get]) (by simp +decide [Env.get]) ?_
   generalize hB : (ctxH C (H2 ++ ws)).H.set H2.length (BitVec.ofNat 64 n) = B
   have hBlen : B.length = H2.length + (n + 1) := by
     rw [← hB]; show ((H2 ++ ws).set _ _).length = _; simp [hws]
@@ -123,11 +123,11 @@ theorem bc_spec (C : Ctx) (hok : CtxOK C) (xs ys : List (BitVec 64)) (oa ob j : 
   have hFg : ∀ k, F[k]? = if H2.length + 1 ≤ k ∧ k < H2.length + 1 + xs.length ∧ k < B.length
       then some (xs.getD (k - (H2.length + 1)) 0) else B[k]? := by
     intro k; rw [← hF, fillI_get?]
-  refine specR_assignI lCn (vv bcM) (BitVec.ofNat 64 m) (by decide) (by simp +decide [sev, Env.get]) ?_
+  refine specR_assignI lCn (vv bcM) (BitVec.ofNat 64 m) (by decide) (by simp +decide [Env.get]) ?_
   refine specR_assignI lSrc _ (cellA C (ob + 1 + j)) (by decide)
     (by simp +decide [sev, Env.get, bcParams, ctxEnv]; rw [shl_ofNat _ _ (by omega)]; apply BitVec.eq_of_toNat_eq; simp [cellA, BitVec.toNat_add]; omega) ?_
   refine specR_assignI lDst (vv lDst) (cellA C (H2.length + 1 + xs.length)) (by decide)
-    (by simp +decide [sev, Env.get]) ?_
+    (by simp +decide [Env.get]) ?_
   refine specR_assignI lCi (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
   have hdl : (ys.drop j).length = m := by simp; omega
   have hsrc2 : ∀ i (hi : i < (ys.drop j).length), F[ob + 1 + j + i]? = some (ys.drop j)[i] := by

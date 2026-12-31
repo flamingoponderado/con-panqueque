@@ -129,7 +129,7 @@ theorem callKids_spec {σ : Type} (fn : MlS) (B : ProgHOL 64) (h : Heap) (p : Bi
         · simp [t2, setKvarHOLFinite]
         · have hne : y.1 ≠ k.x := fun e => hpd y hy (by simp [e])
           rw [l2 _ hne]; exact hpre y hy)
-      (by rw [t2k]; simp [t1, setVarHOLFinite] at pclk; omega)
+      (by rw [t2k]; simp at pclk; omega)
     simp only [List.map_cons, callKids]
     rw [hdec, show setVarHOLFinite k.x (.val (.word 0)) t = t1 from rfl, seq_normal _ hcall,
       show setKvarHOLFinite .local k.x (.val (.word k.r.toBitVec)) { st with locals := t1.locals } = t2 from rfl, ev2]

@@ -106,25 +106,25 @@ theorem internExprGo_plain : ∀ (e : ConLeche.Expr) (m : EMemo) (s : AState) (r
     unfold plainE at hrun
     obtain ⟨ho', hp, -⟩ := (internE_rr _) s r s' ho hrun
     refine ⟨m, ?_, memoOK_mono hm ho ho' hp⟩
-    unfold internExprGo; simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, hrun]
+    unfold internExprGo; simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, hrun]
   | .lit l, m, s, r, s', ho, hm, hrun => by
     unfold plainE at hrun
     obtain ⟨ho', hp, -⟩ := (internE_rr _) s r s' ho hrun
     refine ⟨m, ?_, memoOK_mono hm ho ho' hp⟩
-    unfold internExprGo; simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, hrun]
+    unfold internExprGo; simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, hrun]
   | .sort u, m, s, r, s', ho, hm, hrun => by
     unfold plainE at hrun
     obtain ⟨ho', hp, -⟩ := (plainE_rr (.sort u)) s r s' ho (by unfold plainE; exact hrun)
     refine ⟨m, ?_, memoOK_mono hm ho ho' hp⟩
     obtain ⟨x1, s1, g1, r1⟩ := AM.bind_ok hrun
-    unfold internExprGo; simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g1, r1]
+    unfold internExprGo; simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g1, r1]
   | .const n us, m, s, r, s', ho, hm, hrun => by
     unfold plainE at hrun
     obtain ⟨ho', hp, -⟩ := (plainE_rr (.const n us)) s r s' ho (by unfold plainE; exact hrun)
     refine ⟨m, ?_, memoOK_mono hm ho ho' hp⟩
     obtain ⟨x1, s1, g1, r1⟩ := AM.bind_ok hrun
     obtain ⟨x2, s2, g2, r2⟩ := AM.bind_ok r1
-    unfold internExprGo; simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g1, g2, r2]
+    unfold internExprGo; simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g1, g2, r2]
   | .fvar i ty, m, s, r, s', ho, hm, hrun => by
     unfold internExprGo
     cases hk : m[(.fvar i ty : ConLeche.Expr)]? with
@@ -140,7 +140,7 @@ theorem internExprGo_plain : ∀ (e : ConLeche.Expr) (m : EMemo) (s : AState) (r
       obtain ⟨m1, e1, hm1⟩ := internExprGo_plain ty m s x1 s1 ho hm g1
       obtain ⟨ho3, hp3, -⟩ := (internE_rr _) s1 r s' ho1 r1
       refine ⟨m1.insert (.fvar i ty) r, ?_, memoOK_insert (memoOK_mono hm1 ho1 ho3 hp3) (plainE_self ho hrun0).2.2⟩
-      simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, r1]
+      simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, r1]
   | .app f a, m, s, r, s', ho, hm, hrun => by
     unfold internExprGo
     cases hk : m[(.app f a : ConLeche.Expr)]? with
@@ -159,7 +159,7 @@ theorem internExprGo_plain : ∀ (e : ConLeche.Expr) (m : EMemo) (s : AState) (r
       obtain ⟨m2, e2, hm2⟩ := internExprGo_plain a m1 s1 x2 s2 ho1 hm1 g2
       obtain ⟨ho3, hp3, -⟩ := (internE_rr _) s2 r s' ho2 r2
       refine ⟨m2.insert (.app f a) r, ?_, memoOK_insert (memoOK_mono hm2 ho2 ho3 hp3) (plainE_self ho hrun0).2.2⟩
-      simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2, r2]
+      simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2, r2]
   | .lam ty b, m, s, r, s', ho, hm, hrun => by
     unfold internExprGo
     cases hk : m[(.lam ty b : ConLeche.Expr)]? with
@@ -178,7 +178,7 @@ theorem internExprGo_plain : ∀ (e : ConLeche.Expr) (m : EMemo) (s : AState) (r
       obtain ⟨m2, e2, hm2⟩ := internExprGo_plain b m1 s1 x2 s2 ho1 hm1 g2
       obtain ⟨ho3, hp3, -⟩ := (internE_rr _) s2 r s' ho2 r2
       refine ⟨m2.insert (.lam ty b) r, ?_, memoOK_insert (memoOK_mono hm2 ho2 ho3 hp3) (plainE_self ho hrun0).2.2⟩
-      simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2, r2]
+      simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2, r2]
   | .forallE ty b, m, s, r, s', ho, hm, hrun => by
     unfold internExprGo
     cases hk : m[(.forallE ty b : ConLeche.Expr)]? with
@@ -197,7 +197,7 @@ theorem internExprGo_plain : ∀ (e : ConLeche.Expr) (m : EMemo) (s : AState) (r
       obtain ⟨m2, e2, hm2⟩ := internExprGo_plain b m1 s1 x2 s2 ho1 hm1 g2
       obtain ⟨ho3, hp3, -⟩ := (internE_rr _) s2 r s' ho2 r2
       refine ⟨m2.insert (.forallE ty b) r, ?_, memoOK_insert (memoOK_mono hm2 ho2 ho3 hp3) (plainE_self ho hrun0).2.2⟩
-      simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2, r2]
+      simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2, r2]
   | .letE ty v b, m, s, r, s', ho, hm, hrun => by
     unfold internExprGo
     cases hk : m[(.letE ty v b : ConLeche.Expr)]? with
@@ -219,7 +219,7 @@ theorem internExprGo_plain : ∀ (e : ConLeche.Expr) (m : EMemo) (s : AState) (r
       obtain ⟨m3, e3, hm3⟩ := internExprGo_plain b m2 s2 x3 s3 ho2 hm2 g3
       obtain ⟨ho4, hp4, -⟩ := (internE_rr _) s3 r s' ho3 r3
       refine ⟨m3.insert (.letE ty v b) r, ?_, memoOK_insert (memoOK_mono hm3 ho3 ho4 hp4) (plainE_self ho hrun0).2.2⟩
-      simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2, e3, r3]
+      simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2, e3, r3]
   | .proj n i sub, m, s, r, s', ho, hm, hrun => by
     unfold internExprGo
     cases hk : m[(.proj n i sub : ConLeche.Expr)]? with
@@ -237,7 +237,7 @@ theorem internExprGo_plain : ∀ (e : ConLeche.Expr) (m : EMemo) (s : AState) (r
       obtain ⟨m1, e1, hm1⟩ := internExprGo_plain sub m s0 x1 s1 ho0 (memoOK_mono hm ho ho0 hp0) g1
       obtain ⟨ho3, hp3, -⟩ := (internE_rr _) s1 r s' ho1 r1
       refine ⟨m1.insert (.proj n i sub) r, ?_, memoOK_insert (memoOK_mono hm1 ho1 ho3 hp3) (plainE_self ho hrun0).2.2⟩
-      simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g0, e1, r1]
+      simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g0, e1, r1]
 
 /-! ## Constants, rules, blocks -/
 
@@ -326,7 +326,7 @@ theorem internExprList_plain : ∀ (es : List ConLeche.Expr) (m : EMemo) (s : AS
     obtain ⟨ho2, m2, e2, hm2⟩ := internExprList_plain es m1 s1 x2 s' ho1 hm1 g2
     refine ⟨ho2, m2, ?_, hm2⟩
     unfold Frontend.internExprList
-    simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2]
+    simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2]
 
 theorem plainEs_rr : ∀ es : List ConLeche.Expr, RR (plainEs es)
   | [] => by unfold plainEs; exact RR.pure _
@@ -346,7 +346,7 @@ theorem internCV_plain (cv : ConLeche.ConstantVal) (m : EMemo) (s : AState) (r :
   obtain ⟨m3, e3, hm3⟩ := internExprGo_plain _ m s2 x3 s' ho2 hm2 g3
   refine ⟨ho3, m3, ?_, hm3⟩
   unfold Frontend.internCV
-  simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g1, g2, e3]
+  simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g1, g2, e3]
 
 theorem internFire_plain (f : ConLeche.RecRuleFire) (m : EMemo) (s : AState) (r : IRecRuleFire) (s' : AState)
     (ho : Off s.store) (hm : MemoOK m s) (h : plainFire f s = .ok (r, s')) :
@@ -364,7 +364,7 @@ theorem internFire_plain (f : ConLeche.RecRuleFire) (m : EMemo) (s : AState) (r 
     obtain ⟨ho2, m2, e2, hm2⟩ := internExprList_plain pins m s1 x2 s' ho1 hm1 g2
     refine ⟨ho2, m2, ?_, hm2⟩
     unfold Frontend.internFire
-    simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g1, e2]
+    simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g1, e2]
   | levels lvls =>
     unfold plainFire at h
     obtain ⟨x1, s1, g1, r1⟩ := AM.bind_ok h
@@ -372,7 +372,7 @@ theorem internFire_plain (f : ConLeche.RecRuleFire) (m : EMemo) (s : AState) (r 
     obtain ⟨ho1, hm1⟩ := memo_step (internLevelList_rr _) ho hm g1
     refine ⟨ho1, m, ?_, hm1⟩
     unfold Frontend.internFire
-    simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g1]
+    simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g1]
 
 theorem plainFire_rr (f : ConLeche.RecRuleFire) : RR (plainFire f) := by
   cases f with
@@ -396,7 +396,7 @@ theorem internRule_plain (rl : ConLeche.RecRule) (m : EMemo) (s : AState) (r : I
   obtain ⟨m3, e3, hm3⟩ := internExprGo_plain _ m2 s2 x3 s' ho2 hm2 g3
   refine ⟨ho3, m3, ?_, hm3⟩
   unfold Frontend.internRule
-  simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g1, e2, e3]
+  simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, g1, e2, e3]
 
 theorem plainRule_rr (rl : ConLeche.RecRule) : RR (plainRule rl) := by
   unfold plainRule
@@ -418,7 +418,7 @@ theorem internRules_plain : ∀ (rs : List ConLeche.RecRule) (m : EMemo) (s : AS
     obtain ⟨ho2, m2, e2, hm2⟩ := internRules_plain rs m1 s1 x2 s' ho1 hm1 g2
     refine ⟨ho2, m2, ?_, hm2⟩
     unfold Frontend.internRules
-    simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2]
+    simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2]
 
 theorem plainRules_rr : ∀ rs : List ConLeche.RecRule, RR (plainRules rs)
   | [] => by unfold plainRules; exact RR.pure _
@@ -439,13 +439,13 @@ theorem internCI_plain (c : ConLeche.ConstantInfo) (m : EMemo) (s : AState) (r :
     obtain ⟨x1, s1, g1, r1⟩ := AM.bind_ok h
     obtain ⟨rfl, rfl⟩ := AM.pure_ok r1
     obtain ⟨ho1, m1, e1, hm1⟩ := internCV_plain v m s x1 s' ho hm g1
-    exact ⟨ho1, m1, by unfold Frontend.internCI; simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1], hm1⟩
+    exact ⟨ho1, m1, by unfold Frontend.internCI; simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1], hm1⟩
   | thmInfo v =>
     simp only [plainCI] at h
     obtain ⟨x1, s1, g1, r1⟩ := AM.bind_ok h
     obtain ⟨rfl, rfl⟩ := AM.pure_ok r1
     obtain ⟨ho1, m1, e1, hm1⟩ := internCV_plain v m s x1 s' ho hm g1
-    exact ⟨ho1, m1, by unfold Frontend.internCI; simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1], hm1⟩
+    exact ⟨ho1, m1, by unfold Frontend.internCI; simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1], hm1⟩
   | defnInfo v e hint =>
     simp only [plainCI] at h
     obtain ⟨x1, s1, g1, r1⟩ := AM.bind_ok h
@@ -454,7 +454,7 @@ theorem internCI_plain (c : ConLeche.ConstantInfo) (m : EMemo) (s : AState) (r :
     obtain ⟨ho1, m1, e1, hm1⟩ := internCV_plain v m s x1 s1 ho hm g1
     obtain ⟨ho2, -, -⟩ := plainE_self ho1 g2
     obtain ⟨m2, e2, hm2⟩ := internExprGo_plain e m1 s1 x2 s' ho1 hm1 g2
-    exact ⟨ho2, m2, by unfold Frontend.internCI; simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2], hm2⟩
+    exact ⟨ho2, m2, by unfold Frontend.internCI; simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2], hm2⟩
   | indInfo v caps =>
     simp only [plainCI] at h
     obtain ⟨x1, s1, g1, r1⟩ := AM.bind_ok h
@@ -462,7 +462,7 @@ theorem internCI_plain (c : ConLeche.ConstantInfo) (m : EMemo) (s : AState) (r :
     obtain ⟨rfl, rfl⟩ := AM.pure_ok r2
     obtain ⟨ho1, m1, e1, hm1⟩ := internCV_plain v m s x1 s1 ho hm g1
     obtain ⟨ho2, hm2⟩ := memo_step (internCaps_rr _) ho1 hm1 g2
-    exact ⟨ho2, m1, by unfold Frontend.internCI; simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, g2], hm2⟩
+    exact ⟨ho2, m1, by unfold Frontend.internCI; simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, g2], hm2⟩
   | ctorInfo v nP nF T =>
     simp only [plainCI] at h
     obtain ⟨x1, s1, g1, r1⟩ := AM.bind_ok h
@@ -470,7 +470,7 @@ theorem internCI_plain (c : ConLeche.ConstantInfo) (m : EMemo) (s : AState) (r :
     obtain ⟨rfl, rfl⟩ := AM.pure_ok r2
     obtain ⟨ho1, m1, e1, hm1⟩ := internCV_plain v m s x1 s1 ho hm g1
     obtain ⟨ho2, hm2⟩ := memo_step (internName_rr _) ho1 hm1 g2
-    exact ⟨ho2, m1, by unfold Frontend.internCI; simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, g2], hm2⟩
+    exact ⟨ho2, m1, by unfold Frontend.internCI; simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, g2], hm2⟩
   | recInfo v mI rP k rs =>
     simp only [plainCI] at h
     obtain ⟨x1, s1, g1, r1⟩ := AM.bind_ok h
@@ -478,7 +478,7 @@ theorem internCI_plain (c : ConLeche.ConstantInfo) (m : EMemo) (s : AState) (r :
     obtain ⟨rfl, rfl⟩ := AM.pure_ok r2
     obtain ⟨ho1, m1, e1, hm1⟩ := internCV_plain v m s x1 s1 ho hm g1
     obtain ⟨ho2, m2, e2, hm2⟩ := internRules_plain rs m1 s1 x2 s' ho1 hm1 g2
-    exact ⟨ho2, m2, by unfold Frontend.internCI; simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2], hm2⟩
+    exact ⟨ho2, m2, by unfold Frontend.internCI; simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2], hm2⟩
 
 theorem internCIList_plain : ∀ (cs : List ConLeche.ConstantInfo) (m : EMemo) (s : AState) (r : List IConstantInfo)
     (s' : AState), Off s.store → MemoOK m s → plainCIList cs s = .ok (r, s') →
@@ -495,7 +495,7 @@ theorem internCIList_plain : ∀ (cs : List ConLeche.ConstantInfo) (m : EMemo) (
     obtain ⟨ho2, m2, e2, hm2⟩ := internCIList_plain cs m1 s1 x2 s' ho1 hm1 g2
     refine ⟨ho2, m2, ?_, hm2⟩
     unfold Frontend.internCIList
-    simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2]
+    simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e1, e2]
 
 theorem plainCI_rr (c : ConLeche.ConstantInfo) : RR (plainCI c) := by
   cases c with
@@ -519,6 +519,6 @@ theorem basisDecls_plain (k : ConLeche.BasisKind) {s s' : AState} {r : List ICon
     ConRon.Arena.BasisKind.decls k s = .ok (r, s') := by
   obtain ⟨-, m, e, -⟩ := internCIList_plain _ ∅ s r s' ho (memoOK_empty s) h
   unfold ConRon.Arena.BasisKind.decls ConRon.Arena.internCIList
-  simp [AM.bind_apply, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e]
+  simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e]
 
 end ConPanqueque.Logic.PlainIntern

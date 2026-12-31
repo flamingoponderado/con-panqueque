@@ -252,7 +252,7 @@ theorem nv7 (hB : ∀ k, dg B k < 256) (ha : a.toNat = W8 (dg B) d) (h : dg B d 
   clear ha e e3 e4 e1 e2
   exact ⟨e5.trans (by clear e5; omega), by clear e5; omega⟩
 
-theorem nv8 (hB : ∀ k, dg B k < 256) (ha : a.toNat = W8 (dg B) d) (h : dg B d ≤ 9 ∧ dg B (d + 1) ≤ 9 ∧ dg B (d + 2) ≤ 9 ∧ dg B (d + 3) ≤ 9 ∧ dg B (d + 4) ≤ 9 ∧ dg B (d + 5) ≤ 9 ∧ dg B (d + 6) ≤ 9 ∧ dg B (d + 7) ≤ 9) : (v3T a).toNat = dvf (dg B) d 8 0 ∧ dvf (dg B) d 8 0 < 100000000 := by
+theorem nv8 (_hB : ∀ k, dg B k < 256) (ha : a.toNat = W8 (dg B) d) (h : dg B d ≤ 9 ∧ dg B (d + 1) ≤ 9 ∧ dg B (d + 2) ≤ 9 ∧ dg B (d + 3) ≤ 9 ∧ dg B (d + 4) ≤ 9 ∧ dg B (d + 5) ≤ 9 ∧ dg B (d + 6) ≤ 9 ∧ dg B (d + 7) ≤ 9) : (v3T a).toNat = dvf (dg B) d 8 0 ∧ dvf (dg B) d 8 0 < 100000000 := by
   obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7⟩ := h
   have e : dvf (dg B) d 8 0 = 10000000 * dg B d + 1000000 * dg B (d + 1) + 100000 * dg B (d + 2) + 10000 * dg B (d + 3) + 1000 * dg B (d + 4) + 100 * dg B (d + 5) + 10 * dg B (d + 6) + dg B (d + 7) := by show 10 * (10 * (10 * (10 * (10 * (10 * (10 * (10 * 0 + dg B d) + dg B (d + 1)) + dg B (d + 2)) + dg B (d + 3)) + dg B (d + 4)) + dg B (d + 5)) + dg B (d + 6)) + dg B (d + 7) = _; omega
   have e3 : a.toNat = 1 * dg B d + 256 * dg B (d + 1) + 65536 * dg B (d + 2) + 16777216 * dg B (d + 3) + 4294967296 * dg B (d + 4) + 1099511627776 * dg B (d + 5) + 281474976710656 * dg B (d + 6) + 72057594037927936 * dg B (d + 7) := ha.trans (by unfold W8; omega)

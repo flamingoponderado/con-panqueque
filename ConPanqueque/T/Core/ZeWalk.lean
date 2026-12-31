@@ -242,10 +242,10 @@ theorem ze0_spec (C : Ctx) (hcf : C.code.lookup fZe0 = some ([(zeU, ShapeHOL.one
       subst eH hw
       refine specR_ifI _ 0 (by simp [sev, LNodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       cases hq : ze q
-      · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+      · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
         exact specR_returnI _ (boolW false) (by simp [boolW]; rfl)
           (fun t ht => ⟨rfl, by simp [ze, hq], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-      · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+      · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
         refine specR_callPure zeX fZe0 [zeU] [vv zeA] zeBody [Enc.idxW _] (ze _) (by decide) rfl (by decide) hcf
           ⟨by simp, trivial⟩ (PostBS C s) (fun b w _ H' => H' = C.H ∧ w = boolW b)
           (fun b w s' st ⟨hs, hw, hsr⟩ => ⟨C.H, List.prefix_refl _, ⟨rfl, hw⟩, by rw [hs]; exact hsr⟩)

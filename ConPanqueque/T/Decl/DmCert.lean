@@ -64,31 +64,31 @@ theorem sl_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, slParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
       (fun h => absurd rfl h) (fun _ => ?_)
     refine UD.specR_heapLoadI' (C := ctxH C H) sbA (vv eqW) o _ h0 (by decide)
-      (by simp +decide [sev, Env.get, slParams, ctxEnv]; rfl) ?_
-    simp only [substConst0List, bind_assoc]
+      (by simp +decide [Env.get, slParams, ctxEnv]; rfl) ?_
+    simp only [substConst0List]
     refine ILP.callE_spec sbX fSub sbParams [cwfE, vv sbA, vv npN, vv npR]
       (sbBody (ctxH C H)) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW a, Enc.idxW n, Enc.idxW r] (by decide) rfl
-      (by decide) hc.sb.self ⟨rfl, by simp +decide [sev, Env.get], by simp +decide [sev, Env.get, slParams, ctxEnv],
-        by simp +decide [sev, Env.get, slParams, ctxEnv], trivial⟩
+      (by decide) hc.sb.self ⟨rfl, by simp +decide [Env.get], by simp +decide [Env.get, slParams, ctxEnv],
+        by simp +decide [Env.get, slParams, ctxEnv], trivial⟩
       (sb_spec ra (ctxH C H) hokH (by ctx_tr hc.sb) n r _ CV.coreWalkFuel_lt s a) (fun a' s1 => ?_)
     refine UD.specR_heapLoadI' (C := ctxH C H) sbZ _ (o + 1) _ h1 (by decide)
       (by simp +decide [sev, Env.get, slParams, ctxEnv]; exact cellA_add8 C o) ?_
     refine specR_callNIH (C := ctxH C H) sbY fSl slParams [vv npN, vv npR, vv sbZ] (slBody C)
       [Enc.idxW n, Enc.idxW r, w'] (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [sev, Env.get, slParams, ctxEnv], by simp +decide [sev, Env.get, slParams, ctxEnv],
-        by simp +decide [sev, Env.get], trivial⟩
+      ⟨by simp +decide [Env.get, slParams, ctxEnv], by simp +decide [Env.get, slParams, ctxEnv],
+        by simp +decide [Env.get], trivial⟩
       (PostEL (ctxH C H)) (fun L' w _ H' => EList C.HB H' w L')
       (fun L' w s' st ⟨H', hp', hl', hsr⟩ => ⟨H', hp', hl', hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu slParams _ rfl hlk)
         (sl_spec ra C hok hc n r L w' H s1 hp hL))
       (fun L' wL s2 H2 hp2 hl2 => ?_)
     refine specR_alloc2I (ctxOK_H hok H2) eqV (vv sbX) (vv sbY) (Enc.idxW a') wL (by decide)
-      (fun _ => by simp +decide [sev, Env.get]) (fun _ => by simp +decide [sev, Env.get]) (fun H3 ws hp3 hws => ?_)
+      (fun _ => by simp +decide [Env.get]) (fun _ => by simp +decide [Env.get]) (fun H3 ws hp3 hws => ?_)
     obtain ⟨g0, g1⟩ := img2_get H3 ws (Enc.idxW a') wL hws
     have h4 := img2_prefix H3 ws (Enc.idxW a') wL hws
     have hp34 : H2 <+: _ := (hp3 : H2 <+: H3).trans h4
     refine specR_congr (m' := pure (a' :: L')) (by simp) ?_
-    exact specR_returnI _ (cellA C H3.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht =>
+    exact specR_returnI _ (cellA C H3.length) (by simp [Env.get_cons]; rfl) (fun t ht =>
       ⟨_, hp2.trans hp34, ⟨H3.length, wL, rfl, g0, g1, eList_mono hp34 L' wL hl2⟩, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
@@ -133,7 +133,7 @@ theorem cra_spec (C : Ctx) (hok : CtxOK C) (hc : GgCodes C)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
       (fun h => absurd rfl h) (fun _ => ?_)
     refine UD.specR_heapLoadI' (C := ctxH C H) sbA (vv eqW) o _ h0 (by decide)
-      (by simp +decide [sev, Env.get, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     simp only [constsResolveAll]
     refine specR_crffI hokH (by ctx_tr hc) sbX (vv sbA) a (by decide) (by simp +decide [Env.get])
       (fun b s1 H1 hp1 => ?_)
@@ -146,13 +146,13 @@ theorem cra_spec (C : Ctx) (hok : CtxOK C) (hc : GgCodes C)
       (by simp +decide [sev, Env.get, ctxEnv]; exact cellA_add8 C o) ?_
     refine specR_congr (m' := constsResolveAll C.fe L >>= fun x => pure x) (by simp) ?_
     refine specR_callNIH (C := ctxH C H1) sbX fCra [eqW] [vv sbZ] craBody [w'] (by decide) rfl (by decide) hcc
-      ⟨by simp +decide [sev, Env.get], trivial⟩ (PostB (ctxH C H1)) (fun b w _ _ => w = boolW b)
+      ⟨by simp +decide [Env.get], trivial⟩ (PostB (ctxH C H1)) (fun b w _ _ => w = boolW b)
       (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [eqW] _ rfl hlk)
         (cra_spec C hok hc hcc L w' H1 s1 (hp.trans hp1) (eList_mono hp1 L w' hL)))
       (fun b w s2 H2 hp2 hw => ?_)
     subst hw
-    exact specR_returnI _ _ (by simp +decide [sev, Env.get]) (fun t ht => ⟨H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ _ (by simp +decide [Env.get]) (fun t ht => ⟨H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

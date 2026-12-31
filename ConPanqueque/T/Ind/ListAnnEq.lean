@@ -82,24 +82,24 @@ theorem la_step (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   simp only [List.length_map] at hla hlb
   have hA0 : (ctxH C H).H[pa]? = some (BitVec.ofNat 64 as.length) := by show H[pa]? = _; rw [hA.1]; simp
   have hB0 : (ctxH C H).H[pb]? = some (BitVec.ofNat 64 bs.length) := by show H[pb]? = _; rw [hB.1]; simp
-  refine UD.specR_heapLoadI' (C := ctxH C H) laNa (vv laPa) pa _ hA0 (by simp +decide [ctxLocals, laLocals])
-    (by simp only [sev, sev_vv]; exact gPa) ?_
-  refine UD.specR_heapLoadI' (C := ctxH C H) laNb (vv laPb) pb _ hB0 (by simp +decide [ctxLocals, laLocals])
-    (by simp only [sev, sev_vv, Env.get_cons]; simp +decide; exact gPb) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H) laNa (vv laPa) pa _ hA0 (by simp +decide)
+    (by simp only [sev_vv]; exact gPa) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H) laNb (vv laPb) pb _ hB0 (by simp +decide)
+    (by simp only [sev_vv, Env.get_cons]; simp +decide; exact gPb) ?_
   have gI' : sev ((laNb, BitVec.ofNat 64 bs.length) :: (laNa, BitVec.ofNat 64 as.length) :: Γ0) (vv laI) =
-      some (BitVec.ofNat 64 i) := by simp only [sev, sev_vv, Env.get_cons]; simp +decide; exact gI
+      some (BitVec.ofNat 64 i) := by simp only [sev_vv, Env.get_cons]; simp +decide; exact gI
   have ret : ∀ (Γ : Env) (b : Bool) (w : BitVec 64), w = boolW b →
       SpecR (σ := σ) (Inv (ctxH C H) s Γ [] (ctxLocals ++ laLocals)) (.return (.const w)) s (pure b)
         (PostB (ctxH C H)) := fun Γ b w hw =>
     specR_returnI _ w rfl (fun t ht => ⟨H, List.prefix_refl _, hw, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   by_cases hia : i < as.length
   · refine specR_ifI _ 1 (by
-        rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 i) (BitVec.ofNat 64 as.length) gI' (by simp +decide [sev, Env.get_cons]),
+        rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 i) (BitVec.ofNat 64 as.length) gI' (by simp +decide [Env.get_cons]),
           wcL _ _ (by omega) (by omega)]; simp [hia])
       (fun _ => ?_) (fun h => absurd h (by decide))
     by_cases hib : i < bs.length
     · refine specR_ifI _ 1 (by
-          rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 i) (BitVec.ofNat 64 bs.length) gI' (by simp +decide [sev, Env.get_cons]),
+          rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 i) (BitVec.ofNat 64 bs.length) gI' (by simp +decide [Env.get_cons]),
             wcL _ _ (by omega) (by omega)]; simp [hib])
         (fun _ => ?_) (fun h => absurd h (by decide))
       rw [listAnnEq_drop_cons fe as bs i hia hib]
@@ -107,7 +107,7 @@ theorem la_step (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         have := hA.2 i (by simp; omega); show H[pa + 1 + i]? = _; simpa using this
       have hyb : (ctxH C H).H[pb + 1 + i]? = some (Enc.idxW bs[i]) := by
         have := hB.2 i (by simp; omega); show H[pb + 1 + i]? = _; simpa using this
-      refine UD.specR_heapLoadI' (C := ctxH C H) laX _ (pa + 1 + i) _ hxa (by simp +decide [ctxLocals, laLocals])
+      refine UD.specR_heapLoadI' (C := ctxH C H) laX _ (pa + 1 + i) _ hxa (by simp +decide)
         (by
           simp only [sev, sev_vv, Env.get_cons]; simp +decide
           simp only [Γ0] at gPa gI
@@ -115,7 +115,7 @@ theorem la_step (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
           show _ = cellA C (pa + 1 + i)
           apply BitVec.eq_of_toNat_eq; simp [cellA, BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
           omega) ?_
-      refine UD.specR_heapLoadI' (C := ctxH C H) laY _ (pb + 1 + i) _ hyb (by simp +decide [ctxLocals, laLocals])
+      refine UD.specR_heapLoadI' (C := ctxH C H) laY _ (pb + 1 + i) _ hyb (by simp +decide)
         (by
           simp only [sev, sev_vv, Env.get_cons]; simp +decide
           simp only [Γ0] at gPb gI
@@ -126,9 +126,9 @@ theorem la_step (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       refine specR_callNIH (C := ctxH C H) laR fAnnEq aeParams
         [vv laBt, .const (BitVec.ofNat 64 coreWalkFuel), vv laX, vv laY]
         (aeBody C) [cellA C ob, BitVec.ofNat 64 coreWalkFuel, Enc.idxW as[i], Enc.idxW bs[i]] (by decide) rfl
-        (by simp +decide [ctxLocals, laLocals]) hc.ae
-        ⟨by simp +decide [sev, Env.get_cons]; simp only [Γ0] at gBt; exact gBt, rfl,
-          by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
+        (by simp +decide) hc.ae
+        ⟨by simp +decide [Env.get_cons]; simp only [Γ0] at gBt; exact gBt, rfl,
+          by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], trivial⟩
         (PostB (ctxH C H)) (fun r w _ _ => w = boolW r) (fun r w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu aeParams _ rfl hlk)
           (ae_spec ra C hok hf hc hAn es ob fe hfe coreWalkFuel coreWalkFuel_lt63 H hT as[i] bs[i] s))
@@ -145,13 +145,13 @@ theorem la_step (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       refine specR_congr (m' := listAnnEq fe (as.drop (i + 1)) (bs.drop (i + 1)) >>= fun r => pure r) (by rw [bind_pure]) ?_
       refine specR_callNIH (C := ctxH C H1) laR fListAnnEq laParams [vv laBt, vv laPa, vv laPb, .op .add [vv laI, .const 1]]
         laBody [cellA C ob, cellA C pa, cellA C pb, BitVec.ofNat 64 (i + 1)] (by decide) rfl
-        (by simp +decide [ctxLocals, laLocals]) hcl
-        ⟨by simp only [sev, sev_vv, Env.get_cons]; simp +decide; exact gBt,
-          by simp only [sev, sev_vv, Env.get_cons]; simp +decide; exact gPa,
-          by simp only [sev, sev_vv, Env.get_cons]; simp +decide; exact gPb,
+        (by simp +decide) hcl
+        ⟨by simp only [sev_vv, Env.get_cons]; simp +decide; exact gBt,
+          by simp only [sev_vv, Env.get_cons]; simp +decide; exact gPa,
+          by simp only [sev_vv, Env.get_cons]; simp +decide; exact gPb,
           by
             show sev _ _ = _
-            rw [sev_add2 _ _ _ _ _ (by simp only [sev, sev_vv, Env.get_cons]; simp +decide; exact gI) rfl]
+            rw [sev_add2 _ _ _ _ _ (by simp only [sev_vv, Env.get_cons]; simp +decide; exact gI) rfl]
             exact congrArg some (word_add1_eq i), trivial⟩
         (PostB (ctxH C H1)) (fun r w _ _ => w = boolW r) (fun r w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu laParams _ rfl hlk)
@@ -159,28 +159,28 @@ theorem la_step (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         (fun r2 w2 s2 H2 hp2 hw2 => ?_)
       subst hw2
       have hp2' : H1 <+: H2 := hp2
-      exact specR_returnI _ _ (by simp [sev, Env.get_cons])
+      exact specR_returnI _ _ (by simp [Env.get_cons])
         (fun t ht => ⟨H2, hp1'.trans hp2', rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     · refine specR_ifI _ 0 (by
-          rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 i) (BitVec.ofNat 64 bs.length) gI' (by simp +decide [sev, Env.get_cons]),
+          rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 i) (BitVec.ofNat 64 bs.length) gI' (by simp +decide [Env.get_cons]),
             wcL _ _ (by omega) (by omega)]; simp [hib])
         (fun h => absurd rfl h) (fun _ => ?_)
       rw [List.drop_eq_getElem_cons hia, List.drop_of_length_le (by omega : bs.length ≤ i)]
       exact ret _ false 0 rfl
   · refine specR_ifI _ 0 (by
-        rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 i) (BitVec.ofNat 64 as.length) gI' (by simp +decide [sev, Env.get_cons]),
+        rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 i) (BitVec.ofNat 64 as.length) gI' (by simp +decide [Env.get_cons]),
           wcL _ _ (by omega) (by omega)]; simp [hia])
       (fun h => absurd rfl h) (fun _ => ?_)
     rw [List.drop_of_length_le (by omega : as.length ≤ i)]
     by_cases hib : i < bs.length
     · refine specR_ifI _ 1 (by
-          rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 i) (BitVec.ofNat 64 bs.length) gI' (by simp +decide [sev, Env.get_cons]),
+          rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 i) (BitVec.ofNat 64 bs.length) gI' (by simp +decide [Env.get_cons]),
             wcL _ _ (by omega) (by omega)]; simp [hib])
         (fun _ => ?_) (fun h => absurd h (by decide))
       rw [List.drop_eq_getElem_cons hib]
       exact ret _ false 0 rfl
     · refine specR_ifI _ 0 (by
-          rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 i) (BitVec.ofNat 64 bs.length) gI' (by simp +decide [sev, Env.get_cons]),
+          rw [sev_cmp2 _ _ _ _ (BitVec.ofNat 64 i) (BitVec.ofNat 64 bs.length) gI' (by simp +decide [Env.get_cons]),
             wcL _ _ (by omega) (by omega)]; simp [hib])
         (fun h => absurd rfl h) (fun _ => ?_)
       rw [List.drop_of_length_le (by omega : bs.length ≤ i)]

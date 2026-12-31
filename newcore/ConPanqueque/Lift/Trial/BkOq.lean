@@ -115,7 +115,7 @@ theorem Kx.instPis (x : Kx V G g0 s) {as : List Expr} (hn : as.length < 2 ^ 32) 
     have hja : dn + j < as.length := by omega
     have hdr : as.drop (dn + j) = as[dn + j] :: as.drop (dn + j + 1) := List.drop_eq_getElem_cons hja
     have htk : (as.drop dn).take (j + 1) = (as.drop dn).take j ++ [as[dn + j]] := by
-      rw [List.take_succ, List.getElem?_drop, List.getElem?_eq_getElem hja]; rfl
+      rw [List.take_add_one, List.getElem?_drop, List.getElem?_eq_getElem hja]; rfl
     have hrw : ((as.drop dn).take (j + 1)).reverse = as[dn + j] :: ((as.drop dn).take j).reverse := by rw [htk, List.reverse_append]; rfl
     -- what follows the store of the domain
     have rest : ∀ {s6 : St σ} (z : Kx V G g0 s6) (dd : Expr), v.Le k NoW z → dd = A.instantiateLift ((as.drop dn).take j).reverse → (out ≠ 0 → z.Fil out n (fun m => m < dn + (j + 1)) (fun m => (pre ++ (ds ++ [dd])).getD m (.sort .zero))) →
@@ -250,7 +250,7 @@ theorem closeB'_app (mk : Expr → Expr → Expr) (i : Nat) (r : Expr) : ∀ (as
   | a :: as, bs, m => by rw [List.cons_append, closeB', closeB'_app mk i r as bs (m + 1), closeB', List.length_cons, show m + 1 + as.length = m + (as.length + 1) by omega]
 
 theorem take_snoc {l : List Expr} {j : Nat} (h : j < l.length) : l.take (j + 1) = l.take j ++ [l[j]] := by
-  rw [List.take_succ, List.getElem?_eq_getElem h]; rfl
+  rw [List.take_add_one, List.getElem?_eq_getElem h]; rfl
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 2000000 in

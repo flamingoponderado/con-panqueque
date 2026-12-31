@@ -22,7 +22,7 @@ structure SmOk (S : Sm) : Prop where
 
 theorem SmOk.add {S : Sm} (h : SmOk S) {k : Nat × Cmpt} (h1 : k.1 < S.nn) (h2 : ∀ l, k.2 = .str l → ∃ y, l = sby y) (hN : S.N ≠ 0) : SmOk (S.add k) := by
   by_cases c : ∃ j, 1 ≤ j ∧ j < S.nn ∧ S.K j = k
-  · have e : S.idOf k < S.nn := by unfold Sm.idOf; rw [dif_pos c]; exact c.choose_spec.2.1
+  · have e : S.idOf k < S.nn := by unfold Sm.idOf; rw [dite_eq_left c]; exact c.choose_spec.2.1
     unfold Sm.add
     simp only [ite_eq_left c]
     refine ⟨h.pos, ?_, h.k1, fun i => ?_, h.pr, h.df⟩
@@ -32,7 +32,7 @@ theorem SmOk.add {S : Sm} (h : SmOk S) {k : Nat × Cmpt} (h1 : k.1 < S.nn) (h2 :
       split
       · exact e
       · exact h.lt i
-  · have e : S.idOf k = S.nn := by unfold Sm.idOf; rw [dif_neg c]
+  · have e : S.idOf k = S.nn := by unfold Sm.idOf; rw [dite_eq_right c]
     unfold Sm.add
     simp only [ite_eq_right c]
     refine ⟨Nat.le_succ_of_le h.pos, ?_, ?_, fun i => ?_, fun i i1 i2 => ?_, fun i j i1 i2 j1 j2 q => ?_⟩

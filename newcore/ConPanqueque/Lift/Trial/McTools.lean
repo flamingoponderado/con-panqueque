@@ -51,7 +51,7 @@ theorem MPre.poke (hV : EnvN (lvlSvc hctx hD hX slot S)) (hI : MIn C T) (h : MPr
     · exact nomatch hp
 
 /-- A word of an object: where it is. -/
-theorem MA_in {i k z : Nat} (hi : i < 2 ^ 29) (hk : k < 2 * z) (hz : i + z ≤ 2 ^ 29) :
+theorem MA_in {i k z : Nat} (_hi : i < 2 ^ 29) (hk : k < 2 * z) (hz : i + z ≤ 2 ^ 29) :
     (MA i k).toNat % 4 = 0 ∧ 265214230528 + 8 * i ≤ (align8 (MA i k)).toNat ∧ (align8 (MA i k)).toNat < 265214230528 + 8 * (i + z) ∧ (align8 (MA i k)).toNat % 8 = 0 := by
   have e1 := MA_toNat (i := i) (k := k) (by omega)
   have e2 := Memo.align8_toNat (MA i k)

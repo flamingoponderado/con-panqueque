@@ -137,11 +137,11 @@ theorem flagStores_run (u : PState σ) (b : BitVec 64) (rest : ProgHOL 64) (F1 F
     by_cases e4 : F = F4
     · simp [e4]
     by_cases e3 : F = F3
-    · simp [e4, e3]
+    · simp [e3]
     by_cases e2 : F = F2
-    · simp [e4, e3, e2]
+    · simp [e2]
     have e1 : F = F1 := by rcases hF with h | h | h | h <;> first | exact h | exact absurd h ‹_›
-    simp [e4, e3, e2, e1]
+    simp [e1]
   · show (if c = F4 then _ else if c = F3 then _ else if c = F2 then _ else if c = F1 then _ else _) = _
     simp [h1, h2, h3, h4]
 
@@ -479,7 +479,7 @@ theorem specR_requireOffI {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem
   | false =>
     rw [ite_word t _ _ _ _ hc]
     simp only [hs, Bool.false_eq_true, ↓reduceIte, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-    simp only [ne_eq, not_true_eq_false, ↓reduceIte]
+    simp only [ne_eq]
     rw [seq_normal _ (ConPanqueque.V.skip_evalV t)]
     rcases hk hs t ht with h | ⟨w, hw, a, s', hm, hR⟩
     · exact Or.inl h

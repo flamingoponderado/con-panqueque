@@ -139,7 +139,7 @@ theorem NmE.keep {m m' : W → W} {f : Nat → Name} {nnm : Nat} {ns : List Name
   exact ⟨c, c1, (Memo.ld32_congr (by omega) (o _ (by omega) (by omega))).trans c2, c3⟩
 
 /-- **`pk_stores_string`**. -/
-theorem stores_wp {s : St σ} {f : Nat → Name} {nnm : Nat} {ns : List Name} (hinj : ∀ i j, f i = f j → i = j) (hb : nnm ≤ 2 ^ 27) (hc : ∃ i, i < nnm ∧ ld64 C s.mem 68719477400 = some (nw i) ∧ f i = stringName) (hn : NmE C s.mem f nnm ns) (hl : ns.length ≤ 2 ^ 20) :
+theorem stores_wp {s : St σ} {f : Nat → Name} {nnm : Nat} {ns : List Name} (hinj : ∀ i j, f i = f j → i = j) (_hb : nnm ≤ 2 ^ 27) (hc : ∃ i, i < nnm ∧ ld64 C s.mem 68719477400 = some (nw i) ∧ f i = stringName) (hn : NmE C s.mem f nnm ns) (hl : ns.length ≤ 2 ^ 20) :
     wp (Nm.l_pk_stores_string C nmsP (nw ns.length)) (fun r s' => (r = 0 → stringName ∉ ns) ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) X s := by
   obtain ⟨i0, c1, c2, c3⟩ := hc
   dsimp only [Nm.l_pk_stores_string, Nm.s_pk_stores_string]

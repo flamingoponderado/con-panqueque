@@ -307,7 +307,7 @@ theorem recordBody_step {C0 : Ctx} {s : AState} {F r2 capD ℓ : Nat} {L : Array
     · have hname := name_of_val hriH (by rw [hdi]; rfl)
       rw [show valName L[i]! = cv.name by rw [hdi]; rfl] at hname
       refine step_seq (step_loadW (C := ctxH C0 H) hzNm (offE hzD 1) (oi + 1) _ hname (hDz _ (by simp [hzVars]))
-        (sev_off _ _ hzD oi 1 (by simp (config := {decide := true}) [Γ1, T.Env.get_cons]; rfl))) ?_
+        (sev_off _ _ hzD oi 1 (by simp (config := {decide := true}) [T.Env.get_cons]; rfl))) ?_
       refine step_seq (step_assignI hzOp (.const 0) (boolW false) (hDz _ (by simp [hzVars])) rfl) ?_
       let Γ2 : Env := (hzOp, boolW false) :: (hzNm, Enc.idxW cv.name) :: Γ1
       have g2 : ∀ z, z ∉ recordMods → Γ2.get z = Γ.get z := fun z hz' => by

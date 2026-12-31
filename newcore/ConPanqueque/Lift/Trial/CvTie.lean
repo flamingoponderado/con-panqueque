@@ -133,13 +133,13 @@ theorem CvK.convB (i : ι) {c : Lsp} {ch : W} {ty : Gh} {b : W} {s : St σ} {I :
   obtain ⟨k3, k4⟩ := g4.pre.fuelW H.env (a := 68719479328) (by decide) (by decide) f
   exact wp_upd (m := upd1 s1.mem GCHP ch) (by exact g3) (wp_upd (by exact k3) (wp_pure ⟨r, fs1, I1, ty1, ⟨a1, rfl⟩, ((g2.trans' (k2.trans st1)).trans' g4).trans k4⟩))
 
-theorem CvK.cvA (i : ι) : CvAt (hctx := hctx) (hD := hD) (hX := hX) (slot := slot) (S := S) (Tw i 0) (towCv slot cmp) nn N := fun c ty b s I fs u v hl h hu hv =>
+theorem CvK.cvA (i : ι) : CvAt (hctx := hctx) (hD := hD) (hX := hX) (slot := slot) (S := S) (Tw i 0) (towCv slot cmp) nn N := fun _c _ty _b _s _I _fs _u _v hl h hu hv =>
   (K.convB H i (ch := 0) (Nat.le_of_lt hl) h hu hv).imp (fun _ _ q => ERes.imp q fun _ _ _ ⟨a1, a2⟩ => ⟨towC_cv slot cmp a1, a2⟩) fun _ _ _ e => e
 
 theorem CvK.chk (i : ι) : ChkCtx hctx hD hX slot S (Tw i 0) nn (towCv slot cmp) (fun k => dropN2 (towF slot cmp k)) (towCk slot cmp) N where
   ops := lvlOps_ok slot
   env := H.env
-  ev wr cells ty N := eval_lvl hctx hD hX slot S N
+  ev _wr _cells _ty N := eval_lvl hctx hD hX slot S N
   ckv := towCk_val slot cmp
   cv := K.cvA H i
   inf := (K.f i).1.inF
@@ -152,13 +152,13 @@ theorem CvK.iop (i : ι) (c : Lsp) (ch : W) (h01 : ch = 0 ∨ ch = 1) : IoPAt (l
 theorem CvK.wf (i : ι) (c : Lsp) (ch : W) (h01 : ch = 0 ∨ ch = 1) {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs : State} {v : Nat} (hl : s.clock < N)
     (h : EPre (lvlSvc hctx hD hX slot S) ((Tw i ch).withLsp c) nn ty b s I fs) (hv : VOK fs v) :
     wp (Nm.l_whnf_core_full C (I.V v)) (fun x s' => ERes (lvlSvc hctx hD hX slot S) ((Tw i ch).withLsp c) nn ty b s.mem s.ffi I fs (fun r fs' I' => Runs (fun k => towWc slot cmp false k v) fs r fs' ∧ VOK fs' r ∧ x = I'.V r) s') X s :=
-  whnf_core_full_wp (Sb := towSb (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) hctx (lvlOps_ok slot) H.env (fun wr cells ty N => eval_lvl hctx hD hX slot S N) (fun _ => rfl)
+  whnf_core_full_wp (Sb := towSb (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) hctx (lvlOps_ok slot) H.env (fun _wr _cells _ty N => eval_lvl hctx hD hX slot S N) (fun _ => rfl)
     (proj_wp (H.ct i ch c).rd (projLitAt_of H.env (H.cfg i ch c) H.domB H.domBl H.domS (H.ct i ch c).rd fun _ _ _ _ => rfl)) (K.r i c ch h01).1 (K.r i c ch h01).2 (Nat.le_of_lt hl) h hv
 
 theorem CvK.apc (i : ι) (c : Lsp) : ApCtx hctx hD hX slot S ((Tw i 0).withLsp c) nn (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) (towC slot cmp) (towWh slot cmp) N where
   ops := lvlOps_ok slot
   env := H.env
-  ev wr cells ty N := eval_lvl hctx hD hX slot S N
+  ev _wr _cells _ty N := eval_lvl hctx hD hX slot S N
   cv := K.cv i c
   wn := (K.r i c 0 (.inl rfl)).2
   wh _ _ := rfl
@@ -216,7 +216,7 @@ theorem lzCtx_of (i : ι) (c : Lsp) : LzCtx hctx hD hX slot S Lp Rl ((Tw i 0).wi
   lz fs u v A r fs' h := towL_arm slot cmp h
 
 /-- **`cv_lazy`**, with more fuel. -/
-theorem lz_succ (i : ι) (c : Lsp) : TriNe hctx hD hX slot S ((Tw i 0).withLsp c) (nm [99, 118, 95, 108, 97, 122, 121]) (towL slot cmp) nn (N + 1) := fun ty b s I fs u v A hl h hu hv hA hne =>
+theorem lz_succ (i : ι) (c : Lsp) : TriNe hctx hD hX slot S ((Tw i 0).withLsp c) (nm [99, 118, 95, 108, 97, 122, 121]) (towL slot cmp) nn (N + 1) := fun _ty _b _s _I _fs _u _v _A hl h hu hv hA hne =>
   cv_lazy_wp (lzCtx_of H K i c) (Nat.le_of_lt_succ hl) h hu hv hA hne
 
 /-- **`cv_proj`**, with more fuel. -/
@@ -225,7 +225,7 @@ theorem pj_succ (i : ι) (c : Lsp) : PjAt hctx hD hX slot S ((Tw i 0).withLsp c)
     (fun _ _ q => ERes.imp q fun _ _ _ a => ⟨Runs.succ (a.1.eq fun k => congrFun (towPj_succ slot cmp k.1 k.2 sn j u v) fs), a.2⟩) fun _ _ _ e => e
 
 /-- **`conv_u`**, with more fuel. -/
-theorem cu_succ (i : ι) (c : Lsp) : BinAt hctx hD hX slot S ((Tw i 0).withLsp c) nCu (towU slot cmp) nn (N + 1) := fun ty b s I fs u v hl h hu hv =>
+theorem cu_succ (i : ι) (c : Lsp) : BinAt hctx hD hX slot S ((Tw i 0).withLsp c) nCu (towU slot cmp) nn (N + 1) := fun _ty _b _s _I fs u v hl h hu hv =>
   (conv_u_wp (K.chk H i) (H.cheap i) (K.f i).2.1 (K.cv i c) (K.cu i c) (Nat.le_of_lt_succ hl) h hu hv).imp
     (fun _ _ q => ERes.imp q fun _ _ _ a => ⟨Runs.succ (a.1.eq fun k => congrFun (towU_succ slot cmp k.1 k.2 u v) fs), a.2⟩) fun _ _ _ e => e
 

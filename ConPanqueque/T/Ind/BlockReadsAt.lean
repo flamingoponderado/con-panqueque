@@ -42,7 +42,7 @@ theorem membersCtors_length (np : Nat) (ms : List MemberShape) :
     (membersCtors np ms).length = (ms.map (·.ctors.length)).sum := by
   induction ms with
   | nil => rfl
-  | cons m ms ih => simp [membersCtors, ctorsOf] at ih ⊢ <;> omega
+  | cons m ms ih => simp [membersCtors, ctorsOf] at ih ⊢
 
 section
 variable {σ : Type}
@@ -103,7 +103,7 @@ theorem cc_spec (C : Ctx) (hok : CtxOK C)
     refine UD.specR_heapLoadI' (C := ctxH C H) ccL _ (oi + 3) _ (get_prefix hol hp) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oi 3) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) ccNc _ ol _ (get_prefix hcs.1 hp) (by decide)
-      (by simp +decide [sev, Env.get_cons]; rfl) ?_
+      (by simp +decide [Env.get_cons]; rfl) ?_
     have hsum : ((ms.drop i).map (·.ctors.length)).sum = ms[i].ctors.length + ((ms.drop (i + 1)).map (·.ctors.length)).sum := by
       rw [List.drop_eq_getElem_cons hil, List.map_cons, List.sum_cons]
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
@@ -111,8 +111,8 @@ theorem cc_spec (C : Ctx) (hok : CtxOK C)
       [vv ccMs, .op .add [vv ccI, .const 1], vv ccK, .op .add [vv ccA, vv ccNc]] ccBody
       [cellA C om, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 ms.length, BitVec.ofNat 64 (a + ms[i].ctors.length)]
       (by decide) rfl (by decide) hcode
-      ⟨by simp +decide [sev, Env.get, ccParams, ctxEnv], by simp +decide [sev, Env.get, ccParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get, ccParams, ctxEnv],
+      ⟨by simp +decide [Env.get, ccParams, ctxEnv], by simp +decide [sev, Env.get, ccParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, ccParams, ctxEnv],
         by simp +decide [sev, Env.get, ccParams, ctxEnv]; rw [BitVec.ofNat_add_ofNat], trivial⟩
       (fun _ w s' st => s' = s ∧ w = BitVec.ofNat 64 (a + ms[i].ctors.length + ((ms.drop (i + 1)).map (·.ctors.length)).sum) ∧
           ∃ H', H <+: H' ∧ SR (ctxH C H') s st)
@@ -227,7 +227,7 @@ theorem exists_list_of_forall {P : Nat → Nat → Prop} : ∀ n : Nat, (∀ j, 
     · have e : j = n := by omega
       subst e
       have : (os ++ [o]).getD j 0 = o := by
-        simp [List.getD_eq_getElem?_getD, List.getElem?_append_right (show os.length ≤ j by omega), hl]
+        simp [List.getD_eq_getElem?_getD, hl]
       rw [this]; exact ho
 
 /-- A constant's own data denote (the parts of `ConstDen` a block constant needs). -/

@@ -48,7 +48,7 @@ def cfoParams : List MlS := [cfoC, cfoUs]
 def cfoLocals : List MlS := [cfoNl, cfoW, cfoQ, cfoT, cfoLw, cfoLb, cfoTy, cfoR, cfoTl,
   lCn, lSrc, lDst, lCi, lCz, lFl, lDh, lDt, lDg, lDi, lRp, lRn]
 
-def cfoTail (C : Ctx) : ProgHOL 64 :=
+def cfoTail (_C : Ctx) : ProgHOL 64 :=
   .seq (.assign .local cfoTy (.load .one (.op .add [vv cfoQ, .const 24])))
   (.seq (.call (some (some (.local, cfoR), none)) WC.fFs [vv cfoTy])
   (.ite (.cmp .equal (vv cfoR) (.const 0)) hang
@@ -94,12 +94,12 @@ theorem cfo_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   refine specR_prologue (ILP.postILP_locals _) (cfo_none _ _) ?_
   have hokH := ctxOK_H hok H
   refine specR_assignI lDh (vv cfoUs) (Enc.idxW lvls) (by decide) (by simp +decide [Env.get, cfoParams, ctxEnv]) ?_
-  refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, cfoParams, ctxEnv] <;> rfl) ?_
-  refine specR_lsviewPI lvls (by simp +decide) (by simp +decide <;> rfl)
-    (by simp +decide [Env.get, cfoParams, ctxEnv] <;> rfl) ⟨by decide, by decide, by decide, by decide, by decide⟩
+  refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, cfoParams, ctxEnv]; rfl) ?_
+  refine specR_lsviewPI lvls (by simp +decide) (by simp +decide; rfl)
+    (by simp +decide [Env.get, cfoParams, ctxEnv]) ⟨by decide, by decide, by decide, by decide, by decide⟩
     (fun v0 P0 hv0 _ hlen0 => ?_)
   refine specR_assignI cfoNl (vv lRn) (BitVec.ofNat 64 (v0.map Enc.idxW).length) (by decide)
-    (by simp +decide [sev, Env.get_cons]) ?_
+    (by simp +decide [Env.get_cons]) ?_
   refine specR_atEntry fun t0 ht0 => ?_
   obtain ⟨vsL, hus⟩ := Option.isSome_iff_exists.mp (denoteLs_total' (sr_lswf ht0.sr) (by rw [hv0]; rfl))
   have hst := sr_stateOK ht0.sr
@@ -108,7 +108,7 @@ theorem cfo_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   have hcls := ht0.sr.cok.rls
   refine specR_dropMem ?_
   refine specR_envFindI hokH hc.mg hc.mp cfoW (vv cfoC) ind (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, cfoParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, ctxEnv]) ?_
+    (by simp +decide [Env.get, cfoParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, ctxEnv]) ?_
   have hrel := find_rel hokH ind
   revert hrel
   show (match C.fe.find? ind with
@@ -169,7 +169,7 @@ theorem cfo_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     unfold familyTelescope formerDefHeaded
     simp only [bind_assoc]
     refine specR_callNIH (C := ctxH C H4) cfoR WC.fFs [WC.fsT] [vv cfoTy] WC.fsBody [Enc.idxW cvI.type] (by decide) rfl
-      (by decide) hc.fs ⟨by simp +decide [sev, Env.get_cons]; rfl, trivial⟩
+      (by decide) hc.fs ⟨by simp +decide [Env.get_cons]; rfl, trivial⟩
       (fun a w s' st => formerResSort cvI.type s = .ok (a, s') ∧ PostOL (ctxH C H4) s a w s' st)
       (fun a w s' _ => formerResSort cvI.type s = .ok (a, s') ∧ s' = s ∧ w = optWG Enc.idxW a)
       (fun a w s' st ⟨hrun, h1, h2, H', hp, h3⟩ => ⟨H', hp, ⟨hrun, h1, h2⟩, by subst h1; exact h3⟩)
@@ -190,8 +190,8 @@ theorem cfo_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     refine specR_callNIH (C := ctxH C H1) cfoTl ILP.fInstLPF ILP.ilpParams
       [.const (BitVec.ofNat 64 coreWalkFuel), vv cfoTy, vv cfoLb, vv cfoUs] (ILP.ilpfBody C)
       [BitVec.ofNat 64 coreWalkFuel, Enc.idxW cvI.type, cellA C o4, Enc.idxW lvls] (by decide) rfl (by decide) hc.ilpf
-      ⟨rfl, by simp +decide [sev, Env.get_cons]; rfl, by simp +decide [sev, Env.get_cons]; rfl,
-        by simp +decide [sev, Env.get_cons, Env.get, cfoParams, ctxEnv], trivial⟩
+      ⟨rfl, by simp +decide [Env.get_cons]; rfl, by simp +decide [Env.get_cons]; rfl,
+        by simp +decide [Env.get, cfoParams, ctxEnv], trivial⟩
       (fun a w s' st => instLPFast coreWalkFuel cvI.levelParams lvls cvI.type s = .ok (a, s') ∧
         ILP.PostILP (ctxH C H1) a w s' st)
       (fun a w s' _ => instLPFast coreWalkFuel cvI.levelParams lvls cvI.type s = .ok (a, s') ∧ w = Enc.idxW a)
@@ -202,7 +202,7 @@ theorem cfo_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       (fun tl w s3 H3 hp3 ⟨_, hw⟩ => ?_)
     subst hw
     have hp3' : H1 <+: H3 := hp3
-    exact specR_returnI _ (Enc.idxW tl) (by simp [sev, Env.get_cons])
+    exact specR_returnI _ (Enc.idxW tl) (by simp [Env.get_cons])
       (fun t ht => ⟨H3, hp4'.trans (hp1'.trans hp3'), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   all_goals
     refine specR_ifI _ 0 (by simp +decide [sev, UD.ciTag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])

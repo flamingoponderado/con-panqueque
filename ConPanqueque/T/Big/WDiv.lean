@@ -165,9 +165,9 @@ theorem wdiv_loop {C : Ctx} {s : AState} {M : Mem} {D : List MlS} {Γ0 : Env} (x
   dsimp only at hW
   obtain ⟨hge, hsub⟩ := hW
   refine step_seq (step_assignI dS _ (BitVec.ofNat 64 (63 - k)) ds ?_) ?_
-  · simp [sev, wdG, Env.get_cons]
+  · simp [sev, Env.get_cons]
     rw [show (63#64 : BitVec 64) = BitVec.ofNat 64 63 from rfl, BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)]
-  refine step_seq (step_assignI dC _ (BitVec.ofNat 64 (T % y) >>> 63) dc (by simp [sev, wdG])) ?_
+  refine step_seq (step_assignI dC _ (BitVec.ofNat 64 (T % y) >>> 63) dc (by simp [sev])) ?_
   refine step_seq (step_assignI dT _ (BitVec.ofNat 64 bit) dt ?_) ?_
   · simp [sev, vv, hX]
     rw [Nat.mod_eq_of_lt (show 63 - k < 18446744073709551616 by omega)]
@@ -175,11 +175,11 @@ theorem wdiv_loop {C : Ctx} {s : AState} {M : Mem} {D : List MlS} {Γ0 : Env} (x
     rw [show (BitVec.ofNat 64 (63 - k)).toNat = 63 - k by simp; omega] at this
     rw [← hbit, ← this, ite_eq_left (by omega)]; rfl
   refine step_seq (step_assignI dR _ ((BitVec.ofNat 64 (T % y) <<< 1) + BitVec.ofNat 64 bit) dr
-    (by simp [sev, wdG])) ?_
+    (by simp [sev])) ?_
   refine step_seq (step_assignI dG _ (BitVec.ofNat 64 (if y ≤ 2 * (T % y) + bit then 1 else 0)) dg' ?_) ?_
-  · rw [← hge]; simp [sev, wdG, hY, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+  · rw [← hge]; simp [sev, hY, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
   refine step_seq (step_assignI dR _ (BitVec.ofNat 64 ((2 * T + bit) % y)) dr ?_) ?_
-  · rw [hr1, ← hsub, hge]; simp [sev, wdG, hY]
+  · rw [hr1, ← hsub, hge]; simp [sev, hY]
   have hq' : 2 * (T / y) + (if y ≤ 2 * (T % y) + bit then 1 else 0) < 2 ^ 64 := by
     rw [← hq1]
     have : 2 * T + bit < 2 ^ 64 := by
@@ -187,11 +187,11 @@ theorem wdiv_loop {C : Ctx} {s : AState} {M : Mem} {D : List MlS} {Γ0 : Env} (x
       omega
     exact Nat.lt_of_le_of_lt (Nat.div_le_self _ _) this
   refine step_seq (step_assignI dQ _ (BitVec.ofNat 64 ((2 * T + bit) / y)) dq ?_) ?_
-  · rw [hq1, ← quo_word _ _ hq']; simp [sev, wdG]
-  refine step_mono (step_assignI dI _ (BitVec.ofNat 64 (k + 1)) di (by simp [sev, wdG]; exact word_add1_eq k))
+  · rw [hq1, ← quo_word _ _ hq']; simp [sev]
+  refine step_mono (step_assignI dI _ (BitVec.ofNat 64 (k + 1)) di (by simp [sev]; exact word_add1_eq k))
     (fun _ h => h) (fun t ht => inv_envMono ht (fun z v hz => ?_))
   have hT1 : topBits x (k + 1) = 2 * T + bit := by rw [topBits_succ x k (by omega), hT, hbit]
-  simp only [wdG, Env.get_cons, hT1] at hz ⊢
+  simp only [Env.get_cons, hT1] at hz ⊢
   by_cases e1 : z = dI
   · subst e1; simp_all
   by_cases e2 : z = dR

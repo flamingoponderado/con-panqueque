@@ -53,7 +53,7 @@ theorem flagsChk_of {p : BlockShape} {ir : Bool} {Ms : List TargetMajor} {hasPro
     cases e : f0.hasLargeElim with
     | false => rfl
     | true => rw [h5 e]; rfl
-  simp only [h1, c2, c3, c5, ← h4, h6, beq_self_eq_true, bind, Except.bind, pure, Except.pure, Bool.false_eq_true, if_true, if_false, ite_true, ite_false]
+  simp only [h1, c2, c3, c5, ← h4, h6, beq_self_eq_true, bind, Except.bind, pure, Except.pure, Bool.false_eq_true, ite_true, ite_false]
   clear h0 h1 h2 h3 h4 h5 h6 c2 c3 c5
   induction Ms with
   | nil => rfl
@@ -76,7 +76,7 @@ theorem flagsChk_of {p : BlockShape} {ir : Bool} {Ms : List TargetMajor} {hasPro
     have ih := ih fun M' h => h7 M' (List.mem_cons_of_mem _ h)
     rw [List.forIn_cons]
     refine Eq.trans ?_ ih
-    rcases hcs : M.ctors with _ | ⟨c, _ | ⟨d, l⟩⟩ <;> rw [hcs] at a1 <;> simp only [hcs] <;> simp only [a1, a2, bind, Except.bind, pure, Except.pure, Bool.false_eq_true, ite_false, Bool.and_false]
+    rcases hcs : M.ctors with _ | ⟨c, _ | ⟨d, l⟩⟩ <;> rw [hcs] at a1 <;> simp only <;> simp only [a1, a2, bind, Except.bind, Bool.false_eq_true, ite_false]
 
 /-- A bit, shifted down. -/
 theorem shr_lsb (w : W) (k : Nat) : (w >>> k) &&& 1 = if w.getLsbD k = true then 1 else 0 := by

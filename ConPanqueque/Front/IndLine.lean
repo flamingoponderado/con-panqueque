@@ -655,7 +655,7 @@ theorem indLineG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     (tys.length + cts.length + rcs.length + 1) (by unfold B55 at hK; omega) (hD ilOT (by decide)) (fun v => by
       simp only [sev, vv]; envg
       simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.map_some,
-        show (3 : BitVec 64).toNat = 3 from rfl, show (3 : Nat) < 64 by decide, ite_true]
+        show (3 : BitVec 64).toNat = 3 from rfl]
       congr 1; apply BitVec.eq_of_toNat_eq
       simp [BitVec.toNat_shiftLeft, BitVec.toNat_add, Nat.shiftLeft_eq]; unfold B55 at hK; omega)
     (fun H2 wsR hp2 hwl hcap2 => ?_)
@@ -670,7 +670,7 @@ theorem indLineG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
   let H2' := (H2 ++ wsR).set ob (BitVec.ofNat 64 K)
   have hl2' : H2'.length = X := by simp [H2', hwl, X, ob, K]; omega
   have hp2' : C.H <+: H2' := prefix_set_ge (hp2.trans (List.prefix_append _ _)) ob hob _
-  have hob2 : H2'[ob]? = some (BitVec.ofNat 64 K) := by simp [H2', List.getElem?_set, hwl, ob]
+  have hob2 : H2'[ob]? = some (BitVec.ofNat 64 K) := by simp [H2', hwl, ob]
   -- the empty block and the empty name block
   refine specR_allocWrI (ctxH C H2') (ctxOK_H hok H2') ilEz (hD ilEz (by decide)) [.const 0] [0] rfl (by simp)
     (fun v i hi => by simp at hi; subst hi; rfl) (fun H3 oe hp3 hoe _ hw3 => ?_)

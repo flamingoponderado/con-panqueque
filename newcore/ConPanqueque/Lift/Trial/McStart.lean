@@ -49,7 +49,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {I : IdMap} {f
 
 /-- **`m_start`.** -/
 theorem start_wp (hd : ∀ a : W, a.toNat % 8 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 335007449088 → C.dom a = true) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hc : CfgTab C s.mem s.ffi fs.atoms fs.cfg fs.ct) (hwf : fs.WF)
-    {p : MStore} (hI : MInv C p s.mem I fs) (hp : p.md = false) :
+    {p : MStore} (hI : MInv C p s.mem I fs) (_hp : p.md = false) :
     wp (Nm.l_m_start C) (fun _ s' => s'.ffi = s.ffi ∧ (∀ q, ¬ MaOwn q → s'.mem q = s.mem q) ∧ s'.mem MDc = s.mem MDc ∧ ld64 C s'.mem MPc = some (nw 229376) ∧
       ∃ ep sh, MW C noObj 229376 ep sh (upd1 s'.mem MDc 1) I fs) X s := by
   have gP := MPc_nat; have gE := MEPc_nat; have gD := MDc_nat; have gS := MSHc_nat; have gT := MTNc_nat

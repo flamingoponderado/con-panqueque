@@ -85,7 +85,7 @@ def constScratch : List MlS :=
 theorem eInternConst_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (t : PanSemStateFiniteExact 64 σ)
     (L : Layout) (FLn FLl FLs FLe KB : BitVec 64) (st : EStore) (n : NIdx) (us : LsIdx)
     (hR : SRep t L FLn FLl FLs FLe st) (hS : SepK L FLn FLl FLs FLe KB 2 12)
-    (hkbd : t.memaddrs KB ∧ t.memaddrs (KB + 8)) (hkb8 : KB ≠ KB + 8)
+    (hkbd : t.memaddrs KB ∧ t.memaddrs (KB + 8)) (_hkb8 : KB ≠ KB + 8)
     (hb0 : L.base 12 0 = (0 : UInt32).toUInt64.toBitVec * 2147483648 + ETag.const.toUInt64.toBitVec * 67108864)
     (hb1 : L.base 12 1 = (1 : UInt32).toUInt64.toBitVec * 2147483648 + ETag.const.toUInt64.toBitVec * 67108864)
     (lkb : t.locals.lookup lKb = some (.val (.word KB)))
@@ -263,7 +263,7 @@ theorem eInternConst_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (t : PanSe
     have hk2 : k < 2 := by simpa [Enc.encConst] using hk
     rcases (by omega : k = 0 ∨ k = 1) with rfl | rfl
     · refine ⟨by rw [md14, KB0]; exact hkbd.1, ?_⟩
-      rw [mem14, KB0]; show (if KB = KB + 8 then _ else if KB = KB then _ else _) = _; simp [hkb8, Enc.encConst]
+      rw [mem14, KB0]; show (if KB = KB + 8 then _ else if KB = KB then _ else _) = _; simp [Enc.encConst]
     · refine ⟨by rw [md14, KB1]; exact hkbd.2, ?_⟩
       rw [mem14, KB1]; show (if KB + 8 = KB + 8 then _ else _) = _; simp [Enc.encConst]
   · intro c hc

@@ -227,8 +227,8 @@ theorem main_pipeline_pool (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : 
   let asOf : PState σ → List Nat := fun t =>
     @dite _ (t ∈ procs) (Classical.propDecidable _) (fun h => Classical.choose (hsame t h)) (fun _ => [])
   have hasOf : ∀ t (ht : t ∈ procs), asOf t = Classical.choose (hsame t ht) := fun t ht => by
-    simp only [asOf, dite_eq_left_iff]
-    exact (dite_cond_eq_true (eq_true ht)).trans rfl
+    simp only [asOf]
+    exact (dite_eq_left_of_eq_true (eq_true ht)).trans rfl
   let dsP := (ConLeche.Frontend.preparePrelude pre rc.decls).toList
   have hP := ConPanqueque.Bridge.pool_prefix (pinsP := pins) (dsP := dsP) (procs.map asOf)
     (fun k hk => by

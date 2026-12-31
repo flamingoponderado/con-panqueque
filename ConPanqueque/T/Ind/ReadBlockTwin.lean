@@ -68,7 +68,7 @@ theorem rb_twin (nPd : Nat) (blk : List IConstantInfo) (k nC : Nat) (hle : k + n
   | ok nIdxs =>
     simp only [pure_bind]
     split
-    · simp [unwrapE_err]
+    · simp
     split
     · simp
     split
@@ -77,26 +77,26 @@ theorem rb_twin (nPd : Nat) (blk : List IConstantInfo) (k nC : Nat) (hle : k + n
     congr 1; funext x
     cases x with
     | none =>
-      simp only [bind_assoc, pure_bind, recShapeOf]
+      simp only [bind_assoc]
       congr 1; funext y; congr 1; funext z; congr 1; funext eq; congr 1; funext lvls; congr 1; funext groups
       congr 1; funext recsL
       split
       next _ elim heq =>
-        rw [show largeT c0.levelParams r0.1.levelParams = some elim from heq]; simp only [unwrapE, pure_bind]
+        rw [show largeT c0.levelParams r0.1.levelParams = some elim from heq]; simp only [pure_bind]
       next _ heq =>
-        rw [show largeT c0.levelParams r0.1.levelParams = none from heq]; simp only [unwrapE, pure_bind, bind_assoc]
+        rw [show largeT c0.levelParams r0.1.levelParams = none from heq]; simp only [pure_bind, bind_assoc]
     | some q =>
       simp only [bind_assoc]
       congr 1; funext v
       cases v
       all_goals
-        simp only [bind_assoc, pure_bind, recShapeOf]
+        simp only [bind_assoc, pure_bind]
         congr 1; funext y; congr 1; funext z; congr 1; funext eq; congr 1; funext lvls; congr 1; funext groups
         congr 1; funext recsL
         split
         next _ elim heq =>
-          rw [show largeT c0.levelParams r0.1.levelParams = some elim from heq]; simp only [unwrapE, pure_bind]
+          rw [show largeT c0.levelParams r0.1.levelParams = some elim from heq]; simp only [pure_bind]
         next _ heq =>
-          rw [show largeT c0.levelParams r0.1.levelParams = none from heq]; simp only [unwrapE, pure_bind, bind_assoc]
+          rw [show largeT c0.levelParams r0.1.levelParams = none from heq]; simp only [pure_bind, bind_assoc]
 
 end ConPanqueque.T.Ind

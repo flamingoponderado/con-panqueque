@@ -100,7 +100,7 @@ theorem TyRep.putV (hD : DomL C) (h : TyRep C ch g m I fs) (hwf : fs.WF) {v t : 
       exact f3 n f t' hn ha
 
 /-- **The type of a node is stored.** -/
-theorem TyRep.putN (hD : DomL C) (h : TyRep C ch g m I fs) (hwf : fs.WF) (hI : IdR I fs.frames.size fs.nodes.size) {n f t : Nat} (hn : KNode fs n) (hf : f < fs.frames.size) (ht : VOK fs t)
+theorem TyRep.putN (hD : DomL C) (h : TyRep C ch g m I fs) (_hwf : fs.WF) (hI : IdR I fs.frames.size fs.nodes.size) {n f t : Nat} (hn : KNode fs n) (hf : f < fs.frames.size) (ht : VOK fs t)
     (hlt : (I.V t).toNat < 2 ^ 32) {F : W → W} (f2 : ∀ k, F k ≠ 0 → ∃ n f t, KNode fs n ∧ NM.assoc (.node n f) fs.c.t.tyio = some t ∧ k = tyKey I n f)
     (f3 : ∀ n f t, KNode fs n → NM.assoc (.node n f) fs.c.t.tyio = some t → F (tyKey I n f) = I.V t)
     (hF : T64.Map64 C m' nTYI.d nTYI.p 28 (T64.fset F (tyKey I n f) (lo32 (I.V t)))) (hm : ∀ q, ¬ T64.Own nTYI.d nTYI.p 28 q → m' q = m q) :

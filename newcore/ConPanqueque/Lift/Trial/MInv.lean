@@ -114,7 +114,7 @@ theorem LamN.mono {k a b : Nat} (q : LamN s.nodes k a b) (hl : NExt s t) : LamN 
   | nil n => exact .nil n
   | cons h1 _ ih => exact .cons (h1.mono hl) ih
 
-theorem ClosedN.mono {n : Nat} (q : ClosedN s n) (hn : n < s.nodes.size) (hl : NExt s t) (hwf : s.WF) : ClosedN t n := by
+theorem ClosedN.mono {n : Nat} (q : ClosedN s n) (hn : n < s.nodes.size) (hl : NExt s t) (_hwf : s.WF) : ClosedN t n := by
   unfold ClosedN; rw [hl.absN _ hn]; exact q
 
 theorem ArgM.mono {I I' : IdMap} {w : W} {a : Nat} (q : ArgM I s w a) (hl : NExt s t) (hwf : s.WF) (hN : ∀ n, n < s.nodes.size → I'.N n = I.N n) : ArgM I' t w a := by

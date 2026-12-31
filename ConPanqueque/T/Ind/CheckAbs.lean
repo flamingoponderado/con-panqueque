@@ -147,10 +147,10 @@ theorem cas_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     subst hjl
     refine specR_prologue (Decl.postU_locals _) (cas_none _ _) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) casL (vv casCs) ol _ (get_prefix hcs.1 hp) (by decide)
-      (by simp +decide [sev, Env.get, casParams, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, casParams, ctxEnv]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) casLo (vv casOs) oos _ (get_prefix hosb.1 hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]; rfl) ?_
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (by simp +decide [Env.get, casParams, ctxEnv]; rfl) ?_
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, casParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd rfl h) (fun _ => ?_)
     rw [List.drop_length]
     unfold checkAbsCtorSorts
@@ -161,9 +161,9 @@ theorem cas_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     have hjl : j < cs.length := by omega
     refine specR_prologue (Decl.postU_locals _) (cas_none _ _) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) casL (vv casCs) ol _ (get_prefix hcs.1 hp) (by decide)
-      (by simp +decide [sev, Env.get, casParams, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, casParams, ctxEnv]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) casLo (vv casOs) oos _ (get_prefix hosb.1 hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, casParams, ctxEnv]; rfl) ?_
     have hlw := ConPanqueque.T.Decl.nd_lt_iff j cs.length (by omega) (by omega)
     refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, casParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hjl]) (fun _ => ?_) (fun h => absurd h (by decide))
@@ -188,9 +188,9 @@ theorem cas_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     unfold checkAbsCtorSorts
     simp only
     refine UD.specR_heapLoadI' (C := ctxH C H) casNF _ (ol + 2 + 2 * j) _ (get_prefix hnfe.1 hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]; exact cellA_ctor_nf C ol j (by omega)) ?_
+      (by simp +decide [sev, Env.get, casParams, ctxEnv]; exact cellA_ctor_nf C ol j (by omega)) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) casOp _ (oos + 1 + j) _ (get_prefix hop hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]; show _ = cellA C (oos + 1 + j)
+      (by simp +decide [sev, Env.get, casParams, ctxEnv]; show _ = cellA C (oos + 1 + j)
           rw [← cellA_shl C (oos + 1) j (by omega), ← cellA_add8]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) casTy _ (oss[j] + 1) _ (get_prefix hty hp) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C oss[j]) ?_
@@ -199,7 +199,7 @@ theorem cas_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       ⟨blkAt_mono hlpb hp, hkl, fun j hj => denoteN_ext (hks j hj) ht0.sr.floor, hlps⟩
     refine specR_callNIH (C := ctxH C H) casA fAt atParams [vv casTy, vv casLp, vv casLn] atBody
       [Enc.idxW os[j].2, cellA C olp, BitVec.ofNat 64 ctx.lps.length] (by decide) rfl (by decide) hc.atc
-      ⟨by simp [sev, Env.get_cons], (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]), trivial⟩
+      ⟨by simp [Env.get_cons], (by simp +decide [Env.get, casParams, ctxEnv]), (by simp +decide [Env.get, casParams, ctxEnv]), trivial⟩
       (PostB (ctxH C H)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu atParams _ rfl hlk)
         (at_spec (ctxH C H) (ctxOK_H hok H) (by ctx_tr hc.al) s os[j].2 hL))
@@ -210,10 +210,10 @@ theorem cas_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => specR_hangI)
         (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, pure_bind, hhi]
+    simp only [↓reduceIte, hhi]
     refine specR_callNIH (C := ctxH C H1) casX fOpenFvars ofParams [vv casNF, vv casTy, vv casHi] (ofBody C)
       [BitVec.ofNat 64 cs[j].2, Enc.idxW os[j].2, BitVec.ofNat 64 hi] (by decide) rfl (by decide) hc.ofc
-      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]), trivial⟩
+      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], (by simp +decide [Env.get, casParams, ctxEnv]), trivial⟩
       (PostOF (ctxH C H1)) (fun o w _ H' => (o = none → w = 0) ∧ ∀ fvs e', o = some (fvs, e') → ∃ ob oa,
         w = cellA C ob ∧ H'[ob]? = some (cellA C oa) ∧ H'[ob + 1]? = some (Enc.idxW e') ∧ BlkAt H' oa (fvs.map Enc.idxW))
       (fun o w s' st ⟨H', hp', hsr, h1, h2⟩ => ⟨H', hp', ⟨h1, h2⟩, hsr⟩)
@@ -233,9 +233,9 @@ theorem cas_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     have hne : cellA C ob ≠ 0 := cellA_ne0 C hok ob (by omega)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [unwrapOr, pure_bind]
-    refine UD.specR_heapLoadI' (C := ctxH C H2) casFv (vv casX) ob _ hob (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H2) casFv (vv casX) ob _ hob (by decide) (by simp [Env.get_cons]; rfl) ?_
     refine specR_alloc1I (ctxOK_H hok H2) casE0 (.const 0) 0 (by decide) (fun _ => rfl) (fun H3 ws3 hp3 hws3 => ?_)
-    have g3 : ((H3 ++ ws3).set H3.length 0)[H3.length]? = some 0 := by simp [List.getElem?_set, hws3]
+    have g3 : ((H3 ++ ws3).set H3.length 0)[H3.length]? = some 0 := by simp [hws3]
     have hp3' : H2 <+: _ := (hp3 : H2 <+: H3).trans (img1_prefix H3 ws3 0 hws3)
     have he0 : BlkAt ((H3 ++ ws3).set H3.length 0) H3.length (([] : List EIdx).map Enc.idxW) :=
       ⟨by simpa using g3, fun i hi => by simp at hi⟩
@@ -244,8 +244,8 @@ theorem cas_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       [vv casFv, vv casE0, .const 0, vv casSr, vv casHi, vv casIp, .const 0, vv casNF] (fsBody C)
       [cellA C oa, cellA C H3.length, BitVec.ofNat 64 0, Enc.idxW ctx.sort, BitVec.ofNat 64 hi, boolW isProp,
         boolW false, BitVec.ofNat 64 cs[j].2] (by decide) rfl (by decide) hc.fs.self
-      ⟨by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons] <;> rfl, rfl, (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]),
-        rfl, by simp +decide [sev, Env.get_cons], trivial⟩
+      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons]; rfl, rfl, (by simp +decide [Env.get, casParams, ctxEnv]), (by simp +decide [Env.get, casParams, ctxEnv]), (by simp +decide [Env.get, casParams, ctxEnv]),
+        rfl, by simp +decide [Env.get_cons], trivial⟩
       (Decl.PostU (ctxH C _)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu fsParams _ rfl hlk)
         (fs_spec mode ra C hok hs hk hac hc.fs heqS isProp false ctx.sort lsr hSd hi fvs [] 0 (by simp) oa H3.length
@@ -258,8 +258,8 @@ theorem cas_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       [vv casCs, vv casOs, .op .add [vv casJ, .const 1], vv casLp, vv casLn, vv casHi, vv casSr, vv casIp] (casBody C)
       [cellA C ol, cellA C oos, BitVec.ofNat 64 (j + 1), cellA C olp, BitVec.ofNat 64 ctx.lps.length,
         BitVec.ofNat 64 hi, Enc.idxW ctx.sort, boolW isProp] (by decide) rfl (by decide) hc.cas
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv] <;> rfl, by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv] <;> rfl, by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]; exact e_succ j, by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv] <;> rfl, (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]),
-        (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, casParams, ctxEnv]), trivial⟩
+      ⟨by simp +decide [Env.get, casParams, ctxEnv], by simp +decide [Env.get, casParams, ctxEnv], by simp +decide [sev, Env.get, casParams, ctxEnv]; exact e_succ j, by simp +decide [Env.get, casParams, ctxEnv], (by simp +decide [Env.get, casParams, ctxEnv]),
+        (by simp +decide [Env.get, casParams, ctxEnv]), (by simp +decide [Env.get, casParams, ctxEnv]), (by simp +decide [Env.get, casParams, ctxEnv]), trivial⟩
       (Decl.PostU (ctxH C H4)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu casParams _ rfl hlk)
         (ih (j + 1) H4 s4 (by omega) (by omega) (hpC3.trans hp4')))
@@ -302,10 +302,10 @@ theorem caa_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     subst htl
     refine specR_prologue (Decl.postU_locals _) (caa_none _ _) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) caaL (vv caaMs) om _ (get_prefix hM.1 hp) (by decide)
-      (by simp +decide [sev, Env.get, caaParams, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, caaParams, ctxEnv]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) caaLo (vv caaOuts) oouts _ (get_prefix houb.1 hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv]; rfl) ?_
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (by simp +decide [Env.get, caaParams, ctxEnv]; rfl) ?_
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, caaParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd rfl h) (fun _ => ?_)
     rw [List.drop_length, List.map_nil]
     unfold checkAbsCtorSortsAll
@@ -316,9 +316,9 @@ theorem caa_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     have htl : t < ms.length := by omega
     refine specR_prologue (Decl.postU_locals _) (caa_none _ _) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) caaL (vv caaMs) om _ (get_prefix hM.1 hp) (by decide)
-      (by simp +decide [sev, Env.get, caaParams, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, caaParams, ctxEnv]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) caaLo (vv caaOuts) oouts _ (get_prefix houb.1 hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, caaParams, ctxEnv]; rfl) ?_
     have hlw := ConPanqueque.T.Decl.nd_lt_iff t ms.length (by omega) (by omega)
     refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, caaParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr htl]) (fun _ => ?_) (fun h => absurd h (by decide))
@@ -340,12 +340,12 @@ theorem caa_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     have hor := hour t hto hto'
     have hmc := hcs ms[t] (List.getElem_mem htl)
     refine UD.specR_heapLoadI' (C := ctxH C H) caaP _ (om + 1 + t) _ (get_prefix hmt hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv]; show _ = cellA C (om + 1 + t)
+      (by simp +decide [sev, Env.get, caaParams, ctxEnv]; show _ = cellA C (om + 1 + t)
           rw [← cellA_shl C (om + 1) t (by omega), ← cellA_add8]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) caaCs _ (omt + 3) _ (get_prefix hol' hp) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C omt 3) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) caaOs _ (oouts + 1 + t) _ (get_prefix hop hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv]; show _ = cellA C (oouts + 1 + t)
+      (by simp +decide [sev, Env.get, caaParams, ctxEnv]; show _ = cellA C (oouts + 1 + t)
           rw [← cellA_shl C (oouts + 1) t (by omega), ← cellA_add8]; rfl) ?_
     rw [List.drop_eq_getElem_cons htl, List.drop_eq_getElem_cons hto, List.map_cons]
     unfold checkAbsCtorSortsAll
@@ -355,8 +355,8 @@ theorem caa_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       [vv caaCs, vv caaOs, .const 0, vv caaLp, vv caaLn, vv caaHi, vv caaSr, vv caaIp] (casBody C)
       [cellA C ol, cellA C ous[t], BitVec.ofNat 64 0, cellA C olp, BitVec.ofNat 64 ctx.lps.length, BitVec.ofNat 64 hi,
         Enc.idxW ctx.sort, boolW isProp] (by decide) rfl (by decide) hc.cas
-      ⟨by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons] <;> rfl, rfl, by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv] <;> rfl, (by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv]),
-        (by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv]), trivial⟩
+      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], rfl, by simp +decide [Env.get, caaParams, ctxEnv], (by simp +decide [Env.get, caaParams, ctxEnv]), (by simp +decide [Env.get, caaParams, ctxEnv]),
+        (by simp +decide [Env.get, caaParams, ctxEnv]), (by simp +decide [Env.get, caaParams, ctxEnv]), trivial⟩
       (Decl.PostU (ctxH C H)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu casParams _ rfl hlk)
         (cas_spec mode ra C hok hs hk hac hc heqS ctx isProp lsr hSd hi hhi hhi' olp ks hlpb hkl hks hlps ms[t].ctors ol hcsr
@@ -369,8 +369,8 @@ theorem caa_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       [.op .add [vv caaT, .const 1], vv caaMs, vv caaOuts, vv caaLp, vv caaLn, vv caaHi, vv caaSr, vv caaIp] caaBody
       [BitVec.ofNat 64 (t + 1), cellA C om, cellA C oouts, cellA C olp, BitVec.ofNat 64 ctx.lps.length,
         BitVec.ofNat 64 hi, Enc.idxW ctx.sort, boolW isProp] (by decide) rfl (by decide) hc.caa
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv]; exact e_succ t, by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv] <;> rfl, by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv] <;> rfl, by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv] <;> rfl, (by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv]),
-        (by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, caaParams, ctxEnv]), trivial⟩
+      ⟨by simp +decide [sev, Env.get, caaParams, ctxEnv]; exact e_succ t, by simp +decide [Env.get, caaParams, ctxEnv], by simp +decide [Env.get, caaParams, ctxEnv], by simp +decide [Env.get, caaParams, ctxEnv], (by simp +decide [Env.get, caaParams, ctxEnv]), (by simp +decide [Env.get, caaParams, ctxEnv]),
+        (by simp +decide [Env.get, caaParams, ctxEnv]), (by simp +decide [Env.get, caaParams, ctxEnv]), trivial⟩
       (Decl.PostU (ctxH C H1)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu caaParams _ rfl hlk)
         (ih (t + 1) H1 s1 (by omega) (by omega) (hp.trans hp1')))

@@ -87,7 +87,7 @@ theorem img3_get (h : ws.length = 3) :
     ((((H2 ++ ws).set H2.length w0).set (H2.length + 1) w1).set (H2.length + 2) w2)[H2.length]? = some w0 ∧
     ((((H2 ++ ws).set H2.length w0).set (H2.length + 1) w1).set (H2.length + 2) w2)[H2.length + 1]? = some w1 ∧
     ((((H2 ++ ws).set H2.length w0).set (H2.length + 1) w1).set (H2.length + 2) w2)[H2.length + 2]? = some w2 := by
-  refine ⟨?_, ?_, ?_⟩ <;> simp [List.getElem?_set, h]
+  refine ⟨?_, ?_, ?_⟩ <;> simp [h]
 
 theorem img3_prefix (h : ws.length = 3) :
     H2 <+: ((((H2 ++ ws).set H2.length w0).set (H2.length + 1) w1).set (H2.length + 2) w2) :=
@@ -98,14 +98,14 @@ theorem img3_prefix (h : ws.length = 3) :
 theorem img2_get (h : ws.length = 2) :
     (((H2 ++ ws).set H2.length w0).set (H2.length + 1) w1)[H2.length]? = some w0 ∧
     (((H2 ++ ws).set H2.length w0).set (H2.length + 1) w1)[H2.length + 1]? = some w1 := by
-  refine ⟨?_, ?_⟩ <;> simp [List.getElem?_set, h]
+  refine ⟨?_, ?_⟩ <;> simp [h]
 
 theorem img2_prefix (h : ws.length = 2) : H2 <+: (((H2 ++ ws).set H2.length w0).set (H2.length + 1) w1) :=
   img_prefix _ _ (by simp [h]) (fun k hk => by
     rw [List.getElem?_set_ne (by omega), List.getElem?_set_ne (by omega), List.getElem?_append_left hk])
 
 theorem img1_get (h : ws.length = 1) : ((H2 ++ ws).set H2.length w0)[H2.length]? = some w0 := by
-  simp [List.getElem?_set, h]
+  simp [h]
 
 theorem img1_prefix (h : ws.length = 1) : H2 <+: ((H2 ++ ws).set H2.length w0) :=
   img_prefix _ _ (by simp [h]) (fun k hk => by

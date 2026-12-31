@@ -359,11 +359,11 @@ theorem c3_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) 
   refine specR_prologue (postB_locals _) (c3_none _ _) ?_
   unfold c3Core iotaCase3At
   cases isK
-  · refine specR_ifI _ (boolW false) (by simp +decide [sev, Env.get, c3Params, ctxEnv])
+  · refine specR_ifI _ (boolW false) (by simp +decide [Env.get, c3Params, ctxEnv])
       (fun h => absurd h (by decide)) (fun _ => ?_)
     simp only [Bool.false_eq_true, ↓reduceIte]
     refine specR_envFindI (C := ctxH C H) hok1 hc.mg hc.mp c3W (vv c3I) induct (by decide)
-      (by simp +decide [Env.get, c3Params, ctxEnv]) (by simp +decide [Env.get, c3Params, ctxEnv] <;> rfl) ?_
+      (by simp +decide [Env.get, c3Params, ctxEnv]) (by simp +decide [Env.get, c3Params, ctxEnv]) ?_
     have hrel : (match C.fe.find? induct with
         | none => (ctxH C H).envM[induct]? = none
         | some ci => ∃ o, (ctxH C H).envM[induct]? = some (ecell (ctxH C H) o) ∧
@@ -397,10 +397,10 @@ theorem c3_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) 
       have hl0 : (ctxH C H).EH[o']? = some (BitVec.ofNat 64 cvT.levelParams.length) := by
         have := hblk.1; simpa [IConstantInfo.toConstantVal] using this
       refine specR_envLoadI c3Ll (vv c3Lp) o' _ (by decide) (by simp; rfl) hl0 ?_
-      refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, c3Params, ctxEnv] <;> rfl) ?_
+      refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, c3Params, ctxEnv]; rfl) ?_
       refine specR_assignI lDh (vv c3U) (Enc.idxW us) (by decide) (by simp +decide [Env.get, c3Params, ctxEnv]) ?_
-      refine specR_lsviewPI (C := ctxH C H) us (by simp) (by simp +decide [Env.get] <;> rfl)
-        (by simp +decide [Env.get, c3Params, ctxEnv] <;> rfl) (by decide) (fun vl Pl hvl _ hvll => ?_)
+      refine specR_lsviewPI (C := ctxH C H) us (by simp) (by simp +decide [Env.get]; rfl)
+        (by simp +decide [Env.get, c3Params, ctxEnv]) (by decide) (fun vl Pl hvl _ hvll => ?_)
       refine specR_runBind (viewLsLen_run us s vl hvl) ?_
       dsimp only
       have hvl' : vl.length < 2 ^ 61 := by simpa using hvll
@@ -434,7 +434,7 @@ theorem c3_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) 
       refine specR_ifI _ 1 (by simp +decide [sev, UD.ciTag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
         (fun _ => ?_) (fun h => absurd h (by decide))
       exact specR_returnI _ 1 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  · refine specR_ifI _ (boolW true) (by simp +decide [sev, Env.get, c3Params, ctxEnv]) (fun _ => ?_)
+  · refine specR_ifI _ (boolW true) (by simp +decide [Env.get, c3Params, ctxEnv]) (fun _ => ?_)
       (fun h => absurd h (by decide))
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 

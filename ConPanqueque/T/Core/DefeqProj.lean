@@ -1097,10 +1097,10 @@ def projRead (xN xP xI : MlS) (rest : ProgHOL 64) : ProgHOL 64 :=
 
 def lprParams : List MlS := [kFu, kD, lpN, lpI, lpF, lpA, lpB]
 def lprLocals : List MlS := [lpS, lpX, lpY, lpV, lpA2, lpB2, lpR]
-def lprBody (v : Bool) (C : Ctx) : ProgHOL 64 := prologue lprLocals (.ite (.cmp .equal (vv lpF) (.const 0)) hang (.seq (.call (some (some (.local, lpS), none)) fLds [(vv kFu), (vv kD), (vv lpA), (vv lpB)]) (.ite (.cmp .equal (vv lpS) (.const 0)) (.seq (.call (some (some (.local, lpX), none)) fRPC [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpA)]) (.ite (.cmp .equal (vv lpX) (.const 0)) (.seq (.call (some (some (.local, lpV), none)) fD [(vv kFu), (vv kD), (vv lpA), (vv lpB)]) (.return (vv lpV))) (.seq (.call (some (some (.local, lpY), none)) fRPC [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpB)]) (.ite (.cmp .equal (vv lpY) (.const 0)) (.seq (.call (some (some (.local, lpV), none)) fD [(vv kFu), (vv kD), (vv lpA), (vv lpB)]) (.return (vv lpV))) (.seq (.call (some (some (.local, lpV), none)) fD [(vv kFu), (vv kD), (.op .sub [(vv lpX), (.const 1)]), (.op .sub [(vv lpY), (.const 1)])]) (.return (vv lpV))))))) (.ite (.cmp .equal (vv lpS) (.const 1)) (.return (.const 1)) (.ite (.cmp .equal (vv lpS) (.const 2)) (.seq (.call (some (some (.local, lpX), none)) fRPC [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpA)]) (.ite (.cmp .equal (vv lpX) (.const 0)) (.seq (.call (some (some (.local, lpV), none)) fD [(vv kFu), (vv kD), (vv lpA), (vv lpB)]) (.return (vv lpV))) (.seq (.call (some (some (.local, lpY), none)) fRPC [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpB)]) (.ite (.cmp .equal (vv lpY) (.const 0)) (.seq (.call (some (some (.local, lpV), none)) fD [(vv kFu), (vv kD), (vv lpA), (vv lpB)]) (.return (vv lpV))) (.seq (.call (some (some (.local, lpV), none)) fD [(vv kFu), (vv kD), (.op .sub [(vv lpX), (.const 1)]), (.op .sub [(vv lpY), (.const 1)])]) (.return (vv lpV))))))) (.seq (.assign .local lpA2 (.load .one (vv lpS))) (.seq (.assign .local lpB2 (.load .one (.op .add [(vv lpS), (.const 8)]))) (.seq (.call (some (some (.local, lpR), none)) fLpr [(vv kFu), (vv kD), (vv lpN), (vv lpI), (.op .sub [(vv lpF), (.const 1)]), (vv lpA2), (vv lpB2)]) (.return (vv lpR))))))))))
+def lprBody (_v : Bool) (_C : Ctx) : ProgHOL 64 := prologue lprLocals (.ite (.cmp .equal (vv lpF) (.const 0)) hang (.seq (.call (some (some (.local, lpS), none)) fLds [(vv kFu), (vv kD), (vv lpA), (vv lpB)]) (.ite (.cmp .equal (vv lpS) (.const 0)) (.seq (.call (some (some (.local, lpX), none)) fRPC [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpA)]) (.ite (.cmp .equal (vv lpX) (.const 0)) (.seq (.call (some (some (.local, lpV), none)) fD [(vv kFu), (vv kD), (vv lpA), (vv lpB)]) (.return (vv lpV))) (.seq (.call (some (some (.local, lpY), none)) fRPC [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpB)]) (.ite (.cmp .equal (vv lpY) (.const 0)) (.seq (.call (some (some (.local, lpV), none)) fD [(vv kFu), (vv kD), (vv lpA), (vv lpB)]) (.return (vv lpV))) (.seq (.call (some (some (.local, lpV), none)) fD [(vv kFu), (vv kD), (.op .sub [(vv lpX), (.const 1)]), (.op .sub [(vv lpY), (.const 1)])]) (.return (vv lpV))))))) (.ite (.cmp .equal (vv lpS) (.const 1)) (.return (.const 1)) (.ite (.cmp .equal (vv lpS) (.const 2)) (.seq (.call (some (some (.local, lpX), none)) fRPC [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpA)]) (.ite (.cmp .equal (vv lpX) (.const 0)) (.seq (.call (some (some (.local, lpV), none)) fD [(vv kFu), (vv kD), (vv lpA), (vv lpB)]) (.return (vv lpV))) (.seq (.call (some (some (.local, lpY), none)) fRPC [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpB)]) (.ite (.cmp .equal (vv lpY) (.const 0)) (.seq (.call (some (some (.local, lpV), none)) fD [(vv kFu), (vv kD), (vv lpA), (vv lpB)]) (.return (vv lpV))) (.seq (.call (some (some (.local, lpV), none)) fD [(vv kFu), (vv kD), (.op .sub [(vv lpX), (.const 1)]), (.op .sub [(vv lpY), (.const 1)])]) (.return (vv lpV))))))) (.seq (.assign .local lpA2 (.load .one (vv lpS))) (.seq (.assign .local lpB2 (.load .one (.op .add [(vv lpS), (.const 8)]))) (.seq (.call (some (some (.local, lpR), none)) fLpr [(vv kFu), (vv kD), (vv lpN), (vv lpI), (.op .sub [(vv lpF), (.const 1)]), (vv lpA2), (vv lpB2)]) (.return (vv lpR))))))))))
 def djParams : List MlS := [kFu, kD, djA, djB]
 def djLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, djN1, djP1, djI1, djN2, djP2, djI2, djR]
-def djBody (v : Bool) (C : Ctx) : ProgHOL 64 := prologue djLocals (.ite (tagIsE djA 9) (.ite (tagIsE djB 9) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv djA)) (.seq eViewP (projRead djN1 djP1 djI1 (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv djB)) (.seq eViewP (projRead djN2 djP2 djI2 (.ite (.op .and [(.cmp .equal (vv djN1) (vv djN2)), (.cmp .equal (vv djI1) (vv djI2))]) (.seq (.call (some (some (.local, djR), none)) fLpr [(vv kFu), (vv kD), (vv djN1), (vv djI1), (.const (BitVec.ofNat 64 defeqLoopFuel)), (vv djP1), (vv djP2)]) (.return (vv djR))) (.return (.const 0))))))))))) (.return (.const 0))) (.return (.const 0)))
+def djBody (_v : Bool) (_C : Ctx) : ProgHOL 64 := prologue djLocals (.ite (tagIsE djA 9) (.ite (tagIsE djB 9) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv djA)) (.seq eViewP (projRead djN1 djP1 djI1 (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv djB)) (.seq eViewP (projRead djN2 djP2 djI2 (.ite (.op .and [(.cmp .equal (vv djN1) (vv djN2)), (.cmp .equal (vv djI1) (vv djI2))]) (.seq (.call (some (some (.local, djR), none)) fLpr [(vv kFu), (vv kD), (vv djN1), (vv djI1), (.const (BitVec.ofNat 64 defeqLoopFuel)), (vv djP1), (vv djP2)]) (.return (vv djR))) (.return (.const 0))))))))))) (.return (.const 0))) (.return (.const 0)))
 
 structure LprCodes (C : Ctx) (v : Bool) : Prop where
   ld : C.code.lookup fLds = some (ldParams.map (fun p => (p, ShapeHOL.one)), ldBody, .one)
@@ -1117,7 +1117,7 @@ theorem envGet_ne {Γ : Env} {x y : MlS} {v : BitVec 64} (h : y ≠ x) : Env.get
 theorem specR_projReadI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M0 : Mem} {D : List MlS} {rest : ProgHOL 64}
     {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (xN xP xI : MlS) (sn : NIdx) (i : Nat) (pe : EIdx)
     (P : BitVec 64) (hxN : xN ∈ D) (hxP : xP ∈ D) (hxI : xI ∈ D)
-    (d1 : xN ≠ lRp) (d2 : xP ≠ lRp) (d3 : xN ≠ lRn) (d4 : xP ≠ lRn) (d5 : xP ≠ xN)
+    (d1 : xN ≠ lRp) (d2 : xP ≠ lRp) (d3 : xN ≠ lRn) (d4 : xP ≠ lRn) (_d5 : xP ≠ xN)
     (hP : Γ.get lRp = some P) (hRn : Γ.get lRn = some (BitVec.ofNat 64 (encEView (.proj sn i pe)).length))
     (hl : (encEView (.proj sn i pe)).length < 2 ^ 61)
     (hk : i < 2 ^ 64 → SpecR (Inv C s ((xI, BitVec.ofNat 64 i) :: (xP, Enc.idxW pe) :: (xN, Enc.idxW sn) :: Γ)
@@ -1208,8 +1208,8 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
       refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hbig.1) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hbig.2.1) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hbig.2.2) (fun h => absurd rfl h) (fun _ => ?_)
-      try dsimp only
-      refine UD.specR_heapLoadI' (C := ctxH C H1) lpA2 (vv lpS) o (Enc.idxW a') hoa (by decide) (by simp <;> rfl) ?_
+      dsimp only
+      refine UD.specR_heapLoadI' (C := ctxH C H1) lpA2 (vv lpS) o (Enc.idxW a') hoa (by decide) (by simp; rfl) ?_
       refine UD.specR_heapLoadI' (C := ctxH C H1) lpB2 (.op .add [vv lpS, .const 8]) (o + 1) (Enc.idxW b') hob (by decide)
         (by simp [sev]; exact cellA_add8 C o) ?_
       refine specR_congr (m' := lazyDeltaProjReduction mode (knot mode C n) C.fe d sn i F a' b' >>= fun r => pure r) (by simp) ?_
@@ -1225,13 +1225,13 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
     · simp only [dsW] at hw1; subst hw1
       refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-      try dsimp only
+      dsimp only
       exact specR_returnI _ 1 rfl (fun t ht => ⟨H1, hb1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     · simp only [dsW] at hw1; subst hw1
       refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-      try dsimp only
+      dsimp only
       refine specR_callNIH (C := ctxH C H1) lpX fRPC rpcParams [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpA)] (rpcBody mode.verifiedChecks C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW sn, BitVec.ofNat 64 i, Enc.idxW a] (by decide) rfl (by decide) hc.rp
         ⟨by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], trivial⟩
@@ -1245,7 +1245,7 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
       subst hw2
       rcases ox with _ | x
       · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-        try dsimp only
+        dsimp only
         refine specR_congr (m' := (knot mode C n).defeq d a b >>= fun r => pure r) (by simp) ?_
         refine specR_callNIH (C := ctxH C H2) lpV fD dParams [vv kFu, vv kD, vv lpA, vv lpB] (dE C)
           [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.d
@@ -1261,7 +1261,7 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
         exact specR_returnI _ (boolW vv_) (by simp) (fun t ht => ⟨H3, hb3, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne x) (fun h => absurd rfl h) (fun _ => ?_)
-      try dsimp only
+      dsimp only
       refine specR_callNIH (C := ctxH C H2) lpY fRPC rpcParams [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpB)] (rpcBody mode.verifiedChecks C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW sn, BitVec.ofNat 64 i, Enc.idxW b] (by decide) rfl (by decide) hc.rp
         ⟨by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], trivial⟩
@@ -1275,7 +1275,7 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
       subst hw4
       rcases oy with _ | y
       · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-        try dsimp only
+        dsimp only
         refine specR_congr (m' := (knot mode C n).defeq d a b >>= fun r => pure r) (by simp) ?_
         refine specR_callNIH (C := ctxH C H4) lpV fD dParams [vv kFu, vv kD, vv lpA, vv lpB] (dE C)
           [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.d
@@ -1291,7 +1291,7 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
         exact specR_returnI _ (boolW vv_) (by simp) (fun t ht => ⟨H5, hb5, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne y) (fun h => absurd rfl h) (fun _ => ?_)
-      try dsimp only
+      dsimp only
       refine specR_congr (m' := (knot mode C n).defeq d x y >>= fun r => pure r) (by simp) ?_
       refine specR_callNIH (C := ctxH C H4) lpV fD dParams [vv kFu, vv kD, .op .sub [vv lpX, .const 1], .op .sub [vv lpY, .const 1]] (dE C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW x, Enc.idxW y] (by decide) rfl (by decide) hc.d
@@ -1308,7 +1308,7 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
 
     · simp only [dsW] at hw1; subst hw1
       refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-      try dsimp only
+      dsimp only
       refine specR_callNIH (C := ctxH C H1) lpX fRPC rpcParams [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpA)] (rpcBody mode.verifiedChecks C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW sn, BitVec.ofNat 64 i, Enc.idxW a] (by decide) rfl (by decide) hc.rp
         ⟨by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], trivial⟩
@@ -1322,7 +1322,7 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
       subst hw7
       rcases ox with _ | x
       · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-        try dsimp only
+        dsimp only
         refine specR_congr (m' := (knot mode C n).defeq d a b >>= fun r => pure r) (by simp) ?_
         refine specR_callNIH (C := ctxH C H7) lpV fD dParams [vv kFu, vv kD, vv lpA, vv lpB] (dE C)
           [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.d
@@ -1338,7 +1338,7 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
         exact specR_returnI _ (boolW vv_) (by simp) (fun t ht => ⟨H8, hb8, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne x) (fun h => absurd rfl h) (fun _ => ?_)
-      try dsimp only
+      dsimp only
       refine specR_callNIH (C := ctxH C H7) lpY fRPC rpcParams [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpB)] (rpcBody mode.verifiedChecks C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW sn, BitVec.ofNat 64 i, Enc.idxW b] (by decide) rfl (by decide) hc.rp
         ⟨by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], trivial⟩
@@ -1352,7 +1352,7 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
       subst hw9
       rcases oy with _ | y
       · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-        try dsimp only
+        dsimp only
         refine specR_congr (m' := (knot mode C n).defeq d a b >>= fun r => pure r) (by simp) ?_
         refine specR_callNIH (C := ctxH C H9) lpV fD dParams [vv kFu, vv kD, vv lpA, vv lpB] (dE C)
           [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.d
@@ -1368,7 +1368,7 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
         exact specR_returnI _ (boolW vv_) (by simp) (fun t ht => ⟨H10, hb10, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne y) (fun h => absurd rfl h) (fun _ => ?_)
-      try dsimp only
+      dsimp only
       refine specR_congr (m' := (knot mode C n).defeq d x y >>= fun r => pure r) (by simp) ?_
       refine specR_callNIH (C := ctxH C H9) lpV fD dParams [vv kFu, vv kD, .op .sub [vv lpX, .const 1], .op .sub [vv lpY, .const 1]] (dE C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW x, Enc.idxW y] (by decide) rfl (by decide) hc.d

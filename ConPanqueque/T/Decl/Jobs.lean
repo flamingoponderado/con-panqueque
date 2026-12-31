@@ -166,7 +166,7 @@ theorem ins_spec (C : Ctx) (hok : CtxOK C) (hc : DeclCodes .verified C) (ra : Co
       (by decide) rfl (by decide) hc.vg
       ⟨(by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, isParams, ctxEnv, isQ8]
            exact cellA_add8 C o),
-        (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem]), trivial⟩
+        (by simp +decide [Env.get]), trivial⟩
       (fun a w s' st => valueGuards C.fe cv v s2 = .ok (a, s') ∧ PostU (ctxH C H1) a w s' st)
       (fun a w s' H' => valueGuards C.fe cv v s2 = .ok (a, s'))
       (fun a w s' st ⟨hrun, H', hp', hsr⟩ => ⟨H', hp', hrun, hsr⟩)
@@ -188,8 +188,8 @@ theorem ins_spec (C : Ctx) (hok : CtxOK C) (hc : DeclCodes .verified C) (ra : Co
       hnew s3 hden (fun _ _ _ _ _ e => by cases e) _ (vv isH)
       ⟨rfl, by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, isParams, ctxEnv, isQ8]
                exact cellA_add8 C o,
-        by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem],
-        by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem], trivial⟩)
+        by simp +decide [Env.get],
+        by simp +decide [Env.get], trivial⟩)
       (fun t ht => ht) (fun a w s' st h => postStep_ctxH hp12 h)
   | thmDecl cv v =>
     obtain ⟨h1, ⟨ol, ks, hn, hl, ht, hb, hlen, hkl, hks, htyD⟩, hv⟩ := hrec
@@ -226,7 +226,7 @@ theorem ins_spec (C : Ctx) (hok : CtxOK C) (hc : DeclCodes .verified C) (ra : Co
       hnew s3 hden (fun _ _ _ _ _ e => by cases e) _ (.const 0)
       ⟨rfl, by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, isParams, ctxEnv, isQ8]
                exact cellA_add8 C o,
-        by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem], rfl, trivial⟩)
+        by simp +decide [Env.get], rfl, trivial⟩)
       (fun t ht => ht) (fun a w s' st h => postStep_ctxH hp12 h)
   | opaqueDecl cv v =>
     obtain ⟨h1, ⟨ol, ks, hn, hl, ht, hb, hlen, hkl, hks, htyD⟩, hv⟩ := hrec
@@ -265,7 +265,7 @@ theorem ins_spec (C : Ctx) (hok : CtxOK C) (hc : DeclCodes .verified C) (ra : Co
       hnew s3 hden (fun _ _ _ _ _ e => by cases e) _ (.const 0)
       ⟨rfl, by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, isParams, ctxEnv, isQ8]
                exact cellA_add8 C o,
-        by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem], rfl, trivial⟩)
+        by simp +decide [Env.get], rfl, trivial⟩)
       (fun t ht => ht) (fun a w s' st h => postStep_ctxH hp12 h)
   | axiomDecl _ => simp [ConPanqueque.Bridge.isInst] at hi
   | indDecl _ _ => simp [ConPanqueque.Bridge.isInst] at hi
@@ -419,9 +419,7 @@ theorem eval_be' (p : ProgHOL 64) (t : PState σ) : (evaluateHOLFiniteState t p)
   have hevalProps : PanPropsEvalStateFiniteExact.evaluateHOLFinitePair
       (PanPropsEvalStateFiniteExact.ofPanSemFinite t) p =
       ((evaluateHOLFiniteState t p).1, PanPropsEvalStateFiniteExact.ofPanSemFinite (evaluateHOLFiniteState t p).2) := by
-    simpa [PanPropsEvalStateFiniteExact.evaluateHOLFinitePair] using
-      congrArg (fun pair => (pair.1, PanPropsEvalStateFiniteExact.ofPanSemFinite pair.2))
-        (rfl : evaluateHOLFiniteState t p = evaluateHOLFiniteState t p)
+    simp [PanPropsEvalStateFiniteExact.evaluateHOLFinitePair]
   have hinv := evaluateInvariantsHOLFinite p (PanPropsEvalStateFiniteExact.ofPanSemFinite t) _ _ hevalProps
   exact hinv.2.2.1
 
@@ -585,13 +583,13 @@ theorem stepB_value_eq (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (f
     ConPanqueque.Bridge.checkDeclStepB mode pins fe d =
       ConPanqueque.Bridge.requireOff >>= fun _ => ConPanqueque.Bridge.openScratch >>= fun _ =>
         checkDeclStep mode pins fe d >>= fun a => ConRon.Arena.dropScratch >>= fun _ => pure a := by
-  simp only [ConPanqueque.Bridge.checkDeclStepB, hv, ↓reduceIte, bind_assoc]
+  simp only [ConPanqueque.Bridge.checkDeclStepB, hv, ↓reduceIte]
 
 theorem stepB_other_eq (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (fe : IFEnv) (d : IDeclaration)
     (hv : ConPanqueque.Bridge.isValueB d = false) :
     ConPanqueque.Bridge.checkDeclStepB mode pins fe d =
       ConPanqueque.Bridge.requireOff >>= fun _ => checkDeclStep mode pins fe d >>= fun a => pure a := by
-  simp only [ConPanqueque.Bridge.checkDeclStepB, hv, Bool.false_eq_true, ↓reduceIte, bind_assoc, pure_bind]
+  simp only [ConPanqueque.Bridge.checkDeclStepB, hv, Bool.false_eq_true, ↓reduceIte, pure_bind]
 
 
 theorem jobStep_eq (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (b : Bool) (fe : IFEnv) (d : IDeclaration) :
@@ -668,7 +666,7 @@ theorem jobPos_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAs
   have hjA : H'.length < Hw.length := by omega
   have hjB : H'.length + 1 < Hw.length := by omega
   refine UD.specR_heapLoadI' (C := ctxH C Hw) jpA (vv jpC) H'.length (Hw[H'.length]'hjA)
-    (List.getElem?_eq_getElem hjA) (by decide) (by simp [sev, Env.get]; rfl) ?_
+    (List.getElem?_eq_getElem hjA) (by decide) (by simp [Env.get]; rfl) ?_
   refine UD.specR_heapLoadI' (C := ctxH C Hw) jpB (.op .add [vv jpC, .const 8]) (H'.length + 1) (Hw[H'.length + 1]'hjB)
     (List.getElem?_eq_getElem hjB) (by decide)
     (by simp +decide [sev, Env.get]; exact (ConPanqueque.Front.cellA_add C H'.length 1).symm) ?_
@@ -696,12 +694,12 @@ theorem jobPos_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAs
   by_cases ha : wa.toNat < 2
   swap
   · refine specR_ifI _ 0 (by
-      simp +decide [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, BitVec.lt_def, BitVec.le_def]
+      simp +decide [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, BitVec.lt_def]
       omega) (fun h => absurd rfl h) (fun _ => ?_)
     exact specR_returnI _ 1 rfl (fun t ht hbe he => ⟨wa.toNat, hev t hbe he hwi,
       Or.inl ⟨by omega, rfl, H0, hp0, sr_of_eq ht.sr rfl rfl rfl rfl⟩⟩)
   refine specR_ifI _ 1 (by
-    simp +decide [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, BitVec.lt_def, BitVec.le_def]
+    simp +decide [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, BitVec.lt_def]
     omega) (fun _ => ?_) (fun h => absurd h (by decide))
   -- the step, against the walk's twin step
   refine specR_forget (m := ConPanqueque.Bridge.jobStep .verified pins (wa.toNat == 1) C.fe rs[i].2)
@@ -751,7 +749,7 @@ theorem jobPos_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAs
     exact hk' a w s1 EH envM tblM H1 hstr hpH hokN hgt hfl hlp
   rw [jobStep_eq]
   refine UD.specR_heapLoadI' (C := C0) foT (vv foQ) rs[i].1 _ (recOK_tag hrec0) (by decide)
-    (by simp +decide [sev, Env.get]; rfl) ?_
+    (by simp +decide [Env.get]; rfl) ?_
   refine specR_requireOffI (fun hoff => ?_)
   have hSt' : StoreWF C.St ∧ C.St.scratchOn = false := by
     rcases hSt with h | e
@@ -761,13 +759,13 @@ theorem jobPos_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAs
   refine specR_instE rs[i].2 wa ha (by simp +decide [Env.get]) (by simp +decide [Env.get]) (fun hins => ?_)
     (fun hins => ?_)
   · -- an unclaimed value record: the install
-    rw [if_pos hins]
+    rw [ite_eq_left hins]
     have hii : ConPanqueque.Bridge.isInst rs[i].2 = true := by
       cases h : ConPanqueque.Bridge.isInst rs[i].2 <;> simp_all
     refine specR_congr (m' := ConPanqueque.Bridge.installValue C.fe rs[i].2 >>= fun fe' => pure fe') (by simp) ?_
     refine specR_callNC (C := C0) (D := ctxLocals ++ jpLocals) foR fIns isParams [vv foQ] (insBody C0)
       [cellA C rs[i].1] (by decide) rfl (by decide) (by ctx_tr hc.ins)
-      ⟨by simp +decide [sev, Env.get], trivial⟩ (PostStep C0)
+      ⟨by simp +decide [Env.get], trivial⟩ (PostStep C0)
       (fun a w s' C' => ∃ EH envM tblM H, C' = ctxNewT C0 a EH envM tblM H ∧ H0 <+: H ∧ CtxOK C' ∧
         TblGate a ∧ FlagsOK a ∧ LitsPinned a C.pins)
       (fun a w s' st ⟨EH, envM, tblM, H, hpE, hpH, hokN, hsr, hgt, hfl, hlp⟩ =>
@@ -778,7 +776,7 @@ theorem jobPos_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAs
     subst eC
     exact tail _ a s5 EH envM tblM H1 (by simp +decide [Env.get]) hpH hokN hgt hfl hlp
   · -- the fold's bracketed step
-    rw [if_neg (by simp [hins])]
+    rw [ite_eq_right (by simp [hins])]
     cases hv : ConPanqueque.Bridge.isValueB rs[i].2 with
     | true =>
       rw [stepB_value_eq _ _ _ _ hv]
@@ -806,7 +804,7 @@ theorem jobPos_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAs
       refine specR_congr (m' := checkDeclStep .verified pins C.fe rs[i].2 >>= fun a => pure a)
         (by rw [AM.bind_apply, hoffE]; rfl) ?_
       refine specR_valE rs[i].2 (by simp [Env.get]) (fun h0 => absurd hv (by simp [h0])) (fun _ => ?_)
-      refine stepAt _ _ _ _ _ (by simp +decide [sev, Env.get]) (by simp +decide [sev, Env.get, jpParams, ctxEnv])
+      refine stepAt _ _ _ _ _ (by simp +decide [Env.get]) (by simp +decide [Env.get, jpParams, ctxEnv])
         (by decide) hseq ⟨di, hdi⟩ hpins ?_
       intro a w1 s1 EH envM tblM H1 hstr hpH hokN hgt hfl hlp
       exact tail _ a s1 EH envM tblM H1 (by simp +decide [Env.get]) hpH hokN hgt hfl hlp
@@ -814,7 +812,7 @@ theorem jobPos_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAs
 
 /-- The caller's state after a call keeps the callee's FFI state and byte order. -/
 theorem trace_mono_all (t : PState σ) (c : ProgHOL 64) :
-    ∀ e, e ∈ t.ffi.ioEvents → e ∈ (evaluateHOLFiniteState t c).2.ffi.ioEvents := fun e he =>
+    ∀ e, e ∈ t.ffi.ioEvents → e ∈ (evaluateHOLFiniteState t c).2.ffi.ioEvents := fun _e he =>
   (evaluateHOLFiniteState_ioEvents_mono c t _ _ rfl).subset he
 
 /-- **A call of a pure-twin callee** whose answer names the caller's next context and twin state (`Qc`),
@@ -1024,8 +1022,8 @@ theorem jobs_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAssu
     have hvi : ConPanqueque.Bridge.IsChecked s.store.ns rs[i].2 := hval _ (by rw [← hrsi]; exact List.getElem_mem _)
     refine specR_mono (specR_callP (C := C) (D := ctxLocals ++ joLocals) (R := JobsPost pinsP dsP rs.length i) joR fPos jpParams [vv foP, vv foI, vv foS]
       (jpBody C) [cellA C ob, BitVec.ofNat 64 i, wS] (by decide) rfl (by decide) hc.pc.pos
-      ⟨by simp +decide [sev, Env.get, joParams, ctxEnv], by simp +decide [sev, Env.get, joParams, ctxEnv],
-        by simp +decide [sev, Env.get, joParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, joParams, ctxEnv], by simp +decide [Env.get, joParams, ctxEnv],
+        by simp +decide [Env.get, joParams, ctxEnv], trivial⟩
       (PostPos pins C s rs[i].2 i)
       (fun a w s' C' => (2 ≤ a ∧ w = 1 ∧ s' = s ∧ ∃ H, C' = ctxH C H ∧ C.H <+: H) ∨
         (a < 2 ∧ w = 0 ∧ ∃ fe' EH envM tblM H, ConPanqueque.Bridge.jobStep .verified pins (a == 1) C.fe rs[i].2 s =
@@ -1080,9 +1078,9 @@ theorem jobs_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAssu
         [vv foP, .op .add [vv foI, .const 1], vv foN, vv foS] joBody
         [cellA C ob, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 rs.length, wS] (by decide) rfl (by decide)
         (jobsCodes_new hc (hlp.trans hL.symm) EH envM tblM H).jobs
-        ⟨by simp +decide [sev, Env.get, joParams, ctxEnv],
+        ⟨by simp +decide [Env.get, joParams, ctxEnv],
           by simp +decide [sev, Env.get, joParams, ctxEnv]; exact word_add1_eq i,
-          by simp +decide [sev, Env.get, joParams, ctxEnv], by simp +decide [sev, Env.get, joParams, ctxEnv], trivial⟩
+          by simp +decide [Env.get, joParams, ctxEnv], by simp +decide [Env.get, joParams, ctxEnv], trivial⟩
         (JobsPost pinsP dsP rs.length (i + 1)) (jobsPost_mono pinsP dsP _ _)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu joParams _ rfl hlk)
           (ih (i + 1) (ctxNewT C fe' EH envM tblM H) s' hokN (jobsCodes_new hc (hlp.trans hL.symm) EH envM tblM H) (by ctx_tr hfr)

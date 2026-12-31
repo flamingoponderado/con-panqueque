@@ -27,8 +27,7 @@ theorem wsTest_ok : TestOK isWsN wsTest := by
   have e32 : (BitVec.ofNat 64 c == 32#64) = (c == 32) := e 32 (by decide)
   have e9 : (BitVec.ofNat 64 c == 9#64) = (c == 9) := e 9 (by decide)
   have e13 : (BitVec.ofNat 64 c == 13#64) = (c == 13) := e 13 (by decide)
-  simp only [wsTest, evalHOLExact, evalListHOLExact, vv, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL,
-    e32, e9, e13]
+  simp only [wsTest, evalHOLExact, evalListHOLExact, vv, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
   have f : ∀ k : Nat, k < 256 → (BitVec.ofNat 64 c = BitVec.ofNat 64 k ↔ c = k) := by
     intro k hk
     constructor

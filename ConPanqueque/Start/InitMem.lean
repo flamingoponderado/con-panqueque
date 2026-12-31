@@ -275,11 +275,11 @@ theorem mask_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (k tier :
     refine mem_storeTbl _ hi _ ?_
     simp only [tblL]
     by_cases h0 : 2 * k + tier = 0
-    · rw [if_pos h0]; simp
-    · rw [if_neg h0]
+    · rw [ite_eq_left h0]; simp
+    · rw [ite_eq_right h0]
       by_cases h6 : 2 * k + tier = 6
-      · rw [if_pos h6]; simp
-      · rw [if_neg h6, if_neg h26]; simp
+      · rw [ite_eq_left h6]; simp
+      · rw [ite_eq_right h6, ite_eq_right h26]; simp
   rw [geo_nar hA]
   have h := tI_in hm _ _ (by addr_tac) (by addr_tac) (by addr_tac) hmem
   have e : (2 * k + tier) % 2 = tier := by omega

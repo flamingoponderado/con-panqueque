@@ -132,7 +132,7 @@ theorem cutL_line : ∀ (ln l : List UInt8), (10 : UInt8) ∉ ln → cutL (ln ++
   | c :: ln, l, h => by
     have hc : ¬ (c == 10) = true := fun e => h (by simp at e; simp [e])
     show (if c == 10 then _ else _) = _
-    rw [if_neg hc]; show (match cutL (ln ++ 10 :: l) with | (a, b) => (c :: a, b)) = _; rw [cutL_line ln l fun x => h (.tail _ x)]
+    rw [ite_eq_right hc]; show (match cutL (ln ++ 10 :: l) with | (a, b) => (c :: a, b)) = _; rw [cutL_line ln l fun x => h (.tail _ x)]
 
 theorem allL_ok {p : List UInt8 → Bool} {ln l : List UInt8} (h10 : (10 : UInt8) ∉ ln) : ∀ {rs : List LineRec} {l0 l1 : List UInt8}, LnCut rs l0 l1 → l1 = ln ++ 10 :: l → ∀ {k : Nat}, allL p k l0 = true → p ln = true := by
   have go : ∀ (a b : List UInt8), (10 : UInt8) ∉ a → ∀ {k : Nat}, allL p k (a ++ 10 :: b) = true → p a = true ∧ ∃ k', allL p k' b = true := fun a b ha k h => by

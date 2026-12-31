@@ -334,7 +334,7 @@ theorem fso_spec (C : Ctx) (hok : CtxOK C) (hc : FsoCodes C) (d : Nat) (hd : d <
   simp only [bind_assoc, pure_bind]
   refine specR_callNIH (C := ctxH C H) fsW fWs wsParams [.const (BitVec.ofNat 64 coreWalkFuel), vv kD, vv fbF, .const 0]
     (wsBody C) [BitVec.ofNat 64 coreWalkFuel, BitVec.ofNat 64 d, Enc.idxW f, 0] (by decide) rfl (by decide) hc.wsf
-    ⟨rfl, by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, fbParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, fbParams, ctxEnv], rfl, trivial⟩
+    ⟨rfl, by simp +decide [Env.get, fbParams, ctxEnv], by simp +decide [Env.get, fbParams, ctxEnv], rfl, trivial⟩
     (PostWs (ctxH C H) s) (fun rm w s' H' => s' = s ∧ ∃ o pm, w = cellA C o ∧ H'[o]? = some (boolW rm.1) ∧
       H'[o + 1]? = some pm)
     (fun rm w s' st ⟨h1, H', o, pm, hp', hw, h0, h1', _, hsr⟩ => ⟨H', hp', ⟨h1, o, pm, hw, h0, h1'⟩, by subst h1; exact hsr⟩)
@@ -357,7 +357,7 @@ theorem fso_spec (C : Ctx) (hok : CtxOK C) (hc : FsoCodes C) (d : Nat) (hd : d <
   refine specR_callNIH (C := ctxH C H1) fsV ExM.fLBB [pFu, ExM.pKb, pH]
     [.const (BitVec.ofNat 64 coreWalkFuel), .const 0, vv fbF] ExM.lbbBody
     [BitVec.ofNat 64 coreWalkFuel, BitVec.ofNat 64 0, Enc.idxW f] (by decide) rfl (by decide) hc.lbb
-    ⟨rfl, rfl, by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, fbParams, ctxEnv], trivial⟩
+    ⟨rfl, rfl, by simp +decide [Env.get, fbParams, ctxEnv], trivial⟩
     (ExM.PostB (ctxH C H1)) (fun b w s' H' => w = boolW b ∧ H' = H1)
     (fun b w s' st ⟨hw, hsr⟩ => ⟨H1, List.prefix_refl _, ⟨hw, rfl⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [pFu, ExM.pKb, pH] _ rfl hlk)
@@ -375,9 +375,9 @@ theorem fso_spec (C : Ctx) (hok : CtxOK C) (hc : FsoCodes C) (d : Nat) (hd : d <
   simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   unfold leafGuard fvarLeavesFast
   simp only [bind_assoc, pure_bind]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
-  refine specR_assignI lDh (vv fbF) (Enc.idxW f) (by decide) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, fbParams, ctxEnv]) ?_
-  refine specR_derivedEI (C := ctxH C H1) f (by simp) (by simp <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) ?_
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
+  refine specR_assignI lDh (vv fbF) (Enc.idxW f) (by decide) (by simp +decide [Env.get, fbParams, ctxEnv]) ?_
+  refine specR_derivedEI (C := ctxH C H1) f (by simp) (by simp; rfl) (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) ?_
   have hb15 : (ConLeche.fvarOfData (s2.store.derived f)).toNat < 2 ^ 15 := by
     simp only [ConLeche.fvarOfData, UInt64.toNat_mod]; simp; omega
   have hbt : (ConLeche.fvarOfData (s2.store.derived f)).toBitVec =

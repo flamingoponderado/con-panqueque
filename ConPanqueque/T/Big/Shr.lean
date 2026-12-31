@@ -1291,14 +1291,14 @@ theorem shr_spec (C : Ctx) (hok : CtxOK C) (s : AState) (a b : Nat) (oa ob : Nat
     simp only [sev, sev_vv, Env.get_cons]
     simp
     apply BitVec.eq_of_toNat_eq
-    simp [Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt hbB']
+    simp [Nat.shiftRight_eq_div_pow]
     omega) ?_
   have hand : b &&& 63 = b % 64 := Nat.and_two_pow_sub_one_eq_mod b 6
   refine specR_assignI rR _ (BitVec.ofNat 64 (b % 64)) (by decide) (by
     simp only [sev, sev_vv, Env.get_cons]
     simp
     apply BitVec.eq_of_toNat_eq
-    simp [BitVec.toNat_and, Nat.mod_eq_of_lt hbB', hand]
+    simp [BitVec.toNat_and]
     have h64 : b % 64 < 18446744073709551616 := Nat.lt_of_lt_of_le (Nat.mod_lt b (by decide)) (by decide)
     have hb2 : b < 18446744073709551616 := hbB'
     rw [Nat.mod_eq_of_lt hb2, hand]
@@ -1413,7 +1413,7 @@ theorem shr_spec (C : Ctx) (hok : CtxOK C) (s : AState) (a b : Nat) (oa ob : Nat
       (CV.prefix_fillI _ _ _ C.H (by omega) (hpre.trans (List.prefix_append _ _)) _) hpl (by rw [hlf, hB0]; omega)
       hWf hres (by omega)
       (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by simp [shrG, Γ0]) (by simp [shrG, Γ0, sev])
+      (by simp [shrG, Γ0]) (by simp [shrG, Γ0])
   · refine specR_ifI _ 0 (by simp [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, (not_congr hqa).mpr hq])
       (fun h => absurd rfl h) (fun _ => ?_)
     rw [shr_zero_res a b _ haB (by omega)]

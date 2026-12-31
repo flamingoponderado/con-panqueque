@@ -60,12 +60,12 @@ theorem leqX_succ (n : Nat) (l r : ConLeche.Level) :
   · rfl
   · simp only [leqXTail, splitF]
     by_cases h : (LvlAlg.hasImax l || LvlAlg.hasImax r) = true
-    · rw [if_pos h, if_pos h]
+    · rw [ite_eq_left h, ite_eq_left h]
       rcases (if LvlAlg.hasImax l = true then LvlAlg.splitParam l else LvlAlg.splitParam r) with _ | p
       · rfl
       · dsimp only
         rcases LvlAlg.leqX n (LvlAlg.simplify (ConLeche.Level.subst [p] [.zero] l)) _ with _ | _ | _ <;> rfl
-    · rw [if_neg h, if_neg h]
+    · rw [ite_eq_right h, ite_eq_right h]
   · rfl
 
 section

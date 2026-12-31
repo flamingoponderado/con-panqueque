@@ -125,9 +125,9 @@ theorem odCall_spec {β : Type} (C : Ctx) (hc : OdCodes C)
     (fun a w s' st hp => by obtain ⟨rfl, ha, _⟩ := hp; exact hk a s' ha)
 
 /-- The memo probe: a hit answers, a miss runs `miss`. -/
-theorem odProbe_spec {C : Ctx} (hok : CtxOK C) (hc : OdCodes C) {s : AState} {Γ : Env}
+theorem odProbe_spec {C : Ctx} (_hok : CtxOK C) (_hc : OdCodes C) {s : AState} {Γ : Env}
     {M : Mem} (h : EIdx) (miss : ProgHOL 64) (m : AM Nat)
-    (hh : Γ.get pH = some (Enc.idxW h)) (hkb : Γ.get lKb = some C.KB)
+    (hh : Γ.get pH = some (Enc.idxW h)) (_hkb : Γ.get lKb = some C.KB)
     (hmiss : SpecR (Inv (σ := σ) C s ((lX, 0) :: Γ) [] DI) miss s m (ExF.PostN C)) :
     SpecR (Inv (σ := σ) C s Γ M DI) (odProbedP (C.mg (.n .od)) miss) s
       (do match ← odGet h with | some r => pure r | none => m) (ExF.PostN C) := by
@@ -143,9 +143,9 @@ theorem odProbe_spec {C : Ctx} (hok : CtxOK C) (hc : OdCodes C) {s : AState} {Γ
   | none =>
     exact specR_ifI (vv lX) 0 (by simp [optWG]) (fun hw => absurd rfl hw) (fun _ => hmiss)
 
-theorem odSetRet_spec {C : Ctx} (hok : CtxOK C) (hc : OdCodes C) {s : AState} {Γ : Env}
+theorem odSetRet_spec {C : Ctx} (hok : CtxOK C) (_hc : OdCodes C) {s : AState} {Γ : Env}
     {M : Mem} (h : EIdx) (r : Nat) (hr : r < 2 ^ 63)
-    (hh : Γ.get pH = some (Enc.idxW h)) (hkb : Γ.get lKb = some C.KB) (hw : Γ.get lW = some (natW r)) :
+    (hh : Γ.get pH = some (Enc.idxW h)) (_hkb : Γ.get lKb = some C.KB) (hw : Γ.get lW = some (natW r)) :
     SpecR (Inv (σ := σ) C s Γ M DI) (odSetRetP (C.mg (.n .od))) s (do odSet h r; pure r) (ExF.PostN C) := by
   unfold odSetRetP
   refine specR_ocSetI hok lX pH lW (by decide) (by decide) h r hr (by decide) hh hw ?_
@@ -204,12 +204,12 @@ theorem odArm2_spec (C : Ctx) (hok : CtxOK C) (hc : OdCodes C) (n : Nat) (ih : O
   simp only [bind_assoc]
   refine odCall_spec C hc n ih lY lA1 a (by decide) hfu ha (fun k1 s1 hk1 => ?_)
   by_cases g : k1 > ienvDepthMax
-  · rw [if_pos g, pure_bind]
+  · rw [ite_eq_left g, pure_bind]
     refine specR_ifI _ 1 (by simp [sev, Env.get, od_ltw128 k1 hk1]; unfold ienvDepthMax at g; omega) (fun _ => ?_)
       (fun e => absurd e (by decide))
     exact odIns_spec hok hc h k1 hk1 (by simp +decide [Env.get, hh]) (by simp +decide [Env.get, hkb])
       (by simp [Env.get])
-  · rw [if_neg g]
+  · rw [ite_eq_right g]
     refine specR_ifI _ 0 (by simp [sev, Env.get, od_ltw128 k1 hk1]; unfold ienvDepthMax at g; omega) (fun e => absurd rfl e) (fun _ => ?_)
     simp only [bind_assoc]
     refine odCall_spec C hc n ih lZ lA2 b (by decide) (by simp +decide [Env.get, hfu])
@@ -230,12 +230,12 @@ theorem odArm3_spec (C : Ctx) (hok : CtxOK C) (hc : OdCodes C) (n : Nat) (ih : O
   simp only [bind_assoc]
   refine odCall_spec C hc n ih lY lA1 a (by decide) hfu ha (fun k1 s1 hk1 => ?_)
   by_cases g : k1 > ienvDepthMax
-  · rw [if_pos g, pure_bind]
+  · rw [ite_eq_left g, pure_bind]
     refine specR_ifI _ 1 (by simp [sev, Env.get, od_ltw128 k1 hk1]; unfold ienvDepthMax at g; omega) (fun _ => ?_)
       (fun e => absurd e (by decide))
     exact odIns_spec hok hc h k1 hk1 (by simp +decide [Env.get, hh]) (by simp +decide [Env.get, hkb])
       (by simp [Env.get])
-  rw [if_neg g]
+  rw [ite_eq_right g]
   refine specR_ifI _ 0 (by simp [sev, Env.get, od_ltw128 k1 hk1]; unfold ienvDepthMax at g; omega) (fun e => absurd rfl e) (fun _ => ?_)
   simp only [bind_assoc]
   refine odCall_spec C hc n ih lZ lA2 b (by decide) (by simp +decide [Env.get, hfu])
@@ -250,12 +250,12 @@ theorem odArm3_spec (C : Ctx) (hok : CtxOK C) (hc : OdCodes C) (n : Nat) (ih : O
   have gc : Γ'.get lA3 = some (Enc.idxW c) := by rw [hfr _ (by decide)]; simp +decide [Env.get, hcc]
   have hm : max k1 k2 < 2 ^ 63 := by omega
   by_cases g2 : max k1 k2 > ienvDepthMax
-  · rw [if_pos g2, pure_bind]
+  · rw [ite_eq_left g2, pure_bind]
     refine specR_ifI _ 1 (by simp [sev, Env.get, od_ltw128 _ hm]; unfold ienvDepthMax at g2; omega) (fun _ => ?_)
       (fun e => absurd e (by decide))
     exact odIns_spec hok hc h _ hm (by simp +decide [Env.get, gh]) (by simp +decide [Env.get, gk])
       (by simp [Env.get])
-  rw [if_neg g2]
+  rw [ite_eq_right g2]
   refine specR_ifI _ 0 (by simp [sev, Env.get, od_ltw128 _ hm]; unfold ienvDepthMax at g2; omega) (fun e => absurd rfl e) (fun _ => ?_)
   simp only [bind_assoc]
   refine odCall_spec C hc n ih lZ lA3 c (by decide) (by simp +decide [Env.get, g12])

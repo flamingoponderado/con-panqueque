@@ -85,7 +85,7 @@ theorem ctorsOf_mem : ∀ (tys : List IndTypeRec) (Ts : List NIdx) (cs : List In
 /-- Constructor `tyOff tys i + j` of the block is type `i`'s `j`-th. -/
 theorem ctorsOf_get : ∀ (tys : List IndTypeRec) (Ts : List NIdx) (cs : List IndCtorRec),
     (hTl : Ts.length = tys.length) → tyOff tys tys.length = cs.length →
-    ∀ i (hi : i < tys.length) j (hj : j < tys[i].ctors.length) (h1 : tyOff tys i + j < (ctorsOf tys Ts cs).length)
+    ∀ i (hi : i < tys.length) j (_hj : j < tys[i].ctors.length) (h1 : tyOff tys i + j < (ctorsOf tys Ts cs).length)
       (h2 : tyOff tys i + j < cs.length),
       (ctorsOf tys Ts cs)[tyOff tys i + j] = (cs[tyOff tys i + j], Ts[i]'(by omega))
   | [], _, _, _, _, i, hi, _, _, _, _ => by simp at hi
@@ -191,7 +191,7 @@ theorem outerG_ok (st : StateD) (s : AState) (ctorIx : Std.HashMap NIdx Nat) (ct
       (∀ i (hi : i < tys.length) j (hj : j < (tys[i]).ctors.length),
         ctorIx[(ls[i]'(by omega))[j]'(by rw [hll i (by omega)]; exact hj)]? =
           some (o + tyOff tys i + j)) →
-      (∀ i (hi : i < tys.length) j (hj : j < (tys[i]).ctors.length) (hg : o + tyOff tys i + j < cts.length),
+      (∀ i (hi : i < tys.length) j (_hj : j < (tys[i]).ctors.length) (hg : o + tyOff tys i + j < cts.length),
         CtorTw st s nPd (Ts[i]'(by omega)) cts[o + tyOff tys i + j] j) →
       orderBlockCtorsD st (s.store.nodeCount + 1) ctorIx cts.toArray nPd (Ts.zip ls) out s =
         .ok ((none, out ++ (ctorsOf tys Ts (cts.drop o)).toArray), s)

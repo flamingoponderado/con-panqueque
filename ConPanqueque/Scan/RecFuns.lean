@@ -42,21 +42,21 @@ theorem appEnd_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byt
   apply retP_decsOf
   have hlk := recEntry_lookup [0, 0] t
   have hks : ∀ e ∈ appSpec.keys, ActOK 2 e.2.2 := by
-    intro e he; simp only [appSpec, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at he
+    intro e he; simp only [appSpec, List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl <;> simp [ActOK]
   have e := recBody_spec (σ := σ) appSpec 2 t A b hp hb hc hks (by decide) i hi [.n 0, .n 0] rfl sI (Or.inl rfl)
     ((recLocals [0, 0]).foldl (fun s (x, w) => setVarHOLFinite x (.val (.word w)) s) t) rfl rfl rfl rfl rfl
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2]; exact lb)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2]; exact ln)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2]; exact li)
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2])
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2])
-    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2])
-    (by intro x hx; simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
-        rcases hx with rfl | rfl | rfl | rfl | rfl <;> exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2]⟩)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sG, sW, sS, sC, sK, sV, sKK, sE2]; exact lb)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sN, sG, sW, sS, sC, sK, sV, sKK, sE2]; exact ln)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sI, sG, sW, sS, sC, sK, sV, sKK, sE2]; exact li)
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2])
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2])
+    (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2])
+    (by intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with rfl | rfl | rfl | rfl | rfl <;> exact ⟨0, by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2]⟩)
     (by intro k hk; simp only [List.length_cons, List.length_nil] at hk
         refine ⟨0, ?_, ?_⟩
-        · rw [hlk]; rcases (show k = 0 ∨ k = 1 by omega) with rfl | rfl <;> simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2]
+        · rw [hlk]; rcases (show k = 0 ∨ k = 1 by omega) with rfl | rfl <;> simp (config := {decide := true}) [recLocals, slotName, slotNames, sG, sW, sS, sC, sK, sV, sKK, sE2]
         · rcases (show k = 0 ∨ k = 1 by omega) with rfl | rfl <;> simp [SlotOK, natCap])
   refine retP_mono e ?_
   rintro w ⟨j, slots', hro, hjb, hw, -⟩

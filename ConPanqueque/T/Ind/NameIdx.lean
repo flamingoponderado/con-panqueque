@@ -119,7 +119,7 @@ theorem ni_spec (C : Ctx) (hc : C.code.lookup fNameIdx = some (niParams.map (fun
     have hlw := nd_lt_iff j j (by omega) (by omega)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, niParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
       (fun h => absurd rfl h) (fun _ => ?_)
-    exact specR_returnI _ (BitVec.ofNat 64 j) (by simp +decide [sev, Env.get, niParams, ctxEnv])
+    exact specR_returnI _ (BitVec.ofNat 64 j) (by simp +decide [Env.get, niParams, ctxEnv])
       (fun t' ht' => ⟨H, List.prefix_refl _, by simp [nameIdxP], sr_of_eq ht'.sr rfl rfl rfl rfl⟩)
   | succ f ih =>
     intro j H s hp hb hf hj
@@ -151,16 +151,16 @@ theorem ni_spec (C : Ctx) (hc : C.code.lookup fNameIdx = some (niParams.map (fun
     by_cases he : blk[j].name = n
     · refine specR_ifI _ _ hcmp (fun _ => ?_) (fun h => by simp [he] at h)
       rw [ite_eq_left he]
-      exact specR_returnI _ (BitVec.ofNat 64 j) (by simp +decide [sev, Env.get, niParams, ctxEnv])
+      exact specR_returnI _ (BitVec.ofNat 64 j) (by simp +decide [Env.get, niParams, ctxEnv])
         (fun t' ht' => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht'.sr rfl rfl rfl rfl⟩)
     · refine specR_ifI _ _ hcmp (fun h => by simp [he] at h) (fun _ => ?_)
       rw [ite_eq_right he]
       refine specR_congr (m' := (pure (nameIdxP blk k n f (j + 1)) : AM Nat) >>= fun r => pure r) (by simp) ?_
       refine specR_callNIH (C := ctxH C H) niR fNameIdx niParams [vv niP, .op .add [vv niJ, .const 1], vv niK, vv niN]
         niBody [cellA C ob, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 k, Enc.idxW n] (by decide) rfl
-        (by simp +decide [ctxLocals, niLocals]) hc
-        ⟨by simp +decide [sev, Env.get, niParams, ctxEnv], by simp +decide [sev, Env.get, niParams, ctxEnv]; exact word_add1_eq j,
-          by simp +decide [sev, Env.get, niParams, ctxEnv], by simp +decide [sev, Env.get, niParams, ctxEnv], trivial⟩
+        (by simp +decide) hc
+        ⟨by simp +decide [Env.get, niParams, ctxEnv], by simp +decide [sev, Env.get, niParams, ctxEnv]; exact word_add1_eq j,
+          by simp +decide [Env.get, niParams, ctxEnv], by simp +decide [Env.get, niParams, ctxEnv], trivial⟩
         (PostN (ctxH C H)) (fun r w _ _ => w = BitVec.ofNat 64 r) (fun r w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu niParams _ rfl hlk)
           (ih (j + 1) H s hp hb (by omega) (by omega)))

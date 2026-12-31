@@ -77,7 +77,7 @@ theorem Blt.fix [hF : Has R (FixR m0)] (h : Blt V Z R Q0 P L s') {i k j : Nat} (
   refine ld32_congr (by unfold ptB at e ⊢; omega) (hF.has Q hr _ (.inr (.inr ?_)))
   unfold ptB at e a8 ⊢; omega
 
-theorem PaR.kept {Z : W → Prop} (hz : ∀ q, Z q → ¬ PaW q) : Kept Z (PaR (G := G)) := ⟨fun Q Q' h r => PaI.keep r (fun w e => h.den w e) fun q hq => h.mem q hq.out.1 (fun x => hz q x hq) hq.out.2⟩
+theorem PaR.kept {Z : W → Prop} (hz : ∀ q, Z q → ¬ PaW q) : Kept Z (PaR (G := G)) := ⟨fun _Q _Q' h r => PaI.keep r (fun w e => h.den w e) fun q hq => h.mem q hq.out.1 (fun x => hz q x hq) hq.out.2⟩
 
 /-- **The proofs of a pin set.** -/
 theorem Blt.ptP [hF : Has R (FixR m0)] [hP : Has R PaR] (h : Blt V Z R Q0 P L s') {i k n j : Nat} (hi : i < 64) (hk : k < 11) (hn : n ≤ 120) (h0 : ld32 C m0 (nw (ptB i k + 4)) = some (nw n)) (hj : j < n) :

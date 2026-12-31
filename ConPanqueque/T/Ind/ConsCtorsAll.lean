@@ -34,7 +34,7 @@ def fCca := ofString "consBlockCtors"
 def ccaParams : List MlS := [ccaOm, ccaI, ccaN, ccaNP]
 def ccaLocals : List MlS := [ccaMi, ccaOc, ccaT, ccaOl, ccaNc, ccaX, ccaY]
 
-def ccaBody (C : Ctx) : ProgHOL 64 := prologue ccaLocals
+def ccaBody (_C : Ctx) : ProgHOL 64 := prologue ccaLocals
   (.ite (.cmp .lower (vv ccaI) (vv ccaN))
     (.seq (.assign .local ccaMi (.load .one (.op .add [vv ccaOm, .op .add [.panop .mul [vv ccaI, .const 8], .const 8]])))
     (.seq (.assign .local ccaOc (.load .one (vv ccaMi)))
@@ -66,7 +66,7 @@ theorem find_consSumCtors_ne (nP : Nat) (T : NIdx) :
     have hne : c.1.name ≠ n := h c List.mem_cons_self
     have : ((IConstantInfo.ctorInfo c.1 nP c.2 T).name == n) = false := by
       show (c.1.name == n) = false; simpa using hne
-    rw [if_neg (by simp [this])]
+    rw [ite_eq_right (by simp [this])]
 
 /-- The constructor names of all members distinct: member `i`'s distinct, and apart from every later member's. -/
 theorem ctorNames_split (ms : List MemberShape) (i : Nat) (hi : i < ms.length)
@@ -121,20 +121,20 @@ theorem cca_spec (C : Ctx) (hc : CCACodes C) (nP : Nat) (hnP : nP < 2 ^ 63) (ms 
     have hil : i < ms.length := by omega
     refine specR_prologue (postEnv_locals _) (cca_none _ _) ?_
     have hlw := ConPanqueque.T.Decl.nd_lt_iff i ms.length (by omega) (by omega)
-    refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, ccaParams, ctxEnv,
+    refine specR_ifI _ 1 (by simp only [sev, sev_vv]; simp +decide [Env.get, ccaParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hil]) (fun _ => ?_) (fun h => absurd h (by decide))
     obtain ⟨mi, hmi, hrep⟩ := hM.2 i hil
     obtain ⟨⟨oc, hoc, hcv⟩, -, -, ⟨ol, hol, hctr⟩⟩ := hrep
     refine UD.specR_heapLoadI' (C := ctxNew C fe EH envM H) ccaMi _ (om + 1 + i) _ (get_prefix hmi hpH) (by decide)
       (by simp +decide [sev, Env.get, ccaParams, ctxEnv]; exact cellA_mulIdx C om i (by omega)) ?_
     refine UD.specR_heapLoadI' (C := ctxNew C fe EH envM H) ccaOc (vv ccaMi) mi _ (get_prefix hoc hpH) (by decide)
-      (by simp [sev, Env.get_cons]; rfl) ?_
+      (by simp [Env.get_cons]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxNew C fe EH envM H) ccaT (vv ccaOc) oc _ (get_prefix hcv.1 hpH) (by decide)
-      (by simp [sev, Env.get_cons]; rfl) ?_
+      (by simp [Env.get_cons]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxNew C fe EH envM H) ccaOl _ (mi + 3) _ (get_prefix hol hpH) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C mi 3) ?_
     refine UD.specR_heapLoadI' (C := ctxNew C fe EH envM H) ccaNc (vv ccaOl) ol _ (get_prefix hctr.1 hpH) (by decide)
-      (by simp [sev, Env.get_cons]; rfl) ?_
+      (by simp [Env.get_cons]; rfl) ?_
     have hmem : ms[i] ∈ ms := List.getElem_mem hil
     obtain ⟨hnd1, hdisj⟩ := ctorNames_split ms i hil hnd
     have hgi : (ms.map memberGroup).drop i =
@@ -161,9 +161,9 @@ theorem cca_spec (C : Ctx) (hc : CCACodes C) (nP : Nat) (hnP : nP < 2 ^ 63) (ms 
         (csc_spec C hc.csc nP hnP ms[i].cvT.name ms[i].ctors ol hctr (hcl _ hmem) (hden _ hmem) hnd1
           _ 0 fe EH envM H s rfl (Nat.zero_le _) hpH hpE hok hg hF hL hnew0)))
       (fun r w s6 C6 ⟨er, EH7, envM7, H7, eC, h1, h2, h3, h4, h5, h6⟩ => ?_)
-    · exact ⟨by simp +decide [sev, Env.get_cons] <;> rfl, rfl, by simp +decide [sev, Env.get_cons] <;> rfl,
-        by simp +decide [sev, Env.get_cons, Env.get, ccaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons] <;> rfl, trivial⟩
+    · exact ⟨by simp +decide [Env.get_cons], rfl, by simp +decide [Env.get_cons],
+        by simp +decide [Env.get, ccaParams, ctxEnv],
+        by simp +decide [Env.get_cons], trivial⟩
     subst eC
     have hnew' : ∀ m ∈ ms.drop (i + 1), ∀ c ∈ m.ctors, r.find? c.1.name = none := by
       intro m hm c hc
@@ -181,10 +181,10 @@ theorem cca_spec (C : Ctx) (hc : CCACodes C) (nP : Nat) (hnP : nP < 2 ^ 63) (ms 
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccaParams _ rfl hlk)
         (ih (i + 1) r EH7 envM7 H7 s6 (by omega) (by omega) h2 h1 h3 h4 h5 h6 hnew'))
       (fun r' w s7 C7 ⟨EH8, envM8, H8, eC, g1, g2, g3, g4⟩ => ?_)
-    · exact ⟨by simp +decide [sev, Env.get_cons, Env.get, ccaParams, ctxEnv] <;> rfl,
-        by simp +decide [sev, Env.get_cons, Env.get, ccaParams, ctxEnv]; exact e_succ i,
-        by simp +decide [sev, Env.get_cons, Env.get, ccaParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, ccaParams, ctxEnv], trivial⟩
+    · exact ⟨by simp +decide [Env.get, ccaParams, ctxEnv],
+        by simp +decide [sev, Env.get, ccaParams, ctxEnv]; exact e_succ i,
+        by simp +decide [Env.get, ccaParams, ctxEnv],
+        by simp +decide [Env.get, ccaParams, ctxEnv], trivial⟩
     subst eC
     exact specR_returnI _ 0 rfl (fun t ht => ⟨EH8, envM8, H8, g1, g2, g3, sr_of_eq ht.sr rfl rfl rfl rfl, g4⟩)
 

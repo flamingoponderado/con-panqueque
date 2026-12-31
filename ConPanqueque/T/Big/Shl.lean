@@ -884,14 +884,14 @@ theorem shl_spec (C : Ctx) (hok : CtxOK C) (s : AState) (a b : Nat) (oa ob : Nat
     simp only [sev, sev_vv, Env.get_cons]
     simp
     apply BitVec.eq_of_toNat_eq
-    simp [Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt hbB']
+    simp [Nat.shiftRight_eq_div_pow]
     omega) ?_
   have hand : b &&& 63 = b % 64 := Nat.and_two_pow_sub_one_eq_mod b 6
   refine specR_assignI gR _ (BitVec.ofNat 64 (b % 64)) (by decide) (by
     simp only [sev, sev_vv, Env.get_cons]
     simp
     apply BitVec.eq_of_toNat_eq
-    simp [BitVec.toNat_and, Nat.mod_eq_of_lt hbB', hand]
+    simp [BitVec.toNat_and]
     have h64 : b % 64 < 18446744073709551616 := Nat.lt_of_lt_of_le (Nat.mod_lt b (by decide)) (by decide)
     have hb2 : b < 18446744073709551616 := hbB'
     rw [Nat.mod_eq_of_lt hb2, hand]
@@ -933,7 +933,7 @@ theorem shl_spec (C : Ctx) (hok : CtxOK C) (s : AState) (a b : Nat) (oa ob : Nat
   refine specR_congr (m' := (pure (a * 2 ^ r) : AM Nat) >>= fun tt => pure (a <<< b)) rfl ?_
   have hlim : (limbs a).length + (limbs (2 ^ r)).length < 2 ^ 59 := by rw [limbs_two_pow r hr64]; simp; omega
   refine specR_callNIH gT fMul mulParams [vv gX, vv gP] (mulBody C) [cellA C oa, cellA C H1.length] (by decide) rfl
-    (by decide) hcm ⟨by simp +decide [sev, Env.get, shlParams, ctxEnv], by simp [sev], trivial⟩
+    (by decide) hcm ⟨by simp +decide [Env.get, shlParams, ctxEnv], by simp, trivial⟩
     (fun tt w s' st => (pure (a * 2 ^ r) : AM Nat) s = .ok (tt, s') ∧ PostH (ctxH C HP) s tt w s' st)
     (fun tt w s' H2 => tt = a * 2 ^ r ∧ s' = s ∧ ∃ o2, w = cellA C o2 ∧ BlkAt H2 o2 (limbs tt))
     (fun tt w s' st ⟨hrun, H2, o2, hp, hw, hb, hs, hsr⟩ => by
@@ -1043,7 +1043,7 @@ theorem shl_spec (C : Ctx) (hok : CtxOK C) (s : AState) (a b : Nat) (oa ob : Nat
       simp only [List.length_append, List.length_replicate] at hi
       by_cases hiq : i < q
       · rw [fillI_get?, ite_eq_right (by omega), fillI_get?, ite_eq_left ⟨by omega, by omega, by rw [hB1]; omega⟩]
-        simp [List.getElem_append_left (show i < (List.replicate q (0 : BitVec 64)).length by simp; exact hiq),
+        simp [
           List.getD_eq_getElem?_getD, show H3.length + 1 + i - (H3.length + 1) = i by omega, hiq]
       · rw [fillI_get?, ite_eq_left ⟨by omega, by omega, by rw [hBz, hB1]; omega⟩]
         rw [List.getElem_append_right (by simp; omega)]

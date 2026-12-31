@@ -47,7 +47,7 @@ theorem ofLimbs_digit : ∀ (R : List (BitVec 64)) (k : Nat) (hk : k < R.length)
   | r :: R, 0, _ => by
     simp [ofLimbs]
     apply BitVec.eq_of_toNat_eq
-    simp [Nat.add_mul_mod_self_left]
+    simp
     exact (Nat.mod_eq_of_lt r.isLt).symm
   | r :: R, k + 1, hk => by
     rw [List.getElem_cons_succ, ofLimbs_digit R k (by simpa using hk)]

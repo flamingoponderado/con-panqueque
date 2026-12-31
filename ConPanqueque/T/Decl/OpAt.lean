@@ -63,7 +63,7 @@ theorem nth_spec (C : Ctx) (hok : CtxOK C)
     refine specR_prologue (fun _ _ _ _ _ ⟨h1, h2⟩ => ⟨h1, sr_of_eq h2 rfl rfl rfl rfl⟩)
       (Knot.params_none C [ntX] [ntW, ntI] _ (by decide) (by decide)) ?_
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ctxEnv]) (fun _ => ?_) (fun h => absurd h (by decide))
-    exact specR_returnI _ _ (by simp +decide [sev, Env.get, ctxEnv]) (fun t ht =>
+    exact specR_returnI _ _ (by simp +decide [Env.get, ctxEnv]) (fun t ht =>
       ⟨⟨o, w1, w2, rfl, h0, h1, h2, h3, h4⟩, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | i + 1, (p, prf, tp) :: L, w, s, hi, h8, hr => by
     obtain ⟨o, w1, w2, w', rfl, h0, h1, h2, h3, h4, h5, h6⟩ := hr
@@ -77,14 +77,14 @@ theorem nth_spec (C : Ctx) (hok : CtxOK C)
       (by simp +decide [sev, Env.get, ctxEnv]; exact cellA_add_ofNat C o 3) ?_
     refine specR_callPv (C := C) ntX fNth [ntW, ntI] [vv ntX, .op .sub [vv ntI, .const 1]] nthBody
       [w', BitVec.ofNat 64 i] (L[i]'(by simp at hi; omega)) (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get, ctxEnv]; exact Ex.ofNat_succ_sub_one i, trivial⟩
+      ⟨by simp +decide [Env.get], by simp +decide [sev, Env.get, ctxEnv]; exact Ex.ofNat_succ_sub_one i, trivial⟩
       (PostOp C) (fun a w _ H' => H' = C.H ∧ OpCell C.HB C.H w a)
       (fun a w s' st ⟨hc', hsr⟩ => ⟨C.H, List.prefix_refl _, ⟨rfl, hc'⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [ntW, ntI] _ rfl hlk)
         (nth_spec C hok hc i L w' s (by simp at hi; omega) (by omega) h6))
       (fun w H' _ ⟨eH, hw⟩ => ?_)
     subst eH
-    exact specR_returnI _ w (by simp +decide [sev, Env.get]) (fun t ht => ⟨by simpa using hw, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ w (by simp +decide [Env.get]) (fun t ht => ⟨by simpa using hw, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

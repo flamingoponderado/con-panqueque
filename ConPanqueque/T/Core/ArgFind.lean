@@ -319,13 +319,13 @@ theorem postAF_locals (C : Ctx) (s : AState) vs uh nm : ∀ a w s' (st : PState 
 theorem af_spec (C : Ctx) (hcf : C.code.lookup fAf = some (afParams.map (fun p => (p, ShapeHOL.one)), afBody, .one))
     (hcn : C.code.lookup NEq.fNeq = some ([(NEq.pNa, .one), (NEq.pNb, .one)], NEq.neqBody, .one))
     (s : AState)
-    (hwf : LStoreWF s.store.ls)
+    (_hwf : LStoreWF s.store.ls)
     (khs : List NIdx) (ks : List ConLeche.Name) (ok : Nat)
     (hks : ∀ j (hj : j < khs.length), C.EH[ok + j]? = some (Enc.idxW khs[j])) (hkl : ks.length = khs.length)
     (hkd : ∀ j (hj : j < khs.length), ∃ f, denoteNAux s.store.ns f khs[j] = some (ks[j]'(by omega)))
     (hklen : khs.length < 2 ^ 60)
     (us : LsIdx) (uh : List LIdx) (vs : List ConLeche.Level) (huv : s.store.lss.view us = some uh)
-    (hvl : vs.length = uh.length) (hvd : ∀ j (hj : j < uh.length), denoteL s.store.ls uh[j] = some (vs[j]'(by omega)))
+    (hvl : vs.length = uh.length) (_hvd : ∀ j (hj : j < uh.length), denoteL s.store.ls uh[j] = some (vs[j]'(by omega)))
     (n : NIdx) (nm : ConLeche.Name) (fn : Nat) (hn : denoteNAux s.store.ns fn n = some nm) :
     ∀ k i, khs.length - i = k → i ≤ khs.length →
       SpecR (σ := σ) (Pre C s (afParams.zip [Enc.idxW n, ecell C ok, BitVec.ofNat 64 khs.length, Enc.idxW us,
@@ -385,17 +385,17 @@ theorem af_spec (C : Ctx) (hcf : C.code.lookup fAf = some (afParams.map (fun p =
     subst hw
     subst H1
     by_cases heq : ks[i] = nm
-    · refine specR_ifI _ 1 (by simp [sev, boolW, heq]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW, heq]) (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [ConLeche.Level.subst.go, heq, ite_true]
       exact specR_returnI _ (BitVec.ofNat 64 (i + 1)) (by simp +decide [sev, Env.get, afParams, ctxEnv]; exact word_add1_eq i)
         (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl, Or.inr ⟨i, hiv, by omega, rfl, rfl⟩⟩)
-    · refine specR_ifI _ 0 (by simp [sev, boolW, heq]) (fun h => absurd rfl h) (fun _ => ?_)
+    · refine specR_ifI _ 0 (by simp [boolW, heq]) (fun h => absurd rfl h) (fun _ => ?_)
       simp only [ConLeche.Level.subst.go, heq, ite_false]
       refine specR_callPure (C := ctxH C C.H) afR fAf afParams
         [vv afN, vv afK, vv afL, vv afU, .op .add [vv afI, .const 1]] afBody
         [Enc.idxW n, ecell C ok, BitVec.ofNat 64 khs.length, Enc.idxW us, BitVec.ofNat 64 (i + 1)]
         (ConLeche.Level.subst.go (ks.drop (i + 1)) (vs.drop (i + 1)) nm) (by decide) rfl (by decide) hcf
-        ⟨by simp +decide [Env.get, afParams, ctxEnv], by simp +decide [Env.get, afParams, ctxEnv] <;> rfl,
+        ⟨by simp +decide [Env.get, afParams, ctxEnv], by simp +decide [Env.get, afParams, ctxEnv],
           by simp +decide [Env.get, afParams, ctxEnv], by simp +decide [Env.get, afParams, ctxEnv],
           by simp +decide [sev, Env.get, afParams, ctxEnv]; exact word_add1_eq i, trivial⟩
         (PostAF C s vs uh nm) (fun r w _ H' => H' = C.H ∧ ((w = 0 ∧ r = .param nm) ∨

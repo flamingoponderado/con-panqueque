@@ -384,11 +384,11 @@ theorem zp_spec (C : Ctx) (hcf : C.code.lookup fZp = some (zpParams.map (fun p =
     subst hw
     subst H1
     by_cases heq : ks[i] = nm
-    · refine specR_ifI _ 1 (by simp [sev, boolW, heq]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW, heq]) (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [ConLeche.Level.subst.go, heq, ite_true]
-      refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+      refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
       refine specR_assignI lDh (vv zpU) (Enc.idxW us) (by decide) (by simp +decide [Env.get, zpParams, ctxEnv]) ?_
-      refine specR_lsviewPI (C := ctxH C C.H) us (by simp) (by simp <;> rfl) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+      refine specR_lsviewPI (C := ctxH C C.H) us (by simp) (by simp; rfl) (by simp +decide [Env.get, ctxEnv]; rfl) (by decide)
         (fun vl2 Pl2 hvl2 _ _ => ?_)
       rw [huv] at hvl2
       cases hvl2
@@ -405,13 +405,13 @@ theorem zp_spec (C : Ctx) (hcf : C.code.lookup fZp = some (zpParams.map (fun p =
       subst H2; subst hw
       exact specR_returnI _ (boolW (nz (vs[i]'(by omega)))) (by simp)
         (fun t ht => ⟨rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-    · refine specR_ifI _ 0 (by simp [sev, boolW, heq]) (fun h => absurd rfl h) (fun _ => ?_)
+    · refine specR_ifI _ 0 (by simp [boolW, heq]) (fun h => absurd rfl h) (fun _ => ?_)
       simp only [ConLeche.Level.subst.go, heq, ite_false]
       refine specR_callPure (C := ctxH C C.H) zpR fZp zpParams
         [vv zpN, vv zpK, vv zpL, vv zpU, .op .add [vv zpI, .const 1]] zpBody
         [Enc.idxW n, ecell C ok, BitVec.ofNat 64 khs.length, Enc.idxW us, BitVec.ofNat 64 (i + 1)]
         (nz (ConLeche.Level.subst.go (ks.drop (i + 1)) (vs.drop (i + 1)) nm)) (by decide) rfl (by decide) hcf
-        ⟨by simp +decide [Env.get, zpParams, ctxEnv], by simp +decide [Env.get, zpParams, ctxEnv] <;> rfl,
+        ⟨by simp +decide [Env.get, zpParams, ctxEnv], by simp +decide [Env.get, zpParams, ctxEnv],
           by simp +decide [Env.get, zpParams, ctxEnv], by simp +decide [Env.get, zpParams, ctxEnv],
           by simp +decide [sev, Env.get, zpParams, ctxEnv]; exact word_add1_eq i, trivial⟩
         (PostBS C s) (fun b w _ H' => H' = C.H ∧ w = boolW b)

@@ -344,12 +344,12 @@ theorem bpEnd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok : 
       (betaEnvA coreWalkFuel t (args.extract st i) (args.toList.drop i)) (PostWS C) := by
   unfold bpEnd
   refine specR_rcI hok hbe.rc bE2 (vv bA) (vv bS) (vv bI) o (args.toList.map Enc.idxW) st i (by decide) hblk hsi
-    (by simp; omega) (by simp; omega) (by simp [sev, hA]) (by simp [sev, hS]) (by simp [sev, hI])
+    (by simp; omega) (by simp; omega) (by simp [hA]) (by simp [hS]) (by simp [hI])
     (fun H1 o1 hp1 hb1 => ?_)
   refine specR_lorI (C := ctxH C H1) (ctxOK_H hok H1) hbe.lor bE3 (vv bA) (vv bI) (vv bN) args o i args.size
     (by decide) (blkAt_mono hblk hp1) (by omega) (by omega) (Nat.le_refl _)
-    (by simp +decide [sev, Env.get, hA]; rfl) (by simp +decide [sev, Env.get, hI])
-    (by simp +decide [sev, Env.get, hN]) (fun H2 w2 hp2 hl2 => ?_)
+    (by simp +decide [Env.get, hA]; rfl) (by simp +decide [Env.get, hI])
+    (by simp +decide [Env.get, hN]) (fun H2 w2 hp2 hl2 => ?_)
   have e1 : (args.toList.drop i).take (args.size - i) = args.toList.drop i := List.take_of_length_le (by simp)
   rw [e1] at hl2
   have hb2 : BlkAt H2 o1 ((args.extract st i).toList.map Enc.idxW) := by
@@ -357,14 +357,14 @@ theorem bpEnd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok : 
   exact specR_callWSH (C := C) (Hc := C.H) (hp1.trans hp2) bR fBe bevBeParams
     [.const (BitVec.ofNat 64 coreWalkFuel), vv bT, vv bE2, vv bE3] bevBeBody
     [BitVec.ofNat 64 coreWalkFuel, Enc.idxW t, cellA C o1, w2] (by decide) rfl (by decide) hbe.be
-    ⟨rfl, by simp +decide [sev, Env.get, hT], by simp +decide [sev, Env.get], by simp +decide [sev, Env.get], trivial⟩
+    ⟨rfl, by simp +decide [Env.get, hT], by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩
     (bevBe_spec ra C hok hbe coreWalkFuel CV.coreWalkFuel_lt t (args.extract st i) (args.toList.drop i) o1 w2 s H2 hb2
       (by simp; omega) hl2)
 
 theorem bp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hbe : BeAll C)
     (hcb : C.code.lookup fBp = some (bpParams.map (fun p => (p, ShapeHOL.one)), bpBody, .one))
     (args : Array EIdx) (o : Nat) (hblk : BlkAt C.H o (args.toList.map Enc.idxW)) (hsz : args.size < 2 ^ 58)
-    (st : Nat) (hst : st < 2 ^ 63) :
+    (st : Nat) (_hst : st < 2 ^ 63) :
     ∀ k (t : EIdx) (i : Nat) (s : AState), args.size - i = k → i ≤ args.size → st ≤ i →
       SpecR (σ := σ) (Pre C s (bpParams.zip [Enc.idxW t, BitVec.ofNat 64 st, cellA C o, BitVec.ofNat 64 i,
         BitVec.ofNat 64 args.size])) bpBody s (betaPeel t st args i) (PostWS C) := by

@@ -331,7 +331,7 @@ theorem addOne_row (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ) {x : Ex
   · simp only [Expr.WScoped]; exact ⟨trivial, hfx.1⟩
   · simp only [Expr.looseBVarsBounded, Bool.and_eq_true]; exact ⟨trivial, hfx.2.1⟩
   · intro l hl
-    simp only [Expr.fvarLeaves, List.mem_append, List.not_mem_nil, false_or, or_false] at hl
+    simp only [Expr.fvarLeaves, List.mem_append, List.not_mem_nil, false_or] at hl
     exact hfx.2.2 l hl
   · intro l hl
     simp only [Expr.fvarLeaves, List.mem_append, List.not_mem_nil, false_or, or_false] at hl ⊢

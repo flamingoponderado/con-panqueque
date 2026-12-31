@@ -149,7 +149,7 @@ theorem keyP_step {C : Ctx} {s : AState} {Γ : Env} {D : List MlS} (hD : ∀ x �
     have ht4 : tagOf p = 4 := by
       refine Classical.byContradiction fun hne => ?_
       have := tagOf_lt p
-      apply h4; rw [if_neg]; intro e
+      apply h4; rw [ite_eq_right]; intro e
       exact hne (tagOf_inj (tagOf_lt p) (by omega) e)
     cases p with
     | indDecl block nP =>
@@ -159,7 +159,7 @@ theorem keyP_step {C : Ctx} {s : AState} {Γ : Env} {D : List MlS} (hD : ∀ x �
         (sev_off _ C ovP o 2 (by simp (config := {decide := true}) [T.Env.get_cons, hP]))) ?_
       have hB : T.Env.get ((ovB, cellA C ob) :: (ovT, BitVec.ofNat 64 (tagOf (IDeclaration.indDecl block nP))) :: Γ)
           ovB = some (cellA C (ob + 0)) := by simp (config := {decide := true}) [T.Env.get_cons]
-      refine step_seq (step_loadW ovO (vv ovB) ob _ hblk.1 (hD _ (by simp [ovVars])) (by simpa [sev, vv] using hB)) ?_
+      refine step_seq (step_loadW ovO (vv ovB) ob _ hblk.1 (hD _ (by simp [ovVars])) (by simp [sev, vv])) ?_
       let Γb : Env := (ovO, BitVec.ofNat 64 (List.map (cellA C) os).length) :: (ovB, cellA C ob) ::
         (ovT, BitVec.ofNat 64 (tagOf (IDeclaration.indDecl block nP))) :: Γ
       refine step_cont (Q := fun t => block ≠ [] ∧ Inv C s Γb [] D t)
@@ -173,7 +173,7 @@ theorem keyP_step {C : Ctx} {s : AState} {Γ : Env} {D : List MlS} (hD : ∀ x �
         | nil => exact absurd rfl hne
         | cons _ _ => simp
       have hb0 := hblk.2 0 (by simpa using hos)
-      try simp only [List.getElem_map] at hb0
+      simp only [List.getElem_map] at hb0
       refine step_seq (step_loadW ovO (offE ovB 1) (ob + 1 + 0) _ hb0 (hD _ (by simp [ovVars]))
         (sev_off _ C ovB ob _ (by simp (config := {decide := true}) [Γb, T.Env.get_cons]))) ?_
       have hc := hcie 0 (by rw [← hlen]; exact hos) hos

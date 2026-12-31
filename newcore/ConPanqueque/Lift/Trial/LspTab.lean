@@ -173,7 +173,7 @@ theorem lsp_dom {C : Ctx} (hD : DomL C) {q : W} (h8 : q.toNat % 8 = 0) (h1 : 152
 theorem EPre.lsp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hF : LspFree T) {c c' : Lsp} {ty : Gh} {b : W} {s s' : St σ} {I : IdMap} {fs : State}
     (h : EPre (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s I fs) (hφ : SameF s.ffi s'.ffi) (hm : ∀ q, ¬ LspOwn q → s'.mem q = s.mem q) (hc : LspS c' s'.mem) :
     EStep (lvlSvc hctx hD hX slot S) (T.withLsp c') nn ty b s.mem s.ffi I fs ty s' I fs :=
-  h.own hV hφ (O := LspOwn) (fun q hq => ⟨hq.sep.1, hq.sep.2.1, hq.sep.2.2.1, hq.sep.2.2.2.1⟩) hm ⟨hF h.tab.1 hφ hm, hc⟩
+  h.own hV hφ (O := LspOwn) (fun _q hq => ⟨hq.sep.1, hq.sep.2.1, hq.sep.2.2.1, hq.sep.2.2.2.1⟩) hm ⟨hF h.tab.1 hφ hm, hc⟩
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.copy64_wp

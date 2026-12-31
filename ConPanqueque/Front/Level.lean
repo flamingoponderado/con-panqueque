@@ -76,7 +76,7 @@ theorem lvSucc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
     simp [StateD.level, hlu]
   rw [hm2]
   refine callLN fh fInternLSucc [lEu] [vv fy] internLSuccBody [Enc.idxW lu] (by decide) rfl (hD fh (by simp)) hcS
-    ⟨by simp [sev, vv, Env.get_cons], trivial⟩ (.succ lu) (internLSucc_body_spec ra C hok s lu)
+    ⟨by simp [sev, vv], trivial⟩ (.succ lu) (internLSucc_body_spec ra C hok s lu)
     (fun h s' _ => ?_)
   have g2 : ∀ y, y ≠ fh → y ≠ fy → y ≠ fx →
       Env.get ((fh, Enc.idxW h) :: (fy, Enc.idxW lu) :: (fy, Enc.idxW lu + 1) :: (fx, 0) :: Γ) y = Env.get Γ y :=
@@ -84,7 +84,7 @@ theorem lvSucc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
   refine specR_tblSetI hok jL cap st.levels hrel hcap (vv fTL) (vv fI) (vv fh)
     (by simp only [sev, vv]; rw [g2 _ (by decide) (by decide) (by decide)]; exact hTL) i hic h
     (by simp only [sev, vv]; rw [g2 _ (by decide) (by decide) (by decide)]; exact hI)
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+    (by simp [sev, vv]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 /-- `param n` at index `i` (the name from the name table). -/
@@ -123,7 +123,7 @@ theorem lvParam_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
     simp [StateD.name, hn]
   rw [hm2]
   refine callLN fh fInternLParam [lEn] [vv fy] internLParamBody [Enc.idxW n] (by decide) rfl (hD fh (by simp)) hcP
-    ⟨by simp [sev, vv, Env.get_cons], trivial⟩ (.param n) (internLParam_body_spec ra C hok s n)
+    ⟨by simp [sev, vv], trivial⟩ (.param n) (internLParam_body_spec ra C hok s n)
     (fun h s' _ => ?_)
   have g2 : ∀ y, y ≠ fh → y ≠ fy → y ≠ fx →
       Env.get ((fh, Enc.idxW h) :: (fy, Enc.idxW n) :: (fy, Enc.idxW n + 1) :: (fx, 0) :: Γ) y = Env.get Γ y :=
@@ -131,7 +131,7 @@ theorem lvParam_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
   refine specR_tblSetI hok jL cap st.levels hrel hcap (vv fTL) (vv fI) (vv fh)
     (by simp only [sev, vv]; rw [g2 _ (by decide) (by decide) (by decide)]; exact hTL) i hic h
     (by simp only [sev, vv]; rw [g2 _ (by decide) (by decide) (by decide)]; exact hI)
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+    (by simp [sev, vv]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 /-- `max a b` / `imax a b` at index `i`. -/
@@ -142,7 +142,7 @@ def lvBinP (f : MlS) : ProgHOL 64 :=
         (.seq (.call (some (some (.local, fh), none)) f [vv fy, vv fz])
           (tblSetP (vv fTL) (vv fI) (vv fh) (.return (.const 0))))))
 
-theorem lvBin_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
+theorem lvBin_spec (_ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (f : MlS) (body : ProgHOL 64) (mk : LIdx → LIdx → LNodeView) (rmk : Nat → Nat → LevelRec)
     (hcB : C.code.lookup f = some ([(lEu, .one), (lEv, .one)], body, .one))
     (hbody : ∀ (s : AState) (u v : LIdx),
@@ -176,7 +176,7 @@ theorem lvBin_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     (by simp only [sev, vv]; rw [g2 _ (by decide) (by decide)]; exact hV) (fun lb hlb => ?_)
   rw [hred st i a b la lb hg hla hlb]
   refine callLN fh f [lEu, lEv] [vv fy, vv fz] body [Enc.idxW la, Enc.idxW lb] (by decide) rfl (hD fh (by simp)) hcB
-    ⟨by simp [sev, vv, Env.get_cons, show fy ≠ fz from by decide], by simp [sev, vv, Env.get_cons], trivial⟩ (mk la lb) (hbody s la lb)
+    ⟨by simp [sev, vv, show fy ≠ fz from by decide], by simp [sev, vv], trivial⟩ (mk la lb) (hbody s la lb)
     (fun h s' _ => ?_)
   have g3 : ∀ y, y ≠ fh → y ≠ fz → y ≠ fy → y ≠ fx →
       Env.get ((fh, Enc.idxW h) :: (fz, Enc.idxW lb) :: (fz, Enc.idxW lb + 1) :: (fy, Enc.idxW la) ::
@@ -185,7 +185,7 @@ theorem lvBin_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
   refine specR_tblSetI hok jL cap st.levels hrel hcap (vv fTL) (vv fI) (vv fh)
     (by simp only [sev, vv]; rw [g3 _ (by decide) (by decide) (by decide) (by decide)]; exact hTL) i hic h
     (by simp only [sev, vv]; rw [g3 _ (by decide) (by decide) (by decide) (by decide)]; exact hI)
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+    (by simp [sev, vv]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 theorem lvMax_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)

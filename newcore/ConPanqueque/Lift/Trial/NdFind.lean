@@ -213,7 +213,7 @@ theorem find_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {tag
         have a1 : path (k0, k1) hn (15 + 1) = hom (k0, k1) hn := by unfold path; rw [ite_eq_right c, ite_eq_right (by omega)]; omega
         have a2 : endA (k0, k1) (15 + 1) = 0 := by unfold endA; rw [ite_eq_right c, ite_eq_right (by omega)]
         rw [a1, a2]
-        simp only [List.set, List.tail, List.tail_cons]
+        simp only [List.tail]
       · rw [ite_eq_right c2] at g
         refine absurd g (s0 _ ?_)
         have : path (k0, k1) hn (i + 1) = path (k0, k1) hn i + 1 := by unfold path; rw [ite_eq_right c, ite_eq_right c, ite_eq_right c2, ite_eq_right (by omega)]; omega
@@ -232,7 +232,7 @@ theorem find_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {tag
         · simp only [ite_eq_right c2] at g ⊢
           rw [ite_eq_right (by omega), ite_eq_right (by omega)]; exact ⟨by omega, rfl⟩
     rw [q.1, q.2]
-    simp only [List.set, List.tail, List.tail_cons]
+    simp only [List.tail]
 end
 end ConPanqueque.Lift.Nd
 #print axioms ConPanqueque.Lift.Nd.find_wp

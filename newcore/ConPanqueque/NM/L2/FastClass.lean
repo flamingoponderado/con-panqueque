@@ -313,11 +313,11 @@ theorem headLeaf2_spec {s : State} (hwf : s.WF) {root d r : Nat} {e R : Expr}
   | bvar i =>
     simp only [absNRow, headLeafH]
     by_cases hi : i < d
-    · rw [if_pos hi, if_pos hi]
+    · rw [ite_eq_left hi, ite_eq_left hi]
       rcases domAt_spec hwf (d - 1 - i) root e hroot with ⟨dn, D, h1, h2, h3⟩ | ⟨h1, h2⟩
       · rw [h1, h2]; exact ⟨h3, rfl⟩
       · rw [h1, h2]; trivial
-    · rw [if_neg hi, if_neg hi]; exact ⟨rfl, rfl⟩
+    · rw [ite_eq_right hi, ite_eq_right hi]; exact ⟨rfl, rfl⟩
   | _ => trivial
 
 theorem typeLeaf2_spec {s : State} (hwf : s.WF) {t : Nat} {e : Expr} (hn : NR s t e) :
@@ -394,8 +394,8 @@ theorem termLeaf2_spec {s : State} (hwf : s.WF) : ∀ (k n d : Nat) (e : Expr), 
     | bvar j =>
       simp only [termLeaf2, hrd, absNRow, termLeaf]
       by_cases hj : j < d
-      · rw [if_pos hj, if_pos hj]; trivial
-      · rw [if_neg hj, if_neg hj]; exact rfl
+      · rw [ite_eq_left hj, ite_eq_left hj]; trivial
+      · rw [ite_eq_right hj, ite_eq_right hj]; exact rfl
     | proj S i x =>
       simp only [termLeaf2, hrd, absNRow, termLeaf]
       exact ⟨rfl, rfl⟩
@@ -450,7 +450,7 @@ theorem resAt_spec {s : State} (hJ : J env s) {c n : Nat} {ci : ConstantInfo}
   obtain ⟨-, -, hty, htyN, har, hres⟩ := hJ.ct.gen c ci hfind
   unfold resAt
   by_cases hn : n = (s.ct c).arity
-  · rw [if_pos hn, hn, har, peelPis_piCount]
+  · rw [ite_eq_left hn, hn, har, peelPis_piCount]
     cases hr : (s.ct c).res with
     | none =>
       rw [hr] at hres
@@ -460,7 +460,7 @@ theorem resAt_spec {s : State} (hJ : J env s) {c n : Nat} {ci : ConstantInfo}
       rw [hr] at hres
       exact ⟨fun l' h => by
         cases h; exact ⟨hres.1, by rw [formerResSort_some hres.2]⟩, fun h => nomatch h⟩
-  · rw [if_neg hn]
+  · rw [ite_eq_right hn]
     exact peelSort_spec hJ.inv ⟨hty, htyN⟩
 
 theorem kindOf_some (ci : ConstantInfo) : kindOf (some ci) ≠ 0 := by
@@ -488,18 +488,18 @@ theorem headTC2_spec (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hcmp : c
   cases hfind : env.find? (s.atoms.name c) with
   | none =>
     rw [hfind] at hkind
-    rw [if_pos (show (s.ct c).kind = 0 from hkind)] at h
+    rw [ite_eq_left (show (s.ct c).kind = 0 from hkind)] at h
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
     exact ⟨AStep.refl _, (headTC_none _ _ hfind).symm⟩
   | some ci =>
     rw [hfind] at hkind
-    rw [if_neg (by rw [hkind]; exact kindOf_some ci)] at h
+    rw [ite_eq_right (by rw [hkind]; exact kindOf_some ci)] at h
     obtain ⟨hlps, hnlps, -, -, har, -⟩ := hJ.ct.gen c ci hfind
     by_cases hlen : (s.atoms.lvls ls).length = (s.ct c).nlps
-    · rw [if_pos hlen] at h
+    · rw [ite_eq_left hlen] at h
       rw [hnlps] at hlen
       by_cases hn : n ≤ (s.ct c).arity
-      · rw [if_pos hn] at h
+      · rw [ite_eq_left hn] at h
         obtain ⟨ha, hb⟩ := resAt_spec hJ (n := n) hfind
         cases hra : resAt s c n with
         | none =>
@@ -518,12 +518,12 @@ theorem headTC2_spec (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hcmp : c
           rw [hr, headTC_eq hfind hlen hp]
           show zcl (a1.inst inst) (a1.lvl u) = _
           rw [hinst, hx.lvl u hu, hlps]
-      · rw [if_neg hn] at h
+      · rw [ite_eq_right hn] at h
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
         refine ⟨AStep.refl _, (headTC_peel hfind fun u hu => ?_).symm⟩
         rw [peelPis_gt _ _ (by rw [← har]; omega)] at hu
         exact nomatch hu
-    · rw [if_neg hlen] at h
+    · rw [ite_eq_right hlen] at h
       rw [hnlps] at hlen
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
       exact ⟨AStep.refl _, (headTC_len _ hfind hlen).symm⟩
@@ -691,15 +691,15 @@ theorem constTC2_spec (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hcmp : 
   cases hfind : env.find? (s.atoms.name c) with
   | none =>
     rw [hfind] at hkind
-    rw [if_pos (show (s.ct c).kind = 0 from hkind)] at h
+    rw [ite_eq_left (show (s.ct c).kind = 0 from hkind)] at h
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
     exact ⟨AStep.refl _, (constTC_none _ hfind).symm⟩
   | some ci =>
     rw [hfind] at hkind
-    rw [if_neg (by rw [hkind]; exact kindOf_some ci)] at h
+    rw [ite_eq_right (by rw [hkind]; exact kindOf_some ci)] at h
     obtain ⟨hlps, hnlps, hty, htyN, -, -⟩ := hJ.ct.gen c ci hfind
     by_cases hlen : (s.atoms.lvls ls).length = (s.ct c).nlps
-    · rw [if_pos hlen] at h
+    · rw [ite_eq_left hlen] at h
       rw [hnlps] at hlen
       obtain ⟨inst, s1, h1, h2⟩ := mbind_ok h
       obtain ⟨a1, hf, rfl⟩ := atomM_ok h1
@@ -715,7 +715,7 @@ theorem constTC2_spec (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hcmp : 
       rw [hr, constTC_eq hfind hlen]
       show typeNodeC env _ _ (a1.inst inst) = _
       rw [hinst, hlps]
-    · rw [if_neg hlen] at h
+    · rw [ite_eq_right hlen] at h
       rw [hnlps] at hlen
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
       exact ⟨AStep.refl _, (constTC_len hfind hlen).symm⟩
@@ -736,15 +736,15 @@ theorem famTC2_spec (hcmp : cmp.OK) {s : State} (hJ : J env s) (c n : Nat) :
   cases hfind : env.find? (s.atoms.name c) with
   | none =>
     rw [hfind] at hkind
-    rw [if_pos (show (s.ct c).kind = 0 from hkind)]
+    rw [ite_eq_left (show (s.ct c).kind = 0 from hkind)]
   | some ci =>
     rw [hfind] at hkind
-    rw [if_neg (by rw [hkind]; exact kindOf_some ci)]
+    rw [ite_eq_right (by rw [hkind]; exact kindOf_some ci)]
     obtain ⟨-, -, -, -, har, hres⟩ := hJ.ct.gen c ci hfind
     dsimp only
     rw [har]
     by_cases hn : n = piCount ci.toConstantVal.type
-    · rw [if_pos hn, if_pos hn]
+    · rw [ite_eq_left hn, ite_eq_left hn]
       cases hr : (s.ct c).res with
       | none => rw [hr] at hres; rw [hres]
       | some l =>
@@ -752,7 +752,7 @@ theorem famTC2_spec (hcmp : cmp.OK) {s : State} (hJ : J env s) (c n : Nat) :
         rw [hres.2]
         dsimp only
         rw [hcmp.never _ l hres.1]
-    · rw [if_neg hn, if_neg hn]
+    · rw [ite_eq_right hn, ite_eq_right hn]
 
 /-- At a field body's residual node. -/
 def bodyTC2 (cmp : LvlCmp) (s : State) (r : Nat) : Option Bool :=
@@ -810,21 +810,21 @@ theorem projTC2_spec (hcmp : cmp.OK) {s : State} (hJ : J env s) (S i : Nat) :
       dsimp only
       subst hnf
       by_cases hi : i < t.numFields
-      · rw [if_pos hi]
+      · rw [ite_eq_left hi]
         cases hb : (s.ct S).bodies[i]? with
         | none =>
           have : ¬ i < t.bodies.size := by
             rw [← hlen]; exact Nat.not_lt.mpr (List.getElem?_eq_none_iff.mp hb)
-          rw [if_neg fun hh => this hh.2]
+          rw [ite_eq_right fun hh => this hh.2]
         | some n =>
           obtain ⟨hn, hN⟩ := hbody i n hb
           have hlt : i < t.bodies.size := by
             rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hb).1
           dsimp only
-          rw [if_pos ⟨hi, hlt⟩]
+          rw [ite_eq_left ⟨hi, hlt⟩]
           exact bodyTC2_spec hcmp hJ
             (stripPi_spec hJ.inv.wf (n + 1) n 0 _ (Nat.lt_succ_self _) ⟨hn, hN⟩).2
-      · rw [if_neg hi, if_neg fun hh => hi hh.1]
+      · rw [ite_eq_right hi, ite_eq_right fun hh => hi hh.1]
 
 /-- The answer at a leaf of a term node that is not a slot of the frame. -/
 def mleafTC2 (ops : AtomOps) (io : InstOps) (cmp : LvlCmp) (inst : Nat) :
@@ -939,13 +939,13 @@ theorem atc2_spec (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hcmp : cmp.
       intro f fr hf j m r s' hh
       rw [atcSlot_get]
       rcases slot_spec hwf hf j with ⟨h0, hg | hg⟩ | ⟨hvr, hg⟩
-      · rw [if_pos h0] at hh
+      · rw [ite_eq_left h0] at hh
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hh)
         rw [hg]; exact ⟨AStep.refl _, rfl⟩
-      · rw [if_pos h0] at hh
+      · rw [ite_eq_left h0] at hh
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hh)
         rw [hg]; exact ⟨AStep.refl _, by simp [atc]⟩
-      · rw [if_neg (Nat.pos_iff_ne_zero.mp hvr.1.1)] at hh
+      · rw [ite_eq_right (Nat.pos_iff_ne_zero.mp hvr.1.1)] at hh
         rw [hg]
         exact atc2_spec hops hk hio hcmp k _ m s s' _ r hJ hvr hh
     cases row with
@@ -990,11 +990,11 @@ theorem atc2_spec (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hcmp : cmp.
       simp only [atc2, hrd] at h
       by_cases hn : n = 0
       · subst hn
-        rw [if_pos rfl] at h
+        rw [ite_eq_left rfl] at h
         obtain ⟨hs, hr⟩ := typeNode2_spec hops hk hio hcmp hJ hN
           (by rw [finst_of hf]; exact (hwf.frames f fr hf).1) (hslot f fr hf) h
         exact ⟨hs, by rw [hr, atc_pi, finst_of hf]⟩
-      · rw [if_neg hn] at h
+      · rw [ite_eq_right hn] at h
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
         exact ⟨AStep.refl _, (atc_pi_ne _ _ _ _ hn).symm⟩
     | thunk nd f =>
@@ -1003,12 +1003,12 @@ theorem atc2_spec (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hcmp : cmp.
       simp only [atc2, hrd] at h
       rw [isAppN_spec hwf hN] at h
       by_cases hn : n = 0 ∧ isAppE (absN s.atoms s.nodes nd) = true
-      · rw [if_pos hn] at h
+      · rw [ite_eq_left hn] at h
         obtain ⟨rfl, happ⟩ := hn
         obtain ⟨hs, hr⟩ := typeNode2_spec hops hk hio hcmp hJ hN
           (by rw [finst_of hf]; exact (hwf.frames f fr hf).1) (hslot f fr hf) h
         exact ⟨hs, by rw [hr, atc_thunk _ _ happ, finst_of hf]⟩
-      · rw [if_neg hn] at h
+      · rw [ite_eq_right hn] at h
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
         exact ⟨AStep.refl _, (atc_thunk_ne _ _ hn).symm⟩
     | lam nd f =>
@@ -1058,13 +1058,13 @@ theorem termNode2_spec (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hcmp :
     dsimp only at h ⊢
     rw [fastSlot_get]
     rcases slot_spec hwf hf j with ⟨h0, hg | hg⟩ | ⟨hvr, hg⟩
-    · rw [if_pos h0] at h
+    · rw [ite_eq_left h0] at h
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
       rw [hg]; exact ⟨AStep.refl _, rfl⟩
-    · rw [if_pos h0] at h
+    · rw [ite_eq_left h0] at h
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
       rw [hg]; exact ⟨AStep.refl _, by simp [fastV]⟩
-    · rw [if_neg (Nat.pos_iff_ne_zero.mp hvr.1.1)] at h
+    · rw [ite_eq_right (Nat.pos_iff_ne_zero.mp hvr.1.1)] at h
       rw [hg]
       exact hrec _ _ _ _ hvr h
   | never =>

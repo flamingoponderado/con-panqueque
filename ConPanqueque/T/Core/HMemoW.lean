@@ -25,13 +25,13 @@ def MNodesW (C : Ctx) (H : List (BitVec 64)) : BitVec 64 → List ((BitVec 64 ×
 theorem mnodes_monoW {C : Ctx} {H H' : List (BitVec 64)} (hp : H <+: H') :
     ∀ (p : BitVec 64) (xs : List ((BitVec 64 × BitVec 64) × BitVec 64)), MNodesW C H p xs → MNodesW C H' p xs
   | _, [], h => h
-  | p, ((a, b), v) :: xs, ⟨o, nx, h1, h0, h2, h3, h4, h5, h6⟩ =>
+  | _p, ((_a, _b), _v) :: xs, ⟨o, nx, h1, h0, h2, h3, h4, h5, h6⟩ =>
     ⟨o, nx, h1, h0, pfx_get hp h2, pfx_get hp h3, pfx_get hp h4, pfx_get hp h5, mnodes_monoW hp nx xs h6⟩
 
 theorem mnodes_HW {C : Ctx} {H H' : List (BitVec 64)} :
     ∀ {p : BitVec 64} {xs : List ((BitVec 64 × BitVec 64) × BitVec 64)}, MNodesW (ctxH C H') H p xs → MNodesW C H p xs
   | _, [], h => h
-  | _, ((_, _), _) :: xs, ⟨o, nx, h1, h0, h2, h3, h4, h5, h6⟩ => ⟨o, nx, h1, h0, h2, h3, h4, h5, mnodes_HW h6⟩
+  | _, ((_, _), _) :: _xs, ⟨o, nx, h1, h0, h2, h3, h4, h5, h6⟩ => ⟨o, nx, h1, h0, h2, h3, h4, h5, mnodes_HW h6⟩
 
 
 theorem mnodes_toHW {C : Ctx} {H H' : List (BitVec 64)} :
@@ -290,8 +290,8 @@ theorem hml_specW (C : Ctx) (hok : CtxOK C)
     refine specR_assignI hmI (.op .and [hashE (vv hmA) (vv hmB), vv hmM]) (hmHash a b &&& m) (by decide)
       (by
         have e := sev_hashE (Γ := (hmM, m) :: (ctxEnv (ctxH C H) ++ hmlParams.zip [cellA C o, a, b]))
-          (ea := vv hmA) (eb := vv hmB) (a := a) (b := b) (by simp +decide [sev, Env.get, hmlParams, ctxEnv])
-          (by simp +decide [sev, Env.get, hmlParams, ctxEnv])
+          (ea := vv hmA) (eb := vv hmB) (a := a) (b := b) (by simp +decide [Env.get, hmlParams, ctxEnv])
+          (by simp +decide [Env.get, hmlParams, ctxEnv])
         simp only [sev, e]; simp +decide [Env.get]) ?_
     obtain ⟨hd, xs, hhd, hxs, hfx⟩ := hbk (hmBkt m a b) (hmBkt_le m a b)
     have hbl := hmBkt_le m a b
@@ -302,8 +302,8 @@ theorem hml_specW (C : Ctx) (hok : CtxOK C)
     have hfab := hfx a b rfl
     refine specR_callPure (C := ctxH C H) hmR fMl mlParams [vv hmD, vv hmA, vv hmB] mlBody
       [hd, a, b] (xs.lookup (a, b)) (by decide) rfl (by decide) hcl
-      ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get, hmlParams, ctxEnv],
-        by simp +decide [sev, Env.get, hmlParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get], by simp +decide [Env.get, hmlParams, ctxEnv],
+        by simp +decide [Env.get, hmlParams, ctxEnv], trivial⟩
       (PostWVW (ctxH C H) s) (fun r w s' H' => w = optWG id r ∧ H' = H)
       (fun r w s' st ⟨h1, h2, h3⟩ => ⟨H, List.prefix_refl _, ⟨h2, rfl⟩, by subst h1; exact h3⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu mlParams _ rfl hlk)
@@ -313,29 +313,29 @@ theorem hml_specW (C : Ctx) (hok : CtxOK C)
     cases hlk : xs.lookup (a, b) with
     | some v =>
       rw [hfab, lookup_or_someW hlk]
-      refine specR_ifI (vv hmR) (v + 1) (by simp [sev, Env.get, optWG, hlk]) (fun _ => ?_)
+      refine specR_ifI (vv hmR) (v + 1) (by simp [Env.get, optWG]) (fun _ => ?_)
         (fun e => absurd e (hv v (by rw [hfab, lookup_or_someW hlk])))
-      exact specR_returnI _ (v + 1) (by simp [sev, Env.get, optWG, hlk])
+      exact specR_returnI _ (v + 1) (by simp [Env.get, optWG])
         (fun t ht => ⟨rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     | none =>
       have hfg : f (a, b) = g (a, b) := by rw [hfab, hlk]; rfl
       rw [hfg]
-      refine specR_ifI (vv hmR) 0 (by simp [sev, Env.get, optWG, hlk]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI (vv hmR) 0 (by simp [Env.get, optWG]) (fun h => absurd rfl h) (fun _ => ?_)
       refine UD.specR_heapLoadI' (C := ctxH C H) hmQ (.op .add [vv hmP, .const 16]) (o + 2) q hq (by decide)
         (by simp +decide [sev, Env.get, hmlParams, ctxEnv]
             exact (show _ = cellA C (o + 2) by simpa using ExPre.cellA_off C o 2)) ?_
       refine specR_congr (m' := (pure (g (a, b)) : AM (Option (BitVec 64))) >>= fun r => pure r) (by simp) ?_
       refine specR_callNIH (C := ctxH C H) hmR fHml hmlParams [vv hmQ, vv hmA, vv hmB] hmlBody [q, a, b]
         (by decide) rfl (by decide) hc
-        ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get, hmlParams, ctxEnv],
-          by simp +decide [sev, Env.get, hmlParams, ctxEnv], trivial⟩
+        ⟨by simp +decide [Env.get], by simp +decide [Env.get, hmlParams, ctxEnv],
+          by simp +decide [Env.get, hmlParams, ctxEnv], trivial⟩
         (PostWVW (ctxH C H) s) (fun r w s' H' => w = optWG id r ∧ s' = s ∧ H' = H)
         (fun r w s' st ⟨h1, h2, h3⟩ => ⟨H, List.prefix_refl _, ⟨h2, h1, rfl⟩, by subst h1; exact h3⟩)
         (fun u hu _ hlk' => Knot.specR_of_pre u (pre_of_lookups hu hmlParams _ rfl hlk')
           (ih o H q g s (fun v e => hv v (by rw [hfg]; exact e)) hold (by omega)))
         (fun r w s' H' _ ⟨hw, hs', hH'⟩ => ?_)
       subst hw hs' hH'
-      exact specR_returnI _ (optWG id r) (by simp [sev, Env.get]) (fun t ht => ⟨rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      exact specR_returnI _ (optWG id r) (by simp [Env.get]) (fun t ht => ⟨rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 /-- **`hmemoLookup`** at a hashed memo. -/
 theorem hml_specMW (C : Ctx) (hok : CtxOK C)
@@ -387,11 +387,11 @@ theorem specR_putIW {C : Ctx} (hok : CtxOK C) {H0 H : List (BitVec 64)} {s : ASt
   have hlay := hok.heapLay
   unfold putP
   refine UD.specR_heapLoadI' (C := ctxH C H) hmM (.op .add [vv hmO, .const 8]) (o + 1) m hm hD.1
-    (by simp +decide [sev, Env.get, hO]; exact cellA_add8 C o) ?_
+    (by simp +decide [sev, hO]; exact cellA_add8 C o) ?_
   refine specR_assignI hmI (.op .and [hashE (vv hmA) (vv hmB), vv hmM]) (hmHash a b &&& m) hD.2.1
     (by
       have e := sev_hashE (Γ := (hmM, m) :: Γ) (ea := vv hmA) (eb := vv hmB) (a := a) (b := b)
-        (by simp +decide [sev, Env.get, hA]) (by simp +decide [sev, Env.get, hB])
+        (by simp +decide [Env.get, hA]) (by simp +decide [Env.get, hB])
       simp only [sev, e]; simp +decide [Env.get]) ?_
   obtain ⟨hd, xs, hhd, hxs, hfx⟩ := hbk (hmBkt m a b) (hmBkt_le m a b)
   have hbl := hmBkt_le m a b
@@ -407,32 +407,32 @@ theorem specR_putIW {C : Ctx} (hok : CtxOK C) {H0 H : List (BitVec 64)} {s : ASt
   have hL1 := hp1'.length_le
   change SpecR (Inv (ctxH C (H1 ++ ws)) s ((hmN, cellA C H1.length) :: _) _ _) _ _ _ _
   refine specR_heapStoreI (ctxOK_H hok _) (vv hmN) (vv hmA) H1.length (by show _ < (H1 ++ ws).length; simp; omega) a
-    (by simp <;> rfl) (by simp +decide [sev, Env.get, hA]) ?_
+    (by simp; rfl) (by simp +decide [Env.get, hA]) ?_
   change SpecR (Inv (ctxH C ((H1 ++ ws).set H1.length a)) _ _ _ _) _ _ _ _
   refine specR_heapStoreI (ctxOK_H hok _) (.op .add [vv hmN, .const 8]) (vv hmB) (H1.length + 1)
     (by show _ < ((H1 ++ ws).set _ _).length; simp; omega) b (by simp +decide [sev, Env.get]; exact cellA_add8 C _)
-    (by simp +decide [sev, Env.get, hB]) ?_
+    (by simp +decide [Env.get, hB]) ?_
   change SpecR (Inv (ctxH C (((H1 ++ ws).set H1.length a).set (H1.length + 1) b)) _ _ _ _) _ _ _ _
   refine specR_heapStoreI (ctxOK_H hok _) (.op .add [vv hmN, .const 16]) (vv hmV) (H1.length + 2)
     (by show _ < (((H1 ++ ws).set _ _).set _ _).length; simp; omega) (v)
     (by simp +decide [sev, Env.get]; show cellA C H1.length + _ = cellA C (H1.length + 2); simpa using ExPre.cellA_off C H1.length 2)
-    (by simp +decide [sev, Env.get, hV]) ?_
+    (by simp +decide [Env.get, hV]) ?_
   change SpecR (Inv (ctxH C ((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)))
     _ _ _ _) _ _ _ _
   refine specR_heapStoreI (ctxOK_H hok _) (.op .add [vv hmN, .const 24]) (vv hmD) (H1.length + 3)
     (by show _ < ((((H1 ++ ws).set _ _).set _ _).set _ _).length; simp; omega) hd
     (by simp +decide [sev, Env.get]; show cellA C H1.length + _ = cellA C (H1.length + 3); simpa using ExPre.cellA_off C H1.length 3)
-    (by simp +decide [sev, Env.get]) ?_
+    (by simp +decide [Env.get]) ?_
   change SpecR (Inv (ctxH C (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)).set
     (H1.length + 3) hd)) s ((hmN, cellA C H1.length) :: _) _ _) _ _ _ _
   have g0 : (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)).set
-      (H1.length + 3) hd)[H1.length]? = some a := by simp [List.getElem?_set, hws]
+      (H1.length + 3) hd)[H1.length]? = some a := by simp [hws]
   have g1 : (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)).set
-      (H1.length + 3) hd)[H1.length + 1]? = some b := by simp [List.getElem?_set, hws]
+      (H1.length + 3) hd)[H1.length + 1]? = some b := by simp [hws]
   have g2 : (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)).set
-      (H1.length + 3) hd)[H1.length + 2]? = some (v) := by simp [List.getElem?_set, hws]
+      (H1.length + 3) hd)[H1.length + 2]? = some (v) := by simp [hws]
   have g3 : (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)).set
-      (H1.length + 3) hd)[H1.length + 3]? = some hd := by simp [List.getElem?_set, hws]
+      (H1.length + 3) hd)[H1.length + 3]? = some hd := by simp [hws]
   have hlen4 : (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)).set
       (H1.length + 3) hd).length = H1.length + 4 := by simp [hws]
   have hpre : H <+: ((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)).set
@@ -448,13 +448,13 @@ theorem specR_putIW {C : Ctx} (hok : CtxOK C) {H0 H : List (BitVec 64)} {s : ASt
     (by
       simp +decide [bktE, sev, Env.get, hO]
       exact bkt_addr' C o (hmHash a b &&& m) (by rw [← hbkt]; omega))
-    (by simp +decide [sev, Env.get]) ?_
+    (by simp +decide [Env.get]) ?_
   have gc : (B4.set (o + 3 + hmBkt m a b) (cellA C H1.length))[o]? = some c := by
     rw [List.getElem?_set_ne (by omega), pfx_getE hpre (by omega)]; exact hc
   refine UD.specR_heapLoadI' (C := ctxH C (B4.set (o + 3 + hmBkt m a b) (cellA C H1.length))) hmC (vv hmO) o c gc
-    hD.2.2.2.2 (by simp +decide [sev, Env.get, hO]; rfl) ?_
+    hD.2.2.2.2 (by simp +decide [Env.get, hO]; rfl) ?_
   refine specR_heapStoreI (ctxOK_H hok _) (vv hmO) (.op .add [vv hmC, .const 1]) o
-    (by show _ < (B4.set _ _).length; simp; omega) (c + 1) (by simp +decide [sev, Env.get, hO]; rfl)
+    (by show _ < (B4.set _ _).length; simp; omega) (c + 1) (by simp +decide [Env.get, hO]; rfl)
     (by simp +decide [sev, Env.get]) ?_
   generalize hB6 : (B4.set (o + 3 + hmBkt m a b) (cellA C H1.length)).set o (c + 1) = B6
   have hl6 : B6.length = H1.length + 4 := by rw [← hB6]; simp [hlen4]
@@ -489,7 +489,7 @@ theorem specR_putIW {C : Ctx} (hok : CtxOK C) {H0 H : List (BitVec 64)} {s : ASt
         · have hne : (a', b') ≠ (a, b) := by
             intro x; obtain ⟨rfl, rfl⟩ := Prod.mk.inj x; exact e hab.symm
           unfold hmUpdW; rw [ite_eq_right hne]; exact e3 a' b' hab
-  exact specR_returnI _ (cellA C o) (by simp +decide [sev, Env.get, hO])
+  exact specR_returnI _ (cellA C o) (by simp +decide [Env.get, hO])
     (fun t ht => ⟨rfl, B6, by omega, fun j hj => by rw [hagr j (by omega) (by omega) (by omega)]; exact h0a j hj,
       ⟨n + 1, hlay6⟩, by rw [← hB6]; exact sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -515,7 +515,7 @@ theorem specR_freshPutIW {C : Ctx} (hok : CtxOK C) {H0 H : List (BitVec 64)} {s 
   refine specR_fact (F := 8 * (nm.toNat + 4) < 2 ^ 64) (fun _ _ => by omega) (fun h8 => ?_)
   refine specR_allocI (C := ctxH C H) hmO (.shift .lsl (.op .add [vv hmN, .const 4]) (.const 3)) (nm.toNat + 4) h8 dO
     (fun w => by
-      simp +decide only [sev, Env.get_cons, hN, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.map_some]
+      simp +decide only [sev, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
       simp +decide [Env.get, hN]
       rw [← shl3_add4 nm hnm]
       apply BitVec.eq_of_toNat_eq
@@ -530,24 +530,24 @@ theorem specR_freshPutIW {C : Ctx} (hok : CtxOK C) {H0 H : List (BitVec 64)} {s 
   have hL1 := hp1'.length_le
   change SpecR (Inv (ctxH C (H1 ++ ws)) s ((hmO, cellA C H1.length) :: _) _ _) _ _ _ _
   refine specR_heapStoreI (ctxOK_H hok _) (vv hmO) (.const 0) H1.length (by show _ < (H1 ++ ws).length; simp; omega) 0
-    (by simp <;> rfl) rfl ?_
+    (by simp; rfl) rfl ?_
   change SpecR (Inv (ctxH C ((H1 ++ ws).set H1.length 0)) _ _ _ _) _ _ _ _
   refine specR_heapStoreI (ctxOK_H hok _) (.op .add [vv hmO, .const 8]) (vv hmN) (H1.length + 1)
     (by show _ < ((H1 ++ ws).set _ _).length; simp; omega) nm (by simp +decide [sev, Env.get]; exact cellA_add8 C _)
-    (by simp +decide [sev, Env.get, hN]) ?_
+    (by simp +decide [Env.get, hN]) ?_
   change SpecR (Inv (ctxH C (((H1 ++ ws).set H1.length 0).set (H1.length + 1) nm)) _ _ _ _) _ _ _ _
   refine specR_heapStoreI (ctxOK_H hok _) (.op .add [vv hmO, .const 16]) (vv hmQ) (H1.length + 2)
     (by show _ < (((H1 ++ ws).set _ _).set _ _).length; simp; omega) q
     (by simp +decide [sev, Env.get]; show cellA C H1.length + _ = cellA C (H1.length + 2); simpa using ExPre.cellA_off C H1.length 2)
-    (by simp +decide [sev, Env.get, hQ]) ?_
+    (by simp +decide [Env.get, hQ]) ?_
   change SpecR (Inv (ctxH C ((((H1 ++ ws).set H1.length 0).set (H1.length + 1) nm).set (H1.length + 2) q)) _ _ _ _)
     _ _ _ _
   have g0 : ((((H1 ++ ws).set H1.length 0).set (H1.length + 1) nm).set (H1.length + 2) q)[H1.length]? = some 0 := by
-    simp [List.getElem?_set, hws]
+    simp [hws]
   have g1 : ((((H1 ++ ws).set H1.length 0).set (H1.length + 1) nm).set (H1.length + 2) q)[H1.length + 1]? = some nm := by
-    simp [List.getElem?_set, hws]
+    simp [hws]
   have g2 : ((((H1 ++ ws).set H1.length 0).set (H1.length + 1) nm).set (H1.length + 2) q)[H1.length + 2]? = some q := by
-    simp [List.getElem?_set, hws]
+    simp [hws]
   have hlen3 : ((((H1 ++ ws).set H1.length 0).set (H1.length + 1) nm).set (H1.length + 2) q).length =
       H1.length + (nm.toNat + 4) := by simp [hws]
   have hpre : H <+: (((H1 ++ ws).set H1.length 0).set (H1.length + 1) nm).set (H1.length + 2) q :=
@@ -610,12 +610,12 @@ theorem hmi_specW (C : Ctx) (hok : CtxOK C) (L : Nat) (a b : BitVec 64) (v : Bit
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, hmiParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
       (fun h => absurd rfl h) (fun _ => ?_)
     refine UD.specR_heapLoadI' (C := ctxH C H) hmC (vv hmP) o c hc hD.2.2.2.2.1
-      (by simp +decide [sev, Env.get, hmiParams, ctxEnv]; rfl) ?_
+      (by simp +decide [Env.get, hmiParams, ctxEnv]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) hmM (.op .add [vv hmP, .const 8]) (o + 1) m hm hD.1
       (by simp +decide [sev, Env.get, hmiParams, ctxEnv]; exact cellA_add8 C o) ?_
     refine specR_ifI _ (if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower c (m <<< (1 : Nat) + 2) then 1 else 0)
       (by simp +decide [sev, Env.get]) (fun _ => ?_) (fun _ => ?_)
-    · refine specR_assignI hmO (vv hmP) (cellA C o) hD.2.2.2.2.2.1 (by simp +decide [sev, Env.get, hmiParams, ctxEnv]) ?_
+    · refine specR_assignI hmO (vv hmP) (cellA C o) hD.2.2.2.2.2.1 (by simp +decide [Env.get, hmiParams, ctxEnv]) ?_
       exact specR_putIW hok L k (cellA C o) a b v f ⟨hD.1, hD.2.1, hD.2.2.1, hD.2.2.2.1, hD.2.2.2.2.1⟩
         (by simp +decide [Env.get]) (by simp +decide [Env.get, hmiParams, ctxEnv]) (by simp +decide [Env.get, hmiParams, ctxEnv])
         (by simp +decide [Env.get, hmiParams, ctxEnv]) hl' (Nat.le_refl _) (fun _ _ => rfl)
@@ -632,7 +632,7 @@ theorem hmi_specW (C : Ctx) (hok : CtxOK C) (L : Nat) (a b : BitVec 64) (v : Bit
         rw [e1, Nat.mod_eq_of_lt (show m.toNat * 2 ^ 3 < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]; omega
       refine specR_assignI hmN (.op .add [.shift .lsl (vv hmM) (.const 3), .const 7]) (m <<< (3 : Nat) + 7)
         hD.2.2.2.1 (by simp +decide [sev, Env.get]) ?_
-      refine specR_assignI hmQ (vv hmP) (cellA C o) (by decide) (by simp +decide [sev, Env.get, hmiParams, ctxEnv]) ?_
+      refine specR_assignI hmQ (vv hmP) (cellA C o) (by decide) (by simp +decide [Env.get, hmiParams, ctxEnv]) ?_
       exact specR_freshPutIW hok L (k + 1) (cellA C o) (m <<< (3 : Nat) + 7) a b v f hD (by simp +decide [Env.get])
         (by simp +decide [Env.get]) (by simp +decide [Env.get, hmiParams, ctxEnv]) (by simp +decide [Env.get, hmiParams, ctxEnv])
         (by simp +decide [Env.get, hmiParams, ctxEnv]) (by rw [hnm]; omega) hl' hLH (Nat.le_refl _) (fun _ _ => rfl)
@@ -660,7 +660,7 @@ theorem specR_mlInsIW {α : Type} {C : Ctx} (hok : CtxOK C) {H : List (BitVec 64
   have hL := hp1'.length_le
   change SpecR (Inv (ctxH C (H1 ++ ws)) s ((x, cellA C H1.length) :: Γ) _ _) _ _ _ _
   refine specR_heapStoreI (ctxOK_H hok _) (vv x) ea H1.length (by show _ < (H1 ++ ws).length; simp; omega) a
-    (by simp <;> rfl) (hea _) ?_
+    (by simp; rfl) (hea _) ?_
   change SpecR (Inv (ctxH C ((H1 ++ ws).set H1.length a)) _ _ _ _) _ _ _ _
   refine specR_heapStoreI (ctxOK_H hok _) (.op .add [vv x, .const 8]) eb (H1.length + 1)
     (by show _ < ((H1 ++ ws).set _ _).length; simp; omega) b (by simp +decide [sev]; exact cellA_add8 C _) (heb _) ?_
@@ -678,13 +678,13 @@ theorem specR_mlInsIW {α : Type} {C : Ctx} (hok : CtxOK C) {H : List (BitVec 64
   change SpecR (Inv (ctxH C (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)).set
     (H1.length + 3) pw)) s ((x, cellA C H1.length) :: Γ) _ _) _ _ _ _
   have g0 : (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)).set
-      (H1.length + 3) pw)[H1.length]? = some a := by simp [List.getElem?_set, hws]
+      (H1.length + 3) pw)[H1.length]? = some a := by simp [hws]
   have g1 : (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)).set
-      (H1.length + 3) pw)[H1.length + 1]? = some b := by simp [List.getElem?_set, hws]
+      (H1.length + 3) pw)[H1.length + 1]? = some b := by simp [hws]
   have g2 : (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)).set
-      (H1.length + 3) pw)[H1.length + 2]? = some (v) := by simp [List.getElem?_set, hws]
+      (H1.length + 3) pw)[H1.length + 2]? = some (v) := by simp [hws]
   have g3 : (((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)).set
-      (H1.length + 3) pw)[H1.length + 3]? = some pw := by simp [List.getElem?_set, hws]
+      (H1.length + 3) pw)[H1.length + 3]? = some pw := by simp [hws]
   generalize hB4 : ((((H1 ++ ws).set H1.length a).set (H1.length + 1) b).set (H1.length + 2) (v)).set
     (H1.length + 3) pw = B4 at g0 g1 g2 g3
   have hlen4 : B4.length = H1.length + 4 := by rw [← hB4]; simp [hws]

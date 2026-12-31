@@ -309,7 +309,7 @@ theorem sev_size (Γ : Env) (len : Nat) (hl : len < 2 ^ 58) (h : Γ.get nL = som
   · subst h0; simp
   · have : BitVec.ofNat 64 len ≠ 0#64 := by
       intro e; have := congrArg BitVec.toNat e; simp at this; omega
-    simp [this, Nat.mod_eq_of_lt (show len < 2 ^ 64 by omega)]
+    simp [this]
     rw [Nat.mod_eq_of_lt (by omega), Nat.max_eq_left (by omega)]; omega
 
 /-- After the size test passed: intern from the block and return `some h`. -/
@@ -326,7 +326,7 @@ theorem tail_call (ra : ConPanqueque.Hash.RuntimeAssumptions) {C0 : Ctx} (hok : 
   exact ⟨H', hpre.trans hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
 
 theorem tail_test {α : Type} {C0 : Ctx} (hok : CtxOK C0) {H : List (BitVec 64)} {s : AState} {Γ : Env}
-    {D : List MlS} {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (r o : Nat) (hpre : C0.H <+: H)
+    {D : List MlS} {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (r o : Nat) (_hpre : C0.H <+: H)
     (hb : BlkAt H o (limbs r)) (hR : Γ.get nR = some (cellA C0 o)) (hD : nL ∈ D ∧ nM ∈ D)
     (hok' : ∀ t : PState σ, Inv (ctxH C0 H) s Γ [] D t → (limbs r).length < 2 ^ 58)
     (hk : natSizeBytes r ≤ C0.pins.maxNatSize →

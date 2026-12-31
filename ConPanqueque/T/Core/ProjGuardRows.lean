@@ -478,10 +478,10 @@ theorem gq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, sr_of_eq ht.sr rfl rfl rfl rfl,
         fun _ => rfl, fun rows hr => by cases hr⟩)
     rw [ite_eq_left (show (h.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv gqH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, gqParams, ctxEnv]) ?_
-    refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]) (by decide) (fun v P hv htn _ => ?_)
     refine specR_congr (view_bind_eq h v _ s hv) ?_
     have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
     obtain ⟨dom, b, rfl⟩ : ∃ dom b, v = .forallE dom b := by cases v <;> simp [ENodeView.tagN] at h6 ⊢
@@ -494,9 +494,9 @@ theorem gq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, gqParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => ?_) (fun h => absurd h (by decide))
     refine ExPre.specR_callApp (C := ctxH C H) (ctxOK_H hok H) hc.app gqO1 (vv gqO) (vv gqD) o (rowsW out)
-      (BitVec.ofNat 64 d) (by decide) hbo (by simp +decide [Env.get, gqParams, ctxEnv] <;> rfl) (by simp +decide [Env.get, gqParams, ctxEnv]) (fun Ha oa hpa hba => ?_)
+      (BitVec.ofNat 64 d) (by decide) hbo (by simp +decide [Env.get, gqParams, ctxEnv]; rfl) (by simp +decide [Env.get, gqParams, ctxEnv]) (fun Ha oa hpa hba => ?_)
     refine ExPre.specR_callApp (C := ctxH C Ha) (ctxOK_H hok Ha) hc.app gqO2 (vv gqO1) (vv gqDm) oa
-      (rowsW out ++ [BitVec.ofNat 64 d]) (Enc.idxW dom) (by decide) hba (by simp <;> rfl) (by simp) (fun Hb ob hpb hbb => ?_)
+      (rowsW out ++ [BitVec.ofNat 64 d]) (Enc.idxW dom) (by decide) hba (by simp; rfl) (by simp) (fun Hb ob hpb hbb => ?_)
     have hbb' : BlkAt Hb ob (rowsW (out ++ [(d, dom)])) := by rw [rowsW_append]; simpa using hbb
     have hall : ∀ p ∈ out ++ [(d, dom)], p.1 < 2 ^ 63 := by
       intro p hp'
@@ -516,10 +516,10 @@ theorem gq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, sr_of_eq ht.sr rfl rfl rfl rfl,
         fun _ => rfl, fun rows hr => by cases hr⟩)
     rw [ite_eq_left (show (h.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv gqH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, gqParams, ctxEnv]) ?_
-    refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]) (by decide) (fun v P hv htn _ => ?_)
     refine specR_congr (view_bind_eq h v _ s hv) ?_
     have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
     obtain ⟨dom, b, rfl⟩ : ∃ dom b, v = .forallE dom b := by cases v <;> simp [ENodeView.tagN] at h6 ⊢
@@ -549,14 +549,14 @@ theorem gq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       fun Hc sc Γ r w H' h1 h2 hR hn hs => specR_returnI _ w (by simp [hR])
         (fun t ht => ⟨H', h1.trans h2, sr_of_eq ht.sr rfl rfl rfl rfl, hn, hs⟩)
     cases c
-    · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+    · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
       simp only [Bool.false_eq_true, ↓reduceIte]
       refine specR_congr (m' := projGuardRowsGo k (d + 1) b out.toArray >>= fun r => pure r) (by simp) ?_
       refine specR_callNIH (C := ctxH C HA) gqR fGq gqParams
         [.op .sub [vv gqK, .const 1], .op .add [vv gqD, .const 1], vv gqB, vv gqO] gqBody
         [BitVec.ofNat 64 k, BitVec.ofNat 64 (d + 1), Enc.idxW b, cellA C o] (by decide) rfl (by decide) hc.self
         ⟨by simp +decide [sev, Env.get, gqParams, ctxEnv]; exact Ex.ofNat_succ_sub_one _,
-          by simp +decide [sev, Env.get, gqParams, ctxEnv]; exact word_add1_eq d, by simp, by simp +decide [Env.get, gqParams, ctxEnv] <;> rfl, trivial⟩
+          by simp +decide [sev, Env.get, gqParams, ctxEnv]; exact word_add1_eq d, by simp, by simp +decide [Env.get, gqParams, ctxEnv], trivial⟩
         (PostRows (ctxH C HA))
         (fun r w _ H' => (r = none → w = 0) ∧ ∀ rows, r = some rows → ∃ ob, w = cellA C ob ∧
           BlkAt H' ob (rowsW rows.toList) ∧ (∀ p ∈ rows.toList, p.1 < 2 ^ 63) ∧ rows.size < 2 ^ 58)
@@ -565,12 +565,12 @@ theorem gq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
           (ih (d + 1) b out o HA s1 (hp.trans hpA) (blkAt_mono hbo hpA) (by omega) (by omega) hout))
         (fun r w s2 HB hpB ⟨h1, h2⟩ => ?_)
       exact hRet HA s2 _ r w HB hpA hpB (by simp) h1 h2
-    · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       simp only [↓reduceIte]
       refine ExPre.specR_callApp (C := ctxH C HA) (ctxOK_H hok HA) hc.app gqO1 (vv gqO) (vv gqD) o (rowsW out)
-        (BitVec.ofNat 64 d) (by decide) (blkAt_mono hbo hpA) (by simp +decide [Env.get, gqParams, ctxEnv] <;> rfl) (by simp +decide [Env.get, gqParams, ctxEnv]) (fun Ha oa hpa hba => ?_)
+        (BitVec.ofNat 64 d) (by decide) (blkAt_mono hbo hpA) (by simp +decide [Env.get, gqParams, ctxEnv]; rfl) (by simp +decide [Env.get, gqParams, ctxEnv]) (fun Ha oa hpa hba => ?_)
       refine ExPre.specR_callApp (C := ctxH C Ha) (ctxOK_H hok Ha) hc.app gqO2 (vv gqO1) (vv gqDm) oa
-        (rowsW out ++ [BitVec.ofNat 64 d]) (Enc.idxW dom) (by decide) hba (by simp <;> rfl) (by simp) (fun Hb ob hpb hbb => ?_)
+        (rowsW out ++ [BitVec.ofNat 64 d]) (Enc.idxW dom) (by decide) hba (by simp; rfl) (by simp) (fun Hb ob hpb hbb => ?_)
       have hbb' : BlkAt Hb ob (rowsW (out ++ [(d, dom)])) := by rw [rowsW_append]; simpa using hbb
       refine ILP.specR_internFVarI (C := ctxH C Hb) ra (ctxOK_H hok Hb) hc.fv gqV (vv gqDm) (vv gqD) dom d
         (by omega) (by decide) (by simp) (by simp +decide [Env.get, gqParams, ctxEnv]) (fun fv s2 => ?_)
@@ -593,7 +593,7 @@ theorem gq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         [.op .sub [vv gqK, .const 1], .op .add [vv gqD, .const 1], vv gqB2, vv gqO2] gqBody
         [BitVec.ofNat 64 k, BitVec.ofNat 64 (d + 1), Enc.idxW b2, cellA C ob] (by decide) rfl (by decide) hc.self
         ⟨by simp +decide [sev, Env.get, gqParams, ctxEnv]; exact Ex.ofNat_succ_sub_one _,
-          by simp +decide [sev, Env.get, gqParams, ctxEnv]; exact word_add1_eq d, by simp, by simp <;> rfl, trivial⟩
+          by simp +decide [sev, Env.get, gqParams, ctxEnv]; exact word_add1_eq d, by simp, by simp; rfl, trivial⟩
         (PostRows (ctxH C Hb))
         (fun r w _ H' => (r = none → w = 0) ∧ ∀ rows, r = some rows → ∃ ob, w = cellA C ob ∧
           BlkAt H' ob (rowsW rows.toList) ∧ (∀ p ∈ rows.toList, p.1 < 2 ^ 63) ∧ rows.size < 2 ^ 58)

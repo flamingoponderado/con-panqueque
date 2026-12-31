@@ -146,7 +146,7 @@ theorem body_unf (h1 : Runs (fwR ops St v) fs v fs1) (h2 : Runs (litR ops St v) 
 def WalkW (ops : AtomOps) (Sx : Nat → NM.L2.Steps) (v : Nat) (fs : NM.L2.State) (P : List Nat) (r : Nat) (fs' : NM.L2.State) : Prop :=
   (∀ x ∈ P, FreeW fs' x r) → Runs (wnR ops Sx v) fs r (setT (putsW P r) fs')
 
-theorem WalkW.snoc {P : List Nat} {cur : Nat} {fs' : NM.L2.State} (hf : FreeW fs' cur r) (h : WalkW ops St v fs P r (setT (putsW [cur] r) fs')) :
+theorem WalkW.snoc {P : List Nat} {cur : Nat} {fs' : NM.L2.State} (_hf : FreeW fs' cur r) (h : WalkW ops St v fs P r (setT (putsW [cur] r) fs')) :
     WalkW ops St v fs (P ++ [cur]) r fs' := fun hP => by
   have q := h fun x hx => ?_
   · have e : setT (putsW P r) (setT (putsW [cur] r) fs') = setT (putsW (P ++ [cur]) r) fs' := by

@@ -89,7 +89,7 @@ theorem sev_stuckTag (Γ : Env) (x : MlS) (h : EIdx) (hx : Γ.get x = some (Enc.
   unfold whnfCoreStuckTag
   simp only [ETag.app, ETag.proj, ETag.letE, ETag.bvar]
   by_cases a : h.tag == 4 <;> by_cases b : h.tag == UInt32.ofNat 9 <;> by_cases c : h.tag == UInt32.ofNat 7 <;>
-    by_cases d : h.tag == UInt32.ofNat 0 <;> simp_all <;> first | rfl | (subst_vars; decide) | decide
+    by_cases d : h.tag == UInt32.ofNat 0 <;> simp_all
 
 theorem sev_stuckHead (Γ : Env) (x : MlS) (h : EIdx) (hx : Γ.get x = some (Enc.idxW h)) :
     sev Γ (stuckHeadE x) = some (boolW (isStuckHead h)) := by
@@ -101,7 +101,7 @@ theorem sev_stuckHead (Γ : Env) (x : MlS) (h : EIdx) (hx : Γ.get x = some (Enc
   simp only [ETag.sort, ETag.fvar, ETag.forallE, ETag.const, ETag.lit]
   by_cases a : h.tag == UInt32.ofNat 2 <;> by_cases b : h.tag == UInt32.ofNat 1 <;>
     by_cases c : h.tag == UInt32.ofNat 6 <;> by_cases d : h.tag == UInt32.ofNat 3 <;>
-    by_cases f : h.tag == UInt32.ofNat 8 <;> simp_all <;> first | rfl | (subst_vars; decide) | decide
+    by_cases f : h.tag == UInt32.ofNat 8 <;> simp_all
 
 
 theorem sev_key (Γ : Env) (xh xe : MlS) (h e : EIdx) (hh : Γ.get xh = some (Enc.idxW h))
@@ -112,7 +112,7 @@ theorem sev_key (Γ : Env) (xh xe : MlS) (h e : EIdx) (hh : Γ.get xh = some (En
   unfold whnfCoreKey
   simp only [ETag.app, ETag.proj, ETag.letE]
   by_cases a : e.tag == 4 <;> by_cases b : e.tag == UInt32.ofNat 9 <;> by_cases c : e.tag == UInt32.ofNat 7 <;>
-    simp_all <;> first | rfl | (subst_vars; decide) | decide
+    simp_all
 
 theorem sev_safe (Γ : Env) (xh xe : MlS) (h e : EIdx) (hh : Γ.get xh = some (Enc.idxW h))
     (he : Γ.get xe = some (Enc.idxW e)) : sev Γ (safeE xh xe) = some (boolW (whnfCoreCheapSafe h e)) := by
@@ -121,8 +121,7 @@ theorem sev_safe (Γ : Env) (xh xe : MlS) (h e : EIdx) (hh : Γ.get xh = some (E
   congr 2
   unfold whnfCoreCheapSafe
   simp only [ETag.app, ETag.lam, ETag.letE]
-  by_cases a : e.tag == 4 <;> by_cases c : e.tag == UInt32.ofNat 7 <;> simp_all <;>
-    first | rfl | (subst_vars; decide) | decide
+  by_cases a : e.tag == 4 <;> by_cases c : e.tag == UInt32.ofNat 7 <;> simp_all; rfl
 
 theorem sev_storesDone (Γ : Env) (xk xe xv : MlS) (key : Bool) (e v : EIdx)
     (hk : Γ.get xk = some (boolW key)) (he : Γ.get xe = some (Enc.idxW e)) (hv : Γ.get xv = some (Enc.idxW v)) :

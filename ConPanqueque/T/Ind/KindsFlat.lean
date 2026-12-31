@@ -28,7 +28,7 @@ theorem kindW_and3 (k : NestFieldKind) : (kindW k &&& 3#64 = 3#64) ↔ k.flat = 
   | recursive t => simp only [kindW, NestFieldKind.flat, key t 1 (by omega)]; decide
   | reflexive t => simp only [kindW, NestFieldKind.flat, key t 2 (by omega)]; decide
   | inProgress => simp [kindW, NestFieldKind.flat]
-  | nested b => cases b <;> simp [kindW, NestFieldKind.flat] <;> decide
+  | nested b => cases b <;> simp [kindW, NestFieldKind.flat]
 
 def kf1B := ofString "kf1_b"
 def kf1I := ofString "kf1_i"
@@ -178,14 +178,14 @@ theorem kf1_spec (C : Ctx) (hok : CtxOK C)
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNIM kf1R fKf1 kf1Params [vv kf1B, .op .add [vv kf1I, .const 1], vv kf1N] kf1Body
       [cellA C ob, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 ks.length] (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, kf1Params, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, kf1Params, ctxEnv]; exact e_succ i,
-        by simp +decide [sev, Env.get_cons, Env.get, kf1Params, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, kf1Params, ctxEnv],
+        by simp +decide [sev, Env.get, kf1Params, ctxEnv]; exact e_succ i,
+        by simp +decide [Env.get, kf1Params, ctxEnv], trivial⟩
       (PostKB C s (∀ k ∈ ks.drop (i + 1), k.flat = true)) (fun _ _ _ _ h => h.2.2)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu kf1Params _ rfl hlk) (ih (i + 1) s (by omega) (by omega)))
       (fun _ w s1 st ⟨hs1, ⟨b, hwb, hb⟩, _⟩ => ?_)
     subst s1 hwb
-    exact specR_returnI _ (boolW b) (by simp [sev, Env.get_cons]) (fun t ht => ⟨rfl, ⟨b, rfl, by
+    exact specR_returnI _ (boolW b) (by simp [Env.get_cons]) (fun t ht => ⟨rfl, ⟨b, rfl, by
       rw [hb, List.drop_eq_getElem_cons hil]
       constructor
       · intro hall k hk
@@ -239,13 +239,13 @@ theorem kf2_spec (C : Ctx) (hok : CtxOK C)
     obtain ⟨⟨ok, hok1, hkb⟩, -⟩ := hosr i hil hio
     refine UD.specR_heapLoadI' (C := C) kf2X _ (o + 1 + i) _ h1 (by decide)
       (by simp +decide [sev, Env.get, kf2Params, ctxEnv]; exact cellA_mulIdx C o i (by omega)) ?_
-    refine UD.specR_heapLoadI' (C := C) kf2K (vv kf2X) os[i] _ hok1 (by decide) (by simp [sev, Env.get_cons]) ?_
+    refine UD.specR_heapLoadI' (C := C) kf2K (vv kf2X) os[i] _ hok1 (by decide) (by simp [Env.get_cons]) ?_
     have hkl : C.H[ok]? = some (BitVec.ofNat 64 xs[i].1.length) := by simpa using hkb.1
-    refine UD.specR_heapLoadI' (C := C) kf2L (vv kf2K) ok _ hkl (by decide) (by simp [sev, Env.get_cons]) ?_
+    refine UD.specR_heapLoadI' (C := C) kf2L (vv kf2K) ok _ hkl (by decide) (by simp [Env.get_cons]) ?_
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNIM kf2R fKf1 kf1Params [vv kf2K, .const 0, vv kf2L] kf1Body
       [cellA C ok, BitVec.ofNat 64 0, BitVec.ofNat 64 xs[i].1.length] (by decide) rfl (by decide) hc1
-      ⟨by simp +decide [sev, Env.get_cons], by simp [sev], by simp +decide [sev, Env.get_cons], trivial⟩
+      ⟨by simp +decide [Env.get_cons], by simp [sev], by simp +decide [Env.get_cons], trivial⟩
       (PostKB C s (∀ k ∈ xs[i].1.drop 0, k.flat = true)) (fun _ _ _ _ h => h.2.2)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu kf1Params _ rfl hlk)
         (kf1_spec C hok hc1 xs[i].1 ok hkb _ 0 s rfl (Nat.zero_le _)))
@@ -263,14 +263,14 @@ theorem kf2_spec (C : Ctx) (hok : CtxOK C)
       (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_callNIM kf2R fKf2 kf2Params [vv kf2B, .op .add [vv kf2I, .const 1], vv kf2N] kf2Body
       [cellA C o, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 xs.length] (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, kf2Params, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, kf2Params, ctxEnv]; exact e_succ i,
-        by simp +decide [sev, Env.get_cons, Env.get, kf2Params, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, kf2Params, ctxEnv],
+        by simp +decide [sev, Env.get, kf2Params, ctxEnv]; exact e_succ i,
+        by simp +decide [Env.get, kf2Params, ctxEnv], trivial⟩
       (PostKB C s (∀ x ∈ xs.drop (i + 1), ∀ k ∈ x.1, k.flat = true)) (fun _ _ _ _ h => h.2.2)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu kf2Params _ rfl hlk) (ih (i + 1) s (by omega) (by omega)))
       (fun _ w s2 st ⟨hs2, ⟨b, hwb, hb⟩, _⟩ => ?_)
     subst s2 hwb
-    exact specR_returnI _ (boolW b) (by simp [sev, Env.get_cons]) (fun t ht => ⟨rfl, ⟨b, rfl, by
+    exact specR_returnI _ (boolW b) (by simp [Env.get_cons]) (fun t ht => ⟨rfl, ⟨b, rfl, by
       rw [hb, List.drop_eq_getElem_cons hil]
       constructor
       · intro hall x hx
@@ -325,14 +325,14 @@ theorem kf3_spec (C : Ctx) (hok : CtxOK C)
     have hrep := hosr i hil hio
     refine UD.specR_heapLoadI' (C := C) kf3X _ (o + 1 + i) _ h1 (by decide)
       (by simp +decide [sev, Env.get, kf3Params, ctxEnv]; exact cellA_mulIdx C o i (by omega)) ?_
-    refine specR_assignI kf3K _ (cellA C os[i]) (by decide) (by simp [sev, Env.get_cons]) ?_
+    refine specR_assignI kf3K _ (cellA C os[i]) (by decide) (by simp [Env.get_cons]) ?_
     obtain ⟨os2, hos2l, hos2b, -⟩ := hrep
     have hkl : C.H[os[i]]? = some (BitVec.ofNat 64 xs[i].length) := by simpa [hos2l] using hos2b.1
-    refine UD.specR_heapLoadI' (C := C) kf3L (vv kf3K) os[i] _ hkl (by decide) (by simp [sev, Env.get_cons]) ?_
+    refine UD.specR_heapLoadI' (C := C) kf3L (vv kf3K) os[i] _ hkl (by decide) (by simp [Env.get_cons]) ?_
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNIM kf3R fKf2 kf2Params [vv kf3K, .const 0, vv kf3L] kf2Body
       [cellA C os[i], BitVec.ofNat 64 0, BitVec.ofNat 64 xs[i].length] (by decide) rfl (by decide) hc1
-      ⟨by simp +decide [sev, Env.get_cons], by simp [sev], by simp +decide [sev, Env.get_cons], trivial⟩
+      ⟨by simp +decide [Env.get_cons], by simp [sev], by simp +decide [Env.get_cons], trivial⟩
       (PostKB C s (∀ x ∈ xs[i].drop 0, ∀ k ∈ x.1, k.flat = true)) (fun _ _ _ _ h => h.2.2)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu kf2Params _ rfl hlk)
         (kf2_spec C hok hc0 hc1 xs[i] os[i] (hosr i hil hio) _ 0 s rfl (Nat.zero_le _)))
@@ -350,14 +350,14 @@ theorem kf3_spec (C : Ctx) (hok : CtxOK C)
       (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_callNIM kf3R fKf3 kf3Params [vv kf3B, .op .add [vv kf3I, .const 1], vv kf3N] kf3Body
       [cellA C o, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 xs.length] (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, kf3Params, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, kf3Params, ctxEnv]; exact e_succ i,
-        by simp +decide [sev, Env.get_cons, Env.get, kf3Params, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, kf3Params, ctxEnv],
+        by simp +decide [sev, Env.get, kf3Params, ctxEnv]; exact e_succ i,
+        by simp +decide [Env.get, kf3Params, ctxEnv], trivial⟩
       (PostKB C s (∀ x ∈ xs.drop (i + 1), ∀ y ∈ x, ∀ k ∈ y.1, k.flat = true)) (fun _ _ _ _ h => h.2.2)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu kf3Params _ rfl hlk) (ih (i + 1) s (by omega) (by omega)))
       (fun _ w s2 st ⟨hs2, ⟨b, hwb, hb⟩, _⟩ => ?_)
     subst s2 hwb
-    exact specR_returnI _ (boolW b) (by simp [sev, Env.get_cons]) (fun t ht => ⟨rfl, ⟨b, rfl, by
+    exact specR_returnI _ (boolW b) (by simp [Env.get_cons]) (fun t ht => ⟨rfl, ⟨b, rfl, by
       rw [hb, List.drop_eq_getElem_cons hil]
       constructor
       · intro hall x hx

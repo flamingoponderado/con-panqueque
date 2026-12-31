@@ -101,7 +101,7 @@ theorem tr_spec (C : Ctx) (hc : C.code.lookup fTagRun = some (trParams.map (fun 
     have hlw := nd_lt_iff blk.length blk.length (by omega) (by omega)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, trParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
       (fun h => absurd rfl h) (fun _ => ?_)
-    exact specR_returnI _ (BitVec.ofNat 64 blk.length) (by simp +decide [sev, Env.get, trParams, ctxEnv])
+    exact specR_returnI _ (BitVec.ofNat 64 blk.length) (by simp +decide [Env.get, trParams, ctxEnv])
       (fun t' ht' => ⟨H, List.prefix_refl _, by simp [runEnd], sr_of_eq ht'.sr rfl rfl rfl rfl⟩)
   | succ k ih =>
     intro j H s hp hb hk hj
@@ -119,7 +119,7 @@ theorem tr_spec (C : Ctx) (hc : C.code.lookup fTagRun = some (trParams.map (fun 
       (by simp +decide [sev, Env.get, trParams, ctxEnv]; exact cellA_mulIdx C ob j (by omega)) ?_
     have hkd := cie_kind (hcie j hjl hoj)
     refine UD.specR_heapLoadI' (C := ctxH C H) trW (vv trQ) os[j] _ hkd (by decide)
-      (by simp [sev, Env.get_cons]; rfl) ?_
+      (by simp [Env.get_cons]; rfl) ?_
     rw [runEnd_succ hjl]
     have hk6 := kindOf_lt blk[j]
     have hcmp : sev ((trW, BitVec.ofNat 64 (kindOf blk[j])) :: (trQ, cellA C os[j]) :: (ctxEnv (ctxH C H) ++
@@ -133,9 +133,9 @@ theorem tr_spec (C : Ctx) (hc : C.code.lookup fTagRun = some (trParams.map (fun 
       refine specR_congr (m' := (pure (runEnd blk t k (j + 1)) : AM Nat) >>= fun n => pure n) (by simp) ?_
       refine specR_callNIH (C := ctxH C H) trR fTagRun trParams [vv trP, .op .add [vv trJ, .const 1], vv trN, vv trT]
         trBody [cellA C ob, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 blk.length, BitVec.ofNat 64 t] (by decide) rfl
-        (by simp +decide [ctxLocals, trLocals]) hc
-        ⟨by simp +decide [sev, Env.get, trParams, ctxEnv], by simp +decide [sev, Env.get, trParams, ctxEnv]; exact word_add1_eq j,
-          by simp +decide [sev, Env.get, trParams, ctxEnv], by simp +decide [sev, Env.get, trParams, ctxEnv], trivial⟩
+        (by simp +decide) hc
+        ⟨by simp +decide [Env.get, trParams, ctxEnv], by simp +decide [sev, Env.get, trParams, ctxEnv]; exact word_add1_eq j,
+          by simp +decide [Env.get, trParams, ctxEnv], by simp +decide [Env.get, trParams, ctxEnv], trivial⟩
         (PostN (ctxH C H)) (fun n w _ _ => w = BitVec.ofNat 64 n) (fun n w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu trParams _ rfl hlk)
           (ih (j + 1) H s hp hb (by omega) (by omega)))
@@ -145,7 +145,7 @@ theorem tr_spec (C : Ctx) (hc : C.code.lookup fTagRun = some (trParams.map (fun 
         (fun t' ht' => ⟨H1, hp1, rfl, sr_of_eq ht'.sr rfl rfl rfl rfl⟩)
     · refine specR_ifI _ _ hcmp (fun h => by simp [hkt] at h) (fun _ => ?_)
       rw [ite_eq_right hkt]
-      exact specR_returnI _ (BitVec.ofNat 64 j) (by simp +decide [sev, Env.get, trParams, ctxEnv])
+      exact specR_returnI _ (BitVec.ofNat 64 j) (by simp +decide [Env.get, trParams, ctxEnv])
         (fun t' ht' => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht'.sr rfl rfl rfl rfl⟩)
 
 end

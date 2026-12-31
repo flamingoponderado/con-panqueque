@@ -93,17 +93,17 @@ theorem bis_spec1 (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAss
   refine UD.specR_heapLoadI' (C := ctxH C C.H) bisP0 _ (om + 1) _ ho0 (by decide)
     (by simp +decide [sev, Env.get, bisParams, ctxEnv]; exact cellA_add8 C om) ?_
   refine UD.specR_heapLoadI' (C := ctxH C C.H) bisQ (vv bisP0) o0 _ hoc (by decide)
-    (by simp [sev, Env.get_cons]; rfl) ?_
+    (by simp [Env.get_cons]; rfl) ?_
   refine UD.specR_heapLoadI' (C := ctxH C C.H) bisNi _ (o0 + 2) _ hnI (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C o0 2) ?_
   refine UD.specR_heapLoadI' (C := ctxH C C.H) bisTy _ (oc + 2) _ hcv.2.2 (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oc 2) ?_
-  simp only [checkBlockIdxSorts, bind_assoc]
+  simp only [checkBlockIdxSorts]
   refine specR_callNIH (C := ctxH C C.H) bisX fOpenFvars ofParams [.op .add [vv bisNP, vv bisNi], vv bisTy, .const 0]
     (ofBody C) [BitVec.ofNat 64 (p.nP + ms0.nIdx), Enc.idxW ms0.cvT.type, BitVec.ofNat 64 0] (by decide) rfl
     (by decide) hc.ofc
-    ⟨by simp +decide [sev, Env.get_cons, Env.get, bisParams, ctxEnv]; exact bis_eadd p.nP ms0.nIdx,
-      by simp +decide [sev, Env.get_cons], rfl, trivial⟩
+    ⟨by simp +decide [sev, Env.get, bisParams, ctxEnv]; exact bis_eadd p.nP ms0.nIdx,
+      by simp +decide [Env.get_cons], rfl, trivial⟩
     (PostOF (ctxH C C.H)) (fun o w _ H' => (o = none → w = 0) ∧ ∀ fvs e', o = some (fvs, e') → ∃ ob oa,
       w = cellA C ob ∧ H'[ob]? = some (cellA C oa) ∧ H'[ob + 1]? = some (Enc.idxW e') ∧ BlkAt H' oa (fvs.map Enc.idxW))
     (fun o w s' st ⟨H', hp', hsr, h1, h2⟩ => ⟨H', hp', ⟨h1, h2⟩, hsr⟩)
@@ -124,9 +124,9 @@ theorem bis_spec1 (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAss
   refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
     (fun h => absurd rfl h) (fun _ => ?_)
   simp only [unwrapOr, pure_bind]
-  refine UD.specR_heapLoadI' (C := ctxH C H2) bisFv (vv bisX) ob _ hob (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H2) bisFv (vv bisX) ob _ hob (by decide) (by simp [Env.get_cons]; rfl) ?_
   have hfl : H2[oa]? = some (BitVec.ofNat 64 fvs.length) := by simpa using hfb.1
-  refine UD.specR_heapLoadI' (C := ctxH C H2) bisL (vv bisFv) oa _ hfl (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H2) bisL (vv bisFv) oa _ hfl (by decide) (by simp [Env.get_cons]; rfl) ?_
   have hfvl : fvs.length < 2 ^ 63 := by
     rcases Nat.eq_zero_or_pos fvs.length with h0 | hpos
     · omega
@@ -143,15 +143,15 @@ theorem bis_spec1 (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAss
   refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, bisParams, ctxEnv,
       Flapjack.Compiler.Encoders.Asm.wordCmpHOL, bis_eadd, hge]) (fun _ => ?_) (fun h => absurd h (by decide))
   refine specR_alloc1I (ctxOK_H hok H2) bisE0 (.const 0) 0 (by decide) (fun _ => rfl) (fun H3 ws3 hp3 hws3 => ?_)
-  have g3 : ((H3 ++ ws3).set H3.length 0)[H3.length]? = some 0 := by simp [List.getElem?_set, hws3]
+  have g3 : ((H3 ++ ws3).set H3.length 0)[H3.length]? = some 0 := by simp [hws3]
   have hp3' : H2 <+: _ := (hp3 : H2 <+: H3).trans (img1_prefix H3 ws3 0 hws3)
   have he0 : BlkAt ((H3 ++ ws3).set H3.length 0) H3.length ([] : List (BitVec 64)) :=
     ⟨by simpa using g3, fun i hi => by simp at hi⟩
   refine specR_callPure (C := ctxH C _) bisD fCat catParams [vv bisE0, vv bisFv, vv bisNP] catBody
     [cellA C H3.length, cellA C oa, BitVec.ofNat 64 p.nP] ([] ++ (fvs.map Enc.idxW).drop p.nP) (by decide) rfl
     (by decide) hc.cat.self
-    ⟨by simp [sev, Env.get_cons]; rfl, by simp +decide [sev, Env.get_cons] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, bisParams, ctxEnv], trivial⟩
+    ⟨by simp [Env.get_cons]; rfl, by simp +decide [Env.get_cons],
+      by simp +decide [Env.get, bisParams, ctxEnv], trivial⟩
     (fun r w s' st => ∃ H' o, _ <+: H' ∧ s' = s2 ∧ w = cellA C o ∧ BlkAt H' o r ∧ SR (ctxH C H') s' st)
     (fun r w s' H' => ∃ o, w = cellA C o ∧ BlkAt H' o r)
     (fun r w s' st ⟨H', o, hp', hs', hw, hb', hsr⟩ => ⟨H', hp', ⟨o, hw, hb'⟩, hsr⟩)
@@ -163,7 +163,7 @@ theorem bis_spec1 (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAss
   have hp4' : _ <+: H4 := hp4
   have hdb : BlkAt H4 o4 ((fvs.drop p.nP).map Enc.idxW) := by simpa [List.map_drop] using hb4
   refine specR_alloc1I (ctxOK_H hok H4) bisE1 (.const 0) 0 (by decide) (fun _ => rfl) (fun H5 ws5 hp5 hws5 => ?_)
-  have g5 : ((H5 ++ ws5).set H5.length 0)[H5.length]? = some 0 := by simp [List.getElem?_set, hws5]
+  have g5 : ((H5 ++ ws5).set H5.length 0)[H5.length]? = some 0 := by simp [hws5]
   have hp5' : H4 <+: _ := (hp5 : H4 <+: H5).trans (img1_prefix H5 ws5 0 hws5)
   have he1 : BlkAt ((H5 ++ ws5).set H5.length 0) H5.length (([] : List EIdx).map Enc.idxW) :=
     ⟨by simpa using g5, fun i hi => by simp at hi⟩
@@ -172,10 +172,10 @@ theorem bis_spec1 (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAss
     [vv bisD, vv bisE1, .const 0, vv bisSr, vv bisNP, .const 1, .const 0, vv bisNi] (fsBody C)
     [cellA C o4, cellA C H5.length, BitVec.ofNat 64 0, Enc.idxW p.resSort, BitVec.ofNat 64 p.nP, boolW true,
       boolW false, BitVec.ofNat 64 ms0.nIdx] (by decide) rfl (by decide) hc.fs.self
-    ⟨by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons] <;> rfl, rfl,
-      (by simp +decide [sev, Env.get_cons, Env.get, bisParams, ctxEnv]),
-      (by simp +decide [sev, Env.get_cons, Env.get, bisParams, ctxEnv]), rfl, rfl,
-      by simp +decide [sev, Env.get_cons], trivial⟩
+    ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons]; rfl, rfl,
+      (by simp +decide [Env.get, bisParams, ctxEnv]),
+      (by simp +decide [Env.get, bisParams, ctxEnv]), rfl, rfl,
+      by simp +decide [Env.get_cons], trivial⟩
     (Decl.PostU (ctxH C _)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu fsParams _ rfl hlk)
       (fs_spec mode ra C hok hs hk hac hc.fs heqS true false p.resSort lsr hSd p.nP (fvs.drop p.nP) [] 0 (by simp)

@@ -203,7 +203,7 @@ theorem constTC2_blind (c ls : Nat) : Blind (constTC2 ops io cmp c ls) := fun s 
   · rename_i k; rw [ite_eq_right k]; exact Blind.ret _ s t r s' G e
 
 /-- **The class of a constant in the new region**: `s0` has the nodes, constants and levels of `s`. -/
-theorem CCls.reset {s s0 : State} {c : Nat} {r : Option Bool} (h : CCls ops io cmp s c r) (hn : s0.nodes = s.nodes) (hc : s0.ct = s.ct) (hg : s0.cfg = s.cfg)
+theorem CCls.reset {s s0 : State} {c : Nat} {r : Option Bool} (h : CCls ops io cmp s c r) (hn : s0.nodes = s.nodes) (hc : s0.ct = s.ct) (_hg : s0.cfg = s.cfg)
     (ha : s0.atoms = mix s.atoms s0.atoms) : CCls ops io cmp s0 c r := fun u hu hu' ls hls h1 => by
   have hx := hu.le.atoms
   rw [ha] at hx

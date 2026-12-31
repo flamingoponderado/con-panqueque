@@ -142,7 +142,7 @@ theorem wp_call_pt {b : BitVec 8} {C : Ctx} {name : MlS} {a1 l1 a l : W} {k : PM
     {X : MlS → W → St σ → Prop} {s : St σ}
     (hf : ∃ nb : List (BitVec 8), s.ffi.oracle (.extCall name) s.ffi.ffiState (bytesAt s.mem a1 l1.toNat) (bytesAt s.mem a l.toNat) = .ret s.ffi.ffiState ([b, 0, 0, 0, 0, 0, 0, 0] ++ nb) ∧ nb.length + 8 = (bytesAt s.mem a l.toNat).length)
     (hn : name ≠ Flapjack.Basis.Pure.MlString.MlString.implode [])
-    (h1 : MapB C a1 l1.toNat) (h2 : MapB C a l.toNat) (ha : a.toNat % 8 = 0) (hl : 8 ≤ l.toNat)
+    (h1 : MapB C a1 l1.toNat) (h2 : MapB C a l.toNat) (ha : a.toNat % 8 = 0) (_hl : 8 ≤ l.toNat)
     (h : ∀ m' f', SameF s.ffi f' → m' a = BitVec.ofNat 64 b.toNat →
       (∀ c, (∀ x : W, a.toNat ≤ x.toNat → x.toNat < a.toNat + l.toNat → align8 x ≠ c) →
         m' c = s.mem c) → wp k Q X { s with mem := m', ffi := f' }) :

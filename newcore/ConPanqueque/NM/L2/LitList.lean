@@ -50,7 +50,7 @@ theorem trimFor_root (e : Expr) : trimFor e (Frame.root Inst.id) = Frame.root In
 theorem eval_listLit (elem ofNat : Name) : ∀ xs : List Nat,
     NM.eval (listLitE elem ofNat xs) (Frame.root Inst.id) = some (listLitV elem ofNat xs)
   | [] => by
-    simp [listLitE, listLitV, NM.eval, NM.evalSp, trimFor_root, NM.strictHead, Expr.getAppFn,
+    simp [listLitE, listLitV, NM.eval, NM.evalSp, NM.strictHead, Expr.getAppFn,
       NM.mkApp, Frame.root, Inst.id, Level.subst]
   | x :: xs => by
     have ih := eval_listLit elem ofNat xs
@@ -329,12 +329,12 @@ theorem sim_str {li : LitOps} (hli : li.OK) (wcf : Val → NM.M St Val) (s u : N
     | [a], hY, hargs =>
       dsimp only
       by_cases hc : N = stringOfListName ∧ s0.cfg.ofList = true
-      · rw [if_pos hc]
+      · rw [ite_eq_left hc]
         obtain ⟨rfl, hon⟩ := hc
         obtain ⟨eon, nch, ncn, nnil, ncons, nsol, -⟩ := hct.lits
         rw [hY]
         simp only [List.map_cons, List.map_nil]
-        rw [oneSidedS_str_hit, strOfListVal_eq, if_pos (eon ▸ hon)]
+        rw [oneSidedS_str_hit, strOfListVal_eq, ite_eq_left (eon ▸ hon)]
         dsimp only
         refine Sim.bindLF (R := VR) (b := strCtorV l) ?_ fun v s1 hI1 hle1 hv =>
           Sim.pure fun s _ hs1 => by subst hs1; exact ⟨by simp only [Option.map_some]; rw [hv.2], fun r hr => by
@@ -356,7 +356,7 @@ theorem sim_str {li : LitOps} (hli : li.OK) (wcf : Val → NM.M St Val) (s u : N
           hI.cov.plain hI.wf g.le g.plain, hv, ?_⟩
         rw [ev, eof]
         simp only [List.map_cons, List.map_nil, hlv2.2, NM.mkApp, strCtorV]
-      · rw [if_neg hc]
+      · rw [ite_eq_right hc]
         by_cases hN : N = stringOfListName
         · have hoff : ofListOn env = false := by
             rw [← hct.lits.1]
@@ -366,7 +366,7 @@ theorem sim_str {li : LitOps} (hli : li.OK) (wcf : Val → NM.M St Val) (s u : N
           subst hN
           rw [hY]
           simp only [List.map_cons, List.map_nil]
-          rw [oneSidedS_str_hit, strOfListVal_eq, if_neg (by rw [hoff]; exact fun h => nomatch h)]
+          rw [oneSidedS_str_hit, strOfListVal_eq, ite_eq_right (by rw [hoff]; exact fun h => nomatch h)]
           exact Sim.pure fun _ _ _ => ⟨rfl, fun _ h => nomatch h⟩
         · exact miss rfl fun x h => by
             rw [hY] at h

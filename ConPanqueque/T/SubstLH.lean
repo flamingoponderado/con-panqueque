@@ -21,7 +21,7 @@ def withC (s : AState) (c : Caches) : AState := { s with caches := c }
 theorem internNNode_frameC (v : NNodeView) (s : AState) (c : Caches) :
     internNNode v (withC s c) = (internNNode v s).map (fun p => (p.1, withC p.2 c)) := by
   unfold internNNode
-  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, StateT.pure, Except.bind,
+  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, Except.bind,
     Except.pure, withC]
   cases s.store.ns.find? v with
   | some h => rfl
@@ -35,7 +35,7 @@ theorem internNNode_frameC (v : NNodeView) (s : AState) (c : Caches) :
 theorem internLNode_frameC (v : LNodeView) (s : AState) (c : Caches) :
     internLNode v (withC s c) = (internLNode v s).map (fun p => (p.1, withC p.2 c)) := by
   unfold internLNode
-  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, StateT.pure, Except.bind,
+  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, Except.bind,
     Except.pure, withC]
   cases s.store.ls.find? v with
   | some h => rfl
@@ -170,10 +170,10 @@ theorem substLMemoAt_run (ks : List ConLeche.Name) (vs : List ConLeche.Level) (s
     refine ⟨{ withC s'' c1 with memos := { s''.memos with instLPLC := s''.memos.instLPLC.insert u h } }, ?_, rfl,
       by simp [withC, q8], by simp [q6], by simp [withC]; exact ec1, ?_, ?_⟩
     · simp [instLPLGet, instLPLSet, hc, e1, hint1, get, getThe, MonadStateOf.get, StateT.get, set, StateT.set, bind,
-        StateT.bind, pure, StateT.pure, Except.bind, Except.pure, Except.map, withC]
+        StateT.bind, pure, StateT.pure, Except.bind, Except.pure, withC]
     · exact readL_ext ok1 q2
     · intro k r' hk
-      simp only [withC, Std.HashMap.getElem?_insert] at hk
+      simp only [Std.HashMap.getElem?_insert] at hk
       split at hk
       · rename_i e; simp at e; subst e; simp at hk; subst hk
         exact ⟨l, denoteL_ext hu q2, q9⟩
@@ -221,7 +221,7 @@ theorem specR_transfer {α : Type} {P : PState σ → Prop} {c : ProgHOL 64} {s 
 
 def fSubstLH := ofString "substLH"
 
-def substLHBody (C : Ctx) : ProgHOL 64 :=
+def substLHBody (_C : Ctx) : ProgHOL 64 :=
   prologue lvlLocals
   (.seq (.call (some (some (.local, lA1), none)) fSubstM [vv pLa, vv pKp, vv pUs])
   (.seq (.call (some (some (.local, lW), none)) fInternLv [vv lA1]) (.return (vv lW))))

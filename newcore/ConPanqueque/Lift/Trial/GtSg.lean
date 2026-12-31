@@ -20,7 +20,7 @@ variable {G : Gx σ C X} {g : State} {s s' : St σ} {V : Type w} [ConLeche.SetTh
   {L : List (W × Expr)} {a b c d : W} {F T E Y : Expr} {l : List (List W × W)} {tw : List W} {sts : List (List Expr × Expr)}
 
 set_option maxRecDepth 8000 in
-theorem TyD.append {tw' : List W} {ts ts' : List Expr} : ∀ {tw : List W} {ts : List Expr}, TyD L tw ts → TyD L tw' ts' → TyD L (tw ++ tw') (ts ++ ts')
+theorem TyD.append {tw' : List W} {_ts ts' : List Expr} : ∀ {tw : List W} {ts : List Expr}, TyD L tw ts → TyD L tw' ts' → TyD L (tw ++ tw') (ts ++ ts')
   | [], [], _, h => h
   | [], _ :: _, h, _ => absurd h.1 (by simp)
   | _ :: _, [], h, _ => absurd h.1 (by simp)

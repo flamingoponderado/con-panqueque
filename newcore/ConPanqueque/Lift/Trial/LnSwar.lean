@@ -32,7 +32,7 @@ theorem off_nat {p : W} {k : Nat} (h : p.toNat + k < 2 ^ 64) : (p + nw k).toNat 
   unfold nw; rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
 
 theorem ld8_bt {C : Ctx} (m : W → W) {p : W} {k : Nat} (hd : C.dom (align8 (p + nw k)) = true) : ld8 C m (p + nw k) = some (nw (Bt m p k)) := by
-  rw [ld8_eq, if_pos hd]; rfl
+  rw [ld8_eq, ite_eq_left hd]; rfl
 
 /-- The aligned address below, in the program's terms. -/
 theorem al_eq (q : W) : q &&& 18446744073709551608 = align8 q := by
@@ -191,7 +191,7 @@ set_option maxRecDepth 8000 in
 theorem mk_byte0 : ∀ v, v < 256 → ((((v + 6) % 256) ||| v) &&& 240 = 0 ↔ v ≤ 9) := by decide
 
 /-- One byte of the mask. -/
-theorem mk_step {N v r c f : Nat} (hN : 0 < N) (hv : v < 256) : ∃ μ r', mkn (256 * N) (v + 256 * r) (6 + 256 * c) (240 + 256 * f) = μ + 256 * r' ∧ μ < 256 ∧ (μ = 0 ↔ v ≤ 9) ∧ (v ≤ 9 → r' = mkn N r c f) := by
+theorem mk_step {N v r c f : Nat} (_hN : 0 < N) (hv : v < 256) : ∃ μ r', mkn (256 * N) (v + 256 * r) (6 + 256 * c) (240 + 256 * f) = μ + 256 * r' ∧ μ < 256 ∧ (μ = 0 ↔ v ≤ 9) ∧ (v ≤ 9 → r' = mkn N r c f) := by
   have e : (v + 256 * r + (6 + 256 * c)) % (256 * N) = (v + 6) % 256 + 256 * ((r + c + (v + 6) / 256) % N) := by
     rw [Nat.mod_mul]
     rw [show (v + 256 * r + (6 + 256 * c)) % 256 = (v + 6) % 256 by omega, show (v + 256 * r + (6 + 256 * c)) / 256 = r + c + (v + 6) / 256 by omega]

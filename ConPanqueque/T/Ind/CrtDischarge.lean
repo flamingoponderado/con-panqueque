@@ -172,14 +172,14 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
   obtain ⟨u3, t3, k3, z3⟩ := AM.bind_ok z2
   have cc3 : CoreStep env₂ fe₂ t2 t3 := by
     by_cases hL : q.p.large = true
-    · rw [if_pos hL] at k3
+    · rw [ite_eq_left hL] at k3
       obtain ⟨la, t, k, z⟩ := AM.bind_ok k3
       obtain ⟨c, -⟩ := blockLargeElimAllowed_cspec fe₂ q.p pP nb t2 t la cc2.ok
         (dShape_ext (hx3t1.trans cc2.ext) _ _ hsh) k
       split at z
       · obtain ⟨-, rfl⟩ := AM.pure_ok z; exact c
       · exact absurd z (fun h => AM.fail_ok h)
-    · rw [if_neg hL] at k3
+    · rw [ite_eq_right hL] at k3
       obtain ⟨-, rfl⟩ := AM.pure_ok k3
       exact CoreStep.refl cc2.ok
   have x3t3 : Ext s3.store t3.store := (cc1.ext.trans cc2.ext).trans cc3.ext

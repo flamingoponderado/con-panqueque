@@ -189,9 +189,9 @@ theorem farLoop_eq {cells : Array FCell} (h : FarOK cells) :
     rw [farLoop]
     simp only [hx]
     by_cases het : x.len = t
-    · rw [if_pos het, ← hlen, het, Nat.sub_self, hL]
+    · rw [ite_eq_left het, ← hlen, het, Nat.sub_self, hL]
       rfl
-    · rw [if_neg het]
+    · rw [ite_eq_right het]
       have hgt : t < (farL cells c).length := by omega
       -- the step to the next cell
       have hnext : farLoop cells fuel x.next t =
@@ -218,7 +218,7 @@ theorem farLoop_eq {cells : Array FCell} (h : FarOK cells) :
           obtain ⟨j, hj⟩ := get_of_lt hjs
           simp only [hj]
           by_cases htj : t ≤ j.len
-          · rw [if_pos htj]
+          · rw [ite_eq_left htj]
             have hjlen := h.len x.jump j hj (Nat.pos_of_ne_zero hj0)
             have hdl : (farL cells x.jump).length = (farL cells c).length - d := by
               rw [hjl]; simp
@@ -227,7 +227,7 @@ theorem farLoop_eq {cells : Array FCell} (h : FarOK cells) :
             simp only [List.getD_eq_getElem?_getD, List.getElem?_drop, List.length_drop]
             congr 2
             omega
-          · rw [if_neg htj]
+          · rw [ite_eq_right htj]
             exact hnext
 
 /-- **`far_lookup` reads the list.** -/
@@ -236,16 +236,16 @@ theorem farLookupP_eq {cells : Array FCell} (h : FarOK cells) {c : Nat} (hc : c 
   unfold farLookupP
   by_cases h0 : c = 0
   · subst h0; simp [farL_zero]
-  · rw [if_neg h0]
+  · rw [ite_eq_right h0]
     obtain ⟨x, hx⟩ := get_of_lt hc
     have hlen := h.len c x hx (Nat.pos_of_ne_zero h0)
     simp only [hx]
     by_cases hk : x.len ≤ k
-    · rw [if_pos hk]
+    · rw [ite_eq_left hk]
       simp only [List.getD_eq_getElem?_getD]
       rw [List.getElem?_eq_none (by omega)]
       rfl
-    · rw [if_neg hk, farLoop_eq h x.len c (x.len - k) (Nat.pos_of_ne_zero h0) hc (by omega)
+    · rw [ite_eq_right hk, farLoop_eq h x.len c (x.len - k) (Nat.pos_of_ne_zero h0) hc (by omega)
         (by omega) (by omega)]
       congr 1
       omega
@@ -358,7 +358,7 @@ theorem FarOK.cons {cells : Array FCell} (hc : FarOK cells) {v next : Nat} (hn :
       rw [hyj]
       by_cases hn0 : next = 0
       · exact .inl (by simp [hn0])
-      · rw [if_neg hn0]
+      · rw [ite_eq_right hn0]
         have hdflt : next < cells.size ∧ ∃ d, 0 < d ∧
             farL (cells.push x) next = (v :: farL cells next).drop d :=
           ⟨hn, 1, by omega, by rw [hold next hn]; rfl⟩
@@ -366,8 +366,8 @@ theorem FarOK.cons {cells : Array FCell} (hc : FarOK cells) {v next : Nat} (hn :
         unfold farJump
         simp only [hnx]
         by_cases hnj : nx.jump = 0
-        · rw [if_pos hnj]; exact .inr hdflt
-        · rw [if_neg hnj]
+        · rw [ite_eq_left hnj]; exact .inr hdflt
+        · rw [ite_eq_right hnj]
           rcases hc.jump next nx hnx (Nat.pos_of_ne_zero hn0) with hj | ⟨hjc, d1, hd1, hjl1⟩
           · exact absurd hj hnj
           · obtain ⟨j, hj⟩ := get_of_lt (show nx.jump < cells.size by omega)
@@ -449,7 +449,7 @@ theorem farConsP_ok {home : Nat → Nat × Nat → Nat} (hh : ∀ n k, 0 < n →
           rcases get_push_cases hx with hx | ⟨rfl, -⟩
           · exact absurd ⟨e1, e2⟩ (hnone i x hx hi0)
           · rfl
-      · rw [if_neg hk, hLk k i]
+      · rw [ite_eq_right hk, hLk k i]
         constructor
         · rintro ⟨hi0, x, hx, hxk⟩
           exact ⟨hi0, x, get_push_old hx, hxk⟩
@@ -650,7 +650,7 @@ theorem frCommitP_ok {home : Nat → FW → Nat} {homeF : Nat → Nat × Nat →
     · unfold internF
       rw [hfi]
       have : s.frames.size < fCap := by rw [← hR.size]; omega
-      rw [if_pos this, hR.size]
+      rw [ite_eq_left this, hR.size]
     have hkold : ∀ id, id < p.rows.size → keyF (p.rows.push w) id = keyF p.rows id := by
       intro id hid
       obtain ⟨w', hw'⟩ := get_of_lt hid
@@ -755,10 +755,10 @@ theorem frLookupP_eq {home : Nat → FW → Nat} {homeF : Nat → Nat × Nat →
     dsimp only
     rw [← List.getD_eq_getElem?_getD, ← fLookupW_pack fr.slots i]
     by_cases hi : i < 63
-    · rw [if_pos hi, h2, h3]
+    · rw [ite_eq_left hi, h2, h3]
       unfold fLookupW
       simp only [hi, ↓reduceIte]
-    · rw [if_neg hi, farLookupP_eq hR.far.cells h4, h5]
+    · rw [ite_eq_right hi, farLookupP_eq hR.far.cells h4, h5]
       unfold fLookupW
       simp only [hi, ↓reduceIte]
 

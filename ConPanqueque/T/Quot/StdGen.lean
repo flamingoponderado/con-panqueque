@@ -82,7 +82,7 @@ theorem genSCV_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} {D : L
       simp only [genLps1, Frontend.internNameList, bind_assoc, pure_bind]
       refine name_stepP ra G a (hls a (by simp)) H0 _ _ [] s1 (fun h s2 Γ2 hf2 hv2 hr2 => ?_)
       refine specR_assignI qX (vv vPn) (Enc.idxW h) (hq qX (by simp)) (by simp only [sev_vv, hv2]) ?_
-      refine hk2 [h] s2 _ (by simp only [Frontend.internNameList, bind_assoc, pure_bind]; exact bind_ok_of hr2 rfl)
+      refine hk2 [h] s2 _ (by simp only [Frontend.internNameList, pure_bind]; exact bind_ok_of hr2 rfl)
         (fun y h1' h2' h3' => ?_) (by simp [LpsQ, Env.get_cons]) rfl
       rw [Env.get_cons, ite_eq_right_iff.mpr (fun e => absurd e h3')]
       exact hf2 y h1' h2'

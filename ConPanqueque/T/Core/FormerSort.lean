@@ -113,8 +113,8 @@ theorem viewSort_of_view {st : EStore} {i : EIdx} {u : LIdx}
     revert h hc
     simp only [EStore.view, EStore.viewSort, EStore.persGetSort]
     split <;> [skip; split] <;> simp [ETables.get, ETables.getSort, htg] <;>
-      (try simp only [show ETag.sort ≠ ETag.bvar by decide, show ETag.sort ≠ ETag.fvar by decide, ite_false]) <;>
-      intro h1 h2 <;> (try rw [Option.map_eq_none_iff] at h2) <;> (try rw [h2] at h1) <;> simp at h1
+      (simp only [show ETag.sort ≠ ETag.bvar by decide, show ETag.sort ≠ ETag.fvar by decide, ite_false]) <;>
+      intro h1 h2 <;> (rw [h2] at h1) <;> simp at h1
 
 theorem RO.piResult : ∀ (n : Nat) (h : EIdx), RO (ConRon.Arena.piResult n h)
   | 0, h => by rw [ConRon.Arena.piResult]; exact RO.fail _
@@ -151,8 +151,8 @@ theorem fs_spec (C : Ctx) (hcp : C.code.lookup ExM.fPir = some ([(pFu, .one), (p
   · rw [ite_eq_left (show (pr.tag == ETag.sort) = true by simp [htg, ETag.sort])]
     refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
     refine specR_assignI lDh (vv fsP) (Enc.idxW pr) (by decide) (by simp) ?_
-    refine specR_viewP (C := ctxH C H1) pr (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H1) pr (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun v P hv htn _ => ?_)
     have h2 : v.tagN = 2 := by rw [htn, htg]; rfl
     obtain ⟨u, rfl⟩ : ∃ u, v = .sort u := by cases v <;> simp [ENodeView.tagN] at h2 ⊢
     have hvs : s.store.viewSort pr = some u := viewSort_of_view (by rw [htg]; rfl) hv

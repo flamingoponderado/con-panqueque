@@ -100,9 +100,9 @@ theorem lbb_spec (C : Ctx) (hok : CtxOK C) (hcB : ExB.CodesB C (ExB.bodyB C))
   refine specR_returnI _ (if decide (r ≤ k) then 1 else 0) ?_ (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   by_cases g : r ≤ k
   · have : ¬ BitVec.ofNat 64 k < BitVec.ofNat 64 r := fun x => absurd ((word_lt_iff k r (by omega) (by omega)).mp x) (by omega)
-    simp +decide [sev, ctxEnv, natW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this, g]; omega
+    simp +decide [sev, ctxEnv, natW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, g]; omega
   · have : BitVec.ofNat 64 k < BitVec.ofNat 64 r := (word_lt_iff k r (by omega) (by omega)).mpr (by omega)
-    simp +decide [sev, ctxEnv, natW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this, g]; omega
+    simp +decide [sev, ctxEnv, natW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, g]; omega
 
 end
 

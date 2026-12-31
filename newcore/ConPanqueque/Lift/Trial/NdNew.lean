@@ -155,7 +155,7 @@ theorem PhS.cell (hA : DomAll C) (hB : B ≤ 3221225472) (h : NdE C s.mem A env 
   · exact fun q q1 q2 => e q (na q (.inr ⟨q1, q2⟩))
 
 /-- **What is read of a node.** -/
-theorem NdE.kid (hA : DomAll C) {m : W → W} (h : NdE C m A env B ps n P) {N : W} {t : Expr} (hd : Den C m A B N t) : ∃ kt fl w M F i, ld8 C m (N <<< (4 : Nat) + 12) = some (nw kt) ∧ kt ≤ 13 ∧ ld8 C m (N <<< (4 : Nat) + 13) = some fl ∧
+theorem NdE.kid (_hA : DomAll C) {m : W → W} (h : NdE C m A env B ps n P) {N : W} {t : Expr} (hd : Den C m A B N t) : ∃ kt fl w M F i, ld8 C m (N <<< (4 : Nat) + 12) = some (nw kt) ∧ kt ≤ 13 ∧ ld8 C m (N <<< (4 : Nat) + 13) = some fl ∧
     ld32 C m (N <<< (4 : Nat) + 12) = some w ∧ w >>> (16 : Nat) = nw (NM.rng t) ∧ MW C m N M F ∧ i < n ∧ ld32 C m (110595407872 + N <<< (2 : Nat)) = some (nw i) ∧ NVal A env (ps i) t fl (NM.rng t) M F := by
   obtain ⟨⟨fl, f1, f2⟩, ⟨w, w1, w2⟩, ⟨M, F, m1, m2⟩, ⟨i, i1, i2, i3⟩⟩ := h.all N t hd
   obtain ⟨k, _, _, _, r, hk, -⟩ := hd.view

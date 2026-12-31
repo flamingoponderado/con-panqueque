@@ -44,7 +44,7 @@ theorem zeroFill_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState �
     p.C = ctxH C (kcH C.H j0 (List.replicate N 0) z) ∧ p.Γ.get kZ = some (BitVec.ofNat 64 z) ∧
     ∀ y, y ≠ kZ → p.Γ.get y = Γ.get y
   have hp0 : P ⟨ctxH C (kcH C.H j0 (List.replicate N 0) 0), s, (kZ, 0) :: Γ, m⟩ :=
-    ⟨rfl, rfl, 0, by omega, rfl, by simp [Env.get_cons], fun y h => by simp only [Env.get_cons, ite_eq_right h]⟩
+    ⟨rfl, rfl, 0, by omega, rfl, by simp, fun y h => by simp only [Env.get_cons, ite_eq_right h]⟩
   have e0 : ctxH C (kcH C.H j0 (List.replicate N 0) 0) = C := ctxH_self C
   rw [← e0]
   refine (specR_whileT (σ := σ) (D := D) P ⟨ctxH C (kcH C.H j0 (List.replicate N 0) 0), s, (kZ, 0) :: Γ, m⟩ hp0 ?_ : _)
@@ -100,10 +100,10 @@ theorem zeroFill_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState �
       rw [show (1 : BitVec 64) = BitVec.ofNat 64 1 from rfl, ofNat_add64]
     · intro t' ht'
       refine ⟨⟨ctxH C (kcH C.H j0 (List.replicate N 0) (z + 1)), s, (kZ, BitVec.ofNat 64 (z + 1)) :: p.Γ, m⟩,
-        ⟨rfl, rfl, z + 1, by omega, rfl, by simp [Env.get_cons], fun y h => by
+        ⟨rfl, rfl, z + 1, by omega, rfl, by simp, fun y h => by
           simp only [Env.get_cons, ite_eq_right h]; exact hpo y h⟩, by rw [hpm], ?_⟩
       have e : kcH C.H j0 (List.replicate N 0) (z + 1) = (kcH C.H j0 (List.replicate N 0) z).set (j0 + z) 0 := by
-        simp only [kcH]; congr 1; simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, hzN]
+        simp only [kcH]; congr 1; simp [List.getD_eq_getElem?_getD, hzN]
       rw [e]; exact ht'
 
 end ConPanqueque.Front

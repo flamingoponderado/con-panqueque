@@ -171,8 +171,8 @@ theorem Kx.Phs.reduce {x : Kx V G g0 s} (h : x.Phs pl B ns F cv p cap []) (Y : G
   have p3 := lad.p m p1
   obtain ⟨p4, p5⟩ := a5 m p3
   refine ⟨(y1 0 NoW).p m p4, fun lv => ?_⟩
-  have hq : QHasT (qC []) (qT []) G.env := ⟨fun {c j} q => absurd q (by simp [qC, QCtx.pos]), fun {c c' j} q => absurd q (by simp [qC, QCtx.pos]), fun {c j} q => absurd q (by simp [qC, QCtx.pos])⟩
-  have hck := (p5.check a3 a3.fresh ⟨hq, fun _ q => q, fun {c j} q => absurd q (by simp [qC, QCtx.pos])⟩ lv).1
+  have hq : QHasT (qC []) (qT []) G.env := ⟨fun {c j} q => absurd q (by simp [qC]), fun {c c' j} q => absurd q (by simp [qC]), fun {c j} q => absurd q (by simp [qC])⟩
+  have hck := (p5.check a3 a3.fresh ⟨hq, fun _ q => q, fun {c j} q => absurd q (by simp [qC])⟩ lv).1
   refine NM.Blk.reduceMember_ok (ms := B.mbr ns i (B.tv i).type) hns hdec ?_ (b3 _ _ _ (NM.Blk.EnvX.refl _) rfl ety) ?_
   · show checkConstantVal _ _ ⟨(B.tv i).name, (B.tv i).levelParams, (B.tv i).type⟩ = _
     rw [enm, elp, ety]; exact hck

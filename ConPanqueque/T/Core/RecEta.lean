@@ -326,10 +326,10 @@ theorem ret_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     · rw [ite_eq_right (show ¬ (w0.tag == ETag.forallE) = true by simpa [ETag.forallE] using htg)]
       exact hnone hp1
     rw [ite_eq_left (show (w0.tag == ETag.forallE) = true by simp [htg, ETag.forallE])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]; rfl) ?_
     refine specR_assignI lDh (vv retW) (Enc.idxW w0) (by decide) (by simp +decide [Env.get]) ?_
-    refine specR_viewP (C := ctxH C H1) w0 (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn _ => ?_)
+    refine specR_viewP (C := ctxH C H1) w0 (by simp) (by simp +decide [Env.get]; rfl)
+      (by simp +decide [Env.get, ctxEnv]; rfl) (by decide) (fun v P hv htn _ => ?_)
     have h6 : v.tagN = 6 := by rw [htn, htg]; rfl
     obtain ⟨dom, body, rfl⟩ : ∃ dom b, v = .forallE dom b := by cases v <;> simp [ENodeView.tagN] at h6 ⊢
     have hvb : s1.store.viewBind w0 = some (dom, body) := viewBind_of_view_forallE (by rw [htg]; rfl) hv

@@ -263,7 +263,7 @@ theorem rgL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, rgParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => ?_) (fun h => absurd h (by decide))
     simp only [substLevelsAt, pure_bind, List.append_nil]
-    exact specR_returnI _ (cellA C oa) (by simp +decide [Env.get, rgParams, ctxEnv] <;> rfl)
+    exact specR_returnI _ (cellA C oa) (by simp +decide [Env.get, rgParams, ctxEnv])
       (fun t ht => ⟨H, oa, List.prefix_refl _, hLo, rfl, hb, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | cons u src ih =>
     intro qs H acc oa s hp hsrc hb hko hks hu hvs hwf hrl hden hlen hLo hLH
@@ -275,7 +275,7 @@ theorem rgL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_envLoadI rgX (vv rgS) qs (Enc.idxW u) (by decide) (by simp +decide [Env.get, rgParams, ctxEnv]; rfl)
       (hsrc 0 (by simp) : C.EH[qs]? = _) ?_
-    refine specR_ifI _ (boolW false) (by simp +decide [sev, Env.get, rgParams, ctxEnv])
+    refine specR_ifI _ (boolW false) (by simp +decide [Env.get, rgParams, ctxEnv])
       (fun h => absurd h (by decide)) (fun _ => ?_)
     refine specR_assignI rgW (vv rgX) (Enc.idxW u) (by decide) (by simp) ?_
     obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp (hden 0 (by simp))
@@ -284,7 +284,7 @@ theorem rgL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_quiet hx rfl rfl ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl (fun hc => cachesOK_readLC hc X hX) ?_
     refine specR_callNIH (C := ctxH C H) rgH fSubstLH substMParams [vv rgW, vv rgK, vv rgU] (substLHBody C)
       [Enc.idxW u, cellA C ko, Enc.idxW us] (by decide) rfl (by decide) hc.slh
-      ⟨by simp, by simp +decide [Env.get, rgParams, ctxEnv] <;> rfl, by simp +decide [Env.get, rgParams, ctxEnv], trivial⟩
+      ⟨by simp, by simp +decide [Env.get, rgParams, ctxEnv], by simp +decide [Env.get, rgParams, ctxEnv], trivial⟩
       _ (fun h w s'' H' => w = Enc.idxW h ∧ StoreWF s''.store ∧
         (∃ ls', s'' = { ({ s with caches := { s.caches with readLC := X } } : AState) with
           store := withL s.store ls' } ∧ LGrow s.store.ls ls') ∧ Ext s.store s''.store)
@@ -308,8 +308,8 @@ theorem rgL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       ⟨by simp +decide [Env.get, rgParams, ctxEnv],
         by simp +decide [sev, Env.get, rgParams, ctxEnv]; exact ecell_add8 C qs,
         by simp +decide [sev, Env.get, rgParams, ctxEnv]; exact Ex.ofNat_succ_sub_one _,
-        by simp +decide [Env.get, rgParams, ctxEnv] <;> rfl, by simp +decide [Env.get, rgParams, ctxEnv],
-        by simp <;> rfl, trivial⟩
+        by simp +decide [Env.get, rgParams, ctxEnv], by simp +decide [Env.get, rgParams, ctxEnv],
+        by simp; rfl, trivial⟩
       (PostAL (ctxH C H3) L) (fun a w _ H4 => ∃ o4, L ≤ o4 ∧ w = cellA C o4 ∧ BlkAt H4 o4 (a.map Enc.idxW))
       (fun a w s' st ⟨H4, o4, hp4, hL4, hw, hb4, hsr⟩ => ⟨H4, hp4, ⟨o4, hL4, hw, hb4⟩, hsr⟩)
       (fun u' hu' _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu' rgParams _ rfl hlk)
@@ -350,7 +350,7 @@ theorem rgP_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, rgParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => ?_) (fun h => absurd h (by decide))
     simp only [substParamLevels, pure_bind, List.append_nil]
-    exact specR_returnI _ (cellA C oa) (by simp +decide [Env.get, rgParams, ctxEnv] <;> rfl)
+    exact specR_returnI _ (cellA C oa) (by simp +decide [Env.get, rgParams, ctxEnv])
       (fun t ht => ⟨H, oa, List.prefix_refl _, hLo, rfl, hb, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | cons p src ih =>
     intro pns qs H acc oa s hp hsrc hb hko hks hu hvs hwf hrn hsn hlen hLo hLH
@@ -365,7 +365,7 @@ theorem rgP_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_envLoadI rgX (vv rgS) qs (Enc.idxW p) (by decide) (by simp +decide [Env.get, rgParams, ctxEnv]; rfl)
       (hsrc 0 (by simp) : C.EH[qs]? = _) ?_
-    refine specR_ifI _ (boolW true) (by simp +decide [sev, Env.get, rgParams, ctxEnv]) (fun _ => ?_)
+    refine specR_ifI _ (boolW true) (by simp +decide [Env.get, rgParams, ctxEnv]) (fun _ => ?_)
       (fun h => absurd h (by decide))
     obtain ⟨c1, hn1, hc1, hN1⟩ := ILP.readNameM_eq p s pn hrn hq1
     simp only [substParamLevels, bind_assoc, pure_bind]
@@ -374,18 +374,18 @@ theorem rgP_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       (fun H1 ws hpa hws hroom => ?_)
     have hj1 : H1.length < (ctxH (ctxH C H) (H1 ++ ws)).H.length := by
       show H1.length < (H1 ++ ws).length; simp; omega
-    refine specR_heapStoreI (ctxOK_H hok _) (vv rgB) (.const 4) H1.length hj1 4 (by simp <;> rfl) rfl ?_
+    refine specR_heapStoreI (ctxOK_H hok _) (vv rgB) (.const 4) H1.length hj1 4 (by simp; rfl) rfl ?_
     have hj2 : H1.length + 1 < (ctxH (ctxH (ctxH C H) (H1 ++ ws)) ((H1 ++ ws).set H1.length 4)).H.length := by
       show H1.length + 1 < ((H1 ++ ws).set H1.length 4).length; simp; omega
     refine specR_heapStoreI (ctxOK_H hok _) (.op .add [vv rgB, .const 8]) (vv rgX) (H1.length + 1) hj2 (Enc.idxW p)
       (by simp +decide [sev, Env.get]; exact cellA_add8 C H1.length) (by simp +decide [Env.get]) ?_
-    refine specR_assignI rgW (vv rgB) (cellA C H1.length) (by decide) (by simp +decide [Env.get] <;> rfl) ?_
+    refine specR_assignI rgW (vv rgB) (cellA C H1.length) (by decide) (by simp +decide [Env.get]; rfl) ?_
     change SpecR (Inv (ctxH C (((H1 ++ ws).set H1.length 4).set (H1.length + 1) (Enc.idxW p))) _ _ _ _) _ _ _ _
     generalize hH' : ((H1 ++ ws).set H1.length 4).set (H1.length + 1) (Enc.idxW p) = H'
     have hpH : H <+: H' := by
       rw [← hH']
       exact prefix_set_ge (prefix_set_ge (hpa.trans (List.prefix_append _ _)) _ hpa.length_le _) _
-        (by have := hpa.length_le; simp only [ctxH, List.length_set] at this ⊢; omega) _
+        (by have := hpa.length_le; simp only [ctxH] at this ⊢; omega) _
     have hg4 : H'[H1.length]? = some 4 := by
       rw [← hH', List.getElem?_set_ne (by omega), List.getElem?_set_self (by simp; omega)]
     have hgp : H'[H1.length + 1]? = some (Enc.idxW p) := by
@@ -394,7 +394,7 @@ theorem rgP_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       Or.inr ⟨H1.length, p, _, rfl, hg4, hgp, hq1⟩
     refine specR_callNIH (C := ctxH C H') rgH fSubstLH substMParams [vv rgW, vv rgK, vv rgU] (substLHBody C)
       [cellA C H1.length, cellA C ko, Enc.idxW us] (by decide) rfl (by decide) hc.slh
-      ⟨by simp, by simp +decide [Env.get, rgParams, ctxEnv] <;> rfl, by simp +decide [Env.get, rgParams, ctxEnv], trivial⟩
+      ⟨by simp, by simp +decide [Env.get, rgParams, ctxEnv], by simp +decide [Env.get, rgParams, ctxEnv], trivial⟩
       _ (fun h w s'' H'' => w = Enc.idxW h ∧ StoreWF s''.store ∧
         (∃ ls', s'' = { withC s c1 with store := withL s.store ls' } ∧ LGrow s.store.ls ls') ∧ Ext s.store s''.store)
       (fun h w s'' st ⟨H'', hp', hw, hsr, wf, g, _, x⟩ => ⟨H'', hp', ⟨hw, wf, g, x⟩, hsr⟩)
@@ -417,8 +417,8 @@ theorem rgP_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       ⟨by simp +decide [Env.get, rgParams, ctxEnv],
         by simp +decide [sev, Env.get, rgParams, ctxEnv]; exact ecell_add8 C qs,
         by simp +decide [sev, Env.get, rgParams, ctxEnv]; exact Ex.ofNat_succ_sub_one _,
-        by simp +decide [Env.get, rgParams, ctxEnv] <;> rfl, by simp +decide [Env.get, rgParams, ctxEnv],
-        by simp <;> rfl, trivial⟩
+        by simp +decide [Env.get, rgParams, ctxEnv], by simp +decide [Env.get, rgParams, ctxEnv],
+        by simp; rfl, trivial⟩
       (PostAL (ctxH C H3) L) (fun a w _ H4 => ∃ o4, L ≤ o4 ∧ w = cellA C o4 ∧ BlkAt H4 o4 (a.map Enc.idxW))
       (fun a w s' st ⟨H4, o4, hp4, hL4, hw, hb4, hsr⟩ => ⟨H4, hp4, ⟨o4, hL4, hw, hb4⟩, hsr⟩)
       (fun u' hu' _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu' rgParams _ rfl hlk)
@@ -831,9 +831,9 @@ theorem rf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (recFireLevels rl lps us cvjLps) (PostLI (ctxH C H)) := by
   refine specR_prologue (postLI_locals _) (rf_none _ _) ?_
   refine specR_assignI lDh (vv rfU) (Enc.idxW us) (by decide) (by simp +decide [Env.get, rfParams, ctxEnv]) ?_
-  refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, rfParams, ctxEnv] <;> rfl) ?_
-  refine specR_lsviewPI (C := ctxH C H) us (by simp +decide) (by simp +decide <;> rfl)
-    (by simp +decide [Env.get, rfParams, ctxEnv] <;> rfl) ⟨by decide, by decide, by decide, by decide, by decide⟩
+  refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, rfParams, ctxEnv]; rfl) ?_
+  refine specR_lsviewPI (C := ctxH C H) us (by simp +decide) (by simp +decide; rfl)
+    (by simp +decide [Env.get, rfParams, ctxEnv]) ⟨by decide, by decide, by decide, by decide, by decide⟩
     (fun v0 P0 hv0 _ _ => ?_)
   obtain ⟨vs, hus⟩ := Option.isSome_iff_exists.mp (denoteLs_total' (by obtain ⟨rk, w⟩ := hwf; exact w.lss) (by rw [hv0]; rfl))
   refine specR_dropMem ?_
@@ -860,8 +860,8 @@ theorem rf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (by simp +decide [sev, Env.get]; exact word_add1_eq _) ?_
     refine specR_allocI (C := ctxH C H) rfKb (.panop .mul [vv lCn, .const 8]) (lps.length + 1) (by omega) (by decide)
       (fun v => by simp +decide [sev, Env.get]; exact mul8_eq _) (fun H1 ws hpa hwl2 hcap => ?_)
-    refine specR_assignI lSrc (vv rfKs) (ecell C ok) (by decide) (by simp +decide [sev, Env.get, rfParams, ctxEnv] <;> rfl) ?_
-    refine specR_assignI lDst (vv rfKb) (cellA C H1.length) (by decide) (by simp +decide [sev, Env.get] <;> rfl) ?_
+    refine specR_assignI lSrc (vv rfKs) (ecell C ok) (by decide) (by simp +decide [Env.get, rfParams, ctxEnv]) ?_
+    refine specR_assignI lDst (vv rfKb) (cellA C H1.length) (by decide) (by simp +decide [Env.get]; rfl) ?_
     refine specR_assignI lCi (.const 0) 0 (by decide) rfl ?_
     have hws : (BitVec.ofNat 64 lps.length :: lps.map Enc.idxW).length = lps.length + 1 := by simp
     refine specR_copyEI (C := C) hok (H1 ++ ws) (BitVec.ofNat 64 lps.length :: lps.map Enc.idxW) ok H1.length
@@ -882,7 +882,7 @@ theorem rf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (fun H2 ws2 hpb hws2 hroom2 => ?_)
     have hj0 : H2.length < (ctxH (ctxH C F) (H2 ++ ws2)).H.length := by
       show H2.length < (H2 ++ ws2).length; simp; omega
-    refine specR_heapStoreI (ctxOK_H hok _) (vv rfA) (.const 0) H2.length hj0 0 (by simp <;> rfl) rfl ?_
+    refine specR_heapStoreI (ctxOK_H hok _) (vv rfA) (.const 0) H2.length hj0 0 (by simp; rfl) rfl ?_
     change SpecR (Inv (ctxH C ((H2 ++ ws2).set H2.length 0)) _ _ _ _) _ _ _ _
     generalize hG : (H2 ++ ws2).set H2.length 0 = G
     have hpG : F <+: G := by
@@ -903,8 +903,8 @@ theorem rf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       [boolW true, ecell C (oj + 1), BitVec.ofNat 64 cvjLps.length, cellA C H1.length, Enc.idxW us, cellA C H2.length]
       (by decide) rfl (by decide) hc.rg.self
       ⟨rfl, by simp +decide [sev, Env.get, rfParams, ctxEnv]; exact ecell_add8 C oj,
-        by simp +decide [Env.get], by simp +decide [Env.get] <;> rfl, by simp +decide [Env.get, rfParams, ctxEnv],
-        by simp +decide [Env.get] <;> rfl, trivial⟩
+        by simp +decide [Env.get], by simp +decide [Env.get]; rfl, by simp +decide [Env.get, rfParams, ctxEnv],
+        by simp +decide [Env.get]; rfl, trivial⟩
       (PostAL (ctxH C G) H.length) (fun a w _ H4 => ∃ o4, H.length ≤ o4 ∧ w = cellA C o4 ∧ BlkAt H4 o4 (a.map Enc.idxW))
       (fun a w s' st ⟨H4, o4, hp4, hL4, hw, hb4, hsr⟩ => ⟨H4, hp4, ⟨o4, hL4, hw, hb4⟩, hsr⟩)
       (fun u' hu' _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu' rgParams _ rfl hlk)
@@ -953,8 +953,8 @@ theorem rf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (by simp +decide [sev, Env.get]; exact word_add1_eq _) ?_
     refine specR_allocI (C := ctxH C H) rfKb (.panop .mul [vv lCn, .const 8]) (lps.length + 1) (by omega) (by decide)
       (fun v => by simp +decide [sev, Env.get]; exact mul8_eq _) (fun H1 ws hpa hwl2 hcap => ?_)
-    refine specR_assignI lSrc (vv rfKs) (ecell C ok) (by decide) (by simp +decide [sev, Env.get, rfParams, ctxEnv] <;> rfl) ?_
-    refine specR_assignI lDst (vv rfKb) (cellA C H1.length) (by decide) (by simp +decide [sev, Env.get] <;> rfl) ?_
+    refine specR_assignI lSrc (vv rfKs) (ecell C ok) (by decide) (by simp +decide [Env.get, rfParams, ctxEnv]) ?_
+    refine specR_assignI lDst (vv rfKb) (cellA C H1.length) (by decide) (by simp +decide [Env.get]; rfl) ?_
     refine specR_assignI lCi (.const 0) 0 (by decide) rfl ?_
     have hws : (BitVec.ofNat 64 lps.length :: lps.map Enc.idxW).length = lps.length + 1 := by simp
     refine specR_copyEI (C := C) hok (H1 ++ ws) (BitVec.ofNat 64 lps.length :: lps.map Enc.idxW) ok H1.length
@@ -975,7 +975,7 @@ theorem rf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (fun H2 ws2 hpb hws2 hroom2 => ?_)
     have hj0 : H2.length < (ctxH (ctxH C F) (H2 ++ ws2)).H.length := by
       show H2.length < (H2 ++ ws2).length; simp; omega
-    refine specR_heapStoreI (ctxOK_H hok _) (vv rfA) (.const 0) H2.length hj0 0 (by simp <;> rfl) rfl ?_
+    refine specR_heapStoreI (ctxOK_H hok _) (vv rfA) (.const 0) H2.length hj0 0 (by simp; rfl) rfl ?_
     change SpecR (Inv (ctxH C ((H2 ++ ws2).set H2.length 0)) _ _ _ _) _ _ _ _
     generalize hG : (H2 ++ ws2).set H2.length 0 = G
     have hpG : F <+: G := by
@@ -999,8 +999,8 @@ theorem rf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       [boolW false, ecell C (olv + 1), BitVec.ofNat 64 lv.length, cellA C H1.length, Enc.idxW us, cellA C H2.length]
       (by decide) rfl (by decide) hc.rg.self
       ⟨rfl, by simp +decide [sev, Env.get, rfParams, ctxEnv]; exact ecell_add8 C olv,
-        by simp +decide [Env.get], by simp +decide [Env.get] <;> rfl, by simp +decide [Env.get, rfParams, ctxEnv],
-        by simp +decide [Env.get] <;> rfl, trivial⟩
+        by simp +decide [Env.get], by simp +decide [Env.get]; rfl, by simp +decide [Env.get, rfParams, ctxEnv],
+        by simp +decide [Env.get]; rfl, trivial⟩
       (PostAL (ctxH C G) H.length) (fun a w _ H4 => ∃ o4, H.length ≤ o4 ∧ w = cellA C o4 ∧ BlkAt H4 o4 (a.map Enc.idxW))
       (fun a w s' st ⟨H4, o4, hp4, hL4, hw, hb4, hsr⟩ => ⟨H4, hp4, ⟨o4, hL4, hw, hb4⟩, hsr⟩)
       (fun u' hu' _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu' rgParams _ rfl hlk)
@@ -1049,8 +1049,8 @@ theorem rf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (by simp +decide [sev, Env.get]; exact word_add1_eq _) ?_
     refine specR_allocI (C := ctxH C H) rfKb (.panop .mul [vv lCn, .const 8]) (lps.length + 1) (by omega) (by decide)
       (fun v => by simp +decide [sev, Env.get]; exact mul8_eq _) (fun H1 ws hpa hwl2 hcap => ?_)
-    refine specR_assignI lSrc (vv rfKs) (ecell C ok) (by decide) (by simp +decide [sev, Env.get, rfParams, ctxEnv] <;> rfl) ?_
-    refine specR_assignI lDst (vv rfKb) (cellA C H1.length) (by decide) (by simp +decide [sev, Env.get] <;> rfl) ?_
+    refine specR_assignI lSrc (vv rfKs) (ecell C ok) (by decide) (by simp +decide [Env.get, rfParams, ctxEnv]) ?_
+    refine specR_assignI lDst (vv rfKb) (cellA C H1.length) (by decide) (by simp +decide [Env.get]; rfl) ?_
     refine specR_assignI lCi (.const 0) 0 (by decide) rfl ?_
     have hws : (BitVec.ofNat 64 lps.length :: lps.map Enc.idxW).length = lps.length + 1 := by simp
     refine specR_copyEI (C := C) hok (H1 ++ ws) (BitVec.ofNat 64 lps.length :: lps.map Enc.idxW) ok H1.length
@@ -1071,7 +1071,7 @@ theorem rf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (fun H2 ws2 hpb hws2 hroom2 => ?_)
     have hj0 : H2.length < (ctxH (ctxH C F) (H2 ++ ws2)).H.length := by
       show H2.length < (H2 ++ ws2).length; simp; omega
-    refine specR_heapStoreI (ctxOK_H hok _) (vv rfA) (.const 0) H2.length hj0 0 (by simp <;> rfl) rfl ?_
+    refine specR_heapStoreI (ctxOK_H hok _) (vv rfA) (.const 0) H2.length hj0 0 (by simp; rfl) rfl ?_
     change SpecR (Inv (ctxH C ((H2 ++ ws2).set H2.length 0)) _ _ _ _) _ _ _ _
     generalize hG : (H2 ++ ws2).set H2.length 0 = G
     have hpG : F <+: G := by
@@ -1095,8 +1095,8 @@ theorem rf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       [boolW false, ecell C (olv + 1), BitVec.ofNat 64 lv.length, cellA C H1.length, Enc.idxW us, cellA C H2.length]
       (by decide) rfl (by decide) hc.rg.self
       ⟨rfl, by simp +decide [sev, Env.get, rfParams, ctxEnv]; exact ecell_add8 C olv,
-        by simp +decide [Env.get], by simp +decide [Env.get] <;> rfl, by simp +decide [Env.get, rfParams, ctxEnv],
-        by simp +decide [Env.get] <;> rfl, trivial⟩
+        by simp +decide [Env.get], by simp +decide [Env.get]; rfl, by simp +decide [Env.get, rfParams, ctxEnv],
+        by simp +decide [Env.get]; rfl, trivial⟩
       (PostAL (ctxH C G) H.length) (fun a w _ H4 => ∃ o4, H.length ≤ o4 ∧ w = cellA C o4 ∧ BlkAt H4 o4 (a.map Enc.idxW))
       (fun a w s' st ⟨H4, o4, hp4, hL4, hw, hb4, hsr⟩ => ⟨H4, hp4, ⟨o4, hL4, hw, hb4⟩, hsr⟩)
       (fun u' hu' _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu' rgParams _ rfl hlk)

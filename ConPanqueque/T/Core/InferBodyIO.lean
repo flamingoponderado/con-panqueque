@@ -344,7 +344,7 @@ theorem ibConst_ok (fe : IFEnv) (c : NIdx) (us : LsIdx) (s s' : AState) (a : EId
       have : viewLs us s = .error (.internal "arena: dangling level-list handle") := by
         show (do let st ← (get : AM AState); match st.store.lss.view us with | some v => pure v | none => fail _) s = _
         simp [get, getThe, MonadStateOf.get, StateT.get, bind, StateT.bind, hv, fail, throwThe, MonadExceptOf.throw,
-          StateT.lift, Except.bind, throw, pure, Except.pure]
+          StateT.lift, Except.bind, pure, Except.pure]
       rw [run_bind_err this] at h; cases h
     · have h1 : viewLs us s = .ok (v, s) := by
         show (do let st ← (get : AM AState); match st.store.lss.view us with | some v => pure v | none => fail _) s = _

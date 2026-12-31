@@ -26,11 +26,11 @@ theorem specR_guardP {β : Type} (ra : ConPanqueque.Hash.RuntimeAssumptions) {C 
       SpecR (Inv (ctxH C H') s' ((x, Enc.idxW h) :: (dsG, Enc.idxW g) :: Γ) [] (ctxLocals ++ dsLocals)) rest s' (K h) R) :
     SpecR (Inv C s Γ M (ctxLocals ++ dsLocals)) (certGuardP x a b r rest) s (certGuard cx ea eb er >>= K) R := by
   unfold certGuardP ap2P certGuard
-  try simp only [bind_assoc]
-  refine specR_ap2I ra hok hc.ap dsG (vv dsBle) (vv a) (vv b) _ _ _ (by decide) (by simp [sev, gBle])
-    (by simp [sev, ga]) (by simp [sev, gb]) (fun g s1 => ?_)
+  simp only [bind_assoc]
+  refine specR_ap2I ra hok hc.ap dsG (vv dsBle) (vv a) (vv b) _ _ _ (by decide) (by simp [gBle])
+    (by simp [ga]) (by simp [gb]) (fun g s1 => ?_)
   exact specR_eq1I ra hok hc.e1 hc.eq1 x (vv dsBool) (vv dsG) (vv r) _ _ _ hx
-    (by simp +decide [sev, Env.get_cons, gBool]) (by simp [sev, Env.get_cons]) (by simp [sev, Env.get_cons, Ne.symm hr, gr])
+    (by simp +decide [Env.get_cons, gBool]) (by simp [Env.get_cons]) (by simp [Env.get_cons, Ne.symm hr, gr])
     (fun h s2 H2 hp2 => hk h g s2 H2 hp2)
 
 /-- `certEq`. -/
@@ -44,11 +44,11 @@ theorem specR_certEqP {β : Type} (ra : ConPanqueque.Hash.RuntimeAssumptions) {C
       SpecR (Inv (ctxH C H') s' ((x, Enc.idxW h) :: (dsG, Enc.idxW g) :: Γ) [] (ctxLocals ++ dsLocals)) rest s' (K h) R) :
     SpecR (Inv C s Γ M (ctxLocals ++ dsLocals)) (certEqP x rhs rest) s (certEq cx c er >>= K) R := by
   unfold certEqP ap2P certEq
-  try simp only [bind_assoc]
-  refine specR_ap2I ra hok hc.ap dsG (vv dsC) (vv dsX) (vv dsY) _ _ _ (by decide) (by simp [sev, gC])
-    (by simp [sev, gX]) (by simp [sev, gY]) (fun g s1 => ?_)
+  simp only [bind_assoc]
+  refine specR_ap2I ra hok hc.ap dsG (vv dsC) (vv dsX) (vv dsY) _ _ _ (by decide) (by simp [gC])
+    (by simp [gX]) (by simp [gY]) (fun g s1 => ?_)
   exact specR_eq1I ra hok hc.e1 hc.eq1 x (vv dsNT) (vv dsG) (vv rhs) _ _ _ hx
-    (by simp +decide [sev, Env.get_cons, gNT]) (by simp [sev, Env.get_cons]) (by simp [sev, Env.get_cons, Ne.symm hr, gr])
+    (by simp +decide [Env.get_cons, gNT]) (by simp [Env.get_cons]) (by simp [Env.get_cons, Ne.symm hr, gr])
     (fun h s2 H2 hp2 => hk h g s2 H2 hp2)
 
 theorem br_gcd (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : CsCodes C) (s : AState)
@@ -126,7 +126,7 @@ theorem br_land (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     SpecR (σ := σ) (Inv C s Γ [] (ctxLocals ++ dsLocals)) (landP C) s (certLand cx c) (PostSt C) := by
   obtain ⟨gC, gNT, gX, gY, gOne, gBle, gBool, gBT, gBF, gZ, gTwo, gMd, gDv, gAd, gMu, gSb⟩ := hE
   unfold landP certLand twoEqsP certTwoEqs halvesP certHalves
-  try simp only [bind_assoc]
+  simp only [bind_assoc]
   refine specR_guardP ra hok hc dsH1 dsOne dsX dsBT cx _ _ _ (by decide) gBle gBool gOne gX gBT (by decide)
     (fun h1 g1 s1 H1 hp1 => ?_)
   refine specR_guardP ra (ctxOK_H hok H1) (by ctx_tr hc) dsH2 dsOne dsX dsBF cx _ _ _ (by decide) (by sevt) (by sevt)
@@ -160,7 +160,7 @@ theorem br_lor (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxO
     SpecR (σ := σ) (Inv C s Γ [] (ctxLocals ++ dsLocals)) (lorP C) s (certLor cx c) (PostSt C) := by
   obtain ⟨gC, gNT, gX, gY, gOne, gBle, gBool, gBT, gBF, gZ, gTwo, gMd, gDv, gAd, gMu, gSb⟩ := hE
   unfold lorP certLor certLorRhs twoEqsP certTwoEqs halvesP certHalves
-  try simp only [bind_assoc]
+  simp only [bind_assoc]
   refine specR_guardP ra hok hc dsH1 dsOne dsX dsBT cx _ _ _ (by decide) gBle gBool gOne gX gBT (by decide)
     (fun h1 g1 s1 H1 hp1 => ?_)
   refine specR_guardP ra (ctxOK_H hok H1) (by ctx_tr hc) dsH2 dsOne dsX dsBF cx _ _ _ (by decide) (by sevt) (by sevt)
@@ -198,7 +198,7 @@ theorem br_xor (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxO
     SpecR (σ := σ) (Inv C s Γ [] (ctxLocals ++ dsLocals)) (xorP C) s (certXor cx c) (PostSt C) := by
   obtain ⟨gC, gNT, gX, gY, gOne, gBle, gBool, gBT, gBF, gZ, gTwo, gMd, gDv, gAd, gMu, gSb⟩ := hE
   unfold xorP certXor certXorRhs twoEqsP certTwoEqs halvesP certHalves
-  try simp only [bind_assoc]
+  simp only [bind_assoc]
   refine specR_guardP ra hok hc dsH1 dsOne dsX dsBT cx _ _ _ (by decide) gBle gBool gOne gX gBT (by decide)
     (fun h1 g1 s1 H1 hp1 => ?_)
   refine specR_guardP ra (ctxOK_H hok H1) (by ctx_tr hc) dsH2 dsOne dsX dsBF cx _ _ _ (by decide) (by sevt) (by sevt)
@@ -258,7 +258,7 @@ theorem br_dm (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK
   have hE' := hE
   obtain ⟨gC, gNT, gX, gY, gOne, gBle, gBool, gBT, gBF, gZ, gTwo, gMd, gDv, gAd, gMu, gSb⟩ := hE'
   unfold dmP certDivMod certRecRhs
-  try simp only [bind_assoc]
+  simp only [bind_assoc]
   refine specR_ap2I ra hok hc.ap dsU (vv dsSub) (vv dsX) (vv dsY) _ _ _ (by decide) (by sevt) (by sevt) (by sevt)
     (fun d s1 => ?_)
   refine specR_ap2I ra hok hc.ap dsR1 (vv dsC) (vv dsU) (vv dsY) _ _ _ (by decide) (by sevt) (by sevt) (by sevt)

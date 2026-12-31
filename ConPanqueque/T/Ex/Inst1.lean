@@ -584,7 +584,7 @@ theorem bvarOfData_word (der : UInt64) :
   simp only [BitVec.toNat_and, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, ConLeche.bvarOfData]
   have e : (32767#64).toNat = 2 ^ 15 - 1 := rfl
   rw [e, Nat.and_two_pow_sub_one_eq_mod]
-  simp [UInt64.toNat_div, UInt64.toNat_mod]
+  simp
 
 theorem cutoff_iff (b d : Nat) (hb : b < 2 ^ 15) (hd : d < 2 ^ 63) :
     ((if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower (BitVec.ofNat 64 b) 32767 then (1 : BitVec 64) else 0) &&&
@@ -619,8 +619,8 @@ theorem tagW_iff (h : EIdx) (k : Nat) (hk : k < 16) (hk4 : k ≠ 4) : tagW h k �
   rw [← tag_bits_iff h k hk hk4]
   unfold tagW
   by_cases e : (Enc.idxW h >>> (26 : Nat)) &&& 31 = BitVec.ofNat 64 k
-  · simp [e, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-  · simp [e, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+  · simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+  · simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
 
 theorem params_none1 (v h : EIdx) (n d : Nat) (C : Ctx) :
     ∀ x, x ∈ inst1Locals → (ctxEnv C ++ [(pV, Enc.idxW v), (pFu, BitVec.ofNat 64 n), (pH, Enc.idxW h),

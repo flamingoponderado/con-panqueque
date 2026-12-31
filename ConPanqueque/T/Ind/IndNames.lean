@@ -149,8 +149,8 @@ theorem ibn_spec (C : Ctx) (hok : CtxOK C) (hc : IBNCodes C)
     refine specR_callPure (C := ctxH C H) ibvD fRsm Decl.rmParams [vv ibvNm, vv ibvR, .const 0, vv ibvRl] rsmBody
       [Enc.idxW n, ecell C oR, BitVec.ofNat 64 0, BitVec.ofNat 64 C.pins.reserved.length]
       (C.pins.reserved.contains n) (by decide) rfl (by decide) hc.rsm
-      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, ibnParams, ctxEnv], rfl,
-        by simp +decide [sev, Env.get_cons, Env.get, ibnParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get, ibnParams, ctxEnv], rfl,
+        by simp +decide [Env.get, ibnParams, ctxEnv], trivial⟩
       (PostB (ctxH C H)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu Decl.rmParams _ rfl hlk)
         (Decl.rsm_spec C hc.rsm C.pins.reserved oR hR hRl n s _ 0 H hpH rfl (Nat.zero_le _)))
@@ -163,21 +163,21 @@ theorem ibn_spec (C : Ctx) (hok : CtxOK C) (hc : IBNCodes C)
         cases e : C.pins.reserved.contains n with
         | true => rfl
         | false => exact absurd e hfree
-      exact specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons, f3]; simp [boolW])
+      exact specR_ifI _ 1 (by simp only [sev_vv, Env.get_cons, f3]; simp [boolW])
         (fun _ => specR_hangI) (fun h => absurd h (by decide))
     have f3 : C.pins.reserved.contains n = false := hfree
-    refine specR_ifI _ 0 (by simp only [sev, sev_vv, Env.get_cons, f3]; simp [boolW])
+    refine specR_ifI _ 0 (by simp only [sev_vv, Env.get_cons, f3]; simp [boolW])
       (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNIH (C := ctxH C H3) ibvX fIbn ibnParams
       [vv ibvB, .op .add [vv ibvI, .const 1], vv ibvN, vv ibvR, vv ibvRl] ibnBody
       [cellA C ob, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 blk.length, ecell C oR,
         BitVec.ofNat 64 C.pins.reserved.length] (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, ibnParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, ibnParams, ctxEnv]; exact e_succ i,
-        by simp +decide [sev, Env.get_cons, Env.get, ibnParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, ibnParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, ibnParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, ibnParams, ctxEnv],
+        by simp +decide [sev, Env.get, ibnParams, ctxEnv]; exact e_succ i,
+        by simp +decide [Env.get, ibnParams, ctxEnv],
+        by simp +decide [Env.get, ibnParams, ctxEnv],
+        by simp +decide [Env.get, ibnParams, ctxEnv], trivial⟩
       (PostKFH (ctxH C H3) s (∀ c ∈ blk.drop (i + 1), NameFree C c.name))
       (fun _ _ s' _ => s' = s ∧ ∀ c ∈ blk.drop (i + 1), NameFree C c.name)
       (fun a w s' st ⟨hs', hP, H', hp', hsr⟩ => ⟨H', hp', ⟨hs', hP⟩, hsr⟩)
@@ -193,7 +193,7 @@ theorem ibn_spec (C : Ctx) (hok : CtxOK C) (hc : IBNCodes C)
       · subst e; exact f3
       · exact hall c e, H4, hp4', sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-theorem bsqVal_stop (blk : List IConstantInfo) (rs : List NIdx) (A : Nat) (h : A + blk.length ≤ rs.length) :
+theorem bsqVal_stop (blk : List IConstantInfo) (rs : List NIdx) (A : Nat) (_h : A + blk.length ≤ rs.length) :
     bsqVal blk rs A blk.length = true := by
   simp [bsqVal]
 
@@ -205,7 +205,7 @@ theorem bsqVal_step (blk : List IConstantInfo) (rs : List NIdx) (A J : Nat) (hJ 
   simp only [List.zip_cons_cons, List.all_cons, show A + (J + 1) = A + J + 1 by omega]
   have h1 : decide (blk.length - J ≤ rs.length - (A + J)) = true := by simp; omega
   have h2 : decide (blk.length - (J + 1) ≤ rs.length - (A + J + 1)) = true := by simp; omega
-  rw [h1, h2]; simp [Bool.and_assoc]
+  rw [h1, h2]; simp
 
 theorem bsq_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ bsqLocals → (ctxEnv C ++ bsqParams.zip vals).get x = none :=
@@ -259,7 +259,7 @@ theorem bsq_spec (C : Ctx) (hok : CtxOK C) (hc : BSQCodes C)
     have hr := hR.2 (A + J) (by simp; omega)
     rw [List.getElem_map] at hr
     refine specR_envLoadI bsqY _ (oR + 1 + (A + J)) _ (by decide) (by
-        simp +decide [sev, Env.get_cons, Env.get, bsqParams, ctxEnv]
+        simp +decide [sev, Env.get, bsqParams, ctxEnv]
         rw [← BitVec.ofNat_add]; exact WC.ecell_idx C oR (A + J)) hr ?_
     rw [bsqVal_step blk rs A J hil hA]
     by_cases heq : blk[J].name = rs[A + J]'(by omega)
@@ -279,17 +279,17 @@ theorem bsq_spec (C : Ctx) (hok : CtxOK C) (hc : BSQCodes C)
       [vv bsqB, .op .add [vv bsqJ, .const 1], vv bsqN, vv bsqR, vv bsqA] bsqBody
       [cellA C ob, BitVec.ofNat 64 (J + 1), BitVec.ofNat 64 blk.length, ecell C oR, BitVec.ofNat 64 A]
       (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, bsqParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, bsqParams, ctxEnv]; exact e_succ J,
-        by simp +decide [sev, Env.get_cons, Env.get, bsqParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, bsqParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, bsqParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, bsqParams, ctxEnv],
+        by simp +decide [sev, Env.get, bsqParams, ctxEnv]; exact e_succ J,
+        by simp +decide [Env.get, bsqParams, ctxEnv],
+        by simp +decide [Env.get, bsqParams, ctxEnv],
+        by simp +decide [Env.get, bsqParams, ctxEnv], trivial⟩
       (PostB (ctxH C H)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu bsqParams _ rfl hlk)
         (ih (J + 1) H s (by omega) (by omega) hpH))
       (fun b w s1 H1 hp1 hw => ?_)
     subst hw
-    exact specR_returnI _ _ (by simp [sev, Env.get_cons]) (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ _ (by simp [Env.get_cons]) (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

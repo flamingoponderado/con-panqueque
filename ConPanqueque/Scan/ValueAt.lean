@@ -35,7 +35,7 @@ section
 variable {σ : Type}
 
 theorem vaSlow_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i0 ke : Nat)
-    (hb : BytesAt t A bs) (hke : ke < bs.length) (hi0 : i0 < 2 ^ 64) (hc : SkipWsCode t)
+    (hb : BytesAt t A bs) (hke : ke < bs.length) (_hi0 : i0 < 2 ^ 64) (hc : SkipWsCode t)
     (lb : t.locals.lookup sB = some (.val (.word A)))
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 bs.length))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i0))))
@@ -107,9 +107,9 @@ theorem va_skipStop {pr : Nat → Bool} {bs : List UInt8} {j : Nat} (h : pr (byt
     (hj : j < bs.length) : skipL pr bs j = j := by
   rw [skipL_step pr bs j hj]
   have : bs[j] = byteL bs j := by simp [byteL, List.getElem?_eq_getElem hj]
-  rw [this, if_neg (by simp [h])]
+  rw [this, ite_eq_right (by simp [h])]
 
-theorem vaRet2 (u : PanSemStateFiniteExact 64 σ) (n : Nat) (hn : n + 2 < 2 ^ 64)
+theorem vaRet2 (u : PanSemStateFiniteExact 64 σ) (n : Nat) (_hn : n + 2 < 2 ^ 64)
     (h : u.locals.lookup sK = some (.val (.word (BitVec.ofNat 64 n)))) :
     RetSpec u (.return (.op .add [vv sK, .const (BitVec.ofNat 64 2)])) (BitVec.ofNat 64 (n + 2)) := by
   have he : @evalHOLExact 64 σ _ u.toExact (fun a => Classical.propDecidable (u.memaddrs a))
@@ -177,7 +177,7 @@ theorem vaFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List
       · exact skipL_end isWsN bs _ (by omega)
     have hv : valueAtL bs i0 ke = ke + 2 := by
       simp only [valueAtL, hs1]
-      rw [if_pos (by simpa [byteL] using h58), hs2]
+      rw [ite_eq_left (by simpa [byteL] using h58), hs2]
     rw [hv]
     exact vaRet2 u2 ke (by omega) (by lk [u2, u1, t3]; exact lk0)
 

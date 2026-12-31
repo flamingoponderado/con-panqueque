@@ -422,7 +422,7 @@ end
 section
 variable {σ : Type}
 
-theorem word_range_eq (c d kk i : Nat) (hc : c < 2 ^ 63) (hd : d < 2 ^ 63) (hkk : kk < 2 ^ 63) (h1 : d ≤ i)
+theorem word_range_eq (c d kk i : Nat) (_hc : c < 2 ^ 63) (_hd : d < 2 ^ 63) (_hkk : kk < 2 ^ 63) (_h1 : d ≤ i)
     (h2 : i < d + kk) :
     BitVec.ofNat 64 c + (BitVec.ofNat 64 (d + kk) - 1#64 - BitVec.ofNat 64 i) =
       BitVec.ofNat 64 (c + (d + kk - 1 - i)) := by
@@ -448,7 +448,7 @@ theorem fvarRestR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
   · have h1 : ¬ BitVec.ofNat 64 i < BitVec.ofNat 64 d := fun x => absurd ((word_lt_iff i d hi (by omega)).mp x) (by omega)
     have h2 : BitVec.ofNat 64 i < BitVec.ofNat 64 (d + kk) := (word_lt_iff i (d + kk) hi (by omega)).mpr g.2
     refine specR_ifI _ 1 (by
-        simp +decide [sev, hb, hA, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, h1, h2]
+        simp +decide [sev, hb, hA, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, h2]
         simp [Nat.mod_eq_of_lt (show d < 18446744073709551616 by omega),
           Nat.mod_eq_of_lt (show i < 18446744073709551616 by omega), g.1])
       (fun _ => ?_) (fun hw => absurd hw (by decide))

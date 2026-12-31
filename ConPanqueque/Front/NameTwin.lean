@@ -34,14 +34,14 @@ def NCap (ns : NStore) (v : NNodeView) : Prop :=
 theorem internNNode_ok (s : AState) (v : NNodeView) (hcap : NCap s.store.ns v) :
     internNNode v s = .ok ((s.store.ns.intern v).2, { s with store := withN s.store (s.store.ns.intern v).1 }) := by
   unfold internNNode
-  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, StateT.pure, Except.bind,
+  simp only [bind, StateT.bind, get, getThe, MonadStateOf.get, StateT.get, pure, Except.bind,
     Except.pure]
   cases hf : s.store.ns.find? v with
   | some h =>
-    simp only [hf]
+    simp only
     rw [NStore.intern_of_find' hf]; rfl
   | none =>
-    simp only [hf, ite_eq_left (hcap hf)]
+    simp only [ite_eq_left (hcap hf)]
     rfl
 
 theorem internNNode_wf {v : NNodeView} {s s' : AState} {h : NIdx} (hwf : StoreWF s.store)

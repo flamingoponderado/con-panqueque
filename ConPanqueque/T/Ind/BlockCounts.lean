@@ -122,13 +122,13 @@ end
 section
 variable {σ : Type}
 
-theorem ofNat_sub_small (a b : Nat) (h : b ≤ a) (ha : a < 2 ^ 64) :
+theorem ofNat_sub_small (a b : Nat) (h : b ≤ a) (_ha : a < 2 ^ 64) :
     BitVec.ofNat 64 a - BitVec.ofNat 64 b = BitVec.ofNat 64 (a - b) := by
   apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_sub]; omega
 
-theorem ofNat_add_small (a b : Nat) (h : a + b < 2 ^ 64) :
+theorem ofNat_add_small (a b : Nat) (_h : a + b < 2 ^ 64) :
     BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.ofNat 64 (a + b) := by
-  apply BitVec.eq_of_toNat_eq; simp <;> omega
+  apply BitVec.eq_of_toNat_eq; simp
 
 /-- **`blockCounts`**, errors halting. -/
 theorem bc_spec (C : Ctx) (hcp : C.code.lookup fPbc = some ([(pFu, .one), (pH, .one)], pbcBody fPbc, .one))
@@ -144,8 +144,8 @@ theorem bc_spec (C : Ctx) (hcp : C.code.lookup fPbc = some ([(pFu, .one), (pH, .
   rw [blockCounts_eq _ _ _ _ _ _ ⟨h1, h2, h3, h4⟩, unwrapE_bind]
   refine specR_callNIH (C := ctxH C H) bcV fPbc [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv bcT]
     (pbcBody fPbc) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW cvT.type] (by decide) rfl
-    (by simp +decide [ctxLocals, bcLocals]) hcp
-    ⟨rfl, by cases r <;> simp +decide [sev, Env.get, bcParams, ctxEnv, rWords], trivial⟩
+    (by simp +decide) hcp
+    ⟨rfl, by cases r <;> simp +decide [Env.get, bcParams, ctxEnv, rWords], trivial⟩
     (PostPST (ctxH C H) coreWalkFuel) (fun o w _ _ => w = optW o ∧ ∀ n, o = some n → n < coreWalkFuel)
     (fun o w s' st ⟨H', hp', hs', h1', h2'⟩ => ⟨H', hp', ⟨h1', h2'⟩, hs'⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [pFu, pH] _ rfl hlk)
@@ -165,7 +165,7 @@ theorem bc_spec (C : Ctx) (hcp : C.code.lookup fPbc = some ([(pFu, .one), (pH, .
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, optW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd rfl h) (fun _ => ?_)
     rcases r with _ | ⟨mI, rP⟩
-    · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Γ0, Env.get, bcParams, ctxEnv, rWords,
+    · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, bcParams, ctxEnv, rWords,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => specR_hangI) (fun h => absurd h (by decide))
     obtain ⟨hmI, hrP⟩ := hr mI rP rfl
     have gHas : Γ0.get bcHas = some 1 := by simp +decide [Γ0, Env.get, bcParams, ctxEnv, rWords]
@@ -175,13 +175,13 @@ theorem bc_spec (C : Ctx) (hcp : C.code.lookup fPbc = some ([(pFu, .one), (pH, .
     have L : ∀ y, y ≠ bcV → Env.get Γ1 y = Env.get Γ0 y := fun y h => by
       simp only [Γ1, Env.get_cons, ite_eq_right h]
     have sv : ∀ (x : MlS) (v : Nat), x ≠ bcV → Env.get Γ0 x = some (BitVec.ofNat 64 v) →
-        sev Γ1 (vv x) = some (BitVec.ofNat 64 v) := fun x v hx hg => by simp only [sev, sev_vv, L x hx, hg]
+        sev Γ1 (vv x) = some (BitVec.ofNat 64 v) := fun x v hx hg => by simp only [sev_vv, L x hx, hg]
     refine specR_ifI _ (boolW (1 == 0)) (ConPanqueque.T.WC.sev_eqNatB (by decide) (by decide)
         (sv bcHas 1 (by decide) gHas) rfl) (fun h => absurd rfl h) (fun _ => ?_)
     have hsum : sev Γ1 (.op .add [vv bcNC, vv bcK]) = some (BitVec.ofNat 64 (nC + k)) := by
       simp only [sev, sev_vv, L bcNC (by decide), L bcK (by decide), gNC, gK, Option.bind_eq_bind, Option.bind_some,
         Option.pure_def, ofNat_add_small nC k (by omega)]
-    simp only [unwrapE, bcTail, bind_pure_comp]
+    simp only [unwrapE, bcTail]
     refine specR_ifI _ _ (ConPanqueque.Front.sev_lower Γ1 (vv bcRP) _ rP (nC + k) (sv bcRP rP (by decide) gRP) hsum
       (by omega) (by omega)) (fun h => ?_) (fun h => ?_)
     · exact specR_hangI
@@ -231,20 +231,20 @@ theorem bc_spec (C : Ctx) (hcp : C.code.lookup fPbc = some ([(pFu, .one), (pH, .
       simp only [optW]; intro e; have := congrArg BitVec.toNat e; simp at this; omega
     refine specR_ifI _ 1 (by simp [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
       (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_assignI bcN (.op .sub [vv bcV, .const 1]) (BitVec.ofNat 64 n) (by simp +decide [ctxLocals, bcLocals])
+    refine specR_assignI bcN (.op .sub [vv bcV, .const 1]) (BitVec.ofNat 64 n) (by simp +decide)
       (by simp [sev, Env.get_cons, optW]; exact ofNat_succ_sub_one n) ?_
     let Γ2 : Env := (bcN, BitVec.ofNat 64 n) :: (bcV, optW (some n)) :: Γ0
     have gNP2 : sev Γ2 (vv bcNP) = some (BitVec.ofNat 64 nPd) := by
       show sev ((bcN, BitVec.ofNat 64 n) :: (bcV, optW (some n)) :: Γ0) (vv bcNP) = _
       rw [sev_vv, Env.get_cons, ite_eq_right (show bcNP ≠ bcN by decide), Env.get_cons,
         ite_eq_right (show bcNP ≠ bcV by decide)]; exact gNP
-    have gN2 : sev Γ2 (vv bcN) = some (BitVec.ofNat 64 n) := by simp [Γ2, sev, sev_vv, Env.get_cons]
+    have gN2 : sev Γ2 (vv bcN) = some (BitVec.ofNat 64 n) := by simp [Γ2, sev_vv, Env.get_cons]
     simp only [unwrapE, bcTail]
     refine specR_ifI _ _ (ConPanqueque.Front.sev_lower Γ2 (vv bcN) (vv bcNP) n nPd gN2 gNP2 (by omega) (by omega))
       (fun h => ?_) (fun h => ?_)
     · exact specR_hangI
     have c : nPd ≤ n := by by_cases c : n < nPd; simp [bw, c] at h; omega
-    simp only [c, ite_true, bind_pure_comp, pure_bind]
+    simp only [c, ite_true, pure_bind]
     refine specR_returnI _ (BitVec.ofNat 64 (n - nPd)) (by
         show sev Γ2 (.op .sub [vv bcN, vv bcNP]) = _
         simp only [sev] at gN2 gNP2 ⊢; simp only [gN2, gNP2, Option.bind_eq_bind, Option.bind_some, Option.pure_def,

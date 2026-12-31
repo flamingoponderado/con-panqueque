@@ -171,7 +171,7 @@ theorem one_sided_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hG : CfgIn C T) (hB
         simp at z
       · have k0 : ¬ (fs.ct fs.cfg.charC).kind = 0 := fun e => q (by rw [e]; rfl)
         rw [hofl]
-        by_cases e1 : (fs.ct fs.cfg.strOfList).kind = 2 <;> by_cases e2 : (fs.ct fs.cfg.charOfNat).kind = 2 <;> first | (simp [e1, e2, k0, hone]; done) | (simp only [e1, e2, k0, hone, ite_true, decide_true, decide_false, Bool.true_and, Bool.not_false, Bool.and_true, true_and, Bool.not_eq_true]; exact hw)
+        by_cases e1 : (fs.ct fs.cfg.strOfList).kind = 2 <;> by_cases e2 : (fs.ct fs.cfg.charOfNat).kind = 2 <;> first | (simp [e1, e2, k0, hone]; done) | (simp only [e1, e2, k0, hone, ite_true, decide_true, decide_false, Bool.not_false, Bool.and_true, true_and, Bool.not_eq_true]; exact hw)
     · rintro _ s1 ⟨ok, rfl, st, hok⟩
       refine wp_seqS (wp.imp (Q := fun r s2 => (∃ vs, r = .norm vs ∧ s2 = s1 ∧ ¬ ∃ a, litShape fs u = some (stringOfListName, [a]) ∧ fs.cfg.ofList = true) ∨ ∃ y, r = .retv y ∧
           ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs (fun (o : Option Nat) fs' I' => Runs (fun k => oneSided2 (str2 litOps) (fun a => Wf a k) v u) fs o fs' ∧ (∀ p, o = some p → VOK fs' p) ∧ y = optW I'.V o) s2) ?_ ?_ fun _ _ _ x => x)

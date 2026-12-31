@@ -58,14 +58,14 @@ theorem hoistP_spec {β : Type} {C0 : Ctx} {s : AState} {Γ : Env} {M : Mem} {D 
     (fun v => by
       simp only [sev, vv, T.Env.get_cons, show hzN ≠ hzA by decide, ite_false,
         show (4 : BitVec 64).toNat = 4 from rfl, show (4 : Nat) < 64 by decide, ite_true,
-        Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.map_some]
+        Option.map_some]
       rw [shl4_ofNat ℓ (by omega)])
     (fun H' ws hp hws hroom => ?_)
   have hHl : C0.H.length ≤ H'.length := hp.length_le
   unfold hoistRestP
   refine specR_assignI hzCb _ (cellA C0 (H'.length + ℓ)) (hDz _ (by simp [hzVars]))
     (by
-      simp only [sev, vv, T.Env.get_cons, show hzA ≠ hzCb by decide, show hzN ≠ hzCb by decide, show hzN ≠ hzA by decide,
+      simp only [sev, vv, T.Env.get_cons, show hzN ≠ hzA by decide,
         ite_false, ite_true, show (3 : BitVec 64).toNat = 3 from rfl, show (3 : Nat) < 64 by decide,
         Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.map_some]
       rw [shl3 ℓ (by omega), cellA_add]) ?_
@@ -82,7 +82,7 @@ theorem hoistP_spec {β : Type} {C0 : Ctx} {s : AState} {Γ : Env} {M : Mem} {D 
     obtain ⟨r, hr⟩ := hp; rw [← hr, List.getElem?_append_left hc]
   -- the set-up
   refine specR_cont (initP_step hz.hok hdr hz.hℓ hz.hcap hDz hkept1 hHl (by rw [List.length_append, hws]) hfix1
-    (by simp (config := {decide := true}) [Γ1, T.Env.get_cons])) (fun t ⟨H2, Γ2, hh2, hag2, ht2⟩ => ?_)
+    (by simp (config := {decide := true}) [T.Env.get_cons])) (fun t ⟨H2, Γ2, hh2, hag2, ht2⟩ => ?_)
   refine specR_here ?_ ht2
   have hfix2 := hzFix_frame hfix1 (mods := initMods) hag2 (by decide)
   have g2 : ∀ y, y ∉ hzVars ++ ovVars → Γ2.get y = Γ.get y := fun y hy =>

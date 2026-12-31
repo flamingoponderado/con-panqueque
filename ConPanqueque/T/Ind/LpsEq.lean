@@ -104,7 +104,7 @@ theorem leg_spec (C : Ctx) (hc : C.code.lookup fLpsEqGo = some (legParams.map (f
     refine UD.specR_heapLoadI' (C := ctxH C H) leX _ (oa + 1 + i) _ hwa (by decide)
       (by simp +decide [sev, Env.get, legParams, ctxEnv]; exact cellA_mulIdx C oa i (by omega)) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) leY _ (ob + 1 + i) _ hwb (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, legParams, ctxEnv]; exact cellA_mulIdx C ob i (by omega)) ?_
+      (by simp +decide [sev, Env.get, legParams, ctxEnv]; exact cellA_mulIdx C ob i (by omega)) ?_
     rw [drop_beq_succ hix hiy]
     by_cases he : xs[i] = ys[i]
     · refine specR_ifI _ 1 (by simp [sev, Env.get_cons, he, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
@@ -113,11 +113,11 @@ theorem leg_spec (C : Ctx) (hc : C.code.lookup fLpsEqGo = some (legParams.map (f
       refine specR_congr (m' := (pure (xs.drop (i + 1) == ys.drop (i + 1)) : AM Bool) >>= fun b => pure b) (by simp) ?_
       refine specR_callNIH (C := ctxH C H) leR fLpsEqGo legParams [vv leA, vv leB, .op .add [vv leI, .const 1], vv leN]
         legBody [cellA C oa, cellA C ob, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 xs.length] (by decide) rfl
-        (by simp +decide [ctxLocals, leLocals]) hc
-        ⟨by simp +decide [sev, Env.get_cons, Env.get, legParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, legParams, ctxEnv],
-          by simp +decide [sev, Env.get_cons, Env.get, legParams, ctxEnv]; exact word_add1_eq i,
-          by simp +decide [sev, Env.get_cons, Env.get, legParams, ctxEnv], trivial⟩
+        (by simp +decide) hc
+        ⟨by simp +decide [Env.get, legParams, ctxEnv],
+          by simp +decide [Env.get, legParams, ctxEnv],
+          by simp +decide [sev, Env.get, legParams, ctxEnv]; exact word_add1_eq i,
+          by simp +decide [Env.get, legParams, ctxEnv], trivial⟩
         (PostB (ctxH C H)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu legParams _ rfl hlk)
           (ih (i + 1) H s hp ha hb (by omega) (by omega)))
@@ -139,7 +139,7 @@ theorem beq_of_length_ne {xs ys : List NIdx} (h : xs.length ≠ ys.length) : (xs
 
 /-- **`lpsEq`**: the two lists are equal. -/
 theorem le_spec (C : Ctx) (hcg : C.code.lookup fLpsEqGo = some (legParams.map (fun p => (p, ShapeHOL.one)), legBody, .one))
-    (hc : C.code.lookup fLpsEq = some (leParams.map (fun p => (p, ShapeHOL.one)), leBody, .one))
+    (_hc : C.code.lookup fLpsEq = some (leParams.map (fun p => (p, ShapeHOL.one)), leBody, .one))
     (xs ys : List NIdx) (oa ob : Nat) (hx : xs.length < 2 ^ 59) (hy : ys.length < 2 ^ 59)
     (H : List (BitVec 64)) (s : AState) (hp : C.H <+: H) (ha : EBlk H oa (xs.map Enc.idxW)) (hb : EBlk H ob (ys.map Enc.idxW)) :
     SpecR (σ := σ) (Pre (ctxH C H) s (leParams.zip [cellA C oa, cellA C ob])) leBody s (pure (xs == ys))
@@ -148,11 +148,11 @@ theorem le_spec (C : Ctx) (hcg : C.code.lookup fLpsEqGo = some (legParams.map (f
   have hla : (ctxH C H).H[oa]? = some (BitVec.ofNat 64 xs.length) := by show H[oa]? = _; rw [ha.1]; simp
   have hlb : (ctxH C H).H[ob]? = some (BitVec.ofNat 64 ys.length) := by show H[ob]? = _; rw [hb.1]; simp
   refine UD.specR_heapLoadI' (C := ctxH C H) leX (vv leA) oa _ hla (by decide)
-    (by simp +decide [sev, Env.get, leParams, ctxEnv]; rfl) ?_
+    (by simp +decide [Env.get, leParams, ctxEnv]; rfl) ?_
   refine UD.specR_heapLoadI' (C := ctxH C H) leY (vv leB) ob _ hlb (by decide)
-    (by simp +decide [sev, Env.get_cons, Env.get, leParams, ctxEnv]; rfl) ?_
+    (by simp +decide [Env.get, leParams, ctxEnv]; rfl) ?_
   refine specR_ifI _ _ (ConPanqueque.T.WC.sev_eqNatB (x := xs.length) (y := ys.length) (by omega) (by omega)
-    (by simp +decide [sev, Env.get_cons]) (by simp +decide [sev, Env.get_cons])) (fun h => ?_) (fun h => ?_)
+    (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons])) (fun h => ?_) (fun h => ?_)
   · have hl : xs.length = ys.length := by
       by_cases c : xs.length = ys.length; exact c; simp [boolW, c] at h
     have hd : (xs == ys) = (xs.drop 0 == ys.drop 0) := by simp
@@ -160,10 +160,10 @@ theorem le_spec (C : Ctx) (hcg : C.code.lookup fLpsEqGo = some (legParams.map (f
     refine specR_congr (m' := (pure (xs.drop 0 == ys.drop 0) : AM Bool) >>= fun b => pure b) (by simp) ?_
     refine specR_callNIH (C := ctxH C H) leR fLpsEqGo legParams [vv leA, vv leB, .const 0, vv leX]
       legBody [cellA C oa, cellA C ob, BitVec.ofNat 64 0, BitVec.ofNat 64 xs.length] (by decide) rfl
-      (by simp +decide [ctxLocals, leLocals]) hcg
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, leParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, leParams, ctxEnv], rfl,
-        by simp +decide [sev, Env.get_cons], trivial⟩
+      (by simp +decide) hcg
+      ⟨by simp +decide [Env.get, leParams, ctxEnv],
+        by simp +decide [Env.get, leParams, ctxEnv], rfl,
+        by simp +decide [Env.get_cons], trivial⟩
       (PostB (ctxH C H)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu legParams _ rfl hlk)
         (leg_spec C hcg xs ys oa ob hl hx xs.length 0 H s hp (elems_of_eblk ha) (elems_of_eblk hb) (by omega)

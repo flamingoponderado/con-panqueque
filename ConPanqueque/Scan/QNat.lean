@@ -119,8 +119,8 @@ theorem qnFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
   unfold RetP
   rw [evaluateHOLFiniteState_eq_evaluate_def u2 (.return _)]
   refine Or.inr ⟨BitVec.ofNat 64 (E + 1).toNat, ?_, ⟨E + 1, rfl, by omega, E, hb34, hEd, fun h => hEv (by rw [h]), hbE, rfl⟩, ?_⟩
-  · simp [hret, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
-  · simp [hret, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite] <;>
+  · simp [hret, shapeOfHOLExact]
+  · simp [hret, shapeOfHOLExact, emptyLocalsHOLFinite] <;>
       exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 end

@@ -40,7 +40,7 @@ theorem le_pre {C : Ctx} (hok : CtxOK C) (hc : LsCodes C) :
     ht.1.cok.rl ht.1.cok.le) (fun _ h => h) (fun _ _ _ _ ⟨_, _, h⟩ => h) t ht
 
 theorem rs_pre (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx}
-    (hok : CtxOK C) (hc : PmAll mode C) (hn : n < 2 ^ 64) (hE : Ents (σ := σ) mode n C)
+    (hok : CtxOK C) (hc : PmAll mode C) (_hn : n < 2 ^ 64) (hE : Ents (σ := σ) mode n C)
     (s : AState) (d : Nat) (hd : d < 2 ^ 63) (c : NIdx) (isK : Bool) (rules : List IRecRule) (rw : BitVec 64)
     (m : EIdx) (hrules : RulesE C.EB C.EH rw rules) :
     SpecR (σ := σ) (Pre C s (pmParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW c, boolW isK, rw,

@@ -105,7 +105,7 @@ theorem putLit_old' {k k' x : Nat} {U : Nat → Prop} {v : Literal} (hI : ∀ k 
     (h1 : a.litR k' x) (h2 : a.lit k' x = v) : putLit a k U v = .ok ((k', x), a) := by
   unfold putLit
   have q : ∃ p : Nat × Nat, a.litR p.1 p.2 ∧ a.lit p.1 p.2 = v := ⟨(k', x), h1, h2⟩
-  rw [dite_cond_eq_true (eq_true q)]
+  rw [dite_eq_left_of_eq_true (eq_true q)]
   obtain ⟨g1, g2⟩ := Classical.choose_spec q
   obtain ⟨e1, e2⟩ := hI _ _ _ _ g1 h1 (g2.trans h2.symm)
   exact congrArg (fun p => Except.ok (p, a)) (Prod.ext e1 e2)

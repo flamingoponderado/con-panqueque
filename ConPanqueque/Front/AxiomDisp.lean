@@ -37,7 +37,7 @@ theorem axCore (C : Ctx) (hok : CtxOK C)
   specR_declAdd fU _ (lineEnv_U ..) (axLine_spec C hok hnc hsc hcN hcT s _ [] _
     (fun x hx => by
       simp only [lbMods, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [opL, ctxLocals])
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide)
     st F rb capD jN jL jE cap bufJ b hlay hreln hrele hcap hcapN hbuf hdr hcapD pos e hpos d hd
     (lineEnv_TN ..) (lineEnv_TE ..) (lineEnv_Cap ..) (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..)
     (lineEnv_RB ..) (lineEnv_CD ..))

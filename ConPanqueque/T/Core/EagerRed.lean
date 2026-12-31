@@ -193,33 +193,33 @@ theorem ie_spec (C : Ctx) (hok : CtxOK C) (s : AState) (h : EIdx) :
   · rw [ite_eq_right (show ¬ (h.tag == ETag.app) = true by simpa [ETag.app] using htg)]
     exact hno
   rw [ite_eq_left (show (h.tag == ETag.app) = true by simp [htg, ETag.app])]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lDh (vv ieH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, ieParams, ctxEnv]) ?_
-  refine specR_viewAppI h htg (by simp) (by simp +decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+  refine specR_viewAppI h htg (by simp) (by simp +decide) (by simp +decide [Env.get, ctxEnv]) (by decide)
     (fun f a P => ?_)
   dsimp only
-  refine specR_loadI' ieF _ (P + 0) P (Enc.idxW f) (by decide) (by simp [sev]) (by simp) (List.mem_cons_self ..) ?_
+  refine specR_loadI' ieF _ (P + 0) P (Enc.idxW f) (by decide) (by simp) (by simp) (List.mem_cons_self ..) ?_
   refine specR_dropM ?_
   refine specR_tag4IteE ieF f (by simp) (fun htf => ?_) (fun htf => ?_)
   swap
   · rw [ite_eq_right (show ¬ (f.tag == ETag.app) = true by simpa [ETag.app] using htf)]
     exact hno
   rw [ite_eq_left (show (f.tag == ETag.app) = true by simp [htf, ETag.app])]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lDh (vv ieF) (Enc.idxW f) (by decide) (by simp) ?_
-  refine specR_viewAppI f htf (by simp) (by simp +decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+  refine specR_viewAppI f htf (by simp) (by simp +decide) (by simp +decide [Env.get, ctxEnv]) (by decide)
     (fun g b P2 => ?_)
   dsimp only
-  refine specR_loadI' ieG _ (P2 + 0) P2 (Enc.idxW g) (by decide) (by simp [sev]) (by simp) (List.mem_cons_self ..) ?_
+  refine specR_loadI' ieG _ (P2 + 0) P2 (Enc.idxW g) (by decide) (by simp) (by simp) (List.mem_cons_self ..) ?_
   refine specR_dropM ?_
   refine Knot.specR_tagIteV ieG g 3 (by decide) (by decide) (by simp) (fun htc => ?_) (fun htc => ?_)
   swap
   · rw [ite_eq_right (show ¬ (g.tag == ETag.const) = true by simpa [ETag.const] using htc)]
     exact hno
   rw [ite_eq_left (show (g.tag == ETag.const) = true by simp [htc, ETag.const])]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lDh (vv ieG) (Enc.idxW g) (by decide) (by simp) ?_
-  refine specR_viewP g (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide)
+  refine specR_viewP g (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv]) (by decide)
     (fun v P3 hv htn _ => ?_)
   have h3 : v.tagN = 3 := by rw [htn, htc]; rfl
   obtain ⟨c, us, rfl⟩ := UD.tagN_const h3

@@ -68,7 +68,7 @@ theorem qAbs_rel {Q : QCtx} {D : Nat → Expr} {d : Nat} {vs : List Expr}
     intro k r h hb _
     obtain rfl := Option.some.inj h
     have hi : i < k := by simpa [Expr.looseBVarsBounded] using hb
-    rw [Expr.instantiateList, if_pos hi]; exact .bvar i
+    rw [Expr.instantiateList, ite_eq_left hi]; exact .bvar i
   | sort u => intro k r h _ _; obtain rfl := Option.some.inj h; rw [Expr.instantiateList]; exact .sort u
   | lit l => intro k r h _ _; obtain rfl := Option.some.inj h; rw [Expr.instantiateList]; exact .lit l
   | const c us =>

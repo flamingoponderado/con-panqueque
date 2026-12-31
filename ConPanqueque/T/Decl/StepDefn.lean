@@ -99,8 +99,7 @@ theorem ccv_fresh {mode : ConLeche.CheckMode} {fe : IFEnv} {cv : IConstantVal} {
     exfalso
     unfold checkConstantVal at h
     simp only [hf, Option.isSome_some, ite_true] at h
-    simp [fail, throw, throwThe, MonadExceptOf.throw, bind, StateT.bind, Except.bind, StateT.lift,
-      ExceptT.lift] at h
+    simp [fail, throwThe, MonadExceptOf.throw, bind, StateT.bind, Except.bind, StateT.lift] at h
 
 theorem ok_of_bind_pure {α β : Type} {A : AM α} {r : β} {s s' : AState} {ci : β}
     (h : (A >>= fun _ => pure r) s = .ok (ci, s')) : ci = r := by

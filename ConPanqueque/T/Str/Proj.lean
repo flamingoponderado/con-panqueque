@@ -93,7 +93,7 @@ variable {σ : Type}
 
 theorem postO_none {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} :
     SpecR (Inv (σ := σ) C s Γ M D) (.return (.const 0)) s (pure none) (UD.PostO C) :=
-  specR_returnI _ 0 rfl (fun t ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  specR_returnI _ 0 rfl (fun _t ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 theorem postO_some {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (x : MlS) (h : EIdx)
     (hx : Γ.get x = some (Enc.idxW h)) :
@@ -117,8 +117,8 @@ theorem pinAt_ro {i : Nat} {s s' : AState} {a : NIdx} (h : pinAt i s = .ok (a, s
       simp [pinAt, hi, get, getThe, MonadStateOf.get, StateT.get, bind, StateT.bind, pure, StateT.pure, Except.bind,
         Except.pure]
     rw [e] at h; cases h; rfl
-  · simp [pinAt, hi, get, getThe, MonadStateOf.get, StateT.get, bind, StateT.bind, pure, StateT.pure, Except.bind,
-      Except.pure, ConRon.Arena.fail, throw, throwThe, MonadExceptOf.throw, StateT.lift] at h
+  · simp [pinAt, hi, get, getThe, MonadStateOf.get, StateT.get, bind, StateT.bind, pure, Except.bind,
+      Except.pure, ConRon.Arena.fail, throwThe, MonadExceptOf.throw, StateT.lift] at h
 
 /-- A step that only reads. -/
 def ROk {α : Type} (m : AM α) : Prop := ∀ s a s', m s = .ok (a, s') → s' = s
@@ -169,7 +169,7 @@ theorem pj_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   rw [show (c.tag == ETag.lit) = true by rw [ht]; rfl]
   simp only [ite_true]
   refine specR_litNodeI pjP c ht (by simp +decide [Env.get, pjParams, ctxEnv]) (by decide)
-    (by simp +decide [Env.get, pjParams, ctxEnv]) (by simp +decide [Env.get, pjParams, ctxEnv]) (by decide) (fun l P hv _ => ?_)
+    (by simp +decide [Env.get, pjParams, ctxEnv]) (by simp +decide [pjParams, ctxEnv]) (by decide) (fun l P hv _ => ?_)
   have hN : ∀ v, (vwΓ C c v P (ctxEnv C ++ pjParams.zip [Enc.idxW sn, BitVec.ofNat 64 i, Enc.idxW c])).get pjN
       = some (Enc.idxW sn) := fun v => by rw [vwΓ_get _ (by decide)]; simp +decide [Env.get, pjParams, ctxEnv]
   have hI : ∀ v, (vwΓ C c v P (ctxEnv C ++ pjParams.zip [Enc.idxW sn, BitVec.ofNat 64 i, Enc.idxW c])).get pjI

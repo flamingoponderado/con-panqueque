@@ -40,7 +40,7 @@ theorem redHead0_of_kind {H : Val} (h : kindV H = 5) : H.redHead0 = true := by
   cases H <;> simp [kindV] at h <;> rfl
 
 theorem covers_getAppFn : ∀ (e : Expr) {vs : List Val}, Covers e vs → Covers e.getAppFn vs
-  | .app f a, _, h => covers_getAppFn f h.app.1
+  | .app f _a, _, h => covers_getAppFn f h.app.1
   | .bvar _, _, h => h
   | .fvar _ _, _, h => h
   | .sort _, _, h => h
@@ -92,7 +92,7 @@ theorem piOfS_other {T : Val} (hk : kindV T ≠ 6) (hnp : T.neverPi = true) :
   unfold piOfS
   split
   · exact absurd rfl hk
-  · rw [if_pos hnp]
+  · rw [ite_eq_left hnp]
 
 end L1
 
@@ -113,7 +113,7 @@ theorem sim_constTy {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.Kee
   refine Sim.readLT fun s0 hI0 ⟨hls, hus, hN⟩ hct _ => ?_
   dsimp only
   by_cases hc : (s0.ct c).kind ≠ 0 ∧ (s0.ct c).nlps = (s0.atoms.lvls ls).length
-  · rw [if_pos hc]
+  · rw [ite_eq_left hc]
     obtain ⟨hk0, hnl⟩ := hc
     have hkind := hct.kind c
     cases hfind : env.find? (s0.atoms.name c) with
@@ -131,7 +131,7 @@ theorem sim_constTy {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.Kee
         unfold constType
         rw [← hN, hfind]
         dsimp only
-        rw [if_pos hl, hCT]
+        rw [ite_eq_left hl, hCT]
         rfl) ?_
       rw [hlps]
       refine Sim.bindLF (b := Frame.root (Inst.mk' ci.toConstantVal.levelParams us)) (R := FR)
@@ -141,7 +141,7 @@ theorem sim_constTy {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.Kee
       exact (sim_evalP hops hk hcov hCT).pre (by
         rintro s - rfl
         exact ⟨(show NR s0 _ _ from ⟨hty, htyN⟩).mono hI0.wf hle2, hfe⟩)
-  · rw [if_neg hc]; exact Sim.fail
+  · rw [ite_eq_right hc]; exact Sim.fail
 
 /-- **The type of a literal value** (`infer_atom`, `13_tc.pk:639-641`): the type constant of
 its kind, under the flag of the kind. -/
@@ -166,33 +166,33 @@ theorem sim_litTyV (kd x : Nat) (l : Literal) :
     dsimp only
     by_cases hf : s0.cfg.natLit = true
     · have hf' : natLitStored env = true := by rw [← hct.natLit]; exact hf
-      rw [if_pos hf]
+      rw [ite_eq_left hf]
       show Sim env tr _ _ (M.lift (if natLitStored env = true then _ else _)) _
-      rw [if_pos hf']
+      rw [ite_eq_left hf']
       exact sim_internConst.pre (by rintro s - rfl; exact hct.natTy)
-    · rw [if_neg hf]; exact Sim.fail
+    · rw [ite_eq_right hf]; exact Sim.fail
   | strVal m =>
     dsimp only
     by_cases hf : s0.cfg.strOk = true
     · have hf' : strLitStored env = true ∧ strTableOk env = true := by
         rw [hct.strOk] at hf; simpa using hf
-      rw [if_pos hf]
+      rw [ite_eq_left hf]
       show Sim env tr _ _ (M.lift (if strLitStored env = true ∧ strTableOk env = true then _
         else _)) _
-      rw [if_pos hf']
+      rw [ite_eq_left hf']
       exact sim_internConst.pre (by rintro s - rfl; exact hct.strTy)
-    · rw [if_neg hf]; exact Sim.fail
+    · rw [ite_eq_right hf]; exact Sim.fail
   | byteArrayVal m =>
     dsimp only
     by_cases hf : s0.cfg.bytesOk = true
     · have hf' : byteLitStored env = true ∧ byteTableOk env = true := by
         rw [hct.bytesOk] at hf; simpa using hf
-      rw [if_pos hf]
+      rw [ite_eq_left hf]
       show Sim env tr _ _ (M.lift (if byteLitStored env = true ∧ byteTableOk env = true then _
         else _)) _
-      rw [if_pos hf']
+      rw [ite_eq_left hf']
       exact sim_internConst.pre (by rintro s - rfl; exact hct.bytesTy)
-    · rw [if_neg hf]; exact Sim.fail
+    · rw [ite_eq_right hf]; exact Sim.fail
 
 /-- L1's type of an atom. -/
 def atomS (env : Env) : Val → NM.M St Val
@@ -426,7 +426,7 @@ theorem sim_ioStep (v : Nat) (X : Val) :
     cases (rowD s1' tp).kind != 6 with
     | false => exact Sim.fail
     | true =>
-      rw [if_pos rfl]
+      rw [ite_eq_left rfl]
       exact (sim_projTail (R := VR) (fin2 := pure) (fin := M.lift) hops hk hio hwh
         (sim_guard hops hk hio hcmp hwh hinf) (fun t T => Sim.pure fun s _ ht => ht)
         sn i tp subj _ Tp _).pre (by
@@ -461,12 +461,12 @@ theorem sim_ioStep (v : Nat) (X : Val) :
       have hr0 : H.redHead0 = true := by rw [hH', habs]; rfl
       refine Sim.eqS (mS' := wcS (.thunk e fr.inst fr.slots) >>= infioS) (by
         rw [ioStepS_thunk _ _ _ _ _ hHA hr12.1 hr12.2]
-        simp only [hr0, Bool.true_or, if_true]) ?_
+        simp only [hr0, Bool.true_or, ite_true]) ?_
       refine Sim.bindF ((hwc v _).pre (by rintro s - rfl; exact hv))
         fun r R s1 hI1 hle1 hr1 => ?_
       by_cases hrv : r = v
-      · rw [if_pos hrv]; exact Sim.fail
-      · rw [if_neg hrv]; exact (hinf r R).pre (by rintro s - rfl; exact hr1)
+      · rw [ite_eq_left hrv]; exact Sim.fail
+      · rw [ite_eq_right hrv]; exact (hinf r R).pre (by rintro s - rfl; exact hr1)
     | app fn x hd =>
       rw [hnr] at habs
       dsimp only
@@ -478,15 +478,15 @@ theorem sim_ioStep (v : Nat) (X : Val) :
       refine Sim.readL fun s1' _ hs => ?_
       subst hs
       by_cases hkd : (rowD s1' hv').kind = 5 ∨ (rowD s1' hv').kind = 9
-      · rw [if_pos hkd]
+      · rw [ite_eq_left hkd]
         have hkH : kindV H = (rowD s1' hv').kind := VR.kind hI1 hhv
         have hr12 := redHead_of_kind (H := H) (by rw [hkH]; exact hkd)
         rw [ioStepS_thunk _ _ _ _ _ hHA hr12.1 hr12.2]
         refine Sim.bindF ((hwc v _).pre (by rintro s - rfl; exact hv.mono hI0.wf hle1))
           fun r R s2 hI2 hle2 hr2 => ?_
         by_cases hrv : r = v
-        · rw [if_pos hrv]; exact Sim.fail
-        · rw [if_neg hrv]
+        · rw [ite_eq_left hrv]; exact Sim.fail
+        · rw [ite_eq_right hrv]
           refine Sim.readL fun s2' _ hs => ?_
           subst hs
           cases hok2 : ((rowD s1' hv').kind == 5 || neutTag2 s2' r) with
@@ -497,9 +497,9 @@ theorem sim_ioStep (v : Nat) (X : Val) :
               rcases Bool.or_eq_true _ _ |>.mp hok2 with h5 | hnt
               · rw [redHead0_of_kind (by rw [hkH]; exact beq_iff_eq.mp h5)]; rfl
               · rw [neutTag_spec hI2 hr2, hnt, Bool.or_true]
-            rw [if_pos hcond]
+            rw [ite_eq_left hcond]
             exact (hinf r R).pre (by rintro s - rfl; exact hr2)
-      · rw [if_neg hkd]; exact Sim.fail
+      · rw [ite_eq_right hkd]; exact Sim.fail
     | _ => exact Sim.fail
 
 end Step

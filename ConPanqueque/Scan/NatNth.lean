@@ -489,8 +489,8 @@ theorem nnFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
     unfold RetP
     rw [evaluateHOLFiniteState_eq_evaluate_def u2 (.return _)]
     refine Or.inr ⟨BitVec.ofNat 64 nnSent, ?_, by simp [nnRes], ?_⟩
-    · simp [evalHOLExact, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
-    · simp [evalHOLExact, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL,
+    · simp [evalHOLExact, shapeOfHOLExact]
+    · simp [evalHOLExact, shapeOfHOLExact,
         emptyLocalsHOLFinite] <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   · -- the loop
     have h0 : NnI u2 A b us e0 k u2 :=

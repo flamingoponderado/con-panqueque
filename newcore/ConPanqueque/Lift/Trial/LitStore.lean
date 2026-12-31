@@ -80,7 +80,7 @@ theorem putLit_old {a : Atoms} {k k' x : Nat} {U : Nat → Prop} {v : Literal} (
     putLit a k U v = .ok ((k', x), a) := by
   unfold putLit
   have q : ∃ p : Nat × Nat, a.litR p.1 p.2 ∧ a.lit p.1 p.2 = v := ⟨(k', x), h1, h2⟩
-  rw [dite_cond_eq_true (eq_true q)]
+  rw [dite_eq_left_of_eq_true (eq_true q)]
   obtain ⟨g1, g2⟩ := Classical.choose_spec q
   obtain ⟨e1, e2⟩ := hI.lit _ _ _ _ g1 h1 (g2.trans h2.symm)
   exact congrArg (fun p => Except.ok (p, a)) (Prod.ext e1 e2)
@@ -88,9 +88,9 @@ theorem putLit_old {a : Atoms} {k k' x : Nat} {U : Nat → Prop} {v : Literal} (
 theorem putLit_new {a : Atoms} {k x : Nat} {U : Nat → Prop} {v : Literal} (hn : ∀ k' x', a.litR k' x' → a.lit k' x' ≠ v) (h : Least U x) :
     putLit a k U v = .ok ((k, x), pushLit a k x v) := by
   unfold putLit
-  rw [dite_cond_eq_false (eq_false fun ⟨p, h1, h2⟩ => hn _ _ h1 h2)]
+  rw [dite_eq_right_of_eq_false (eq_false fun ⟨p, h1, h2⟩ => hn _ _ h1 h2)]
   have q : ∃ x, Least U x := ⟨x, h⟩
-  rw [dite_cond_eq_true (eq_true q), (Classical.choose_spec q).uniq h]
+  rw [dite_eq_left_of_eq_true (eq_true q), (Classical.choose_spec q).uniq h]
 
 /-- The ids of the blobs. -/
 def blobU (a : Atoms) (x : Nat) : Prop := a.litR 4 x ∨ a.litR 5 x

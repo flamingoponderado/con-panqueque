@@ -127,7 +127,7 @@ theorem fe_inst_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hA : DomAll C) 
       simp only [List.set_cons_zero, List.set_cons_succ]
       rw [nw_succ (by have := hN.cap; omega)]
   rintro vs s4 ⟨e1, e2, k, n, rfl, hpi⟩
-  simp only [List.getD_cons_zero, List.getD_cons_succ]
+  simp only [List.getD_cons_zero]
   have hn : n < fs.nodes.size := by
     have : ∀ k ty, ty < fs.nodes.size → peelN fs k ty = some n → n < fs.nodes.size := fun k => by
       induction k with

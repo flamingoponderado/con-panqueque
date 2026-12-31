@@ -28,11 +28,11 @@ theorem Sp_get (A W m N k : Nat) (hk : k < N) :
 
 theorem Sp_read (A W m N k : Nat) (hk : k < N) (hm : m ≤ k) :
     (Sp A W m N)[k]? = some (BitVec.ofNat 64 (dg W k)) := by
-  rw [List.getElem?_eq_getElem (by rw [Sp_length]; exact hk), Sp_get _ _ _ _ _ hk, if_neg (by omega)]
+  rw [List.getElem?_eq_getElem (by rw [Sp_length]; exact hk), Sp_get _ _ _ _ _ hk, ite_eq_right (by omega)]
 
 theorem Sp_readLo (A W m N k : Nat) (hk : k < N) (hm : k < m) :
     (Sp A W m N)[k]? = some (BitVec.ofNat 64 (dg A k)) := by
-  rw [List.getElem?_eq_getElem (by rw [Sp_length]; exact hk), Sp_get _ _ _ _ _ hk, if_pos hm]
+  rw [List.getElem?_eq_getElem (by rw [Sp_length]; exact hk), Sp_get _ _ _ _ _ hk, ite_eq_left hm]
 
 /-- Writing digit `m` of an `A'` that agrees with `A` below `m`. -/
 theorem Sp_set (A A' W m N : Nat) (hlo : ∀ k, k < m → dg A' k = dg A k) :
@@ -43,12 +43,12 @@ theorem Sp_set (A A' W m N : Nat) (hlo : ∀ k, k < m → dg A' k = dg A k) :
     have hk : k < N := by simpa [Sp_length] using h2
     rw [List.getElem_set, Sp_get _ _ _ _ _ hk]
     split
-    · rename_i e; subst e; rw [Sp_get _ _ _ _ _ hk, if_pos (by omega)]
+    · rename_i e; subst e; rw [Sp_get _ _ _ _ _ hk, ite_eq_left (by omega)]
     · rename_i e
       rw [Sp_get _ _ _ _ _ hk]
       by_cases hl : k < m
-      · rw [if_pos hl, if_pos (by omega), hlo k hl]
-      · rw [if_neg hl, if_neg (by omega)]
+      · rw [ite_eq_left hl, ite_eq_left (by omega), hlo k hl]
+      · rw [ite_eq_right hl, ite_eq_right (by omega)]
 
 theorem Sp_congr (A A' W W' m N : Nat) (hA : ∀ k, k < m → k < N → dg A k = dg A' k)
     (hW : ∀ k, m ≤ k → k < N → dg W k = dg W' k) : Sp A W m N = Sp A' W' m N := by
@@ -58,8 +58,8 @@ theorem Sp_congr (A A' W W' m N : Nat) (hA : ∀ k, k < m → k < N → dg A k =
     have hk : k < N := by simpa [Sp_length] using h1
     rw [Sp_get _ _ _ _ _ hk, Sp_get _ _ _ _ _ hk]
     by_cases hl : k < m
-    · rw [if_pos hl, if_pos hl, hA k hl hk]
-    · rw [if_neg hl, if_neg hl, hW k (by omega) hk]
+    · rw [ite_eq_left hl, ite_eq_left hl, hA k hl hk]
+    · rw [ite_eq_right hl, ite_eq_right hl, hW k (by omega) hk]
 
 /-- All cells from one number. -/
 theorem Sp_self (V m m' N : Nat) : Sp V V m N = Sp V V m' N := by
@@ -266,7 +266,6 @@ theorem dbl_step (V k : Nat) :
   have hq := div_step V k
   constructor
   · unfold dg; rw [hdiv]
-    unfold dg at hq
     generalize V / B ^ k = q at *
     generalize V / B ^ (k + 1) = q' at *
     have hdb := Db_lt V k
@@ -279,10 +278,10 @@ theorem dbl_step (V k : Nat) :
     rw [e, Nat.add_mul_div_right _ _ hpk, Nat.add_comm]
 
 /-- The doubled cells, from the bit-carry form. -/
-theorem dbl_word (d b : Nat) (hd : d < B) (hb : b < 2) :
+theorem dbl_word (d b : Nat) (_hd : d < B) (hb : b < 2) :
     (2 * d + b) / B = d / 2 ^ 63 := by
   have hB : B = 18446744073709551616 := rfl
-  rw [hB] at hd ⊢
+  rw [hB]
   omega
 
 /-! ## The diagonal: carry `Cq` into cell `2i` -/

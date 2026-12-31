@@ -98,11 +98,11 @@ theorem wrH_get (B : List (BitVec 64)) (o : Nat) (xs : List (BitVec 64)) : ∀ k
     rw [wrH_get B o xs k (by omega) c]
     by_cases e : o + xs.length - k = c
     · subst e
-      rw [if_pos rfl]
+      rw [ite_eq_left rfl]
       by_cases hl : o + xs.length - k < B.length
-      · rw [if_pos hl, if_pos ⟨by omega, by omega, hl⟩]; congr 2; omega
-      · rw [if_neg hl, if_neg (by omega)]; exact (List.getElem?_eq_none (by omega)).symm
-    · rw [if_neg e]
+      · rw [ite_eq_left hl, ite_eq_left ⟨by omega, by omega, hl⟩]; congr 2; omega
+      · rw [ite_eq_right hl, ite_eq_right (by omega)]; exact (List.getElem?_eq_none (by omega)).symm
+    · rw [ite_eq_right e]
       by_cases h1 : o + xs.length - k < c ∧ c ≤ o + xs.length ∧ c < B.length
       · rw [ite_eq_left h1, ite_eq_left (by omega)]
       · rw [ite_eq_right h1, ite_eq_right (by omega)]
@@ -272,10 +272,10 @@ theorem fill_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState → P
           some (cellA C o + BitVec.ofNat 64 (xs.length - k) <<< (3 : BitVec 64).toNat) := by
         simp only [sev, vv, Env.get_cons]
         simp +decide only [ite_false, hO', hpi, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.map_some,
-          show (3 : BitVec 64).toNat < 64 by decide, ite_true]
+          ite_true]
       rw [e2]; exact congrArg some e1
     · simp only [sev, vv, Env.get_cons, hpi, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
-      simp +decide only [ite_false, ite_true, hpi, Option.bind_some, Option.some.injEq]
+      simp +decide only [ite_false, Option.bind_some, Option.some.injEq]
       apply BitVec.eq_of_toNat_eq
       simp [BitVec.toNat_sub]; omega
     · show ((wrH C.H o xs k).set (o + xs.length - k) x)[oq + 1]? = _
@@ -302,7 +302,7 @@ theorem rvb_spec (C : Ctx) (hok : CtxOK C) (s : AState) (H : List (BitVec 64)) (
   have hD : rvN ∈ ctxLocals ++ rvbLocals ∧ rvQ ∈ ctxLocals ++ rvbLocals ∧ rvO ∈ ctxLocals ++ rvbLocals ∧
       rvI ∈ ctxLocals ++ rvbLocals ∧ rvX ∈ ctxLocals ++ rvbLocals := by decide
   refine specR_assignI rvN (.const 0) 0 hD.1 rfl ?_
-  refine specR_assignI rvQ (vv rvP) p hD.2.1 (by simp +decide [sev, Env.get, rvbParams, ctxEnv]) ?_
+  refine specR_assignI rvQ (vv rvP) p hD.2.1 (by simp +decide [Env.get, rvbParams, ctxEnv]) ?_
   refine specR_dropMem ?_
   refine count_spec (ctxH C H) (ctxOK_H hok H) s _ _ ⟨hD.1, hD.2.1⟩ xs p (by omega) (rl_toH hrl)
     (by simp +decide [Env.get]) (by simp +decide [Env.get]) (fun Γ1 hN1 hΓ1 => ?_)

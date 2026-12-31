@@ -211,9 +211,9 @@ theorem dl_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : DlCodes C)
       refine specR_ifI _ 0 (by simp +decide [sev, Env.get, dlParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hneb)
         (fun h => absurd rfl h) (fun _ => ?_)
       refine UD.specR_heapLoadI' (C := ctxH C H) dlX (vv dlA) qa (Enc.idxW a) (ha 0 (by simp) : H[qa]? = some (Enc.idxW a)) (by decide)
-        (by simp +decide [sev, Env.get, dlParams, ctxEnv]; rfl) ?_
+        (by simp +decide [Env.get, dlParams, ctxEnv]; rfl) ?_
       refine UD.specR_heapLoadI' (C := ctxH C H) dlY (vv dlB) qb (Enc.idxW b) (hb 0 (by simp) : H[qb]? = some (Enc.idxW b)) (by decide)
-        (by simp +decide [sev, Env.get, dlParams, ctxEnv]; rfl) ?_
+        (by simp +decide [Env.get, dlParams, ctxEnv]; rfl) ?_
       rw [defEqList]
       refine specR_callNIH (C := ctxH C H) dlR fD dParams [vv kFu, vv kD, vv dlX, vv dlY] (dE C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.d

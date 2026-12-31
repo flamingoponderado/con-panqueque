@@ -410,7 +410,7 @@ theorem lact_idx (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArr
     · subst hxe; exact ⟨_, by lk [u5, u4, u3]; rw [lo2 sE2 (by decide)]; exact le1⟩
     · obtain ⟨w, hw⟩ := hk.scratch x hx
       refine ⟨w, ?_⟩
-      simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl | rfl
       all_goals first
         | (rw [lo _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hw)
@@ -540,7 +540,7 @@ theorem lact_nat (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArr
     · subst hxe; exact ⟨_, by lk [u5, u4, u3]; rw [lo2 sE2 (by decide)]; exact le1⟩
     · obtain ⟨w, hw⟩ := hk.scratch x hx
       refine ⟨w, ?_⟩
-      simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl | rfl
       all_goals first
         | (rw [lo _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hw)
@@ -641,7 +641,7 @@ theorem lact_obj (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArr
     · subst hxe; exact ⟨_, by lk [u5, u4, u3]; rw [lo2 sE2 (by decide)]; exact le1⟩
     · obtain ⟨w, hw⟩ := hk.scratch x hx
       refine ⟨w, ?_⟩
-      simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl | rfl
       all_goals first
         | (rw [lo _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hw)
@@ -757,7 +757,7 @@ theorem lact_str (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArr
     · subst hxe; exact ⟨_, by lk [u5, u4, u3]; rw [lo2 sE2 (by decide)]; exact le1⟩
     · obtain ⟨w, hw⟩ := hk.scratch x hx
       refine ⟨w, ?_⟩
-      simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl | rfl
       all_goals first
         | (rw [lo _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hw)
@@ -823,7 +823,7 @@ theorem endCheck_spec (u : PanSemStateFiniteExact 64 σ) (t : Nat) (ht : t < 2 ^
     (lpl : u.locals.lookup sPl = some (.val (.word (BitVec.ofNat 64 t))))
     (lik : u.locals.lookup sIK = some (.val (.word (BitVec.ofNat 64 ik.toNat))))
     (li : u.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 j.toNat))))
-    (lg : ∃ w, u.locals.lookup sG = some (.val (.word w))) (hj1 : j.toNat + 1 < 2 ^ 64) :
+    (lg : ∃ w, u.locals.lookup sG = some (.val (.word w))) (_hj1 : j.toNat + 1 < 2 ^ 64) :
     ∀ (L : List (Nat × Nat)), (∀ e ∈ L, e.1 < 2 ^ 32 ∧ e.2 < 4) →
       Stop (evaluateHOLFiniteState u (endCheck L)).1 ∨
         ∃ g, tagLookup t L = some g ∧ g = ik.toNat ∧
@@ -1020,7 +1020,7 @@ theorem line_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteAr
     · obtain ⟨wx, hwx⟩ := scr x hx
       refine ⟨wx, ?_⟩
       have : x ∉ [sI, sW, sG] := by
-        simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl | rfl | rfl <;> decide
       rw [q x this hxc]; exact hwx
   rw [ite_word v1 _ _ _ _ (wsTest_ok v1 c.toNat hct lc1)]
@@ -1032,7 +1032,7 @@ theorem line_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteAr
     rw [isWs_eq, hws] at hstep; simp only [↓reduceIte] at hstep
     refine Or.inr ⟨rfl, mk _ (j + 1) wm rfl rfl rfl rfl rfl (fun y hy => ?_) (by omega) (by lk) (by lk; exact lw1)
       (Or.inl ⟨by lk; exact lg1, by rw [← hR, hstep]⟩)⟩
-    simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false, not_or] at hy
+    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
     exact lookup_setVar_other _ _ hy.1
   simp only [bw, hws, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false]
   rw [isWs_eq] at hstep; simp only [hws, Bool.false_eq_true, ↓reduceIte] at hstep
@@ -1091,7 +1091,7 @@ theorem line_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteAr
     rw [he]
     refine Or.inr ⟨rfl, mk _ (j + 1) wm rfl rfl rfl rfl rfl (fun y hy => ?_) (by omega) (by lk; rw [hj1])
       (by lk; exact lw1) (Or.inr ⟨by lk, by omega, j, rec, hrec, by rw [← hR, hstep, hrec]⟩)⟩
-    simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false, not_or] at hy
+    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
     show (setVarHOLFinite _ _ (setVarHOLFinite _ _ v1)).locals.lookup y = _
     rw [lookup_setVar_other _ _ hy.2.2, lookup_setVar_other _ _ hy.1]
   simp only [bw, h125, ↓reduceIte, ne_eq, not_true_eq_false]
@@ -1117,7 +1117,7 @@ theorem line_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteAr
         simp [BitVec.toNat_add]; try omega) li2]
       refine Or.inr ⟨rfl, mk _ (j + 1) true rfl rfl rfl rfl rfl (fun y hy => ?_) (by omega) (by lk)
         (by lk [w1]; rfl) (Or.inl ⟨by lk [w1]; exact lg1, by rw [← hR, hstep]⟩)⟩
-      simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false, not_or] at hy
+      simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
       show (setVarHOLFinite _ _ (setVarHOLFinite _ _ v1)).locals.lookup y = _
       rw [lookup_setVar_other _ _ hy.1, lookup_setVar_other _ _ hy.2.1]
     · simp only [bw, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
@@ -1258,7 +1258,7 @@ theorem line_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteAr
       lw := ⟨_, by rw [lo sW (by decide) (by decide) (by decide)]; exact lw1⟩,
       scratch := by
         intro x hx
-        simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl | rfl | rfl
         · exact ⟨_, by rw [lo sC (by decide) (by decide) (by decide)]; exact lc1⟩
         · exact ⟨_, by rw [lo3 sK (by decide), lo2 sK (by decide)]; exact lke⟩
@@ -1436,7 +1436,7 @@ theorem lineStmt_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : By
       by rw [lo3 _ (by decide) (by decide) (by decide)]; exact ls0, Or.inl ⟨rfl, rfl⟩,
       Or.inl ⟨by rw [lo3 sG (by decide) (by decide) (by decide)]; exact lg, rfl⟩⟩
     intro x hx
-    simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl
     · exact ⟨BitVec.ofNat 64 (byteL b.data.toList S.toNat).toNat, by lk [u3, u2]⟩
     · obtain ⟨w, hw⟩ := scr sK (by simp); exact ⟨w, by rw [lo3 sK (by decide) (by decide) (by decide)]; exact hw⟩
@@ -1567,27 +1567,27 @@ theorem lineFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byt
   let u0 := lineFunLocals.foldl (fun s (x, w) => setVarHOLFinite x (.val (.word w)) s) t
   have L : ∀ y, u0.locals.lookup y = _ := hlk
   have e := lineStmt_spec t A b hp hb hc i hi u0 rfl rfl rfl rfl rfl
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2]; exact lb)
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sN, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2]; exact ln)
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sI, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2]; exact li)
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    ⟨0, by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK,
+    ⟨0, by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK,
       sIdx, sPl, sC, sK, sV, sKK, sE2]⟩
-    (by intro y hy; simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hy
+    (by intro y hy; simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
         rcases hy with rfl | rfl | rfl | rfl | rfl <;>
-          exact ⟨0, by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG,
+          exact ⟨0, by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG,
             sW, sIK, sIdx, sPl, sC, sK, sV, sKK, sE2]⟩)
   rcases e with hs | ⟨hn, hout, f1, f2, f3, f4, f5⟩
   · exact Or.inl (seq_stop u0 _ _ hs)
@@ -1599,7 +1599,7 @@ theorem lineFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byt
   -- every returned local holds a word
   have hw : ∃ w, u1.locals.lookup x = some (.val (.word w)) := by
     obtain ⟨rec, next, -, hli, hk⟩ := hout
-    simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl
     · exact ⟨_, hli⟩
     all_goals obtain ⟨ik, idx, pl, wpl, ws0, j0, j', lik, lidx, lpl, ls0, -⟩ := hk
@@ -1631,27 +1631,27 @@ theorem lineFunPk_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : B
   let u0 := lineFunLocals.foldl (fun s (x, w) => setVarHOLFinite x (.val (.word w)) s) t
   have L : ∀ y, u0.locals.lookup y = _ := hlk
   have e := lineStmt_spec t A b hp hb hc i hi u0 rfl rfl rfl rfl rfl
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2]; exact lb)
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sN, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2]; exact ln)
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sI, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2]; exact li)
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK, sIdx,
+    (by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK, sIdx,
       sPl, sC, sK, sV, sKK, sE2])
-    ⟨0, by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG, sW, sIK,
+    ⟨0, by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG, sW, sIK,
       sIdx, sPl, sC, sK, sV, sKK, sE2]⟩
-    (by intro y hy; simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hy
+    (by intro y hy; simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
         rcases hy with rfl | rfl | rfl | rfl | rfl <;>
-          exact ⟨0, by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sB, sN, sI, sG,
+          exact ⟨0, by rw [L]; simp (config := {decide := true}) [lineFunLocals, slotName, slotNames, sG,
             sW, sIK, sIdx, sPl, sC, sK, sV, sKK, sE2]⟩)
   rcases e with hs | ⟨hn, hout, f1, f2, f3, f4, f5⟩
   · exact Or.inl (seq_stop u0 _ _ hs)
@@ -1677,8 +1677,8 @@ theorem lineFunPk_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : B
   unfold RetP
   rw [evaluateHOLFiniteState_eq_evaluate_def u1 (.return _)]
   refine Or.inr ⟨wpl + (ws0 <<< (8 : Nat)), ?_, ⟨u1, hout, wpl, ws0, lpl, ls0, rfl⟩, ?_⟩
-  · simp [hev, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
-  · simp [hev, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite] <;>
+  · simp [hev, shapeOfHOLExact]
+  · simp [hev, shapeOfHOLExact, emptyLocalsHOLFinite] <;>
       exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 end
@@ -1742,9 +1742,9 @@ theorem lineCodes_of (t : PanSemStateFiniteExact 64 σ) (hc : ScanCodes t) (hr :
   refine ⟨hc, ?_⟩
   intro k tag g fn scan hm
   obtain ⟨r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16, r17, r18, r19, r20, r21, r22⟩ := hr
-  simp only [lineTblP, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false, reduceCtorEq, false_and,
+  simp only [lineTblP, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false, reduceCtorEq,
     LActP.objP.injEq] at hm
-  simp only [and_false, false_or, or_false] at hm
+  simp only [and_false, false_or] at hm
   rcases hm with ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩
   · exact recCode_of t hc _ _ _ .name r0 (fun u A b hp hb hcu v hv lb ln li => strnameEnd_sound u A b hp hb hcu v hv lb ln li)
   · exact recCode_of t hc _ _ _ .name r1 (fun u A b hp hb hcu v hv lb ln li => numnameEnd_sound u A b hp hb hcu v hv lb ln li)

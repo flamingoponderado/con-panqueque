@@ -355,7 +355,7 @@ theorem cpy_spec (C : Ctx) (hok : CtxOK C)
           rw [h2 p (by omega)]; simp [List.getElem?_set]; intro e; omega,
           fun j hj hij => by
             rcases Nat.eq_or_lt_of_le hij with e | e
-            · subst e; rw [h2 _ (by omega)]; simp [List.getElem?_set_self, show b + 1 + i < EHc.length by omega]
+            · subst e; rw [h2 _ (by omega)]; simp [show b + 1 + i < EHc.length by omega]
             · exact h3 j hj e⟩, h4⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cpParams _ rfl hlk)
         (ih (i + 1) _ hp2 (by simp; omega) (by omega) (by omega)))
@@ -517,7 +517,7 @@ theorem inst_spec (C : Ctx) (hok : CtxOK C)
   have hp1 : C.EH <+: C.EH ++ ws1 := List.prefix_append _ _
   have hj1 : C.EH.length < (ctxE C (C.EH ++ ws1)).EH.length := by show _ < (C.EH ++ ws1).length; simp; omega
   refine specR_envStoreI (ctxOK_E hok hp1) (vv inB) (vv inLn) C.EH.length hj1 (BitVec.ofNat 64 lps.length)
-    (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get]) ?_
+    (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get]) ?_
   have hp2 : C.EH <+: (C.EH ++ ws1).set C.EH.length (BitVec.ofNat 64 lps.length) :=
     prefix_set_ge hp1 C.EH.length (le_refl _) _
   have hE2len : ((C.EH ++ ws1).set C.EH.length (BitVec.ofNat 64 lps.length)).length = C.EH.length + (lps.length + 1) := by
@@ -537,7 +537,7 @@ theorem inst_spec (C : Ctx) (hok : CtxOK C)
       (specR_pureState (cpy_spec C hok hcp o C.EH.length (lps.map Enc.idxW) hb (le_refl _) (by simp; omega) s _ 0 E2
         hp2 (by simp [hE2len]; omega) rfl (Nat.zero_le _))))
     (fun _ w s3 C3 ⟨hs3, E3, eC, h1, h2, h3⟩ => ?_)
-  · exact ⟨by simp +decide [Env.get, inParams, ctxEnv] <;> rfl, by simp +decide [Env.get], rfl,
+  · exact ⟨by simp +decide [Env.get, inParams, ctxEnv], by simp +decide [Env.get], rfl,
       by simp +decide [Env.get], trivial⟩
   subst eC hs3
   have hp3 : C.EH <+: E3 := by
@@ -553,13 +553,13 @@ theorem inst_spec (C : Ctx) (hok : CtxOK C)
   have hp4 : C.EH <+: E3 ++ ws2 := hp3.trans (List.prefix_append _ _)
   have hE3l : E3.length = C.EH.length + (lps.length + 1) := by rw [h1, hE2len]
   refine specR_envStoreI (ctxOK_E hok hp4) (vv inX) (vv inT) (E3.length + 0)
-    (by show _ < ((E3 ++ ws2)).length; simp [hws2]) tW (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get, inParams, ctxEnv]) ?_
+    (by show _ < ((E3 ++ ws2)).length; simp [hws2]) tW (by simp +decide [Env.get]; rfl) (by simp +decide [Env.get, inParams, ctxEnv]) ?_
   have hpS0 : C.EH <+: ((E3 ++ ws2).set (E3.length + 0) tW) := prefix_set_ge hp4 (E3.length + 0) (by have := hp3.length_le; omega) _
   refine specR_envStoreI (ctxOK_E hok hpS0) (.op .add [vv inX, .const 8]) (vv inN) (E3.length + 1)
     (by show _ < (((E3 ++ ws2).set (E3.length + 0) tW)).length; simp [hws2]) (Enc.idxW ci.name) (by simp +decide [sev, Env.get]; exact ecell_lit C E3.length 1 _ rfl) (by simp +decide [Env.get]) ?_
   have hpS1 : C.EH <+: (((E3 ++ ws2).set (E3.length + 0) tW).set (E3.length + 1) (Enc.idxW ci.name)) := prefix_set_ge hpS0 (E3.length + 1) (by have := hp3.length_le; omega) _
   refine specR_envStoreI (ctxOK_E hok hpS1) (.op .add [vv inX, .const 16]) (vv inB) (E3.length + 2)
-    (by show _ < ((((E3 ++ ws2).set (E3.length + 0) tW).set (E3.length + 1) (Enc.idxW ci.name))).length; simp [hws2]) (ecell C C.EH.length) (by simp +decide [sev, Env.get]; exact ecell_lit C E3.length 2 _ rfl) (by simp +decide [Env.get] <;> rfl) ?_
+    (by show _ < ((((E3 ++ ws2).set (E3.length + 0) tW).set (E3.length + 1) (Enc.idxW ci.name))).length; simp [hws2]) (ecell C C.EH.length) (by simp +decide [sev, Env.get]; exact ecell_lit C E3.length 2 _ rfl) (by simp +decide [Env.get]) ?_
   have hpS2 : C.EH <+: ((((E3 ++ ws2).set (E3.length + 0) tW).set (E3.length + 1) (Enc.idxW ci.name)).set (E3.length + 2) (ecell C C.EH.length)) := prefix_set_ge hpS1 (E3.length + 2) (by have := hp3.length_le; omega) _
   refine specR_envStoreI (ctxOK_E hok hpS2) (.op .add [vv inX, .const 24]) (vv inTy) (E3.length + 3)
     (by show _ < (((((E3 ++ ws2).set (E3.length + 0) tW).set (E3.length + 1) (Enc.idxW ci.name)).set (E3.length + 2) (ecell C C.EH.length))).length; simp [hws2]) (Enc.idxW ci.toConstantVal.type) (by simp +decide [sev, Env.get]; exact ecell_lit C E3.length 3 _ rfl) (by simp +decide [Env.get]) ?_
@@ -576,26 +576,26 @@ theorem inst_spec (C : Ctx) (hok : CtxOK C)
     intro p hp
     simp only [hE4, List.getElem?_set]
     simp [show ¬ E3.length + 5 = p by omega, show ¬ E3.length + 4 = p by omega, show ¬ E3.length + 3 = p by omega,
-      show ¬ E3.length + 2 = p by omega, show ¬ E3.length + 1 = p by omega, show ¬ E3.length + 0 = p by omega,
+      show ¬ E3.length + 2 = p by omega, show ¬ E3.length + 1 = p by omega,
       show ¬ E3.length = p by omega, List.getElem?_append_left hp]
   have hlay : Lay6 C E4 E3.length C.EH.length tW vW hW ci := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · simp [hE4, List.getElem?_set, hws2]
-    · simp [hE4, List.getElem?_set, hws2]
-    · simp [hE4, List.getElem?_set, hws2]
-    · simp [hE4, List.getElem?_set, hws2]
-    · simp [hE4, List.getElem?_set, hws2]
-    · simp [hE4, List.getElem?_set, hws2]
+    · simp [hE4, hws2]
+    · simp [hE4, hws2]
+    · simp [hE4, hws2]
+    · simp [hE4, hws2]
+    · simp [hE4, hws2]
+    · simp [hE4, hws2]
     · refine ⟨?_, fun j hj => ?_⟩
       · rw [hE4lo _ (by omega), h2 _ (by omega), hE2]
-        simp [List.getElem?_set_self, hws1, hlps]
+        simp [hws1, hlps]
       · rw [hE4lo _ (by have h1' := hE3l; simp only [hlps] at h1' hj ⊢; simp only [List.length_map] at hj; omega)]
         exact h3 j hj (Nat.zero_le _)
   have hcie' := hcie E4 E3.length C.EH.length hlay
   have hpE : C.EH <+: E4 := hpS5
   -- the key, then the table
   refine specR_storeKBI (ctxOK_E hok hpE) 0 (by decide) (vv inN) (Enc.idxW ci.name) (by simp +decide [Env.get])
-    (by simp +decide [Env.get, inParams, ctxEnv] <;> rfl) ?_
+    (by simp +decide [Env.get, inParams, ctxEnv]; rfl) ?_
   set fe' := (C.fe.push ci).setFlags C.fe.natLit C.fe.strLit with hfe'
   refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure (C.fe.push ci)) rfl ?_
   refine specR_memoSetGIC (C := ctxE C E4) (C' := ctxIns C fe' E4 (C.envM.insert ci.name (ecell C E3.length)))
@@ -611,9 +611,9 @@ theorem inst_spec (C : Ctx) (hok : CtxOK C)
       subst e; exact hM _ (Enc.idxW ci.name) (by simp)) (fun w => ?_)
   · rfl
   · rfl
-  · simp +decide [Env.get] <;> rfl
+  · simp +decide [Env.get]; rfl
   try simp only [pure_bind]
-  exact specR_returnI _ (ecell C E3.length) (by simp +decide [Env.get] <;> rfl)
+  exact specR_returnI _ (ecell C E3.length) (by simp +decide [Env.get]; rfl)
     (fun t ht => ⟨E4, E3.length, hpE, hcie', sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 

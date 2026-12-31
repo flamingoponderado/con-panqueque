@@ -114,7 +114,7 @@ theorem kcG_get (Γ0 : Env) (H : List (BitVec 64)) (bufJ o q : Nat) (ws : List (
 theorem kcG_k (Γ0 : Env) (H : List (BitVec 64)) (bufJ o q : Nat) (ws : List (BitVec 64))
     (h0 : Env.get Γ0 kK = some 0) : ∀ i, Env.get (kcG Γ0 H bufJ o q ws i) kK = some (BitVec.ofNat 64 i)
   | 0 => h0
-  | i + 1 => by simp [kcG, Env.get_cons]
+  | i + 1 => by simp [kcG]
 
 theorem ctxH_self (C : Ctx) : ctxH C C.H = C := by cases C; rfl
 
@@ -174,13 +174,13 @@ theorem kc_spec {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ0 : Env} {
     (hD kW (by simp)) (by
       simp only [sev, vv, Env.get_cons, ite_eq_left, show (kBA = kJ) = False from by decide, ite_false,
         Gi kBA (by decide), hBA, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.map_some,
-        show (3 : BitVec 64).toNat = 3 from rfl, show (3 : Nat) < 64 by decide, ite_true]
+        show (3 : BitVec 64).toNat = 3 from rfl, show (3 : Nat) < 64 by decide]
       rw [shr3shl3 j (by omega), ← cellA_add]; rfl)) ?_
   simp only [ctxH] at hget ⊢
   rw [hget]
   -- kS := (kJ & 7) << 3
   refine step_seq (step_assignI kS _ ((BitVec.ofNat 64 j &&& 7) <<< (3 : Nat)) (hD kS (by simp))
-    (by simp [sev, vv, Env.get_cons, show kJ ≠ kW from by decide])) ?_
+    (by simp [sev, vv, show kJ ≠ kW from by decide])) ?_
   -- kC := (kW >> kS) & 255
   refine step_seq (step_assignI kC _ ((w >>> ((BitVec.ofNat 64 j &&& 7) <<< (3 : Nat)).toNat) &&& 255)
     (hD kC (by simp)) (by

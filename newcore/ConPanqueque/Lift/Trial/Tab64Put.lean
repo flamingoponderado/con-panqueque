@@ -52,7 +52,7 @@ noncomputable def putLoop (C : Ctx) (r : List W → W) (g : List W → PM σ W) 
 theorem putLoop_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {d p b nb k v : W}
     {cap ib bits : Nat} {slots : List (Option (W × W))} {r : List W → W} {g : List W → PM σ W}
     {R : W → Prop} (hL : Lay C d p cap) (h : Rep C s.mem d p cap ib b nb bits slots)
-    (hload : OA.load slots < 2 ^ (bits - 1)) (hk : k ≠ 0) (hf : DropOk s.ffi relName)
+    (hload : OA.load slots < 2 ^ (bits - 1)) (hk : k ≠ 0) (_hf : DropOk s.ffi relName)
     (hr : ∀ q, R (r [q, d, k, v]))
     (hg : ∀ (q : W) (s1 : St σ) (sl : List (Option (W × W))), s1.ffi = s.ffi →
       Rep C s1.mem d p cap ib b nb bits sl → OA.load sl ≤ 2 ^ (bits - 1) →

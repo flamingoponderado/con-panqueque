@@ -229,7 +229,7 @@ set_option maxHeartbeats 2000000 in
 theorem iota_rest_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN L)
     (hE : ∀ (wr : Bool) (cells : Array FCell) (ty : Gh) (N : Nat), EvalAt L cells nn ty wr N (lEval C wr))
     {N : Nat} (hW : WhAt L T Sx nn N) (h3 : Case3At L T O nn N) (h4 : CertsAt L T Ce nn N) (hN : s.clock ≤ N) (h : EPre L T nn ty b s I fs)
-    {v hd c ls major cj lsj i cm p rlx pj : Nat} {as margs : List Nat} {re : RuleEnt} {rl r mh : W}
+    {v hd c ls major cj lsj i cm p _rlx pj : Nat} {as margs : List Nat} {re : RuleEnt} {rl r mh : W}
     (hv : VOK fs v) (hvr : fs.vals[v]? = some (.app hd as)) (hhr : fs.vals[hd]? = some (.const c ls)) (hk6 : (fs.ct c).kind = 6)
     (hmi : (fs.ct c).mi + 1 ≤ as.length) (hmj : VOK fs major) (hrule : NM.L2.iotaRule fs (fs.ct c) major = some (cj, lsj, margs, re))
     (b1 : (fs.ct c).mi < 2 ^ 32) (b2 : (fs.ct c).rp ≤ (fs.ct c).mi) (b3 : (fs.ct cj).cnp < 2 ^ 32) (b4 : (fs.ct cj).induct < 2 ^ 27)

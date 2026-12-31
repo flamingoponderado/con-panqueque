@@ -20,9 +20,9 @@ variable {ops : AtomOps} {Cv : Nat × Nat → Nat → Nat → Option Nat → K B
 theorem runs_ensPi2 (h : (rowD fs t).kind = 6 ∧ w = t ∧ fs1 = fs ∨ (rowD fs t).kind ≠ 6 ∧ Runs (fun k => Wh k t) fs w fs1 ∧ (rowD fs1 w).kind = 6) : Runs (fun k => ensurePi2 (Wh k) t) fs w fs1 := by
   unfold ensurePi2
   rcases h with ⟨q, rfl, rfl⟩ | ⟨q, h1, h2⟩
-  · refine runs_rd ?_; simp only [if_pos q]; exact Runs.pure _ _
-  · refine runs_rd ?_; simp only [if_neg q]
-    refine h1.bind (runs_rd ?_); simp only [if_pos h2]; exact Runs.pure _ _
+  · refine runs_rd ?_; simp only [ite_eq_left q]; exact Runs.pure _ _
+  · refine runs_rd ?_; simp only [ite_eq_right q]
+    refine h1.bind (runs_rd ?_); simp only [ite_eq_left h2]; exact Runs.pure _ _
 
 theorem runs_ext {r : Bool} (h1 : Runs (fun k => ensurePi2 (Wh k) t) fs w fs1) (hk : piKids fs1 w = some (pd, pb, pf)) (h2 : Runs (fun k => K.lift (domM ops k.1 (.val w) pd pf)) fs1 d fs2)
     (h3 : fresh2 (max (max (vdOf fs1 u) (vdOf fs1 v)) (vdOf fs1 t)) d fs2 = .ok (x, fs3)) (h4 : Runs (fun k => Ap k u [x]) fs3 a1 fs4) (h5 : Runs (fun k => Ap k v [x]) fs4 b1 fs5)

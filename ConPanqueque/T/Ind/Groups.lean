@@ -84,12 +84,12 @@ theorem grpRep_set {C : Ctx} {Hb H : List (BitVec 64)} {g : Nat} {cs : List (ICo
 theorem ctorsRep_of_grp {C : Ctx} {Hb H : List (BitVec 64)} {g : Nat} {cs : List (IConstantVal × Nat)}
     (h : GrpRep C Hb H g cs) (hp : Hb <+: H) : CtorsRep C H g cs := ctorsRep_of_ents h.1 h.2 hp
 
-theorem cellA_mul16 (C : Ctx) (o j : Nat) (hj : j < 2 ^ 60) :
+theorem cellA_mul16 (C : Ctx) (o j : Nat) (_hj : j < 2 ^ 60) :
     cellA C o + (BitVec.ofNat 64 j * 16#64 + 8#64) = cellA C (o + 1 + 2 * j) := by
   apply BitVec.eq_of_toNat_eq
   simp only [cellA, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]; omega
 
-theorem cellA_mul16' (C : Ctx) (o j : Nat) (hj : j < 2 ^ 60) :
+theorem cellA_mul16' (C : Ctx) (o j : Nat) (_hj : j < 2 ^ 60) :
     cellA C o + (BitVec.ofNat 64 j * 16#64 + 16#64) = cellA C (o + 2 + 2 * j) := by
   apply BitVec.eq_of_toNat_eq
   simp only [cellA, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]; omega
@@ -126,7 +126,7 @@ def gfTake : ProgHOL 64 :=
   (.seq (.store (.op .add [vv gfG, .op .add [.panop .mul [vv gfCt, .const 16], .const 16]]) (vv gfW))
     (gfRec (.op .add [vv gfCt, .const 1])))
 
-def gfBody (C : Ctx) : ProgHOL 64 := prologue gfLocals
+def gfBody (_C : Ctx) : ProgHOL 64 := prologue gfLocals
   (.ite (.cmp .lower (vv gfJ) (vv gfN))
     (.seq (.assign .local gfQ (.load .one (.op .add [vv gfP, .op .add [.panop .mul [vv gfJ, .const 8], .const 8]])))
     (.seq (.assign .local gfW (.load .one (.op .add [vv gfQ, .const (BitVec.ofNat 64 (8 * 5))])))
@@ -145,7 +145,7 @@ theorem gf_none (C : Ctx) (vals : List (BitVec 64)) :
   Knot.params_none C gfLocals gfParams vals (by decide) (by decide)
 
 /-- The post: the block at `g` holds the group; the base heap `H0` (below `g`) stays a prefix. -/
-def PostG (C : Ctx) (Hb H0 : List (BitVec 64)) (g : Nat) (cs : List (IConstantVal × Nat)) (w : BitVec 64) (s' : AState)
+def PostG (C : Ctx) (Hb H0 : List (BitVec 64)) (g : Nat) (cs : List (IConstantVal × Nat)) (_w : BitVec 64) (s' : AState)
     (st : PState σ) : Prop :=
   ∃ H', H0 <+: H' ∧ SR (ctxH C H') s' st ∧ GrpRep C Hb H' g cs
 
@@ -196,7 +196,7 @@ theorem gf_spec (C : Ctx) (hok : CtxOK C)
     simp only [Nat.sub_self, List.take_zero, List.map_nil, filterAuxM_nil, pure_bind]
     refine specR_heapStoreI (ctxOK_H hok H) (vv gfG) (vv gfCt) g (by show g < H.length; omega)
       (BitVec.ofNat 64 acc.length) (by simp +decide [Env.get, gfParams, ctxEnv]; rfl)
-      (by simp +decide [sev, Env.get, gfParams, ctxEnv]) ?_
+      (by simp +decide [Env.get, gfParams, ctxEnv]) ?_
     refine specR_returnI _ 0 rfl (fun t ht => ⟨H.set g (BitVec.ofNat 64 acc.length), prefix_set h0 hg _,
       sr_of_eq ht.sr rfl rfl rfl rfl, ?_, ents_set hents g (Or.inl rfl) _⟩)
     rw [List.getElem?_set_self (by omega), List.length_reverse]
@@ -221,7 +221,7 @@ theorem gf_spec (C : Ctx) (hok : CtxOK C)
     have hw : (ctxH C H).H[ob + 1 + j]? = some (cellA C os[j]) := by
       show H[ob + 1 + j]? = _
       have := hblkp.2 j (by simp; omega); exact get_prefix (by simpa using this) hbH
-    refine UD.specR_heapLoadI' (C := ctxH C H) gfQ _ (ob + 1 + j) _ hw (by simp +decide [ctxLocals, gfLocals])
+    refine UD.specR_heapLoadI' (C := ctxH C H) gfQ _ (ob + 1 + j) _ hw (by simp +decide)
       (by simp +decide [sev, Env.get, gfParams, ctxEnv]; exact cellA_mulIdx C ob j (by omega)) ?_
     generalize hcr : blk[j] = ci at hci hk4 ⊢
     cases ci with
@@ -233,14 +233,14 @@ theorem gf_spec (C : Ctx) (hok : CtxOK C)
           .const (BitVec.ofNat 64 (8 * q))]) = some (cellA C (os[j] + q)) := by
         intro Γ hq q; simp only [sev, sev_vv, hq]; simp; exact cellA_plus C _ q
       refine UD.specR_heapLoadI' (C := ctxH C H) gfW _ (os[j] + 5) _ (get_prefix hnf hbH)
-        (by simp +decide [ctxLocals, gfLocals]) (hsQ _ (by simp [Env.get_cons]) 5) ?_
+        (by simp +decide) (hsQ _ (by simp [Env.get_cons]) 5) ?_
       -- the parameters, through any locals
       have pk : ∀ (Γ : Env), (∀ z, z ∉ gfLocals → Γ.get z = Γ0.get z) → ∀ y, y ∈ gfParams → ∀ v,
           Γ0.get y = some v → sev Γ (vv y) = some v := fun Γ hΓ y hy v h => by
         have hyl : y ∉ gfLocals := by
           simp only [gfParams, List.mem_cons, List.not_mem_nil, or_false] at hy
           rcases hy with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
-        simp only [sev, sev_vv, hΓ y hyl, h]
+        simp only [sev_vv, hΓ y hyl, h]
       have vP : Γ0.get gfP = some (cellA C ob) := by simp +decide [Γ0, Env.get, gfParams, ctxEnv]
       have vJ : Γ0.get gfJ = some (BitVec.ofNat 64 j) := by simp +decide [Γ0, Env.get, gfParams, ctxEnv]
       have vN : Γ0.get gfN = some (BitVec.ofNat 64 n) := by simp +decide [Γ0, Env.get, gfParams, ctxEnv]
@@ -266,7 +266,7 @@ theorem gf_spec (C : Ctx) (hok : CtxOK C)
             have hyl : y ∉ gfLocals := by
               simp only [gfParams, List.mem_cons, List.not_mem_nil, or_false] at hy
               rcases hy with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
-            simp only [sev, sev_vv, hΓ y hyl hyc, h]
+            simp only [sev_vv, hΓ y hyl hyc, h]
         have gJ := pk' gfJ (by decide) (by decide) _ vJ
         refine specR_congr (m' := (List.filterAuxM (grpP ((blk.take k).map (fun (c : IConstantInfo) => c.name)) lvls nP k m)
               (((blk.drop (j + 1)).take (n - (j + 1))).map ctorPair) acc' >>= fun r => pure r.reverse) >>= fun r => pure r)
@@ -275,7 +275,7 @@ theorem gf_spec (C : Ctx) (hok : CtxOK C)
           [vv gfP, .op .add [vv gfJ, .const 1], vv gfN, vv gfK, vv gfL, vv gfNP, vv gfM, vv gfG, ec] (gfBody C)
           [cellA C ob, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 n, BitVec.ofNat 64 k, Enc.idxW lvls, BitVec.ofNat 64 nP,
             BitVec.ofNat 64 m, cellA C g, BitVec.ofNat 64 acc'.length] (by decide) rfl
-          (by simp +decide [ctxLocals, gfLocals]) hc
+          (by simp +decide) hc
           ⟨pk' gfP (by decide) (by decide) _ vP, by simp only [sev] at gJ ⊢; rw [gJ]; simp; exact word_add1_eq j,
             pk' gfN (by decide) (by decide) _ vN, pk' gfK (by decide) (by decide) _ vK,
             pk' gfL (by decide) (by decide) _ vL, pk' gfNP (by decide) (by decide) _ vNP,
@@ -305,7 +305,7 @@ theorem gf_spec (C : Ctx) (hok : CtxOK C)
         refine specR_heapStoreI (ctxOK_H hok _) _ _ (g + 2 + 2 * acc.length)
           (by show _ < (H1.set _ _).length; simp; omega) (BitVec.ofNat 64 nf)
           (by simp only [sev] at gG gC ⊢; rw [gG, gC]; simp; exact cellA_mul16' C g acc.length hacc)
-          (by simp only [sev, sev_vv, gW]) ?_
+          (by simp only [sev_vv, gW]) ?_
         have h01 : H0 <+: H1 := h0.trans hp1
         have hH0g : H0.length ≤ g := hg
         refine recur ((cv, nf) :: acc) _ s1 Γ
@@ -336,7 +336,7 @@ theorem gf_spec (C : Ctx) (hok : CtxOK C)
         refine specR_ifI _ _ hmk (fun h => by simp [boolW, emk] at h) (fun _ => ?_)
         have hty : (ctxH C H).H[os[j] + 3]? = some (Enc.idxW cv.type) := by
           have := hcv.2.2; rw [show os[j] + 1 + 2 = os[j] + 3 by omega] at this; exact get_prefix this hbH
-        refine UD.specR_heapLoadI' (C := ctxH C H) gfT _ (os[j] + 3) _ hty (by simp +decide [ctxLocals, gfLocals])
+        refine UD.specR_heapLoadI' (C := ctxH C H) gfT _ (os[j] + 3) _ hty (by simp +decide)
           (hsQ _ (by simp +decide [Env.get_cons]) 3) ?_
         let Γ3 : Env := (gfT, Enc.idxW cv.type) :: (gfW, BitVec.ofNat 64 nf) :: (gfQ, cellA C os[j]) :: Γ0
         have hΓ3 : ∀ z, z ∉ gfLocals → Γ3.get z = Γ0.get z := fun z hz => by
@@ -355,10 +355,10 @@ theorem gf_spec (C : Ctx) (hok : CtxOK C)
         refine specR_callNIH (C := ctxH C H) gfX fCtorMember cmParams
           [vv gfP, vv gfK, vv gfL, .op .add [vv gfNP, vv gfW], vv gfT] (cmBody C)
           [cellA C ob, BitVec.ofNat 64 k, Enc.idxW lvls, BitVec.ofNat 64 (nP + nf), Enc.idxW cv.type] (by decide) rfl
-          (by simp +decide [ctxLocals, gfLocals]) hcm
+          (by simp +decide) hcm
           ⟨pk Γ3 hΓ3 gfP (by decide) _ vP, pk Γ3 hΓ3 gfK (by decide) _ vK, pk Γ3 hΓ3 gfL (by decide) _ vL,
-            by simp only [sev] at gNP ⊢; rw [gNP]; simp +decide [Γ3, Env.get_cons]; exact ofNat_add_small nP nf (by omega),
-            by simp +decide [Γ3, sev, Env.get_cons], trivial⟩
+            by simp only [sev] at gNP ⊢; rw [gNP]; simp +decide [Env.get_cons]; exact ofNat_add_small nP nf (by omega),
+            by simp +decide [Env.get_cons], trivial⟩
           (PostMI (ctxH C H) k) (fun a w _ _ => w = BitVec.ofNat 64 (optIdx k a) ∧ ∀ t, a = some t → t < k)
           (fun a w s' st ⟨⟨H', hp', hw, hsr⟩, hbd⟩ => ⟨H', hp', ⟨hw, hbd⟩, hsr⟩)
           (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cmParams _ rfl hlk)
@@ -371,7 +371,7 @@ theorem gf_spec (C : Ctx) (hok : CtxOK C)
           simp only [Γ4]; rw [get_cons_nl (by decide) hz]; exact hΓ3 z hz
         have hoi : optIdx k a ≤ k := by cases a with | none => simp [optIdx] | some t => have := hbd t rfl; simp [optIdx]; omega
         have hxm := ConPanqueque.T.WC.sev_eqNatB (Γ := Γ4) (a := vv gfX) (b := vv gfM) (x := optIdx k a) (y := m) (by omega) (by omega)
-          (by simp [Γ4, sev, Env.get_cons]) (pk Γ4 hΓ4 gfM (by decide) _ vM)
+          (by simp [Γ4, Env.get_cons]) (pk Γ4 hΓ4 gfM (by decide) _ vM)
         by_cases ea : a = some m
         · subst ea
           simp only [ite_true]
@@ -429,7 +429,7 @@ def SlotsRep (C : Ctx) (Hc H : List (BitVec 64)) (o lo : Nat) (gs : List (List (
   ∀ i (hi : i < gs.length), ∃ og, lo ≤ og ∧ H[o + 1 + i]? = some (cellA C og) ∧ GrpRep C Hc H og gs[i]
 
 def PostBO (C : Ctx) (Hc : List (BitVec 64)) (o lo kk : Nat) (done gs : List (List (IConstantVal × Nat)))
-    (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
+    (_w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
   ∃ H', Hc <+: H' ∧ SR (ctxH C H') s' st ∧ SlotsRep C Hc H' o lo (done ++ gs) ∧ (done ++ gs).length = kk
 
 theorem postBO_locals (C : Ctx) (Hc : List (BitVec 64)) (o lo kk : Nat) (done : List (List (IConstantVal × Nat))) :
@@ -486,10 +486,10 @@ theorem bo_spec (C : Ctx) (hok : CtxOK C)
     let Γ0 : Env := ctxEnv (ctxH C H) ++ boParams.zip [cellA C ob, BitVec.ofNat 64 m, BitVec.ofNat 64 k,
         BitVec.ofNat 64 nC, Enc.idxW lvls, BitVec.ofNat 64 nP, cellA C o]
     have vNC : Γ0.get boNC = some (BitVec.ofNat 64 nC) := by simp +decide [Γ0, Env.get, boParams, ctxEnv]
-    refine specR_allocI (C := ctxH C H) boG _ (1 + 2 * nC) (by omega) (by simp +decide [ctxLocals, boLocals])
+    refine specR_allocI (C := ctxH C H) boG _ (1 + 2 * nC) (by omega) (by simp +decide)
       (fun v => by
         have h1 : sev ((boG, v) :: Γ0) (vv boNC) = some (BitVec.ofNat 64 nC) := by
-          simp only [sev, sev_vv, Env.get_cons, show boNC ≠ boG by decide, ite_false]; exact vNC
+          simp only [sev_vv, Env.get_cons, show boNC ≠ boG by decide, ite_false]; exact vNC
         simp only [sev] at h1 ⊢; rw [h1]; simp; apply BitVec.eq_of_toNat_eq; simp; omega)
       (fun H1 ws hp1 hws hroom1 => ?_)
     have hp1' : H <+: H1 := hp1
@@ -499,7 +499,7 @@ theorem bo_spec (C : Ctx) (hok : CtxOK C)
     let Γ1 : Env := (boG, cellA C H1.length) :: Γ0
     have hΓ1 : ∀ z, z ≠ boG → Γ1.get z = Γ0.get z := fun z hz => by simp only [Γ1, Env.get_cons, hz, ite_false]
     have gv : ∀ y v, y ≠ boG → Γ0.get y = some v → sev Γ1 (vv y) = some v := fun y v hy h => by
-      simp only [sev, sev_vv, hΓ1 y hy, h]
+      simp only [sev_vv, hΓ1 y hy, h]
     have gP := gv boP (cellA C ob) (by decide) (by simp +decide [Γ0, Env.get, boParams, ctxEnv])
     have gK := gv boK (BitVec.ofNat 64 k) (by decide) (by simp +decide [Γ0, Env.get, boParams, ctxEnv])
     have gNC := gv boNC _ (by decide) vNC
@@ -522,12 +522,12 @@ theorem bo_spec (C : Ctx) (hok : CtxOK C)
         .op .add [vv boM, .cmp .equal (vv boK) (.const 1)], vv boG, .const 0] (gfBody C)
       [cellA C ob, BitVec.ofNat 64 k, BitVec.ofNat 64 (k + nC), BitVec.ofNat 64 k, Enc.idxW lvls, BitVec.ofNat 64 nP,
         BitVec.ofNat 64 (m + (if k = 1 then 1 else 0)), cellA C H1.length, BitVec.ofNat 64 0] (by decide) rfl
-      (by simp +decide [ctxLocals, boLocals]) hc
+      (by simp +decide) hc
       ⟨gP, gK, by
           have e : sev Γ1 (.op .add [vv boK, vv boNC]) = some (BitVec.ofNat 64 (k + nC)) := by
             simp only [sev] at gK gNC ⊢; rw [gK, gNC]; simp; exact ofNat_add_small k nC (by omega)
           exact e, gK, gL, gNP,
-        hmA, by simp [Γ1, sev, Env.get_cons]; rfl, rfl, trivial⟩
+        hmA, by simp [Env.get_cons]; rfl, rfl, trivial⟩
       (PostG C Hc H1 H1.length) (fun gs _ _ H2 => H1 <+: H2 ∧ GrpRep C Hc H2 H1.length gs)
       (fun gs w s' st ⟨H', hp', hs', hg'⟩ => ⟨H', ⟨hp', hg'⟩, hs'⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu gfParams _ rfl hlk)
@@ -537,7 +537,7 @@ theorem bo_spec (C : Ctx) (hok : CtxOK C)
     have hl2 := hp2.length_le
     let Γ2 : Env := (boX, w) :: Γ1
     have u2 : ∀ y v, y ≠ boX → sev Γ1 (vv y) = some v → sev Γ2 (vv y) = some v := fun y v hy h => by
-      simp only [sev, sev_vv, Γ2, Env.get_cons, hy, ite_false] at h ⊢; exact h
+      simp only [sev_vv, Γ2, Env.get_cons, hy, ite_false] at h ⊢; exact h
     have gM2 := u2 boM _ (by decide) gM
     have gO2 := u2 boO _ (by decide) gO
     have eA : sev Γ2 (.op .add [vv boO, .op .add [.panop .mul [vv boM, .const 8], .const 8]]) =
@@ -545,7 +545,7 @@ theorem bo_spec (C : Ctx) (hok : CtxOK C)
       simp only [sev] at gO2 gM2 ⊢; rw [gO2, gM2]; simp; exact cellA_mulIdx C o m (by omega)
     refine specR_heapStoreI (ctxOK_H hok H2) (.op .add [vv boO, .op .add [.panop .mul [vv boM, .const 8], .const 8]])
       (vv boG) (o + 1 + m) (by show _ < H2.length; omega) (cellA C H1.length) eA
-      (by simp +decide [sev, Env.get_cons, Γ2, Γ1]; rfl) ?_
+      (by simp +decide [Env.get_cons]; rfl) ?_
     let H3 := H2.set (o + 1 + m) (cellA C H1.length)
     have hc3 : Hc <+: H3 := prefix_set (hc1.trans hp2) (by omega) _
     have hsl3 : SlotsRep C Hc H3 o (o + 1 + k) (done ++ [gs]) := by
@@ -564,7 +564,7 @@ theorem bo_spec (C : Ctx) (hok : CtxOK C)
     refine specR_callNIG (C := ctxH (ctxH C H2) H3) boX fBgOuter boParams
       [vv boP, .op .add [vv boM, .const 1], vv boK, vv boNC, vv boL, vv boNP, vv boO] (boBody C)
       [cellA C ob, BitVec.ofNat 64 (m + 1), BitVec.ofNat 64 k, BitVec.ofNat 64 nC, Enc.idxW lvls, BitVec.ofNat 64 nP,
-        cellA C o] (by decide) rfl (by simp +decide [ctxLocals, boLocals]) hco
+        cellA C o] (by decide) rfl (by simp +decide) hco
       ⟨u2 _ _ (by decide) gP, by
           have e : sev Γ2 (.op .add [vv boM, .const 1]) = some (BitVec.ofNat 64 (m + 1)) := by
             simp only [sev] at gM2 ⊢; rw [gM2]; simp; exact word_add1_eq m
@@ -605,7 +605,7 @@ theorem filterAuxM_true {α : Type} : ∀ (l acc : List α),
     List.filterAuxM (fun _ => (pure true : AM Bool)) l acc = pure (l.reverse ++ acc)
   | [], acc => rfl
   | a :: l, acc => by
-    rw [filterAuxM_cons, pure_bind, cond_true, filterAuxM_true l (a :: acc)]; simp
+    rw [filterAuxM_cons, pure_bind, Bool.cond_true, filterAuxM_true l (a :: acc)]; simp
 
 theorem mapM_congr_mem {α β : Type} (f g : α → AM β) : ∀ l : List α, (∀ x ∈ l, f x = g x) → l.mapM f = l.mapM g
   | [], _ => rfl
@@ -645,7 +645,7 @@ theorem postBG_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapE
 
 /-- **`blockGroups`**: the constructors of records `k … k + nC - 1`, by member. -/
 theorem bg_spec (C : Ctx) (hok : CtxOK C)
-    (hcb : C.code.lookup fBlockGroups = some (bgParams.map (fun p => (p, ShapeHOL.one)), bgBody C, .one))
+    (_hcb : C.code.lookup fBlockGroups = some (bgParams.map (fun p => (p, ShapeHOL.one)), bgBody C, .one))
     (hco : C.code.lookup fBgOuter = some (boParams.map (fun p => (p, ShapeHOL.one)), boBody C, .one))
     (hc : C.code.lookup fGrpFill = some (gfParams.map (fun p => (p, ShapeHOL.one)), gfBody C, .one))
     (hcm : C.code.lookup fCtorMember = some (cmParams.map (fun p => (p, ShapeHOL.one)), cmBody C, .one))
@@ -669,10 +669,10 @@ theorem bg_spec (C : Ctx) (hok : CtxOK C)
   let Γ0 : Env := ctxEnv (ctxH C H) ++ bgParams.zip [cellA C ob, BitVec.ofNat 64 k, BitVec.ofNat 64 nC, Enc.idxW lvls,
     BitVec.ofNat 64 nP]
   have vK : Γ0.get bgK = some (BitVec.ofNat 64 k) := by simp +decide [Γ0, Env.get, bgParams, ctxEnv]
-  refine specR_allocI (C := ctxH C H) bgO _ (1 + k) (by omega) (by simp +decide [ctxLocals, bgLocals])
+  refine specR_allocI (C := ctxH C H) bgO _ (1 + k) (by omega) (by simp +decide)
     (fun v => by
       have h1 : sev ((bgO, v) :: Γ0) (vv bgK) = some (BitVec.ofNat 64 k) := by
-        simp only [sev, sev_vv, Env.get_cons, show bgK ≠ bgO by decide, ite_false]; exact vK
+        simp only [sev_vv, Env.get_cons, show bgK ≠ bgO by decide, ite_false]; exact vK
       simp only [sev] at h1 ⊢; rw [h1]; simp; apply BitVec.eq_of_toNat_eq; simp; omega)
     (fun H1 ws hp1 hws hroom1 => ?_)
   have hp1' : H <+: H1 := hp1
@@ -680,9 +680,9 @@ theorem bg_spec (C : Ctx) (hok : CtxOK C)
   have hl1 := hp1'.length_le
   let Γ1 : Env := (bgO, cellA (ctxH C H) H1.length) :: Γ0
   have gv : ∀ y v, y ≠ bgO → Γ0.get y = some v → sev Γ1 (vv y) = some v := fun y v hy h => by
-    simp only [sev, sev_vv, Γ1, Env.get_cons, hy, ite_false, h]
+    simp only [sev_vv, Γ1, Env.get_cons, hy, ite_false, h]
   refine specR_heapStoreI (ctxOK_H hok (H1 ++ ws)) (vv bgO) (vv bgK) H1.length (by show _ < (H1 ++ ws).length; simp; omega)
-    (BitVec.ofNat 64 k) (by simp [Γ1, sev, Env.get_cons]; rfl) (gv bgK _ (by decide) vK) ?_
+    (BitVec.ofNat 64 k) (by simp [Env.get_cons]; rfl) (gv bgK _ (by decide) vK) ?_
   let H2 := (H1 ++ ws).set H1.length (BitVec.ofNat 64 k)
   let Hc := H2.take (H1.length + 1)
   have hl2 : H2.length = H1.length + (1 + k) := by simp [H2, hws]
@@ -691,19 +691,19 @@ theorem bg_spec (C : Ctx) (hok : CtxOK C)
   have hHc : H <+: Hc := prefix_take_of hHH2 (by omega)
   have hHcl : Hc.length = H1.length + 1 := by simp [Hc]; omega
   have hco0 : Hc[H1.length]? = some (BitVec.ofNat 64 k) := by
-    simp only [Hc, H2, List.getElem?_take]; rw [if_pos (by omega)]; exact List.getElem?_set_self (by simp; omega)
+    simp only [Hc, H2, List.getElem?_take]; rw [ite_eq_left (by omega)]; exact List.getElem?_set_self (by simp; omega)
   refine specR_congr (m' := (List.range' 0 (k - 0)).mapM (fun m' => (((blk.drop k).take nC).map ctorPair).filterM
       (grpP ((blk.take k).map (fun (c : IConstantInfo) => c.name)) lvls nP k (m' + (if k = 1 then 1 else 0)))) >>=
       fun r => pure r) (by rw [bind_pure]) ?_
   refine specR_callNIG (C := ctxH (ctxH C (H1 ++ ws)) H2) (D := ctxLocals ++ bgLocals) bgX fBgOuter boParams
     [vv bgP, .const 0, vv bgK, vv bgNC, vv bgL, vv bgNP, vv bgO] (boBody C)
     [cellA C ob, BitVec.ofNat 64 0, BitVec.ofNat 64 k, BitVec.ofNat 64 nC, Enc.idxW lvls, BitVec.ofNat 64 nP,
-      cellA C H1.length] (by decide) rfl (by simp +decide [ctxLocals, bgLocals]) hco
+      cellA C H1.length] (by decide) rfl (by simp +decide) hco
     ⟨gv bgP _ (by decide) (by simp +decide [Γ0, Env.get, bgParams, ctxEnv]), rfl, gv bgK _ (by decide) vK,
       gv bgNC _ (by decide) (by simp +decide [Γ0, Env.get, bgParams, ctxEnv]),
       gv bgL _ (by decide) (by simp +decide [Γ0, Env.get, bgParams, ctxEnv]),
       gv bgNP _ (by decide) (by simp +decide [Γ0, Env.get, bgParams, ctxEnv]),
-      by simp [Γ1, sev, Env.get_cons]; rfl, trivial⟩
+      by simp [Env.get_cons]; rfl, trivial⟩
     (PostBO C Hc H1.length (H1.length + 1 + k) k []) (fun gs _ _ H4 => Hc <+: H4 ∧
       SlotsRep C Hc H4 H1.length (H1.length + 1 + k) ([] ++ gs) ∧ ([] ++ gs).length = k)
     (fun gs w s' (st : PState σ) ⟨H', hp', hs', h', hl'⟩ => ⟨H', ⟨hp', h', hl'⟩, hs'⟩)
@@ -713,7 +713,7 @@ theorem bg_spec (C : Ctx) (hok : CtxOK C)
         (fun i hi => absurd hi (by simp)) (by omega) (by omega)))
     (fun gs w s4 H4 ⟨hc4, hsl4, hl4⟩ => ?_)
   simp only [List.nil_append] at hsl4 hl4
-  refine specR_returnI _ (cellA C H1.length) (by simp [sev, Env.get_cons, Γ1]; rfl) (fun t ht => ⟨H4, hHc.trans hc4,
+  refine specR_returnI _ (cellA C H1.length) (by simp [Env.get_cons]; rfl) (fun t ht => ⟨H4, hHc.trans hc4,
     sr_of_eq ht.sr rfl rfl rfl rfl, H1.length, rfl, ?_, fun i hi => ?_⟩)
   · rw [hl4]; exact get_prefix hco0 hc4
   · obtain ⟨og, -, h1, h2⟩ := hsl4 i hi

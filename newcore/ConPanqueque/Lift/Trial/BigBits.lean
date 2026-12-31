@@ -234,16 +234,18 @@ theorem bg_shl_wp (hC : Region.Dom C) (hB : DomB C) (hD : DomS C) (hX : ∀ s, X
   rw [g4, t.va] at this
   exact wp_popS (wp_call (this.imp (fun _ _ q => wp_pure q) fun _ _ _ x => wp_throw x))
 
+theorem pow_le30 {k : Nat} (h : k ≤ 2 ^ 30) : 2 ^ k ≤ 2 ^ (2 ^ 30) := Nat.pow_le_pow_right (by decide) h
+
 theorem NRep.small {s : St σ} (h : BigC C s.mem N off L keep) {x : W} {a : Nat} (hx : NRep N L x a) : a < 2 ^ (2 ^ 30) := by
   rcases hx with ⟨h1, -⟩ | ⟨i, i1, i2, -, rfl⟩
-  · exact Nat.lt_of_lt_of_le h1 (Nat.pow_le_pow_right (by decide) (by decide))
-  · refine Nat.lt_of_lt_of_le (val_lt (h.lim i1 i2)) (Nat.pow_le_pow_right (by decide) ?_)
+  · exact Nat.lt_of_lt_of_le h1 (pow_le30 (by decide))
+  · refine Nat.lt_of_lt_of_le (val_lt (h.lim i1 i2)) (pow_le30 ?_)
     have := (h.sz i i1 i2).2.1; omega
 
 theorem ORep.small {s : St σ} {m : W → W} {R : Prop} (h : BigC C s.mem N off L keep) {x : W} {a : Nat} (hx : ORep C m N L R x a) : a < 2 ^ (2 ^ 30) := by
   rcases hx with hx | ⟨-, j, -, -, l, -, h2, -, rfl, -, h6⟩
   · exact hx.small h
-  · exact Nat.lt_of_lt_of_le (val_lt h2.lim) (Nat.pow_le_pow_right (by decide) (by omega))
+  · exact Nat.lt_of_lt_of_le (val_lt h2.lim) (pow_le30 (by omega))
 
 /-- No limbs: zero. -/
 theorem LPost.zero {s : St σ} {d : W} {n : Nat} (hS : Slot C d 33555456) (e : n = 0) : LPost C d n s 0 s :=

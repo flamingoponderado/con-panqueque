@@ -170,7 +170,7 @@ theorem specR_callO {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {
   subst hw
   exact specR_returnI _ (optW o) (by simp) (fun t ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-theorem pp_spec (C : Ctx) (hok : CtxOK C)
+theorem pp_spec (C : Ctx) (_hok : CtxOK C)
     (hcp : C.code.lookup fPp = some (ppParams.map (fun p => (p, ShapeHOL.one)), ppBody, .one)) :
     ∀ k (h : EIdx) (s : AState), k < 2 ^ 64 →
       SpecR (σ := σ) (Pre C s (ppParams.zip [BitVec.ofNat 64 k, Enc.idxW h])) ppBody s (peelPis k h) (UD.PostO C) := by

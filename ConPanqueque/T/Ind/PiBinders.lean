@@ -54,7 +54,7 @@ theorem pbcT_succ (fuel : Nat) (h : EIdx) : pbcT (fuel + 1) h =
       simp only [bind_assoc, pure_bind]
       congr 1; funext q
       obtain ⟨bs, e⟩ := q
-      simp only [pure_bind]
+      simp only
       congr 1; funext v
       cases v <;> simp
   · simp only [pure_bind, List.length_nil]
@@ -94,7 +94,7 @@ theorem pbc_spec (C : Ctx) (hcode : C.code.lookup fPbc = some ([(pFu, .one), (pH
     rw [pbcT_succ]
     refine specR_ifI _ _ rfl (fun hw => ?_) (fun _ => ?_)
     · have := ofNat_ne_zero (k + 1) (by omega) hk
-      simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, ctxEnv] at hw; exact absurd hw this
+      simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL] at hw; exact absurd hw this
     obtain ⟨w, hw, hiff⟩ := sev_tagIs (ctxEnv (ctxH C H) ++ [(pFu, BitVec.ofNat 64 (k + 1)), (pH, Enc.idxW h)])
       pH h (by simp +decide [ctxEnv]) 6 (by omega) (by omega)
     by_cases ht : h.tag = UInt32.ofNat 6

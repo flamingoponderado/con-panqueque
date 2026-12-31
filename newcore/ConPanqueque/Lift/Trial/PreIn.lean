@@ -24,7 +24,7 @@ section
 variable {C : Ctx} {m0 m0' m m' : W → W} {f : Nat → Name} {n0 r : Nat} {A A' : Atoms} {B B' : Nat} {t : RowD}
 
 /-- A built-in record is about its words. -/
-theorem Br0.move (h : Br0 C m0 f n0 m A B r t) (hr : r < 33554431) (hd : ∀ w e, Den C m A B w e → Den C m' A' B' w e) (o0 : ∀ u, u < 268435456 → ld32 C m0' (nmxA u) = ld32 C m0 (nmxA u)) (hfl : ∃ fl, ld32 C m' (rkrA r + 28) = some fl)
+theorem Br0.move (h : Br0 C m0 f n0 m A B r t) (_hr : r < 33554431) (hd : ∀ w e, Den C m A B w e → Den C m' A' B' w e) (o0 : ∀ u, u < 268435456 → ld32 C m0' (nmxA u) = ld32 C m0 (nmxA u)) (hfl : ∃ fl, ld32 C m' (rkrA r + 28) = some fl)
     (h1 : m' (rkrA r) = m (rkrA r)) (hx0 : ld32 C m' (rkxoA r) = ld32 C m (rkxoA r)) (hx1 : ld32 C m' (rkxoA (r + 1)) = ld32 C m (rkxoA (r + 1))) (px : ∀ j, j < t.k + (dcEs t.d).length → m' (pxA j) = m (pxA j))
     (tx : ∀ q : W, 314606354432 ≤ q.toNat → q.toNat < t.a + t.l.length + 9 → m' q = m q) : Br0 C m0' f n0 m' A' B' r t := by
   have lo := h.lo; have hi := h.hi; have al := h.al

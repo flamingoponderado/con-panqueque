@@ -124,7 +124,7 @@ theorem sim_rowOk (gs d : Nat) (g : Level) (D : Val) :
   cases (rowD s1' t).kind != 6 with
   | false => exact Sim.fail
   | true =>
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     refine Sim.bindF ((hwh t T).pre (by rintro s - rfl; exact ht)) fun w W s2 hI2 hle2 hw => ?_
     refine Sim.readL (pre := fun s => s = s2) fun s2' _ hs => ?_
     subst hs
@@ -324,14 +324,14 @@ theorem sim_guardRows {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : N
       refine Sim.pure fun s _ hs => ?_
       subst hs
       by_cases hb : (nmask b).keep 0 = true
-      · rw [if_pos hb, if_pos hb]
+      · rw [ite_eq_left hb, ite_eq_left hb]
         refine ⟨fun v hv => ?_, ?_⟩
         · rcases List.mem_cons.mp hv with rfl | hv
           · exact hd5.1
           · exact hrows.1 v hv
         · show absV s d :: rows.map (absV s) = dom :: Rows.map Prod.snd
           rw [hd5.2, hrows.2]
-      · rw [if_neg hb, if_neg hb]
+      · rw [ite_eq_right hb, ite_eq_right hb]
         exact hrows
     · rw [hk1]
       exact Sim.fail
@@ -380,7 +380,7 @@ theorem sim_guardRowsTop (t ls i gs : Nat) (entry : ProjEntry) (us : List Level)
     subst hnp
     dsimp only
     by_cases hc : (s0.ct tc).kind ≠ 0 ∧ (s0.ct tc).nlps = (s0.atoms.lvls ls).length
-    · rw [if_pos hc]
+    · rw [ite_eq_left hc]
       obtain ⟨hk0, hnl⟩ := hc
       have hkind := hct.kind tc
       cases hfind : env.find? (s0.atoms.name tc) with
@@ -404,7 +404,7 @@ theorem sim_guardRowsTop (t ls i gs : Nat) (entry : ProjEntry) (us : List Level)
           unfold guardRowsS
           rw [show (tb.entry i).ctor = s0.atoms.name tc from hctor.symm, hfind]
           dsimp only
-          rw [if_pos hl, hCT]
+          rw [ite_eq_left hl, hCT]
           dsimp only
           cases openParamsM (tb.entry i).numParams 0 CT with
           | none => rfl
@@ -429,7 +429,7 @@ theorem sim_guardRowsTop (t ls i gs : Nat) (entry : ProjEntry) (us : List Level)
         exact (sim_rowsOk hcmp hwh hinf gs g rows Rows).pre (by
           rintro s - rfl
           exact ⟨hg.mono (hle2.trans (hle3.trans (hle4.trans hle5))), hrows⟩)
-    · rw [if_neg hc]
+    · rw [ite_eq_right hc]
       exact Sim.fail
 
 /-- After the guard sort: nothing to show where it is never zero (`may == 0`), else the
@@ -451,10 +451,10 @@ theorem sim_guardTail (t ls i gs : Nat) (entry : ProjEntry) (us : List Level) (g
   rw [hcmp.never _ gs hp.2.2.2.1, hp.2.2.2.2]
   cases g.isNeverZero with
   | true =>
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     exact Sim.pure fun _ _ _ => rfl
   | false =>
-    rw [if_neg (by decide)]
+    rw [ite_eq_right (by decide)]
     exact (sim_guardRowsTop hops hk hio hcmp hwh hinf t ls i gs entry us g).pre (by
       rintro s - rfl; exact hp)
 
@@ -490,7 +490,7 @@ theorem sim_guard (t ls i : Nat) (entry : ProjEntry) (us : List Level) :
   refine Sim.readLT fun s0 hI0 ⟨hfp, hls, hus⟩ hct _ => ?_
   dsimp only
   by_cases hc : (s0.ct t).kind = 4 ∧ (s0.ct t).nlps = (s0.atoms.lvls ls).length
-  · rw [if_pos hc]
+  · rw [ite_eq_left hc]
     obtain ⟨h4, hlen⟩ := hc
     obtain ⟨tb, hft, hi, rfl⟩ := Env.findProj?_some hfp
     have hsn : tb.structName = s0.atoms.name t := (Env.findTable?_mem hft).2.1
@@ -520,7 +520,7 @@ theorem sim_guard (t ls i : Nat) (entry : ProjEntry) (us : List Level) :
         dsimp only
         rw [hres.2]
         dsimp only
-        rw [if_pos hl]) ?_
+        rw [ite_eq_left hl]) ?_
       rw [hlps]
       refine Sim.bindLF (b := (s0.atoms.lvl rs).subst cv.levelParams us) (R := LvR)
         (Sim.astep fun s l s' hI hs hct' hm => ?_) fun gs s1 hI1 hle1 hgs => ?_
@@ -553,7 +553,7 @@ theorem sim_guard (t ls i : Nat) (entry : ProjEntry) (us : List Level) :
         dsimp only
         rw [hres]
         dsimp only
-        rw [if_pos hl, hTl]
+        rw [ite_eq_left hl, hTl]
         dsimp only
         rw [formerSortS_eq, M.bind_assoc]
         congr 1
@@ -584,7 +584,7 @@ theorem sim_guard (t ls i : Nat) (entry : ProjEntry) (us : List Level) :
             rintro s - rfl
             obtain ⟨h1, h2, h3⟩ := hpre (hle2.trans (hle3.trans hle4))
             exact ⟨h1, h2, h3, hr4⟩)
-  · rw [if_neg hc]
+  · rw [ite_eq_right hc]
     exact Sim.fail
 
 end Top

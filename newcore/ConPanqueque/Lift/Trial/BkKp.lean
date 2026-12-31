@@ -188,7 +188,7 @@ theorem opn_fv {n d : Nat} {e r : Expr} {fvs : List Expr} (o : openPisAtFvars n 
 def IhP (env : Env) (np tele : Nat) (w : Expr) : Prop := (∀ k, k < tele → DomP (fun e => nrz env e = true) k w) ∧ TlP (ArP env np) tele w
 
 theorem IhP.sbi (env : Env) (np tele : Nat) : Sbi (IhP env np tele) :=
-  ⟨fun e i T k => and_congr ⟨fun h j hj => (((Sbi.cst env).dom j).inst _ _ _ _).1 (h j hj), fun h j hj => (((Sbi.cst env).dom j).inst _ _ _ _).2 (h j hj)⟩ (((ArP.sbi env np).tl tele).inst _ _ _ _)⟩
+  ⟨fun _e _i _T _k => and_congr ⟨fun h j hj => (((Sbi.cst env).dom j).inst _ _ _ _).1 (h j hj), fun h j hj => (((Sbi.cst env).dom j).inst _ _ _ _).2 (h j hj)⟩ (((ArP.sbi env np).tl tele).inst _ _ _ _)⟩
 
 theorem nrz_fvs {env : Env} {l : List Expr} (h : ∀ v ∈ l, ∃ i T, v = .fvar i T) : l.all (nrz env) = true := List.all_eq_true.2 fun v hv => by obtain ⟨i, T, rfl⟩ := h v hv; rfl
 

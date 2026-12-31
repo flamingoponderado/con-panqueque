@@ -67,7 +67,7 @@ theorem postSame_locals (C : Ctx) (s : AState) : ∀ a w s' (st : PState σ) (L 
 set_option maxHeartbeats 16000000 in
 /-- **`streamRulesShape`** from position `i` on, lengths equal. -/
 theorem srs_spec (C : Ctx) (hc : C.code.lookup fSrs = some (srsParams.map (fun p => (p, ShapeHOL.one)), srsBody, .one))
-    (rs : List IRecRule) (orl : Nat) (hl : C.H[orl]? = some (BitVec.ofNat 64 rs.length))
+    (rs : List IRecRule) (orl : Nat) (_hl : C.H[orl]? = some (BitVec.ofNat 64 rs.length))
     (hr : ∀ i (hi : i < rs.length), ∃ q, C.H[orl + 1 + i]? = some (cellA C q) ∧ RuleE C.HB C.H q rs[i])
     (cs : List (IConstantVal × Nat)) (oq : Nat)
     (hcr : ∀ i (hi : i < cs.length), ∃ oc, C.H[oq + 1 + 2 * i]? = some (cellA C oc) ∧ CVRep C C.H oc cs[i].1 ∧
@@ -99,15 +99,15 @@ theorem srs_spec (C : Ctx) (hc : C.code.lookup fSrs = some (srsParams.map (fun p
     obtain ⟨hct, ⟨hnf, hnfb⟩, -, -⟩ := hrq
     refine UD.specR_heapLoadI' (C := C) srsR _ (orl + 1 + i) _ hq (by decide)
       (by simp +decide [sev, Env.get, srsParams, ctxEnv]; exact cellA_mulIdx C orl i (by omega)) ?_
-    refine UD.specR_heapLoadI' (C := C) srsC (vv srsR) q _ hct (by decide) (by simp [sev, Env.get_cons]) ?_
+    refine UD.specR_heapLoadI' (C := C) srsC (vv srsR) q _ hct (by decide) (by simp [Env.get_cons]) ?_
     refine UD.specR_heapLoadI' (C := C) srsF _ (q + 1) _ hnf (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C q) ?_
     obtain ⟨oc, hoc, hcv, ⟨hcf, hcfb⟩⟩ := hcr i hin
     refine UD.specR_heapLoadI' (C := C) srsO _ (oq + 1 + 2 * i) _ hoc (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, srsParams, ctxEnv]; exact cellA_pair1 C oq i (by omega)) ?_
-    refine UD.specR_heapLoadI' (C := C) srsCn (vv srsO) oc _ hcv.1 (by decide) (by simp [sev, Env.get_cons]) ?_
+      (by simp +decide [sev, Env.get, srsParams, ctxEnv]; exact cellA_pair1 C oq i (by omega)) ?_
+    refine UD.specR_heapLoadI' (C := C) srsCn (vv srsO) oc _ hcv.1 (by decide) (by simp [Env.get_cons]) ?_
     refine UD.specR_heapLoadI' (C := C) srsCf _ (oq + 2 + 2 * i) _ hcf (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, srsParams, ctxEnv]; exact cellA_pair2 C oq i (by omega)) ?_
+      (by simp +decide [sev, Env.get, srsParams, ctxEnv]; exact cellA_pair2 C oq i (by omega)) ?_
     rw [List.drop_eq_getElem_cons hir, List.drop_eq_getElem_cons hin]
     simp only [streamRulesShape]
     by_cases hcn : rs[i].ctor = cs[i].1.name
@@ -125,14 +125,14 @@ theorem srs_spec (C : Ctx) (hc : C.code.lookup fSrs = some (srsParams.map (fun p
         (fun h => absurd rfl h) (fun _ => specR_hangI)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hnf'])
       (fun _ => ?_) (fun h => absurd h (by decide))
-    simp only [hcn, hnf', beq_self_eq_true, Bool.and_self, ite_true, pure_bind]
+    simp only [hcn, hnf', beq_self_eq_true, Bool.and_self, ite_true]
     refine specR_congr (m' := streamRulesShape (rs.drop (i + 1)) (cs.drop (i + 1)) >>= fun r => pure r)
       (by simp only [bind_pure]) ?_
     refine specR_callNIH (C := C) srsX fSrs srsParams [vv srsW, vv srsQ, .op .add [vv srsI, .const 1], vv srsN] srsBody
       [cellA C orl, cellA C oq, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 cs.length] (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, srsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, srsParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, srsParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, srsParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, srsParams, ctxEnv], by simp +decide [Env.get, srsParams, ctxEnv],
+        by simp +decide [sev, Env.get, srsParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, srsParams, ctxEnv], trivial⟩
       (PostSame C s) (fun _ _ s' H' => H' = C.H ∧ s' = s) (fun a w s' st ⟨h0, h1⟩ => ⟨C.H, List.prefix_refl _, ⟨rfl, h0⟩, h1⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu srsParams _ rfl hlk) (ih (i + 1) s (by omega) (by omega)))
       (fun _ w s1 H1 hp1 ⟨eH, es⟩ => ?_)
@@ -223,12 +223,12 @@ theorem srr_spec (C : Ctx) (hok : CtxOK C)
     refine UD.specR_heapLoadI' (C := ctxH C H) srrH _ (q + 5) _ (get_prefix hrh hp) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C q 5) ?_
     refine specR_assignI srrK _ (BitVec.ofNat 64 (rP + rs[i].nfields)) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, srrParams, ctxEnv]; rw [BitVec.ofNat_add]) ?_
+      (by simp +decide [sev, Env.get, srrParams, ctxEnv]; rw [BitVec.ofNat_add]) ?_
     rw [List.drop_eq_getElem_cons hir, List.drop_eq_getElem_cons hin]
     simp only [streamRulesCheck, ruleBinds, bind_assoc]
     refine specR_callNIH (C := ctxH C H) srrY fStripLams [pFu, pH] [vv srrK, vv srrH] (stripBody C fStripLams 5)
       [BitVec.ofNat 64 (rP + rs[i].nfields), Enc.idxW rs[i].rhs] (by decide) rfl (by decide) hcs
-      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
+      ⟨by simp +decide [Env.get_cons], by simp +decide [Env.get_cons], trivial⟩
       (PostSP (ctxH C H)) (fun o w s' H' => (o = none → w = 0) ∧
         ∀ tys b, o = some (tys, b) → ∃ ob', w = cellA C ob' ∧ BlkAt H' ob' (tys.map Enc.idxW ++ [Enc.idxW b]))
       (fun o w s' st ⟨H', hp', hs', h1, h2⟩ => ⟨H', hp', ⟨h1, h2⟩, hs'⟩)
@@ -252,7 +252,7 @@ theorem srr_spec (C : Ctx) (hok : CtxOK C)
     have hgi := hg.2 i (by simp; omega)
     simp only [List.getElem_map] at hgi
     refine UD.specR_heapLoadI' (C := ctxH C H1) srrGv _ (og + 1 + i) _ (get_prefix hgi (hp.trans hpH1)) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, srrParams, ctxEnv]; exact cellA_mulIdx C og i (by omega)) ?_
+      (by simp +decide [sev, Env.get, srrParams, ctxEnv]; exact cellA_mulIdx C og i (by omega)) ?_
     by_cases heq : rs[i].rhs = gs[i]
     swap
     · have hne2 : Enc.idxW rs[i].rhs ≠ Enc.idxW gs[i] := fun e => heq (Enc.idxW_inj e)
@@ -260,15 +260,15 @@ theorem srr_spec (C : Ctx) (hok : CtxOK C)
         (fun _ => specR_hangI) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, heq])
       (fun h => absurd rfl h) (fun _ => ?_)
-    simp only [heq, beq_self_eq_true, Bool.not_true, ite_true, pure_bind]
+    simp only [heq, beq_self_eq_true, ite_true]
     refine specR_congr (m' := streamRulesCheck mode fe lps rP (rs.drop (i + 1)) (gs.drop (i + 1)) >>= fun r => pure r)
       (by simp only [bind_pure]) ?_
     refine specR_callNIH (C := ctxH C H1) srrX fSrr srrParams [vv srrW, vv srrG, .op .add [vv srrI, .const 1], vv srrN, vv srrP]
       srrBody [cellA C orl, cellA C og, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 gs.length, BitVec.ofNat 64 rP]
       (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, srrParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, srrParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, srrParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, srrParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, srrParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, srrParams, ctxEnv], by simp +decide [Env.get, srrParams, ctxEnv],
+        by simp +decide [sev, Env.get, srrParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, srrParams, ctxEnv], by simp +decide [Env.get, srrParams, ctxEnv], trivial⟩
       (Decl.PostU (ctxH C H1)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu srrParams _ rfl hlk)
         (ih (i + 1) H1 s1 (by omega) (by omega) (hp.trans hpH1)))

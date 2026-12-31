@@ -61,7 +61,7 @@ set_option maxHeartbeats 16000000 in
 theorem tkb_spec (C : Ctx) (hok : CtxOK C)
     (hc : C.code.lookup fTkb = some (tkbParams.map (fun p => (p, ShapeHOL.one)), tkbBody C, .one))
     (xs : List EIdx) (pa n : Nat) (hn : n ≤ xs.length) (hxl : xs.length < 2 ^ 61) (H0 : List (BitVec 64))
-    (hp0 : C.H <+: H0) (hA : ElemsAt H0 pa xs) :
+    (_hp0 : C.H <+: H0) (hA : ElemsAt H0 pa xs) :
     ∀ f i (H : List (BitVec 64)) (s : AState), n - i = f → i ≤ n → H0 <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s (tkbParams.zip [cellA C pa, BitVec.ofNat 64 i, BitVec.ofNat 64 n]))
         (tkbBody C) s (pure ((xs.take n).drop i)) (PostA (ctxH C H)) := by
@@ -73,12 +73,12 @@ theorem tkb_spec (C : Ctx) (hok : CtxOK C)
     subst hin
     refine specR_prologue (postA_locals _) (tkb_none _ _) ?_
     have hlw := nd_lt_iff i i (by omega) (by omega)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, tkbParams, ctxEnv]; simp +decide [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, tkbParams, ctxEnv]; simp +decide [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw]) (fun h => absurd rfl h) (fun _ => ?_)
     rw [List.drop_of_length_le (show ((xs.take i).length ≤ i) by simp)]
     refine specR_alloc1I (ctxOK_H hok H) lW (.const 0) 0 (by decide) (fun _ => rfl) (fun H2 ws hp2 hws => ?_)
     have hg : ((H2 ++ ws).set H2.length (0 : BitVec 64))[H2.length]? = some 0 := List.getElem?_set_self (by simp [hws])
     have hpr' : H2 <+: (H2 ++ ws).set H2.length (0 : BitVec 64) := prefix_set (List.prefix_append _ _) (Nat.le_refl _) _
-    exact specR_returnI _ (cellA C H2.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨_, H2.length,
+    exact specR_returnI _ (cellA C H2.length) (by simp [Env.get_cons]; rfl) (fun t ht => ⟨_, H2.length,
       (hp2 : H <+: H2).trans hpr', rfl, ⟨by simpa using hg, fun i hi => absurd hi (by simp)⟩,
       sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ f ih =>
@@ -86,10 +86,10 @@ theorem tkb_spec (C : Ctx) (hok : CtxOK C)
     have hin : i < n := by omega
     refine specR_prologue (postA_locals _) (tkb_none _ _) ?_
     have hlw := nd_lt_iff i n (by omega) (by omega)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, tkbParams, ctxEnv]; simp +decide [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hin]) (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, tkbParams, ctxEnv]; simp +decide [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hin]) (fun _ => ?_) (fun h => absurd h (by decide))
     have hx := hA i (by omega)
     refine UD.specR_heapLoadI' (C := ctxH C H) tkbX _ (pa + 1 + i) _ (get_prefix hx hp) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, tkbParams, ctxEnv]; exact cellA_mulIdx C pa i (by omega)) ?_
+      (by simp +decide [sev, Env.get, tkbParams, ctxEnv]; exact cellA_mulIdx C pa i (by omega)) ?_
     have hdc : (xs.take n).drop i = xs[i] :: (xs.take n).drop (i + 1) := by
       rw [List.drop_eq_getElem_cons (by simp; omega)]; simp
     rw [hdc]
@@ -97,9 +97,9 @@ theorem tkb_spec (C : Ctx) (hok : CtxOK C)
       (by simp) ?_
     refine specR_callNIH (C := ctxH C H) ExS.lY fTkb tkbParams [vv tkbA, .op .add [vv tkbI, .const 1], vv tkbN]
       (tkbBody C) [cellA C pa, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 n] (by decide) rfl (by decide) hc
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, tkbParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, tkbParams, ctxEnv]; exact word_add1_eq i,
-        by simp +decide [sev, Env.get_cons, Env.get, tkbParams, ctxEnv], trivial⟩
+      ⟨by simp +decide [Env.get, tkbParams, ctxEnv],
+        by simp +decide [sev, Env.get, tkbParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [Env.get, tkbParams, ctxEnv], trivial⟩
       (PostA (ctxH C H)) (fun rs w _ H' => ∃ o, w = cellA C o ∧ BlkAt H' o (rs.map Enc.idxW))
       (fun rs w s' st ⟨H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu tkbParams _ rfl hlk)

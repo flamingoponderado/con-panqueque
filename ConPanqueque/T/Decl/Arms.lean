@@ -223,7 +223,7 @@ theorem dv_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (ra : ConP
     (dE (ctxH C H2)) [BitVec.ofNat 64 checkFuel, BitVec.ofNat 64 0, Enc.idxW vt, Enc.idxW cv.type] (by decide) rfl
     (by decide) hk2.ed ⟨rfl, rfl, by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩
     (Comp.defeqTop ra mode hok2 hk2 (allCodes_H hac H2) hs s2 0 (by decide) vt cv.type) (fun b s3 H3 hp3 _ => ?_)
-  try simp only [pure_bind]
+  simp only
   refine specR_failIteF (c := b) _ (boolW (!b)) (by simp +decide [sev, Env.get]; exact eqz_b b)
     (boolW_not_eq _) (boolW_not_ne _) (fun _ => ?_)
   exact specR_returnI _ 0 rfl (fun t ht => ⟨H3, hp1.trans (hp2.trans hp3), sr_of_eq ht.sr rfl rfl rfl rfl⟩)
@@ -309,7 +309,7 @@ theorem thm_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (ra : Con
   have hz := sr_zeroLevel ht2.sr
   refine specR_callNIH (C := ctxH C H2) thE LLeq.fEqv [LEq.pLa, LEq.pLb] [vv thU, vv thZ] LLeq.eqvBody
     [Enc.idxW u, Enc.idxW C.pins.zeroLevel] (by decide) rfl (by decide) heq
-    ⟨by simp +decide [Env.get], by simp +decide [Env.get] <;> rfl, trivial⟩ (LLeq.PostLB (ctxH C H2))
+    ⟨by simp +decide [Env.get], by simp +decide [Env.get]; rfl, trivial⟩ (LLeq.PostLB (ctxH C H2))
     (fun o w s' H' => H' = H2 ∧ w = LLeq.obW (some o))
     (fun o w s' st ⟨hw, hsr⟩ => ⟨H2, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
     (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu [LEq.pLa, LEq.pLb] _ rfl hlk)

@@ -56,7 +56,7 @@ theorem vt_setDer {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 
     refine ⟨d1, d2, ?_, ?_⟩
     · by_cases e : k = i
       · subst e; simp
-      · dsimp only; rw [keep _ (by rw [hDk]; omega)]; simp [List.getElem_set, Ne.symm e, d3]
+      · dsimp only; rw [keep _ (by rw [hDk]; omega)]; simp [Ne.symm e, d3]
     · dsimp only; rw [keep _ (by rw [toNat_add8 _ (by rw [hDk]; omega), hDk]; omega)]
       by_cases e : k = i
       · subst e; rw [List.getElem_set_self]; exact d4

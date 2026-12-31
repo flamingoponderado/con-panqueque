@@ -31,7 +31,7 @@ theorem append_spec {α : Type} (C : Ctx) (hok : CtxOK C) {H : List (BitVec 64)}
     (hD : lCn ∈ D ∧ lW ∈ D ∧ lSrc ∈ D ∧ lDst ∈ D ∧ lCi ∈ D ∧ lCz ∈ D)
     (hy : Γ.get lY = some (cellA C oy)) (hx : Γ.get x = some xv) (hblk : BlkAt H oy xs)
     (hxn : x ≠ lCn ∧ x ≠ lW ∧ x ≠ lSrc ∧ x ≠ lDst ∧ x ≠ lCi) (hz : Γ.get lCz = none)
-    (hz2 : lY ≠ lCn ∧ lY ≠ lW ∧ lY ≠ lSrc ∧ lY ≠ lDst ∧ lY ≠ lCi)
+    (_hz2 : lY ≠ lCn ∧ lY ≠ lW ∧ lY ≠ lSrc ∧ lY ≠ lDst ∧ lY ≠ lCi)
     (hR : ∀ H' o (t : PState σ), H <+: H' → H.length ≤ o → BlkAt H' o (xs ++ [xv]) → SR (ctxH C H') s t →
       R a (cellA C o) s t) :
     SpecR (Inv (σ := σ) (ctxH C H) s Γ M D) (appendP C x) s (pure a) R := by
@@ -56,7 +56,7 @@ theorem append_spec {α : Type} (C : Ctx) (hok : CtxOK C) {H : List (BitVec 64)}
   generalize hB : (ctxH C (H2 ++ ws)).H.set H2.length (BitVec.ofNat 64 (xs.length + 1)) = B
   have hBlen : B.length = H2.length + (xs.length + 2) := by
     rw [← hB]; show ((H2 ++ ws).set _ _).length = _; simp [hws]
-  refine specR_assignI lSrc _ (cellA C (oy + 1)) hD.2.2.1 (by simp +decide [sev, hz2.1, hz2.2.1, hy]; exact cellA_add8 C oy) ?_
+  refine specR_assignI lSrc _ (cellA C (oy + 1)) hD.2.2.1 (by simp +decide [sev, hy]; exact cellA_add8 C oy) ?_
   refine specR_assignI lDst _ (cellA C (H2.length + 1)) hD.2.2.2.1
     (by simp +decide [sev]; exact cellA_add8 C _) ?_
   refine specR_assignI lCi (.const 0) (BitVec.ofNat 64 0) hD.2.2.2.2.1 rfl ?_
@@ -66,7 +66,7 @@ theorem append_spec {α : Type} (C : Ctx) (hok : CtxOK C) {H : List (BitVec 64)}
     rw [List.getElem?_set_ne (by omega), List.getElem?_append_left (by omega)]
     exact (blkAt_mono hblk hp2').2 j hj
   refine specR_copyI (C := C) hok B xs (oy + 1) (H2.length + 1) ⟨hD.2.2.1, hD.2.2.2.1, hD.2.2.2.2.1, hD.2.2.2.2.2⟩
-    hsrc (by omega) (by omega) (by omega) (by simp +decide [hz2.1]) (by decide) (by simp +decide [hz]) ?_
+    hsrc (by omega) (by omega) (by omega) (by simp +decide) (by decide) (by simp +decide [hz]) ?_
   generalize hF : fillI B xs (H2.length + 1) xs.length = F
   have hFlen : F.length = B.length := by rw [← hF, fillI_length]
   have hq2 : H2.length + 1 + xs.length < (ctxH C F).H.length := by show _ < F.length; omega

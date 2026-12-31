@@ -52,7 +52,7 @@ def Sim0 (p q : ProgHOL 64) : Prop :=
 def EqE (p q : ProgHOL 64) : Prop :=
   ∀ (σ : Type) (s : PanSemStateFiniteExact 64 σ), evaluateHOLFiniteState s p = evaluateHOLFiniteState s q
 
-theorem sim0_refl (p : ProgHOL 64) : Sim0 p p := fun _ s => rout_refl _
+theorem sim0_refl (p : ProgHOL 64) : Sim0 p p := fun _ _s => rout_refl _
 theorem sim0_trans {p q r : ProgHOL 64} (h1 : Sim0 p q) (h2 : Sim0 q r) : Sim0 p r :=
   fun _ s => rout_trans (h1 _ s) (h2 _ s)
 theorem sim0_symm {p q : ProgHOL 64} (h : Sim0 p q) : Sim0 q p := fun _ s => rout_symm (h _ s)
@@ -330,7 +330,7 @@ theorem dk_pass_of_occ {x : MlS} : ∀ {p : ProgHOL 64}, occ x p = false → dk 
 
 theorem upd_off_self (x : MlS) (L : HolFiniteMapExact MlS (ValueHOL 64)) (v : ValueHOL 64) :
     ∀ y, y ≠ x → L.lookup y = (L.update (x, v)).lookup y :=
-  fun y hy => (upd_at (Ne.symm hy) L v).symm
+  fun _y hy => (upd_at (Ne.symm hy) L v).symm
 
 theorem resVar_upd_self (x : MlS) (L : HolFiniteMapExact MlS (ValueHOL 64)) (v : ValueHOL 64) :
     HolFiniteMapExact.resVarEq (L.update (x, v)) (x, L.lookup x) = L := by
@@ -493,7 +493,7 @@ theorem ite_eqE (x : MlS) (c : BitVec 64) {e : ExpHOL 64} (a b : ProgHOL 64) (he
   simp only [setVarHOLFinite] at hev ⊢
   erw [hev]
   rcases hcv : (@evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) e) with
-    _ | ⟨⟨⟨w⟩⟩ | _ | ⟨_, _⟩⟩ <;> simp only [hcv]
+    _ | ⟨⟨⟨w⟩⟩ | _ | ⟨_, _⟩⟩ <;> simp only
   all_goals try (rw [resVar_upd_self])
   by_cases hw : w = 0
   · simp only [hw, ite_true]; rw [E_decC]; rfl
@@ -584,7 +584,7 @@ theorem whileW (x : MlS) (c : BitVec 64) (e : ExpHOL 64) (b : ProgHOL 64) (he : 
   simp only [evalHOLFinite]
   rw [eval_offx o _ x hL e he]
   rcases hcv : (@evalHOLExact 64 σ _ o.toExact (fun a => Classical.propDecidable (o.memaddrs a)) e) with
-    _ | ⟨⟨⟨w⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only [hcv]) <;> (try exact wr_L _ o)
+    _ | ⟨⟨⟨w⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only) <;> (try exact wr_L _ o)
   by_cases hw : w ≠ 0
   · rw [ite_eq_left hw, ite_eq_left hw]
     by_cases hk : o.clock = 0

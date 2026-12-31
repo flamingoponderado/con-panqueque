@@ -217,7 +217,7 @@ theorem pinsE_init (code : Code) : PinsE (C0 code) := by
     maxNatSizeDefault, P0, Pins.empty], by simp [C0, ctxOf, maxNatSizeDefault, P0, Pins.empty]⟩, ⟨w64 (base + E0 + 8 * 68), ?_, 68, ?_, ?_⟩⟩
   · have hi' : i < 63 := by simpa [C0, ctxOf, P0, pinCount] using hi
     simp only [C0, ctxOf, P0, PO0, Nat.zero_add, Array.getElem_replicate]
-    simp [EH0, hi', show i < 80 by omega, show i ≠ 66 by omega, show i ≠ 67 by omega]; rfl
+    simp [EH0, show i < 80 by omega, show i ≠ 66 by omega, show i ≠ 67 by omega]; rfl
   · simp [C0, ctxOf, EH0, PO0, pinCount, P0, Pins.empty]; rfl
   · simp [C0, ctxOf, EH0, PO0, pinCount, P0, Pins.empty]; rfl
   · simp [C0, ctxOf, EH0, PO0, pinCount, P0, Pins.empty]; rfl

@@ -37,7 +37,7 @@ theorem PinC.cellK {ns} {I : IdMap} {nn} {nl} (h : PinC C s.mem A ns I nn nnm nl
 def OpI (n : Name) (w : W) : Prop := ∃ i, i ≤ 15 ∧ w = nw i ∧ (∀ h : i < 15, n = opNm[i]) ∧ (i = 15 → n ∉ opNm)
 
 set_option maxRecDepth 8000 in
-theorem opindex_nm (hA : DomAll C) (h : CellK C s.mem A c) : wp (Nm.l_pn_op_index C (nw c)) (fun w s' => Still s s' ∧ OpI (A.name c) w) X s := by
+theorem opindex_nm (_hA : DomAll C) (h : CellK C s.mem A c) : wp (Nm.l_pn_op_index C (nw c)) (fun w s' => Still s s' ∧ OpI (A.name c) w) X s := by
   dsimp only [Nm.l_pn_op_index, Nm.s_pn_op_index]
   obtain ⟨v, v1, v2⟩ := h 300647710720 natPredName (by simp [pinCells])
   refine wp_ev v1 (wp_ite (fun q => wp_pure ⟨⟨rfl, rfl⟩, 14, by decide, rfl, fun _ => v2.1 q, fun e => absurd e (by decide)⟩) fun q0 => wp_retS (wp_seqS ?_))
@@ -46,7 +46,7 @@ theorem opindex_nm (hA : DomAll C) (h : CellK C s.mem A c) : wp (Nm.l_pn_op_inde
   refine ⟨_, rfl, fun z => ?_, fun z => ?_⟩
   · nrm at z
     have hge : ¬ i < 14 := fun h => by
-      rw [if_pos (by rw [BitVec.lt_def, nw_toNat (by omega)]; exact h)] at z; exact absurd z (by decide)
+      rw [ite_eq_left (by rw [BitVec.lt_def, nw_toNat (by omega)]; exact h)] at z; exact absurd z (by decide)
     refine wp_pure ⟨h1, 15, by decide, rfl, fun h => absurd h (by decide), fun _ hm => ?_⟩
     obtain ⟨j, j1, j2⟩ := List.getElem_of_mem hm
     have j1' : j < 15 := j1
@@ -118,7 +118,7 @@ theorem class_nm (hA : DomAll C) (h : CellK C s.mem A c) {pw : W} (hw : ld64 C s
   grind
 
 set_option maxRecDepth 8000 in
-theorem isreduce_nm (hA : DomAll C) (h : CellK C s.mem A c) : wp (Nm.l_pn_is_reduce C (nw c)) (fun w s' => s' = s ∧ (w = 0 ↔ A.name c ∉ reduceOpNames)) X s := by
+theorem isreduce_nm (_hA : DomAll C) (h : CellK C s.mem A c) : wp (Nm.l_pn_is_reduce C (nw c)) (fun w s' => s' = s ∧ (w = 0 ↔ A.name c ∉ reduceOpNames)) X s := by
   dsimp only [Nm.l_pn_is_reduce, Nm.s_pn_is_reduce]
   obtain ⟨v0, u0, n0⟩ := h 300647710920 reduceNatName (by simp [pinCells])
   obtain ⟨v1, u1, n1⟩ := h 300647710928 reduceBoolName (by simp [pinCells])
@@ -129,7 +129,7 @@ theorem isreduce_nm (hA : DomAll C) (h : CellK C s.mem A c) : wp (Nm.l_pn_is_red
   · rw [ite_eq_right q]; exact ⟨fun _ => ⟨fun e => g0 (n0.2 e), fun e => q (n1.2 e)⟩, fun _ => rfl⟩
 
 set_option maxRecDepth 8000 in
-theorem reserved_nm (hA : DomAll C) (h : CellK C s.mem A c) {pw : W} (hw : ld64 C s.mem (115964116992 + nw c <<< (4 : Nat) + 8) = some pw) (hw0 : pw >>> (48 : Nat) ≠ 0) :
+theorem reserved_nm (_hA : DomAll C) (h : CellK C s.mem A c) {pw : W} (hw : ld64 C s.mem (115964116992 + nw c <<< (4 : Nat) + 8) = some pw) (hw0 : pw >>> (48 : Nat) ≠ 0) :
     wp (Nm.l_pn_reserved C (nw c)) (fun w s' => s' = s ∧ (w = 0 → reservedBasisNames.contains (A.name c) = false)) X s := by
   dsimp only [Nm.l_pn_reserved, Nm.s_pn_reserved]
   refine wp_ev hw (wp_ite (fun q => absurd q hw0) fun _ => ?_)
@@ -174,7 +174,7 @@ theorem reserved_nm (hA : DomAll C) (h : CellK C s.mem A c) {pw : W} (hw : ld64 
 def litNm : List Name := [natName, natZeroName, natSuccName, stringName, stringOfByteArrayName, listName, listNilName, listConsName, byteArrayName, byteArrayMkName, arrayName, arrayMkName, uint8Name, uint8OfNatName]
 
 set_option maxRecDepth 8000 in
-theorem litcode_nm (hA : DomAll C) (h : CellK C s.mem A c) : wp (Nm.l_pn_lit_code C (nw c)) (fun w s' => s' = s ∧ (w = 0 → A.name c ∉ litNm)) X s := by
+theorem litcode_nm (_hA : DomAll C) (h : CellK C s.mem A c) : wp (Nm.l_pn_lit_code C (nw c)) (fun w s' => s' = s ∧ (w = 0 → A.name c ∉ litNm)) X s := by
   dsimp only [Nm.l_pn_lit_code, Nm.s_pn_lit_code]
   obtain ⟨v0, u0, n0⟩ := h 68719477248 natName (by simp [pinCells])
   refine wp_ev u0 (wp_retS ?_)
@@ -276,7 +276,7 @@ theorem special_of {n : Name} (h1 : reservedBasisNames.contains n = false) (h2 :
 
 set_option maxRecDepth 8000 in
 /-- **`pk_names`.** -/
-theorem pk_names_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : CellK C s.mem A c) (hN : NamC C s.mem A nnm) (hc : c < nnm) {kd : W} :
+theorem pk_names_wp (_hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : CellK C s.mem A c) (hN : NamC C s.mem A nnm) (hc : c < nnm) {kd : W} :
     wp (Nm.l_pk_names C (nw c) kd) (fun w s' => Still s s' ∧ NamesR (A.name c) kd w) X s := by
   obtain ⟨pw, hw, hs⟩ := hN.watch c hc
   dsimp only [Nm.l_pk_names, Nm.s_pk_names]

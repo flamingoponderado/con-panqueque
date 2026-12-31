@@ -418,13 +418,13 @@ theorem hr_sound (u0 : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteAr
   unfold RetP
   rw [evaluateHOLFiniteState_eq_evaluate_def u8 (.return _)]
   refine Or.inr ⟨BitVec.ofNat 64 (q + 1).toNat, ?_, ⟨q + 1, rfl, by omega, .regular (readNatAt b vv' e), ?_, fun h => by rw [hbyte] at h; exact absurd h (by decide)⟩, ?_⟩
-  · simp [hret, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
+  · simp [hret, shapeOfHOLExact]
   · have h34 : (byteAt b v == 34) = false := by rw [hbyte]; rfl
     have h123 : (byteAt b v == 123) = true := by rw [hbyte]; rfl
     simp only [scanHints, h34, h123, Bool.false_eq_true, ↓reduceIte, ← hpd, bne_false_of hb34, hkE, hke0,
       hkr, ← hvd, beq_false_of_toNat hvp, hnE, beq_false_of_toNat hev, ← hqd, hb125]
     rfl
-  · simp [hret, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite] <;>
+  · simp [hret, shapeOfHOLExact, emptyLocalsHOLFinite] <;>
       exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 /-- **`scanHints` in Pancake is sound for con-leche's**: when `hiFun` returns `e`, `scanHints`

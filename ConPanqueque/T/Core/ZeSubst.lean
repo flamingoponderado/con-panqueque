@@ -390,10 +390,10 @@ theorem zv_spec (C : Ctx) (hcf : C.code.lookup fZv = some (zvParams.map (fun p =
       subst eH hw
       refine specR_ifI _ 0 (by simp [sev, LNodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       cases hq : zeS ks vs q
-      · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+      · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
         exact specR_returnI _ (boolW false) (by simp [boolW]; rfl)
           (fun t ht => ⟨rfl, by simp [zeS, hq], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-      · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+      · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
         refine specR_callPure zvX fZv zvParams [vv zvA, vv zvK, vv zvL, vv zvUs] zvBody
           [Enc.idxW _, ecell C ok, BitVec.ofNat 64 khs.length, Enc.idxW us] (zeS ks vs _) (by decide) rfl (by decide) hcf
           ⟨by simp, by simp +decide [Env.get, zvParams, ctxEnv], by simp +decide [Env.get, zvParams, ctxEnv],

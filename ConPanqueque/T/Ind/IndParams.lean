@@ -87,7 +87,7 @@ theorem ofNat_eq_small (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
   · intro e; have := congrArg BitVec.toNat e; simp at this; omega
   · intro e; rw [e]
 
-theorem cellA_mulIdx (C : Ctx) (o j : Nat) (hj : j < 2 ^ 61) :
+theorem cellA_mulIdx (C : Ctx) (o j : Nat) (_hj : j < 2 ^ 61) :
     cellA C o + (BitVec.ofNat 64 j * 8#64 + 8#64) = cellA C (o + 1 + j) := by
   apply BitVec.eq_of_toNat_eq
   simp only [cellA, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]; omega
@@ -114,7 +114,7 @@ theorem ipo_spec (C : Ctx) (hc : C.code.lookup fIpo = some (ipoParams.map (fun p
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ipoParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
       (fun h => absurd rfl h) (fun _ => ?_)
     simp only [List.drop_length]
-    exact specR_returnI _ 1 rfl (fun t ht => ⟨H, List.prefix_refl _, by simp [boolW, indParamsOk], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ 1 rfl (fun t ht => ⟨H, List.prefix_refl _, by simp [boolW], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ k ih =>
     intro j H s hp hb hk hj
     have hjl : j < blk.length := by omega
@@ -141,7 +141,7 @@ theorem ipo_spec (C : Ctx) (hc : C.code.lookup fIpo = some (ipoParams.map (fun p
       refine specR_congr (m' := (indParamsOk nP (blk.drop (j + 1)) : AM Bool) >>= fun b => pure b) (by simp) ?_
       refine specR_callNIH (C := ctxH C H1) ipR fIpo ipoParams [vv ipP, .op .add [vv ipJ, .const 1], vv ipN, vv ipNP]
         ipoBody [cellA C ob, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 blk.length, BitVec.ofNat 64 nP] (by decide) rfl
-        (by simp +decide [ctxLocals, ipoLocals]) hc
+        (by simp +decide) hc
         ⟨by simpa [sev] using g1, by simp only [sev, sev_vv, g2]; simp; exact word_add1_eq j,
           by simpa [sev] using g3, by simpa [sev] using g4, trivial⟩
         (PostB (ctxH C H1)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
@@ -184,7 +184,7 @@ theorem ipo_spec (C : Ctx) (hc : C.code.lookup fIpo = some (ipoParams.map (fun p
         SpecR (σ := σ) (Inv (ctxH C H) s ((ipT, BitVec.ofNat 64 n) :: Γ1) [] (ctxLocals ++ ipoLocals)) rest s mm R →
         SpecR (Inv (ctxH C H) s Γ1 [] (ctxLocals ++ ipoLocals)) (.seq (.assign .local ipT (.load .one (vv ipQ))) rest) s mm R :=
       fun n hw {_} {_} {_} {_} h => UD.specR_heapLoadI' (C := ctxH C H) (Γ := Γ1) ipT (vv ipQ) os[j] _ hw (by decide)
-        (by simp only [sev, sev_vv]; exact hQ1) h
+        (by simp only [sev_vv]; exact hQ1) h
     have contHere : ∀ (Γ : Env), (∀ y, y ≠ ipT → y ≠ ipQ → Γ.get y = Γ1.get y ∨ y = ipR) →
         Γ.get ipP = some (cellA C ob) → Γ.get ipJ = some (BitVec.ofNat 64 j) →
         Γ.get ipN = some (BitVec.ofNat 64 blk.length) → Γ.get ipNP = some (BitVec.ofNat 64 nP) →
@@ -232,8 +232,8 @@ theorem ipo_spec (C : Ctx) (hc : C.code.lookup fIpo = some (ipoParams.map (fun p
         simp only [pure_bind, decide_eq_true_eq, ite_true]) ?_
       refine specR_callNIH (C := ctxH C H) ipR fPiSortTele [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv ipT]
         (pstBody fPiSortTele) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW cvT.type] (by decide) rfl
-        (by simp +decide [ctxLocals, ipoLocals]) hcp
-        ⟨rfl, by simp only [sev, sev_vv, Env.get_cons, ite_true], trivial⟩
+        (by simp +decide) hcp
+        ⟨rfl, by simp only [sev_vv, Env.get_cons, ite_true], trivial⟩
         (PostPST (ctxH C H) coreWalkFuel) (fun o w _ _ => w = optW o ∧ ∀ n, o = some n → n < coreWalkFuel)
         (fun o w s' st ⟨H', hp', hs', h1, h2⟩ => ⟨H', hp', ⟨h1, h2⟩, hs'⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [pFu, pH] _ rfl hlk)

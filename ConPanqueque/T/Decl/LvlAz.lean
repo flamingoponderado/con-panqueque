@@ -126,7 +126,7 @@ theorem naz_spec (C : Ctx) (hcf : C.code.lookup fNaz = some ([(nzU, ShapeHOL.one
       subst eH hw
       refine specR_ifI _ 0 (by simp [sev, LNodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       cases hq : naz q
-      · refine specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+      · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
         refine specR_callPure nzX fNaz [nzU] [vv nzA] nazBody [Enc.idxW _] (naz _) (by decide) rfl (by decide) hcf
           ⟨by simp, trivial⟩ (PostBS C s) (fun b w _ H' => H' = C.H ∧ w = boolW b)
           (fun b w s' st ⟨hs, hw, hsr⟩ => ⟨C.H, List.prefix_refl _, ⟨rfl, hw⟩, by rw [hs]; exact hsr⟩)
@@ -135,7 +135,7 @@ theorem naz_spec (C : Ctx) (hcf : C.code.lookup fNaz = some ([(nzU, ShapeHOL.one
         subst eH2 hw
         exact specR_returnI _ (boolW (naz p)) (by simp)
           (fun t ht => ⟨rfl, by simp [naz, hq], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-      · refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+      · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
         exact specR_returnI _ (boolW true) (by simp [boolW]; rfl)
           (fun t ht => ⟨rfl, by simp [naz, hq], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     all_goals first

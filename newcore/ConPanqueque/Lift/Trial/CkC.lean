@@ -69,7 +69,7 @@ theorem rdF_old (S : CkS env B ns cv tv s0 cls Ms n Er) : FndG env (rdF env (ckP
     rw [h] at this; exact nomatch this
 
 /-- A constructor of the block has its constant. -/
-theorem rdF_ctor (S : CkS env B ns cv tv s0 cls Ms n Er) : ∀ c ∈ blockCtors (ckP B ns cv s0), rdF env (ckP B ns cv s0) c.name = some c := fun c hc =>
+theorem rdF_ctor (S : CkS env B ns cv tv s0 cls Ms n Er) : ∀ c ∈ blockCtors (ckP B ns cv s0), rdF env (ckP B ns cv s0) c.name = some c := fun _c hc =>
   NM.L2.push_new (env := env) (Q := []) S.ndB (List.mem_append_left _ (List.mem_append_right _ hc))
 
 /-- **Every constant of the block reads.** -/

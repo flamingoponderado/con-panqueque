@@ -99,7 +99,7 @@ theorem wp_ffi_any {C : Ctx} {f : MlS} {a1 l1 a2 l2 : W} {k : PM σ SR} {Q : SR 
 theorem pgb_nat (a w : W) : (panGetByteWord8HOL a w false).toNat = w.toNat / 256 ^ (a.toNat % 8) % 256 := by
   have h : a.toNat % 8 < 8 := Nat.mod_lt _ (by decide)
   have : a.toNat % 8 = 0 ∨ a.toNat % 8 = 1 ∨ a.toNat % 8 = 2 ∨ a.toNat % 8 = 3 ∨ a.toNat % 8 = 4 ∨ a.toNat % 8 = 5 ∨ a.toNat % 8 = 6 ∨ a.toNat % 8 = 7 := by omega
-  rcases this with hg | hg | hg | hg | hg | hg | hg | hg <;> simp [panGetByteWord8HOL, hg, Nat.shiftRight_eq_div_pow]
+  rcases this with hg | hg | hg | hg | hg | hg | hg | hg <;> simp [panGetByteWord8HOL, hg]
 
 theorem dig_zero {x : Nat} (hx : x < 2 ^ 64) (h : ∀ j : Nat, j < 8 → x / 256 ^ j % 256 = 0) : x = 0 := by
   have st : ∀ (n y : Nat), y < 256 ^ n → (∀ j : Nat, j < n → y / 256 ^ j % 256 = 0) → y = 0 := by

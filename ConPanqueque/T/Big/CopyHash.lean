@@ -128,7 +128,7 @@ theorem specR_copyHashI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ :
     simp only [G, List.take_zero]; rfl
   have hGn : G us.length = (lCi, BitVec.ofNat 64 us.length) :: (lDst, cellA C (od + us.length)) ::
       (lSrc, cellA C (os + us.length)) :: (lFw, 0) :: (lNh, (foldW us).toBitVec) :: Γ := by
-    simp only [G, ← hwl, List.take_length]; rw [hwl, List.take_length]
+    simp only [G, ← hwl]; rw [hwl, List.take_length]
   rw [← hG0]
   rw [← hGn] at hr
   refine specR_forI (σ := σ) (D := D) _ _ rest us.length (fun i => ctxH C (fillI B ws od i)) G

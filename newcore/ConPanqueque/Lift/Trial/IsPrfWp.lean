@@ -36,7 +36,7 @@ theorem infer_full_any_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hTy : TyIn C T
 
 /-- **`fast_class`** is the model's reader. -/
 theorem fast_class_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : CtIn hctx hD hX slot S Lp Rl T nn)
-    (hA : ArIn T) (hC : ClsIn (lvlSvc hctx hD hX slot S) T nn (lvlInst slot) cmp) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {v : Nat} (hv : VOK fs v) :
+    (hA : ArIn T) (hC : ClsIn (lvlSvc hctx hD hX slot S) T nn (lvlInst slot) cmp) (_hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {v : Nat} (hv : VOK fs v) :
     wp (Fd C Nm.prog (nm [102, 97, 115, 116, 95, 99, 108, 97, 115, 115]) [I.V v]) (fun x s' => ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs
       (fun r fs' _ => Runs (fun _ => fastRd (lvlOps slot) (lvlInst slot) cmp v) fs r fs' ∧ x = tri r) s') X s := by
   refine ((fstAt hctx (lvlOps_ok slot) (lvlInst_ok slot) (lvlOps_stb slot) hcmp hV hcAt_lvl (zclAt_lvl hcmp) (neverAt_lvl hctx hD hX slot S) hT.rd hT.genRd hT.bodRd
