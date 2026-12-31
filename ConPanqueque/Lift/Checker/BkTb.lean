@@ -107,7 +107,7 @@ universe w
 variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g0 : State} {s s' : St σ}
 
 /-- **A half word of the block's memory is written.** -/
-theorem Kx.st32P (x : Kx V G g0 s) {k : Nat} {a : W} (v : W) (h4 : a.toNat % 4 = 0) (h1 : 292057776128 ≤ a.toNat) (h2 : a.toNat < 295279001600) : ∃ m', ConPanqueque.Lift.st32 C s.mem a v = some m' ∧
+theorem Kx.st32P (x : Kx V G g0 s) {k : Nat} {a : W} (v : W) (h4 : a.toNat % 4 = 0) (h1 : 292058824704 ≤ a.toNat) (h2 : a.toNat < 295279001600) : ∃ m', ConPanqueque.Lift.st32 C s.mem a v = some m' ∧
     ld32 C m' a = some (lo32 v) ∧ (∀ b : W, b.toNat % 4 = 0 → b ≠ a → ld32 C m' b = ld32 C s.mem b) ∧ (∀ q, q ≠ align8 a → m' q = s.mem q) ∧ ∃ y : Kx V G g0 (⟨m', s.clock, s.ffi⟩ : St σ), x.Le k (fun q => q = align8 a) y ∧ y.top = x.top := by
   have e := align8_toNat a
   obtain ⟨m', e1, e2, e3, e4⟩ := st32_frame (C := C) (m := s.mem) (a := a) v h4 (G.hA _ (by omega) (by omega) (by omega))

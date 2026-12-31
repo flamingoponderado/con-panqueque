@@ -95,7 +95,7 @@ theorem Kx.qSorts (x : Kx V G g0 s) (Y : Gy G) (h : QB x q T p lpp nlp Lp) {a : 
     have l0 : ld64 C s2.mem 68719478616 = some (s2.mem 68719478616) := ld64_dom (G.hA _ (by decide) (by decide) (by decide))
     have q1 := z.toQ hz z4 (L := [(s2.mem 68719478616, .sort .zero)]) (one_mem hz.s0)
     refine wp_ev l0 (wp_call ((q_close_wp z4.cov q1.dec (.head _)).imp (fun b s4 ⟨rs, rt, c1, c2, c3, c4, ⟨c5, _⟩, c6⟩ => ?_) fun _ _ _ q => wp_throw q))
-    obtain ⟨u, u1, ut, u2, u3, u4⟩ := z.ofQ c6 hz.pt hz.st
+    obtain ⟨u, u1, ut, u2, u3, u4⟩ := z.ofQ c6 hz.pt hz.st hz.se
     have xu : x.Le x.top NoW u.dec := (xz.trans (u1 z.top) xz.top).trans u.le_dec (Nat.le_refl _)
     have hu := u2.no (u.le_dec (k := u.top)) (Nat.le_refl _)
     refine wp_popS (wp_seqS (wp_call ((u.dec.qAsk Y (md := 0) (ex := 0) hu (cx := cx) (d := d) (show CxR cx d u.dec.g _ u.dec.Q from ⟨u3.xd, u3.dl, u3.no, u3.cell⟩) (u4 _ (.head _)) (u4 _ (.head _)) c5 c5 (by decide)).imp (fun r s5 ⟨v, us, qq, v1, ⟨out, ws, w1, w2, w3, w4⟩, v3, v4, v5⟩ => wp_pure ?_) fun _ _ _ q => wp_throw q)))

@@ -59,8 +59,10 @@ def JAt (L : LvlSvc σ C (lvlOps slot) X) (T : RestSvc σ L.A) (cmp : LvlCmp) (n
   CnvAt L T (towO (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N ∧ ChkAt L T (towO (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N
 
 /-- Reduction at a grade. -/
-def RAt (L : LvlSvc σ C (lvlOps slot) X) (T : RestSvc σ L.A) (cmp : LvlCmp) (nn N : Nat) : Prop :=
-  WhAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N ∧ WnAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N
+structure RAt (L : LvlSvc σ C (lvlOps slot) X) (T : RestSvc σ L.A) (cmp : LvlCmp) (nn N : Nat) : Prop where
+  wc : WhAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N
+  wn : WnAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N
+  st : StAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N
 
 /-- Cheap inference, at the grade 1. -/
 def IAt (L : LvlSvc σ C (lvlOps slot) X) (T : RestSvc σ L.A) (cmp : LvlCmp) (nn N : Nat) : Prop :=
@@ -69,9 +71,9 @@ def IAt (L : LvlSvc σ C (lvlOps slot) X) (T : RestSvc σ L.A) (cmp : LvlCmp) (n
 theorem IAt.mono {L : LvlSvc σ C (lvlOps slot) X} {T : RestSvc σ L.A} {N M : Nat} (h : IAt L T cmp nn M) (hN : N ≤ M) : IAt L T cmp nn N :=
   ⟨fun ty b s I fs v hc => h.1 ty b s I fs v (Nat.lt_of_lt_of_le hc hN), fun ty b s I fs n f fr hc => h.2 ty b s I fs n f fr (Nat.lt_of_lt_of_le hc hN)⟩
 
-/-- The head machine at a grade, given the functions that it calls. -/
+/-- The head machine at a grade (its result, and its step for conversion), given the functions that it calls. -/
 def MAt (L : LvlSvc σ C (lvlOps slot) X) (T : RestSvc σ L.A) (cmp : LvlCmp) (nn : Nat) : Prop :=
-  ∀ N, WhAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N → WfAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N → WgAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N → MwAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N
+  ∀ N, WhAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N → WfAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N → WgAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N → MwAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N ∧ StAt L T (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) nn N
 
 /-- **The recursion of reduction and cheap inference.** -/
 theorem infer_tower {ι : Type} {Tf : ι → W → RestSvc σ (lvlSvc hctx hD hX slot S).A} (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV : EnvN (lvlSvc hctx hD hX slot S)) (hTy : ∀ i, TyIn C (Tf i)) (hDb : DomB C) (hBl : DomBl C) (hDs : Big.DomS C)
@@ -103,10 +105,11 @@ theorem infer_tower {ι : Type} {Tf : ι → W → RestSvc σ (lvlSvc hctx hD hX
         · exact wp.imp (infer_val_io_wp hcmp hX1 hV hTy h01 hE (hG i 1 (.inr rfl)) (hL i 1 (.inr rfl)) (hT i 1 (.inr rfl)) h1.2 h1.1 h2.1 hIp h2.2 (Nat.le_of_lt_succ hl) h hv) (fun _ _ q => ERes.imp q fun _ _ _ a => ⟨Runs.succ (a.1.eq fun i => congrFun (towIo_succ _ _ _ _ _ _ _ _) fs), a.2⟩) fun _ _ _ e => e
         · exact wp.imp (infer0_wp hcmp hX1 hV hTy h01 hE (hG i 1 (.inr rfl)) (hL i 1 (.inr rfl)) (hT i 1 (.inr rfl)) h1.2 h2.1 hIp h2.2 (Nat.le_of_lt_succ hl) h hn hf) (fun _ _ q => ERes.imp q fun _ _ _ a => ⟨Runs.succ (a.1.eq fun i => congrFun (towIn_succ _ _ _ _ _ _ _ _ _) fs), a.2⟩) fun _ _ _ e => e
     refine ⟨fun i ch h01 => ?_, hIA⟩
-    refine Lit.whnf_tower4 (lo := lvlLo) (M := M) hcmp hX1 hV (hT i ch h01) (hL i ch h01) (hA i ch h01) (hC i ch h01) (hG i ch h01) hDb hBl hDs (fun N hN _ _ => ?_) (fun N _ => hMw i ch h01 N) M (Nat.le_refl M)
-    obtain ⟨h1, h2⟩ := ih N hN
-    refine ⟨fun ty b s I fs v hl h hv => ?_, hJ N h1 h2 i ch h01⟩
-    exact wp.imp (infer_val_p_wp hV (hTy i) h01 (h2 i).1 (Nat.le_of_lt hl) h hv) (fun _ _ q => ERes.imp q fun _ _ _ a => ⟨towIo_up _ _ _ _ _ _ _ _ _ a.1, a.2⟩) fun _ _ _ e => e
+    have hE := Lit.whnf_tower4 (lo := lvlLo) (M := M) hcmp hX1 hV (hT i ch h01) (hL i ch h01) (hA i ch h01) (hC i ch h01) (hG i ch h01) hDb hBl hDs (fun N hN _ _ => by
+      obtain ⟨h1, h2⟩ := ih N hN
+      refine ⟨fun ty b s I fs v hl h hv => ?_, hJ N h1 h2 i ch h01⟩
+      exact wp.imp (infer_val_p_wp hV (hTy i) h01 (h2 i).1 (Nat.le_of_lt hl) h hv) (fun _ _ q => ERes.imp q fun _ _ _ a => ⟨towIo_up _ _ _ _ _ _ _ _ _ a.1, a.2⟩) fun _ _ _ e => e) (fun N _ a b c => (hMw i ch h01 N a b c).1) M (Nat.le_refl M)
+    exact ⟨hE.1, hE.2.1.wn, (hMw i ch h01 M hE.1 hE.2.1 hE.2.2).2⟩
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.infer_tower

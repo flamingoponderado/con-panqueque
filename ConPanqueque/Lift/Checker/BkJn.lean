@@ -164,7 +164,7 @@ theorem Kx.classCtor (x : Kx V G g0 s) {names : List Name} {tv : List Expr} {Ms 
       ∀ (ops : CheckerOps CheckM) (env : Env) (p : BlockShape) (fts : List Expr) (rd : ClassRead) (g : Nat → Option Expr), p.memberNames = names → p.nP = tv.length → p.k = names.length → (∀ M ∈ Ms, M.pfvs = tv) → SlRs g rd.slots sl →
         classCtorOf ops env p fts rd (Ms.map (clN tv st.ctorNfs.toList)) c Ms[c].ctors[j] = .ok Y) X s := by
   have hx := x.th; have x8 := x.t8
-  have own : ∀ {s2 : St σ} {y : Kx V G g0 s2}, x.Le x.top NoW y → ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292058824704 ∧ q.toNat % 8 = 0 → ld64 C s2.mem q = some (s.mem q) := fun l q h => (Kx.dm ‹_› _ _ h).trans (congrArg some (l.ps _ (by unfold Pst; omega) id))
+  have own : ∀ {s2 : St σ} {y : Kx V G g0 s2}, x.Le x.top NoW y → ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776696 ∧ q.toNat % 8 = 0 → ld64 C s2.mem q = some (s.mem q) := fun l q h => (Kx.dm ‹_› _ _ ⟨h.1, by omega, h.2.2⟩).trans (congrArg some (l.ps _ (by unfold Pst; omega) id))
   obtain ⟨hi, nn, hM⟩ := id hR.ms
   obtain ⟨-, r32⟩ := hM.wd (.refl x : x.Le x.top NoW x) (Nat.le_refl _) hc
   obtain ⟨-, ⟨lw, lv1, lv2⟩, ⟨-, dsT⟩, ⟨nd1, nd2⟩, -, -, mb1, ⟨⟨-, d1, d2, d3⟩, d4⟩, ⟨-, nc2⟩, -⟩ := hM.2.2.2.2.2 c hc

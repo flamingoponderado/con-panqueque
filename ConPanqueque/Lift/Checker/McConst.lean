@@ -385,6 +385,63 @@ theorem defNat_wp (K : RC) {r tr hk n e sp kn c0 : W} {s1 : St σ} (h : CI kn ((
   rw [cfg7.succ.2, hl0 hS7.wf] at hw
   exact wp_pure (wp_pure (hQ.brk (hS7.fin hc8 (hw.imp fun ty2 I2 fs2 _ h => ⟨_, h, .refl _ _⟩))))
 
+/-- **δ**: the body under the instance. -/
+theorem defDelta_wp (K : RC) {kn na sp r tr hk : W} {c ls : Nat} {s1 : St σ} (hS : RS ty' b' I' fs' s1 ws Ds (.app (.const (fs'.atoms.name c) (fs'.atoms.lvls ls)) Ds) tr) (hc : c < 2 ^ 27) (hkc : (fs'.ct c).kind = 2)
+    (hls : ls < fs'.atoms.nls) (hls' : ls < 2 ^ 32) (hlen : (fs'.ct c).nlps = (fs'.atoms.lvls ls).length) {Q : SR → St σ → Prop} (hQ : CQ Q) :
+    wp (defDelta C [kn, na, sp, r, tr, base, hk, nw c, nw ls]) Q X s1 := by
+  dsimp only [defDelta]
+  have hP := hS.st.pre.pre
+  have hwf := hS.wf
+  obtain ⟨w, w1, q⟩ := K.H.ct ty' _ _ _ _ hP.tab c hc
+  have hval := q.val hkc
+  rw [← hP.nsz.1] at hval
+  have hdef : ∀ env, EnvAt env fs' → MRed env (rowsA fs') (.app (.const (fs'.atoms.name c) (fs'.atoms.lvls ls)) Ds) (.app (clo (absN fs'.atoms fs'.nodes (fs'.ct c).val) (NM.Inst.mk' (fs'.ct c).lps (fs'.atoms.lvls ls)) []) Ds) := fun env henv => by
+    obtain ⟨cv, value, hint, d1, d2, d3, d4⟩ := defn_at henv hkc hval.2 hwf
+    rw [d2, d4]
+    exact NM.step_delta d1 (by rw [← d3]; exact hlen.symm) _
+  refine wp_ev (a := w) (by exact w1) (wp_ev (by exact q.lps.1) (wp_ev (a := w) (by exact w1) (wp_ev (by exact hval.1) (wp_popS ?_))))
+  refine wp_seqI (fun ys s4 => ∃ x e ty4 I4 fs4 ii, ys = [x, kn, na, sp, r, tr, base, 0, I4.N (fs'.ct c).val, e] ∧ fs4.nodes = fs'.nodes ∧
+    RS ty4 b' I4 fs4 s4 ws Ds (.app (clo (absN fs4.atoms fs4.nodes (fs'.ct c).val) (fs4.atoms.inst ii) []) Ds) tr ∧ EnvM ty4.pool.ms.at_ I4 fs4 e ii []) ?_ ?_
+  rotate_left
+  · rintro ys s4 ⟨x, e, ty4, I4, fs4, ii, rfl, k1, hS4, he4⟩
+    exact wp_pure (hQ.cont ⟨ty4, b', I4, fs4, ws, Ds, 0, _, hS4, rfl, .node ⟨_, ii, [], by rw [k1]; exact hval.2, rfl, he4, rfl⟩⟩)
+  refine wp_ite (fun q2 => wp_pure ?_) fun q2 => ?_
+  · obtain rfl : ls = 0 := nw_inj (by omega) (by decide) q2
+    refine ⟨_, _, ty', I', fs', 0, rfl, rfl, hS.red fun env henv => ?_, .nil rfl⟩
+    have := hdef env henv
+    have e0 : (fs'.ct c).lps = [] := by
+      obtain ⟨cv, value, hint, d1, d2, d3, d4⟩ := defn_at henv hkc hval.2 hwf
+      rw [d2]; refine List.eq_nil_of_length_eq_zero ?_
+      rw [← d3, hlen, hwf.atoms.lvls0]; rfl
+    rw [e0] at this
+    rw [hwf.atoms.inst0]; exact this
+  have hIP : InstP C s1.mem fs'.atoms (Lp c) (fs'.ct c).lps ls := ⟨hP.rep.2.1 _ _ q.lps.2, hls⟩
+  refine wp_seqS (wp_callC hS.clk (fun _ => inst_fr K.H.env hP.dec hls hIP) ?_)
+  rintro x s4 hc4 ⟨i, fs4, ty4, ⟨g1, rfl, hi32, hin, g2, g3, -⟩⟩
+  have hm4 : MStep (lvlSvc hctx hD hX slot S) T Sx nn v0 b' ty' s1.mem s1.ffi I' fs' ty4 b' s4 I' fs4 := .eng hS.st.pre g1 (.move g3)
+  have hS4 := (hS.red hdef).call hc4 hm4
+  have hwf4 := hS4.wf
+  have hP4 := hS4.st.pre.pre
+  rw [← hm4.later.absN hwf hval.2, ← g2] at hS4
+  obtain ⟨σm, mp, ep, sh, hle, hW, hmp⟩ := hS4.st.pre.open K.H.ma
+  refine wp_pure (wp_seqS (wp_callC hc4 (fun _ => m_new_wp (s := s4.dec) hP4.evc.hX hmp hW.hi (a := 16) (by decide)) ?_))
+  rintro cc s5 hc5 ⟨z, hz, rfl, hz2, hm1, hf1⟩
+  obtain rfl : z = 2 := hz
+  have hj : mp < 2 ^ 29 := by omega
+  refine wp_pure ?_
+  show wp (PM.upd _ _) _ _ _
+  simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_succ, List.set_cons_zero]
+  rw [madr hj, MA4 hj, MA8 hj]
+  obtain ⟨m1, b1, b2, b3, b4⟩ := st32_obj (m := s5.mem) K.H.dom hj (show 0 < 2 * 2 by decide) (by omega) (nw i)
+  obtain ⟨m2, c1, c2, c3, c4⟩ := st32_obj (m := m1) K.H.dom hj (show 1 < 2 * 2 by decide) (by omega) 0
+  obtain ⟨m3, d1, d2, d3, d4⟩ := st32_obj (m := m2) K.H.dom hj (show 2 < 2 * 2 by decide) (by omega) 0
+  rw [lo32_small (by rw [nw_toNat hi32]; exact hi32)] at b2
+  have hst := hS4.st.pre.alloc2 (Sx := Sx) (v0 := v0) (s6 := s5) (m4 := m3) (k := s5.clock) (e := ⟨.chunk i [], 2⟩) K.H hle hW hz2 hm1 hf1 (fun q hq => by rw [d4 q hq, c4 q hq, b4 q hq]) rfl
+    ⟨[], 0, 0, [], [], (d3 0 (by decide) (by decide)).trans ((c3 0 (by decide) (by decide)).trans b2), (d3 1 (by decide) (by decide)).trans c2, d2, fun j w q => by simp at q, hin, hi32, by decide, ⟨rfl, fun j w V q => by simp at q⟩, .nil rfl, rfl, .inl rfl⟩
+  refine wp_upd (by exact b1) (wp_upd (by exact c1) (wp_upd (by exact d1) (wp_pure ?_)))
+  have hS6 := hS4.call (s2 := ⟨m3, s5.clock, s5.ffi⟩) hc5 hst
+  exact ⟨_, _, _, I', fs4, i, rfl, hm4.nodes, hS6, .chunk hj rfl hin (MSt.set_self _ _ _)⟩
+
 /-- **δ**: the body under the instance; before that the state memo is asked. -/
 theorem defR1_wp (K : RC) {kn na sp r tr hk n e : W} {s1 : St σ} (h : CI kn na sp tr n e s1) (hk2 : kn = 2) {Q : SR → St σ → Prop} (hQ : CQ Q)
     (hn : ∀ {na r tr : W} {s' : St σ}, CI kn na sp tr n e s' → Q (.norm [kn, na, sp, r, tr, base, hk, n, e]) s') :
@@ -438,58 +495,6 @@ theorem defR1_wp (K : RC) {kn na sp r tr hk n e : W} {s1 : St σ} (h : CI kn na 
         obtain ⟨j, z, hj, rfl, hat⟩ := hx.resolve_left c
         exact ⟨hS4.clk, hS4.st, hS4.stk, hS4.hb, hS4.refs, hS4.fact, .cons hj hat (.refl _ _) hS4.trl⟩
   rintro ys s3 ⟨r, tr, ty3, I3, fs3, ws3, Ds3, rfl, hS3, hls3, hct3, hlv3⟩
-  clear hP cfg g1 g2 w1 q l1 fl1 h0 hS hwf hls
-  have hP3 := hS3.st.pre.pre
-  have hwf3 := hS3.wf
-  obtain ⟨w, w1, q⟩ := K.H.ct ty3 _ _ _ _ hP3.tab c hc
-  have hkc3 : (fs3.ct c).kind = 2 := by rw [hct3]; exact hkc
-  have hval := q.val hkc3
-  rw [← hP3.nsz.1] at hval
-  have hdef : ∀ env, EnvAt env fs3 → MRed env (rowsA fs3) (.app (.const (fs3.atoms.name c) (fs3.atoms.lvls ls)) Ds3) (.app (clo (absN fs3.atoms fs3.nodes (fs3.ct c).val) (NM.Inst.mk' (fs3.ct c).lps (fs3.atoms.lvls ls)) []) Ds3) := fun env henv => by
-    obtain ⟨cv, value, hint, d1, d2, d3, d4⟩ := defn_at henv hkc3 hval.2 hwf3
-    rw [d2, d4]
-    exact NM.step_delta d1 (by rw [← d3, hlv3, hct3]; exact hlen.symm) _
-  refine wp_ev (a := w) (by exact w1) (wp_ev (by exact q.lps.1) (wp_ev (a := w) (by exact w1) (wp_ev (by exact hval.1) (wp_popS ?_))))
-  refine wp_seqI (fun ys s4 => ∃ x e ty4 I4 fs4 ii, ys = [x, nw (fs'.ct c).kind, nw ws.length, b', r, tr, base, 0, I4.N (fs3.ct c).val, e] ∧ fs4.nodes = fs3.nodes ∧
-    RS ty4 b' I4 fs4 s4 ws3 Ds3 (.app (clo (absN fs4.atoms fs4.nodes (fs3.ct c).val) (fs4.atoms.inst ii) []) Ds3) tr ∧ EnvM ty4.pool.ms.at_ I4 fs4 e ii []) ?_ ?_
-  rotate_left
-  · rintro ys s4 ⟨x, e, ty4, I4, fs4, ii, rfl, k1, hS4, he4⟩
-    exact wp_pure (hQ.cont ⟨ty4, b', I4, fs4, ws3, Ds3, 0, _, hS4, rfl, .node ⟨_, ii, [], by rw [k1]; exact hval.2, rfl, he4, rfl⟩⟩)
-  refine wp_ite (fun q2 => wp_pure ?_) fun q2 => ?_
-  · obtain rfl : ls = 0 := nw_inj (by omega) (by decide) q2
-    refine ⟨_, _, ty3, I3, fs3, 0, rfl, rfl, hS3.red fun env henv => ?_, .nil rfl⟩
-    have := hdef env henv
-    have e0 : (fs3.ct c).lps = [] := by
-      obtain ⟨cv, value, hint, d1, d2, d3, d4⟩ := defn_at henv hkc3 hval.2 hwf3
-      rw [d2]; refine List.eq_nil_of_length_eq_zero ?_
-      rw [← d3, hct3, hlen, ← hlv3, hwf3.atoms.lvls0]; rfl
-    rw [e0] at this
-    rw [hwf3.atoms.inst0]; exact this
-  have hIP : InstP C s3.mem fs3.atoms (Lp c) (fs3.ct c).lps ls := ⟨hP3.rep.2.1 _ _ q.lps.2, hls3⟩
-  refine wp_seqS (wp_callC hS3.clk (fun _ => inst_fr K.H.env hP3.dec hls3 hIP) ?_)
-  rintro x s4 hc4 ⟨i, fs4, ty4, ⟨g1, rfl, hi32, hin, g2, g3, -⟩⟩
-  have hm4 : MStep (lvlSvc hctx hD hX slot S) T Sx nn v0 b' ty3 s3.mem s3.ffi I3 fs3 ty4 b' s4 I3 fs4 := .eng hS3.st.pre g1 (.move g3)
-  have hS4 := (hS3.red hdef).call hc4 hm4
-  have hwf4 := hS4.wf
-  have hP4 := hS4.st.pre.pre
-  rw [← hm4.later.absN hwf3 hval.2, ← g2] at hS4
-  obtain ⟨σm, mp, ep, sh, hle, hW, hmp⟩ := hS4.st.pre.open K.H.ma
-  refine wp_pure (wp_seqS (wp_callC hc4 (fun _ => m_new_wp (s := s4.dec) hP4.evc.hX hmp hW.hi (a := 16) (by decide)) ?_))
-  rintro cc s5 hc5 ⟨z, hz, rfl, hz2, hm1, hf1⟩
-  obtain rfl : z = 2 := hz
-  have hj : mp < 2 ^ 29 := by omega
-  refine wp_pure ?_
-  show wp (PM.upd _ _) _ _ _
-  simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_succ, List.set_cons_zero]
-  rw [madr hj, MA4 hj, MA8 hj]
-  obtain ⟨m1, b1, b2, b3, b4⟩ := st32_obj (m := s5.mem) K.H.dom hj (show 0 < 2 * 2 by decide) (by omega) (nw i)
-  obtain ⟨m2, c1, c2, c3, c4⟩ := st32_obj (m := m1) K.H.dom hj (show 1 < 2 * 2 by decide) (by omega) 0
-  obtain ⟨m3, d1, d2, d3, d4⟩ := st32_obj (m := m2) K.H.dom hj (show 2 < 2 * 2 by decide) (by omega) 0
-  rw [lo32_small (by rw [nw_toNat hi32]; exact hi32)] at b2
-  have hst := hS4.st.pre.alloc2 (Sx := Sx) (v0 := v0) (s6 := s5) (m4 := m3) (k := s5.clock) (e := ⟨.chunk i [], 2⟩) K.H hle hW hz2 hm1 hf1 (fun q hq => by rw [d4 q hq, c4 q hq, b4 q hq]) rfl
-    ⟨[], 0, 0, [], [], (d3 0 (by decide) (by decide)).trans ((c3 0 (by decide) (by decide)).trans b2), (d3 1 (by decide) (by decide)).trans c2, d2, fun j w q => by simp at q, hin, hi32, by decide, ⟨rfl, fun j w V q => by simp at q⟩, .nil rfl, rfl, .inl rfl⟩
-  refine wp_upd (by exact b1) (wp_upd (by exact c1) (wp_upd (by exact d1) (wp_pure ?_)))
-  have hS6 := hS4.call (s2 := ⟨m3, s5.clock, s5.ffi⟩) hc5 hst
-  exact ⟨_, _, _, I3, fs4, i, rfl, hm4.nodes, hS6, .chunk hj rfl hin (MSt.set_self _ _ _)⟩
+  exact defDelta_wp K hS3 hc (by rw [hct3]; exact hkc) hls3 hls' (by rw [hlv3, hct3]; exact hlen) hQ
 end
 end ConPanqueque.Lift.Stores

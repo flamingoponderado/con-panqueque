@@ -315,7 +315,8 @@ theorem whnf_knot4 {M : Nat} (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV : EnvN
       PrepAt (lvlSvc hctx hD hX slot S) T Pm nn N ∧ Case3At (lvlSvc hctx hD hX slot S) T O nn N ∧ CertsAt (lvlSvc hctx hD hX slot S) T Ce nn N)
     (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N → LitAt (lvlSvc hctx hD hX slot S) T Sx nn N)
     (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WfAt (lvlSvc hctx hD hX slot S) T Sx nn N → WgAt (lvlSvc hctx hD hX slot S) T Sx nn N → MwAt (lvlSvc hctx hD hX slot S) T Sx nn N) :
-    ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧ WnAt (lvlSvc hctx hD hX slot S) T Sx nn N :=
+    ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧ WfAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧
+      WgAt (lvlSvc hctx hD hX slot S) T Sx nn N :=
   whnf_knot3 hctx hD hX hX1 hV (fun _ _ _ N => eval_lvl hctx hD hX slot S N) hSx hSp hSu hSd hSb hT.rd hT.def hT.recu hT.ctor hLit hI hLi hMw
 end
 end ConPanqueque.Lift.Stores

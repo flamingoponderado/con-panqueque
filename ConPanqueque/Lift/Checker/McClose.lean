@@ -121,13 +121,13 @@ theorem eval_trim (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : MIni (lvlSvc h
     {i : NM.Inst} {l : List NM.Val} (hr : Rea v0 fs (clo (absN fs.atoms fs.nodes a) i l)) {F : NM.Frame} (hF : absF fs f = NM.trimFor (absN fs.atoms fs.nodes a) F) (hi : F.inst = i)
     (hs : ∀ k, uses (absN fs.atoms fs.nodes a) k = true → (NM.slot l k = .dummy → NM.slot F.slots k = .dummy) ∧ FEqv fs (NM.slot l k) (NM.slot F.slots k))
     (ho : ∀ k, (nmask (absN fs.atoms fs.nodes a)).keep k = true → uses (absN fs.atoms fs.nodes a) k = false → NM.slot F.slots k = .dummy) :
-    wp (Nm.l_eval C (I.N a) (I.F f)) (MRes (lvlSvc hctx hD hX slot S) T Sx nn v0 b ty s I fs b (ValR (clo (absN fs.atoms fs.nodes a) i l))) X s := by
+    wp (Nm.l_evalw C (I.N a) (I.F f)) (MRes (lvlSvc hctx hD hX slot S) T Sx nn v0 b ty s I fs b (ValR (clo (absN fs.atoms fs.nodes a) i l))) X s := by
   have e : ∀ k, NM.slot (absF fs f).slots k = if (nmask (absN fs.atoms fs.nodes a)).keep k = true then NM.slot F.slots k else .dummy := fun k => by rw [hF]; exact slot_trimGo _ _ k
-  refine eval_mc H h ha hf hr (by rw [hF, instFor_trim, hi]) (fun k hk => ?_) fun k hk hu => ?_
+  refine eval_mc (wr := true) H h ha hf hr (by rw [hF, instFor_trim, hi]) (fun k hk => ?_) fun k hk hu => ?_
   · rw [e, ite_eq_left (NM.uses_iff'.mp hk).1.1]; exact hs k hk
   · rw [e, ite_eq_left hk]; exact ho k hk hu
 
-theorem Fd_meval {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a b : W) : Fd (σ := σ) C Nm.prog (nm [101, 118, 97, 108]) [a, b] = Nm.l_eval C a b := by unfold Fd; rw [Nm.F_eval h]; rfl
+theorem Fd_meval {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a b : W) : Fd (σ := σ) C Nm.prog (nm [101, 118, 97, 108, 119]) [a, b] = Nm.l_evalw C a b := by unfold Fd; rw [Nm.F_evalw h]; rfl
 
 /-- **The end of `m_close`**: the values on the scratch stack become the inner slots of a frame, and the node is evaluated in it.  `Z` are the values, the outermost first. -/
 theorem close_end (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : MPre (lvlSvc hctx hD hX slot S) T nn ty b1 s I fs) (hv0 : VOK fs v0) {a f : Nat} {fr : FRec} (ha : a < fs.nodes.size)
@@ -136,7 +136,7 @@ theorem close_end (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : MPre (lvlSvc h
     (hZ : ∀ k, k < Z.length → SV fs (absN fs.atoms fs.nodes a) (NM.slot l k) k (Z.getD (Z.length - 1 - k) 0))
     (hS : ∀ k, Z.length ≤ k → uses (absN fs.atoms fs.nodes a) k = true → NM.slot l k = NM.slot (absF fs f).slots (k - Z.length)) (hbb : b.toNat ≤ b1.toNat) {Q : SR → St σ → Prop}
     (hQ : ∀ w s', MRes (lvlSvc hctx hD hX slot S) T Sx nn v0 b ty s I fs b (ValR (clo (absN fs.atoms fs.nodes a) i l)) w s' → Q (.retv w) s') :
-    wp ((Nm.l_fr_make_n C (I.F f) (I.N a) b (nw Z.length)).call (fun w => PM.upd (fun m => st64 C m 68719477760 b) (PM.popS List.tail ((Fd C Nm.prog (nm [101, 118, 97, 108]) [I.N a, w]).call
+    wp ((Nm.l_fr_make_n C (I.F f) (I.N a) b (nw Z.length)).call (fun w => PM.upd (fun m => st64 C m 68719477760 b) (PM.popS List.tail ((Fd C Nm.prog (nm [101, 118, 97, 108, 119]) [I.N a, w]).call
       (fun w => PM.pure (SR.retv w)) PM.throw))) PM.throw) Q X s := by
   have hwf := h.pre.wf
   have hZv : ∀ x ∈ Z, x < fs.vals.size := fun x hx => by
@@ -370,7 +370,7 @@ theorem eval_root (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : MPre (lvlSvc h
     (hin : ii < fs.atoms.nin) {l : List NM.Val} (hr : Rea v0 fs (clo (absN fs.atoms fs.nodes a) (fs.atoms.inst ii) l))
     (hu : ∀ k, uses (absN fs.atoms fs.nodes a) k = false) {Q : SR → St σ → Prop}
     (hQ : ∀ w s', MRes (lvlSvc hctx hD hX slot S) T Sx nn v0 b ty s I fs b (ValR (clo (absN fs.atoms fs.nodes a) (fs.atoms.inst ii) l)) w s' → Q (.retv w) s') :
-    wp ((Nm.l_fr_root C (nw ii)).call (fun w => PM.popS List.tail ((Fd C Nm.prog (nm [101, 118, 97, 108]) [I.N a, w]).call (fun w => PM.pure (SR.retv w)) PM.throw)) PM.throw) Q X s := by
+    wp ((Nm.l_fr_root C (nw ii)).call (fun w => PM.popS List.tail ((Fd C Nm.prog (nm [101, 118, 97, 108, 119]) [I.N a, w]).call (fun w => PM.pure (SR.retv w)) PM.throw)) PM.throw) Q X s := by
   have hwf := h.pre.wf
   refine wp_call ((fr_root_wp H.env h.pre.dec hii hin).imp ?_ fun _ _ _ x => wp_throw x)
   rintro x s1 ⟨f, fs1, I1, ty1, ⟨e1, rfl, e3⟩, e4⟩
@@ -384,7 +384,7 @@ theorem eval_root (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : MPre (lvlSvc h
   refine wp_popS ?_
   rw [Fd_meval hctx, ← hm.ext.N]
   rw [← ea] at hr1
-  refine wp_call ((eval_mc (Sx := Sx) H ((hm.ini hv0 (N' := s1.clock + 1) (Nat.lt_succ_self _)).dec (N' := s1.clock + 1) (Nat.lt_succ_of_le (Nat.sub_le _ _))) ha1 e3 hr1 (by rw [NM.L2.absF_of e3, n2])
+  refine wp_call ((eval_mc (wr := true) (Sx := Sx) H ((hm.ini hv0 (N' := s1.clock + 1) (Nat.lt_succ_self _)).dec (N' := s1.clock + 1) (Nat.lt_succ_of_le (Nat.sub_le _ _))) ha1 e3 hr1 (by rw [NM.L2.absF_of e3, n2])
     (fun k hk => by rw [ea, hu k] at hk; exact nomatch hk) fun k _ _ => hF k).imp ?_ fun _ _ _ x => wp_throw x)
   intro w s2 hw
   rw [ea] at hw
@@ -535,7 +535,7 @@ theorem close_w (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hctx 
     subst hk0
     have ea4 : absN fs4.atoms fs4.nodes a = absN fs.atoms fs.nodes a := hm4.later.absN hwf ha
     have ei4 : fs4.atoms.inst ii = fs.atoms.inst ii := hm4.later.atoms.inst ii hin
-    show wp ((Fd C Nm.prog (nm [101, 118, 97, 108]) [I.N a, I4.F g]).call _ _) _ _ _
+    show wp ((Fd C Nm.prog (nm [101, 118, 97, 108, 119]) [I.N a, I4.F g]).call _ _) _ _ _
     rw [Fd_meval hctx, ← hm4.ext.N]
     have hr4 := hm4.rea hwf h.v0 hr
     rw [← ea4] at hr4
@@ -678,7 +678,7 @@ theorem close_succ (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hc
     | @frame f fr hfr h0 =>
       subst h0
       rw [Fd_meval hctx]
-      refine wp_callC hN (fun hc => eval_mc (Sx := Sx) H (h.dec hc) ha hfr hrea (by rw [NM.L2.absF_of hfr]) (fun k _ => ⟨fun c => c, .refl _ _⟩) fun k k1 k2 => ?_) fun w s1 _ hw => wp_pure hw
+      refine wp_callC hN (fun hc => eval_mc (wr := true) (Sx := Sx) H (h.dec hc) ha hfr hrea (by rw [NM.L2.absF_of hfr]) (fun k _ => ⟨fun c => c, .refl _ _⟩) fun k k1 k2 => ?_) fun w s1 _ hw => wp_pure hw
       rw [(hkeep k k1).2] at k2; exact nomatch k2
   -- chunks
   have hin : ii < fs.atoms.nin := hy'.nin hwf

@@ -93,10 +93,10 @@ theorem Kx.Add.done {x : Kx V G g0 s} {cx : Nat → Option Expr} {d : Nat} {Pend
 /-! ### Stores of the queries -/
 
 /-- **A step in words that hold nothing of the block checker.** -/
-theorem Kx.off (x : Kx V G g0 s) {Z : W → Prop} {Q' : Bst G x.g s'} (q1 : x.Q.Le Z Q') (hs : ∀ q, ¬ Z q → s'.mem q = s.mem q) (hb : ∀ q, Z q → BvW q) (hn : ∀ q, Z q → ¬ Arn q ∧ ¬ Pst q ∧ q.toNat ≠ 68719478272)
+theorem Kx.off (x : Kx V G g0 s) {Z : W → Prop} {Q' : Bst G x.g s'} (q1 : x.Q.Le Z Q') (hs : ∀ q, ¬ Z q → s'.mem q = s.mem q) (hb : ∀ q, Z q → BvW q) (hn : ∀ q, Z q → ¬ Arn q ∧ ¬ Pst q ∧ q.toNat ≠ 68719478272 ∧ ¬ SeA q)
     (ht : ∀ t ∈ mTabs, ∃ f, T64.Map64 C s'.mem t.d t.p t.cap f) : ∃ y : Kx V G g0 s', (∀ k, x.Le k NoW y) ∧ y.top = x.top ∧ y.P = x.P :=
-  ⟨⟨x.g, x.sg, x.P, Q', x.top, x.qp, ht, (hs _ fun z => (hn _ z).2.2 rfl).trans x.topE, x.t8, x.tl, x.th⟩,
-    fun _ => ⟨q1.mono fun q hq => .inl (hb q hq), fun _ h => h, Nat.le_refl _, fun q a1 _ => hs q fun z => (hn q z).1 a1, fun q a1 _ => hs q fun z => (hn q z).2.1 a1⟩, rfl, rfl⟩
+  ⟨⟨x.g, x.sg, x.P, Q', x.top, x.qp, ht, (hs _ fun z => (hn _ z).2.2.1 rfl).trans x.topE, x.t8, x.tl, x.th, x.gh, x.sea.move q1.den fun a ha => hs a fun z => (hn a z).2.2.2 ha⟩,
+    fun _ => ⟨q1.mono fun q hq => .inl (hb q hq), fun _ h => h, Nat.le_refl _, fun q a1 _ => hs q fun z => (hn q z).1 a1, fun q a1 _ => hs q fun z => (hn q z).2.1 a1, fun _ => rfl⟩, rfl, rfl⟩
 
 /-- The other tables are kept. -/
 theorem Kx.tabs_off (x : Kx V G g0 s) (h : ∀ t ∈ mTabs, ∀ q, T64.Own t.d t.p t.cap q → s'.mem q = s.mem q) : ∀ t ∈ mTabs, ∃ f, T64.Map64 C s'.mem t.d t.p t.cap f :=
@@ -112,7 +112,7 @@ theorem Kx.note (x : Kx V G g0 s) {f : W → W} (hf : T64.Map64 C s.mem tXO.d tX
 
 /-- **A step in the words of the context.** -/
 theorem Kx.xcS (x : Kx V G g0 s) (hf : SameF s.ffi s'.ffi) (hs : ∀ q, ¬ XcW q → s'.mem q = s.mem q) (hd : (s'.mem 68719478280).toNat ≤ 65536) : ∃ y : Kx V G g0 s', (∀ k, x.Le k NoW y) ∧ y.top = x.top := by
-  have hz : ∀ q : W, XcW q → BvW q ∧ ¬ Arn q ∧ ¬ Pst q ∧ q.toNat ≠ 68719478272 := fun q hq => by unfold XcW at hq; unfold BvW Arn Pst; omega
+  have hz : ∀ q : W, XcW q → BvW q ∧ ¬ Arn q ∧ ¬ Pst q ∧ q.toNat ≠ 68719478272 ∧ ¬ SeA q := fun q hq => by unfold XcW at hq; unfold BvW Arn Pst SeA; omega
   obtain ⟨Q', q1, -, -⟩ := x.Q.blk (Z := XcW) hf hs (fun q hq => (hz q hq).1)
     ⟨hd, fun t ht => (x.Q.inv.xo.tab t ht).imp fun _ q => q.frame (xLay G.hA t ht) fun a ha => hs a fun x => by
       have := xOwnR ht ha

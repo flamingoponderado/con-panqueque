@@ -105,7 +105,7 @@ theorem Kx.clsNfs (x : Kx V G g0 s) {F : Name → Nat → W} (him : x.Im F) {hi 
   have hKy := hK.rs (xy.mono (Nat.le_refl _) fun _ => .inr)
   have hN := hKy.nl
   have nI : ∀ {q : W}, 292057776128 ≤ q.toNat ∧ q.toNat < 292058824704 → ¬ ImW q := fun h z => by have := ownIm z; omega
-  have cy : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292058824704 → s1.mem q = s.mem q := fun q h => xy.ps _ (by unfold Pst; omega) (nI h)
+  have cy : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776696 → s1.mem q = s.mem q := fun q h => xy.ps _ (by unfold Pst; omega) (nI ⟨h.1, by omega⟩)
   have hMy : y.MsT (s1.mem 292057776472) hi n Ms js := by rw [cy _ (by decide)]; exact xy.msT (Nat.le_refl _) hM
   have hTy : y.Ts (s1.mem 292057776280) tv := by rw [cy _ (by decide)]; exact xy.ts hT (Nat.le_refl _)
   have hBy : y.Buf (s1.mem 292057776280) tv.length := by rw [cy _ (by decide)]; exact ⟨hB.1, hB.2.1, Nat.le_trans hB.2.2 xy.top⟩

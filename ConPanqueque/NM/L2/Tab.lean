@@ -47,11 +47,13 @@ theorem mcount_append (a b : List Snap) : mcount (a ++ b) = mcount a + mcount b 
 
 /-- **What the head machine leaves to the general engine**, on the flat stores: it goes on in a
 later state of the stores; a value that is its own weak head normal form is recorded as such;
-a value is reduced by `whnf`.  The values stand beside their ids. -/
+a value is reduced by `whnf`; a closure is evaluated, and the later state may have its origins.
+The values stand beside their ids. -/
 inductive HCmd where
   | move (s : State)
   | mark (k : Nat) (K : Val)
   | red (x : Nat) (X : Val)
+  | org (s : State) (e : Expr) (i : Inst) (l : List Val)
 
 /-- A run of the head machine: the general engine is to do it, or the steps that it leaves to
 the general engine, and its result.  The flat model does not compute the run: it is given it, and
@@ -62,6 +64,7 @@ def HCmd.ev : HCmd → Option MCmd
   | .move _ => none
   | .mark _ K => some (.mark K)
   | .red _ X => some (.red X)
+  | .org _ e i l => some (.org e i l)
 
 /-- The hint as the first layer reads it. -/
 def Hint.ev : Hint → MEv

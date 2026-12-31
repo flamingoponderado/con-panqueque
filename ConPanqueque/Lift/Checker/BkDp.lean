@@ -127,7 +127,7 @@ theorem Kx.ix2 (x : Kx V G g0 s) (e1 : SameF s.ffi s'.ffi) (e3 : ∀ q, ¬ TbW t
     have a1 : (68719482624 : W).toNat = 68719482624 := rfl
     have a2 : (227232710656 : W).toNat = 227232710656 := rfl
     unfold TbW T64.Own tI2 at hq; dsimp only at hq; omega
-  obtain ⟨y, y1, y2, -⟩ := x.off q1 e3 (fun q hq => by have := nu q hq; unfold BvW; omega) (fun q hq => by have := nu q hq; unfold Arn Pst; omega) fun t ht => by
+  obtain ⟨y, y1, y2, -⟩ := x.off q1 e3 (fun q hq => by have := nu q hq; unfold BvW; omega) (fun q hq => by have := nu q hq; unfold Arn Pst SeA; omega) fun t ht => by
     by_cases c : t = tI2
     · subst c; exact e2
     · refine (x.tab t ht).imp fun f h => h.frame (mLay G.hA t ht) fun q hq => e3 q fun q' => ?_

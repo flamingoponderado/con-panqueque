@@ -153,7 +153,7 @@ def lazyS : Nat → Val → Val → Option Val → M St Bool
   | n + 1, a, b, A =>
     lazyStepS (pickS P) (rcS P) env (convTS n) (lazyS n) (convUS n) (finS n)
       (stuckStepS (projS n) (convTS n) (finS n) (whnfCoreS P O env n false)) (appS n)
-      (whnfS P O env n) (whnfCoreS P O env n true) (whnfCoreS P O env n false) (unfoldMS P O env n)
+      (whnfS P O env n) (whnfCoreS P O env n true) (whnfCoreS P O env n false) (stepMS P O env n)
       (applyAllS P O env n) (natClosedS P O env n) a b A
 /-- **The last rules** of `cv_lazy`. -/
 def finS : Nat → Val → Val → Option Val → M St Bool
@@ -174,7 +174,7 @@ def appS : Nat → Val → Val → M St Bool
 def projS : Nat → Name → Nat → Val → Val → M St Bool
   | 0, _, _, _, _ => M.fail
   | n + 1, s, i, a, b =>
-    projRuleS (pickS P) env (whnfCoreS P O env n true) (unfoldMS P O env n) (appS n) (convTS n)
+    projRuleS (pickS P) env (whnfCoreS P O env n true) (stepMS P O env n) (appS n) (convTS n)
       s i a b
 /-- **The unconditional comparison**. -/
 def convUS : Nat → Val → Val → M St Bool
@@ -299,12 +299,12 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
         (convTS P O env n) (lazyS P O env n) (convUS P O env n) (finS P O env n)
         (stuckStepS (projS P O env n) (convTS P O env n) (finS P O env n) (whnfCoreS P O env n false))
         (appS P O env n) (whnfS P O env n) (whnfCoreS P O env n true) (whnfCoreS P O env n false)
-        (unfoldMS P O env n) (applyAllS P O env n) (natClosedS P O env n) a b A from by
+        (stepMS P O env n) (applyAllS P O env n) (natClosedS P O env n) a b A from by
           funext a b A; rw [lazyS]]
       exact lazyStepS_sound m hin pickS_spec rcS_fn ihT (ihL d) (ihU d) (ihF d)
         (stuckStepS_sound m (ihP d) (ihT d) (ihF d) ((hmach d).2.1 false)) (ihA d)
         (fun d => (hmach d).2.2) ((hmach d).2.1 true) ((hmach d).2.1 false)
-        (unfoldMS_sound m hin hO n d) (fun d => (hmach d).1)
+        (stepMS_sound m hin hO n d) (fun d => (hmach d).1)
         (fun v o hv => natClosedS_sound m hin hO hv o)
     · rw [show convUS P O env (n + 1) = convUStepS (rcS P) (convTS P O env n)
         (convUS P O env n)
@@ -326,9 +326,9 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
       exact appRuleS_sound m pickS_spec (ihP d) rcS_fn (ihT d) ((hmach d).2.2)
         (headTyS_fn (hinf.1 d) (inferIOS_sound m hin hO n d)) ha hb
     · rw [show projS P O env (n + 1) = projRuleS (pickS P) env (whnfCoreS P O env n true)
-        (unfoldMS P O env n) (appS P O env n) (convTS P O env n) from by
+        (stepMS P O env n) (appS P O env n) (convTS P O env n) from by
           funext s i a b; rw [projS]]
-      exact projRuleS_sound m hin pickS_spec ((hmach d).2.1 true) (unfoldMS_sound m hin hO n d)
+      exact projRuleS_sound m hin pickS_spec ((hmach d).2.1 true) (stepMS_sound m hin hO n d)
         (ihA d) (ihT d)
 
 /-- The oracle's contract for `convS`. -/

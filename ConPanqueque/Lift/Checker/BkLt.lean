@@ -71,7 +71,7 @@ theorem Kx.wrow (x : Kx V G g0 s) {a : W} (v : W) (h4 : a.toNat % 4 = 0) (ha : T
   exact { h4 with ar := fun q q1 q2 => e4 q fun q3 => by subst q3; unfold Arn at q1; omega }
 
 /-- **One store in a cell of the block.** -/
-theorem Kx.wcel (x : Kx V G g0 s) {a : W} (v : W) (h8 : a.toNat % 8 = 0) (ha : 292057776128 ≤ a.toNat ∧ a.toNat < 292058824704) : ConPanqueque.Lift.st64 C s.mem a v = some (upd1 s.mem a v) ∧
+theorem Kx.wcel (x : Kx V G g0 s) {a : W} (v : W) (h8 : a.toNat % 8 = 0) (ha : 292057776128 ≤ a.toNat ∧ a.toNat < 292057776696) : ConPanqueque.Lift.st64 C s.mem a v = some (upd1 s.mem a v) ∧
     ∃ y : Kx V G g0 (⟨upd1 s.mem a v, s.clock, s.ffi⟩ : St σ), (∀ k, x.Le k (fun q => q = a) y) ∧ y.top = x.top := by
   have key := fun k => x.st64 (Z := fun q => q = a) (k := k) (a := a) (v := v) h8 (by unfold Pln Cel BvW; omega) (by unfold Arn; omega) fun _ => rfl
   obtain ⟨e, y, y1, y2, -⟩ := key x.top

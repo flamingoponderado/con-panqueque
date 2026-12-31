@@ -120,7 +120,7 @@ theorem Kx.Phb.prep {x : Kx V G g0 s} (h : x.Phb pl B ns) {s0 : Level} (hp : s.m
     have a0 := prT_0 hi6
     have a8 : (prT i + 8).toNat = 294003933184 + 16 * i + 8 := prT_at hi6 (by decide)
     have ne : ∀ {a b : W}, a.toNat ≠ b.toNat → a ≠ b := fun q e => q (congrArg BitVec.toNat e)
-    have cell : ∀ {s3 : St σ} {z : Kx V G g0 s3} {k : Nat} (c : W), 292057776128 ≤ c.toNat → c.toNat < 292058824704 → x.Le k PrA z → s3.mem c = s.mem c := fun c c1 c2 hl => hl.ps _ (by unfold Pst; omega) fun q => by unfold PrA at q; omega
+    have cell : ∀ {s3 : St σ} {z : Kx V G g0 s3} {k : Nat} (c : W), 292057776128 ≤ c.toNat → c.toNat < 292057776696 → x.Le k PrA z → s3.mem c = s.mem c := fun c c1 c2 hl => hl.ps _ (by unfold Pst; omega) fun q => by unfold PrA at q; omega
     have yd : y.Le y.top PrA y.dec := y.le_dec
     have x2 := (y1.trans yd y1.top).trans (y.dec.le_dec (k := y.top)) y1.top
     show wp (PM.call (Nm.l_ind_flags_at C (nw i)) _ _) _ _ _

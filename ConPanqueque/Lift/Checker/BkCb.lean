@@ -34,7 +34,7 @@ theorem Kx.sta64 (x : Kx V G g0 s) {a : W} (v : W) (h8 : a.toNat % 8 = 0) (h1 : 
     ∃ y : Kx V G g0 (⟨upd1 s.mem a v, s.clock, s.ffi⟩ : St σ), x.Le a.toNat NoW y ∧ y.top = x.top := by
   refine ⟨st64_dom (G.hA a h8 (by omega) (by omega)), ?_⟩
   obtain ⟨y, h3, h5, -⟩ := x.pln (s' := ⟨upd1 s.mem a v, s.clock, s.ffi⟩) (Z := fun q => q = a) (k := a.toNat) (.refl _) (fun q hq => upd1_ne _ _ hq) (fun q hq => by subst hq; unfold Pln Cel BvW; omega) fun q hq _ => by subst hq; omega
-  exact ⟨y, { h3 with ps := fun q q1 _ => h3.ps q q1 fun e => by subst e; unfold Pst at q1; omega }, h5⟩
+  exact ⟨y, { h3 with ps := fun q q1 _ => h3.ps q q1 fun e => by subst e; unfold Pst at q1; omega, se := fun _ => h3.se fun e => by have hs : (292057776656 : W).toNat = 292057776656 := rfl; rw [e] at hs; omega }, h5⟩
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 2000000 in

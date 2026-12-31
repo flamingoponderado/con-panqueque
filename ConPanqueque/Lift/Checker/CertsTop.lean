@@ -323,7 +323,8 @@ theorem whnf_knot7 {M : Nat} (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114])
       MajPrfAt (lvlSvc hctx hD hX slot S) T O nn N ∧ CnvAt (lvlSvc hctx hD hX slot S) T O nn N ∧ ChkAt (lvlSvc hctx hD hX slot S) T O nn N)
     (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N → LitAt (lvlSvc hctx hD hX slot S) T Sx nn N)
     (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WfAt (lvlSvc hctx hD hX slot S) T Sx nn N → WgAt (lvlSvc hctx hD hX slot S) T Sx nn N → MwAt (lvlSvc hctx hD hX slot S) T Sx nn N) :
-    ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧ WnAt (lvlSvc hctx hD hX slot S) T Sx nn N :=
+    ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧ WfAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧
+      WgAt (lvlSvc hctx hD hX slot S) T Sx nn N :=
   whnf_knot6 hcmp hX1 hV hSx hSp hSu hSd hSb hO hPm hT hSu' hLc hLit (fun N hN h1 h2 =>
     have ⟨i1, i2, i3, i4, i5, i6⟩ := hI N hN h1 h2
     ⟨i1, i2, i3, i4, certsAt_of hctx (lvlOps_ok slot) (lvlInst_ok slot) hX1 hV (fun _ _ _ N => eval_lvl hctx hD hX slot S N) hT.rd hT.recu hT.ctor hT.ctorTy

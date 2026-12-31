@@ -420,7 +420,8 @@ theorem whnf_tower3 {M : Nat} {li : LitOps} {lo : LvlOps} (hcmp : cmp.OK) (hX1 :
       LitAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N)
     (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → WfAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → WgAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → MwAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N) :
     ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N ∧
-      WnAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N :=
+      WfAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N ∧
+      WgAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N :=
   whnf_tower2 hcmp hX1 hV hT hL hSu hLc hLit (fun N hN h1 h2 => by
     obtain ⟨a1, a2, a3, a4, a5⟩ := hI N hN h1 h2
     exact ⟨a1, a2, a3, fastAt_of hcmp hX1 hV hT hA hC N, a4, a5⟩) hLi hMw

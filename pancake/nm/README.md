@@ -36,24 +36,29 @@ Arena), on 2026-12-31, on a quiet Ryzen 7 7700 (8 cores) with Debian 13. Both we
 command lines, this program with eight processes; doppio has one thread. The runs alternated. Wall time in
 milliseconds, medians, best run in brackets:
 
-| input | this program | doppio | rounds |
+| input | this program | doppio | this program, one process |
 |---|---|---|---|
-| reachability | 404 (398) | 500 (496) | 5 |
-| init | 829 (808) | 1683 (1665) | 5 |
-| std | 1357 (1346) | 2705 (2702) | 3 |
-| con-leche | 2390 (2373) | 2841 (2841) | 3 |
-| cedar (both decline it) | 1624 (1608) | 1947 (1942) | 3 |
-| navier-stokes-euler | 3872 (3855) | 7708 (7658) | 3 |
-| cslib | 6359 (6342) | 12838 (12817) | 3 |
-| Mathlib | 15945 (15831) | 36325 (36295) | 3 |
+| reachability | 407 (403) | 499 (495) | 473 (473) |
+| init | 787 (783) | 1688 (1674) | 2582 (2581) |
+| std | 1339 (1332) | 2706 (2679) | 4649 (4646) |
+| con-leche | 1694 (1687) | 2831 (2823) | 5028 (5011) |
+| cedar (both decline it) | 1608 (1600) | 1941 (1940) | 3055 (3052) |
+| navier-stokes-euler | 3808 (3777) | 7678 (7667) | 14429 (14399) |
+| cslib | 6319 (6316) | 12815 (12794) | 20086 (19973) |
+| Mathlib | 15851 (15814) | 36312 (36304) | 53995 (53802) |
 
-On the arena's 492 small inputs (7 rounds) it is ahead on every one, by median and by best run. The geometric
-mean of the ratio of the times is 0.66. The closest are `gf3-matrix-product` (0.93) and `nested-name-capture` (0.90).
-Most of the small inputs take 2 to 5 ms, and there the time to start a program counts most.
+There were 3 to 5 rounds for each (2 for Mathlib with one process). On the arena's 492 small inputs (up to 5 rounds) it is
+ahead on every one by median, with eight processes and with one. The geometric mean of the ratio of the times is 0.67 in
+both cases. The closest are `proj-lazy-struct` (0.98), `args-before-unfold-tree` (0.97) and `magma-string-n4` (0.97 with one
+process). Most of the small inputs take 2 to 5 ms, and there the time to start a program counts most.
 
-This is wall time with eight processes against one thread. **With one process this program is slower than doppio**
-on large inputs: in single runs on the same machine it took 4.9 s for std and 20.9 s for cslib. Eight processes also
-use more processor time in total than one (user and system: 8.0 against 4.9 s on std, 33.9 against 20.9 s on cslib).
+The first column is wall time with eight processes against one thread. **With one process this program is slower than
+doppio on the large libraries**, by a factor of 1.5 to 1.9, as the last column shows. Eight processes also use more
+processor time in total than one.
+
+Conversion unfolds a definition with the head machine (`m_step` in `src/12_red_m.pk`). One step passes the
+abbreviations behind it, so most forms in between are never stored. It passes 16 of them at most: a structural
+recursion consists of nothing but abbreviations, and a step without a limit runs such a loop to its end.
 
 The program throws away its evaluated values and frames between two declarations once there are more than
 31,250 values or 156,250 words of frames. These limits were chosen by measuring. Compared with limits four
@@ -72,7 +77,7 @@ cycles on cslib and Mathlib). The theorem holds for every choice.
 | `src/00_defs.pk`, `01_tab.pk` | memory layout; hash tables |
 | `src/02_lvl.pk`, `03_big.pk` | universe levels; natural numbers of any size |
 | `src/10_store.pk`, `11_eval.pkt`, `12_red.pk`, `13_tc.pk`, `14_cv.pk` | the core: environments and values, evaluation, reduction, inference, conversion |
-| `src/12_red_m.pk` | the head machine: weak head normal forms without evaluating the arguments |
+| `src/12_red_m.pk` | the head machine: weak head normal forms, and the steps of conversion, without evaluating the arguments |
 | `fe/*.pkt` | the input reader (`make gen` writes `src/50_fe_*.pk` from it), with `src/51_fe_canon.pk` |
 | `src/52_prelude.pk` | the built-in prelude as program text (made by `tools/pregen.py`) |
 | `src/53_basis.pk` | the pinned constants and blocks as program text (made by `tools/gen_pins.py`) |

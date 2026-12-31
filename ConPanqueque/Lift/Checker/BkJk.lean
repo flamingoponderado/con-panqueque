@@ -237,7 +237,7 @@ theorem Kx.ccKinds (x : Kx V G g0 s) {names : List Name} {pn : W} (hp : s.mem 29
   refine y.dec.ihLoop hI5 hln (i := i) (by omega) (l := [nw si, a, nw ds.length, d]) (c1 := nw (kdN ks)) (ty := ty) fun s6 e6 e7 => ?_
   obtain ⟨z, hz, hzt⟩ : ∃ z : Kx V G g0 s6, (∀ k, y.dec.Le k NoW z) ∧ z.top = y.top := ⟨y.dec.still e6 e7, fun _ => y.dec.le_still e6 e7, rfl⟩
   have xz := y1.trans ((y.le_dec (k := d.toNat) (Z := NoW)).trans (hz _) (Nat.le_refl _)) (Nat.le_refl _)
-  have cz : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292058824704 ∧ q.toNat % 8 = 0 → ld64 C s6.mem q = some (s.mem q) := fun q h => (z.dm _ _ h).trans (congrArg some (xz.ps _ (by unfold Pst; omega) id))
+  have cz : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776696 ∧ q.toNat % 8 = 0 → ld64 C s6.mem q = some (s.mem q) := fun q h => (z.dm _ _ ⟨h.1, by omega, h.2.2⟩).trans (congrArg some (xz.ps _ (by unfold Pst; omega) id))
   show wp _ _ _ _
   refine wp_ev ((cz 292057776272 (by decide)).trans (congrArg some hp)) (wp_ev ((cz 292057776128 (by decide)).trans (congrArg some hk)) ?_)
   show wp (PM.call (Fd C Nm.prog _ [ty, pn, nw names.length, 0, 0]) _ _) _ _ _

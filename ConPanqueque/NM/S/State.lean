@@ -360,10 +360,11 @@ theorem St.Inv.init (env : Env) (M : Name → List Nat → V) : St.Inv env M {} 
     fun _ h => (nomatch h)⟩
 
 /-- A step that the head machine leaves to the general engine: a value that is its own weak head
-normal form is recorded as such, or a value is reduced by `whnf`. -/
+normal form is recorded as such, a value is reduced by `whnf`, or a closure is evaluated, whose origins are recorded. -/
 inductive MCmd where
   | mark (K : Val)
   | red (X : Val)
+  | org (e : Expr) (i : Inst) (l : List Val)
 
 /-- What a run of the head machine is told: nothing (the general engine is to do it), or the
 steps that it leaves to the general engine and its result. -/

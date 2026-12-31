@@ -188,13 +188,13 @@ theorem lsinst_eng (hops : ops.OK) (hV : EnvN L) (h : EPre L T nn ty b s I fs) {
   obtain ⟨ty', q⟩ := h.atoms hV e1 x1 e5 e6 e7 e8
   exact ⟨l', a', ty', e2, e3, e4, x1, x2, q⟩
 
-/-- **`eval`** (the copy that writes no origin) for the engine. -/
-theorem eval_eng (hops : ops.OK) (hV : EnvN L) (hE : ∀ (wr : Bool) (cells : Array FCell) (ty : Gh) (N : Nat), EvalAt L cells nn ty wr N (lEval C wr))
+/-- **`eval`**, either copy, for the engine. -/
+theorem evals_eng {wr : Bool} (hops : ops.OK) (hV : EnvN L) (hE : ∀ (wr : Bool) (cells : Array FCell) (ty : Gh) (N : Nat), EvalAt L cells nn ty wr N (lEval C wr))
     (h : EPre L T nn ty b s I fs) {n f : Nat} {fr : FRec} (hn : n < nn) (hf : fs.frames[f]? = some fr) :
-    wp (Nm.l_eval C (I.N n) (I.F f)) (fun y s' => ERes L T nn ty b s.mem s.ffi I fs
-      (fun v fs' I' => (Evals ops false n f fs v fs' ∧ VOK fs' v) ∧ y = I'.V v) s') X s := by
+    wp (lEval C wr (I.N n) (I.F f)) (fun y s' => ERes L T nn ty b s.mem s.ffi I fs
+      (fun v fs' I' => (Evals ops wr n f fs v fs' ∧ VOK fs' v) ∧ y = I'.V v) s') X s := by
   obtain ⟨⟨cells, hp, hT⟩, hCo, hJ⟩ := h
-  refine (hE false cells ty _ s I fs b n f fr (Nat.lt_succ_self _) hp hn hf).imp ?_ fun _ _ _ x => x
+  refine (hE wr cells ty _ s I fs b n f fr (Nat.lt_succ_self _) hp hn hf).imp ?_ fun _ _ _ x => x
   intro y s' hr
   refine (Res.eng hV hCo hJ hp.evc hp.top hp.evm.far hT hr ?_).imp ?_
   · rintro v fs' I' ⟨⟨K, q1⟩, -⟩
@@ -203,6 +203,13 @@ theorem eval_eng (hops : ops.OK) (hV : EnvN L) (hE : ∀ (wr : Bool) (cells : Ar
   · rintro v fs' I' ⟨q1, q2⟩
     obtain ⟨-, -, -, c4, c5, -⟩ := q1.facts hops hp.wf hp.cok hf
     exact ⟨⟨q1, c4, c5⟩, q2⟩
+
+/-- **`eval`** (the copy that writes no origin) for the engine. -/
+theorem eval_eng (hops : ops.OK) (hV : EnvN L) (hE : ∀ (wr : Bool) (cells : Array FCell) (ty : Gh) (N : Nat), EvalAt L cells nn ty wr N (lEval C wr))
+    (h : EPre L T nn ty b s I fs) {n f : Nat} {fr : FRec} (hn : n < nn) (hf : fs.frames[f]? = some fr) :
+    wp (Nm.l_eval C (I.N n) (I.F f)) (fun y s' => ERes L T nn ty b s.mem s.ffi I fs
+      (fun v fs' I' => (Evals ops false n f fs v fs' ∧ VOK fs' v) ∧ y = I'.V v) s') X s :=
+  evals_eng (wr := false) hops hV hE h hn hf
 
 /-- **`fr_build`** for the engine. -/
 theorem fr_build_eng (hV : EnvN L) (h : EPre L T nn ty b s I fs) {i n : Nat} (hi : i < fs.atoms.nin) (hi32 : i < 2 ^ 32) (hn : n < nn) {vp : W} {P : List Nat}

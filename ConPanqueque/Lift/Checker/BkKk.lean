@@ -50,7 +50,7 @@ theorem Kx.genPrefix (x : Kx V G g0 s) (hs0 : x.S0) (hel : x.Lv (s.mem 292057776
   have hsl : sl.length ≤ 134217728 := by have h1 := hS.2.1; have h2 := hS.2.2.1; have h3 := hS.2.2.2.1; have h4 := x.th; omega
   dsimp only [Nm.l_ind_gen_prefix, Nm.s_ind_gen_prefix]
   refine wp_ev ((x.dm _ _ (by decide)).trans (congrArg some hnp)) (wp_ev ((x.dm _ _ (by decide)).trans (congrArg some hns)) (wp_ev ((x.dm _ _ (by decide)).trans (congrArg some hnc)) (wp_retS (wp_seqS (wp_popS ?_)))))
-  have cz : ∀ {s2 : St σ} {y : Kx V G g0 s2}, x.Le x.top CfsZ y → ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292058824704 → s2.mem q = s.mem q := fun l q hq => l.ps _ (by unfold Pst; omega) fun z => by have := z.lo; omega
+  have cz : ∀ {s2 : St σ} {y : Kx V G g0 s2}, x.Le x.top CfsZ y → ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776696 → s2.mem q = s.mem q := fun l q hq => l.ps _ (by unfold Pst; omega) fun z => by have := z.lo; omega
   -- the formers
   refine wp_count (a := 0) (b := 1) (n := Ms.length) (by omega) (fun i vs s5 => i ≤ Ms.length ∧ vs = [nw i, nw Ms.length, nw sl.length, nw nP] ∧ ∃ (z : Kx V G g0 s5) (ty fts : Nat → Expr), x.Le x.top CfsZ z ∧
       ∀ c (h : c < Ms.length), c < i → (∃ w, ld32 C s5.mem (cxN c + 24) = some w ∧ z.D w (ty c)) ∧ instPisWith Ms[c].ds (fts c) = some (ty c) ∧ FmR G.env cvf k Ms[c] (fts c))

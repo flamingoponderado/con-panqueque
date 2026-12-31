@@ -1,4 +1,4 @@
-import ConPanqueque.Lift.Checker.BkInv
+import ConPanqueque.Lift.Checker.BkSea
 import ConPanqueque.Lift.Checker.NfMk
 import ConPanqueque.Lift.Checker.GtSt
 
@@ -29,8 +29,9 @@ def StX (q : W) : Prop := q.toNat = 68719483168 ∨ q.toNat = 68719478872 ∨ q.
 def VolA (q : W) : Prop := BvW q ∨ GcW q ∨ BuW q ∨ StX q
 
 /-- **The words of the block checker that hold something from one step to the next**, besides the arena: the
-block as read and its cells, the node `Sort 0`, the block's small map, and the block in packed rows. -/
-def Pst (q : W) : Prop := (292057776128 ≤ q.toNat ∧ q.toNat < 295279001600) ∨ (68719478608 ≤ q.toNat ∧ q.toNat < 68719478656) ∨ (68719482560 ≤ q.toNat ∧ q.toNat < 68719482624) ∨
+block as read and its cells, the node `Sort 0`, the block's small map, and the block in packed rows; not the
+closed forms of `Sea`, which `Kx.sea` speaks of. -/
+def Pst (q : W) : Prop := (292057776128 ≤ q.toNat ∧ q.toNat < 295279001600 ∧ q.toNat ≠ 292057776696 ∧ ¬ (292058300416 ≤ q.toNat ∧ q.toNat < 292058824704)) ∨ (68719478608 ≤ q.toNat ∧ q.toNat < 68719478656) ∨ (68719482560 ≤ q.toNat ∧ q.toNat < 68719482624) ∨
   (68719482688 ≤ q.toNat ∧ q.toNat < 68719482752) ∨ (227098492928 ≤ q.toNat ∧ q.toNat < 227232710656) ∨ (227769581568 ≤ q.toNat ∧ q.toNat < 227903799296) ∨ (302795194368 ≤ q.toNat ∧ q.toNat < 303063629824)
 
 theorem Pst.bk {q : W} (h : Pst q) : BvW q := by unfold Pst at h; unfold BvW; omega
@@ -87,6 +88,9 @@ structure Kx (V : Type w) [ConLeche.SetTheory V] (G : Gx σ C X) (g0 : State) (s
   t8 : top % 8 = 0
   tl : 283467841536 ≤ top
   th : top ≤ 287762808832
+  /-- the context of the queries, and the types of its variables -/
+  gh : NM.Blk.QCtx × (Nat → Expr)
+  sea : Sea gh.1 gh.2 g s Q
 
 variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g0 : State} {s s' s'' : St σ}
 
@@ -100,14 +104,15 @@ structure Kx.Le (k : Nat) (Z : W → Prop) (x : Kx V G g0 s) (y : Kx V G g0 s') 
   top : x.top ≤ y.top
   ar : ∀ q, Arn q → q.toNat < k → s'.mem q = s.mem q
   ps : ∀ q, Pst q → ¬ Z q → s'.mem q = s.mem q
+  se : ¬ Z 292057776656 → y.gh = x.gh
 
-theorem Kx.Le.refl {k : Nat} {Z : W → Prop} (x : Kx V G g0 s) : x.Le k Z x := ⟨.refl _, fun _ h => h, Nat.le_refl _, fun _ _ _ => rfl, fun _ _ _ => rfl⟩
+theorem Kx.Le.refl {k : Nat} {Z : W → Prop} (x : Kx V G g0 s) : x.Le k Z x := ⟨.refl _, fun _ h => h, Nat.le_refl _, fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ => rfl⟩
 
 theorem Kx.Le.trans {k k' : Nat} {Z : W → Prop} {x : Kx V G g0 s} {y : Kx V G g0 s'} {z : Kx V G g0 s''} (h : x.Le k Z y) (h' : y.Le k' Z z) (hk : k ≤ k') : x.Le k Z z :=
-  ⟨h.q.trans h'.q, fun m p => h.p m (h'.p m p), Nat.le_trans h.top h'.top, fun q q1 q2 => (h'.ar q q1 (Nat.lt_of_lt_of_le q2 hk)).trans (h.ar q q1 q2), fun q q1 q2 => (h'.ps q q1 q2).trans (h.ps q q1 q2)⟩
+  ⟨h.q.trans h'.q, fun m p => h.p m (h'.p m p), Nat.le_trans h.top h'.top, fun q q1 q2 => (h'.ar q q1 (Nat.lt_of_lt_of_le q2 hk)).trans (h.ar q q1 q2), fun q q1 q2 => (h'.ps q q1 q2).trans (h.ps q q1 q2), fun q => (h'.se q).trans (h.se q)⟩
 
 theorem Kx.Le.mono {k k' : Nat} {Z Z' : W → Prop} {x : Kx V G g0 s} {y : Kx V G g0 s'} (h : x.Le k Z y) (hk : k' ≤ k) (hz : ∀ q, Z q → Z' q) : x.Le k' Z' y :=
-  { h with ar := fun q q1 q2 => h.ar q q1 (Nat.lt_of_lt_of_le q2 hk), ps := fun q q1 q2 => h.ps q q1 fun x => q2 (hz q x) }
+  { h with ar := fun q q1 q2 => h.ar q q1 (Nat.lt_of_lt_of_le q2 hk), ps := fun q q1 q2 => h.ps q q1 fun x => q2 (hz q x), se := fun q => h.se fun x => q (hz _ x) }
 
 /-- One call after another. -/
 theorem Kx.Le.then {Z : W → Prop} {x : Kx V G g0 s} {y : Kx V G g0 s'} {z : Kx V G g0 s''} (h : x.Le x.top Z y) (h' : y.Le y.top Z z) : x.Le x.top Z z := h.trans h' h.top
@@ -181,10 +186,10 @@ theorem Kx.Ts.ld {x : Kx V G g0 s} {p : W} {ts : List Expr} (h : x.Ts p ts) {j :
 
 /-- The clock goes down. -/
 def Kx.still (x : Kx V G g0 s) (e1 : s'.mem = s.mem) (e2 : s'.ffi = s.ffi) : Kx V G g0 s' :=
-  { x with Q := x.Q.still e1 e2, tab := by rw [e1]; exact x.tab, topE := by rw [e1]; exact x.topE }
+  { x with Q := x.Q.still e1 e2, tab := by rw [e1]; exact x.tab, topE := by rw [e1]; exact x.topE, sea := x.sea.move (x.Q.le_still e1 e2 (Z := NoW)).den fun _ _ => by rw [e1] }
 
 theorem Kx.le_still {k : Nat} {Z : W → Prop} (x : Kx V G g0 s) (e1 : s'.mem = s.mem) (e2 : s'.ffi = s.ffi) : x.Le k Z (x.still e1 e2) :=
-  ⟨x.Q.le_still e1 e2, fun _ h => h, Nat.le_refl _, fun _ _ _ => by rw [e1], fun _ _ _ => by rw [e1]⟩
+  ⟨x.Q.le_still e1 e2, fun _ h => h, Nat.le_refl _, fun _ _ _ => by rw [e1], fun _ _ _ => by rw [e1], fun _ => rfl⟩
 
 /-- The state when a callee starts. -/
 def Kx.dec (x : Kx V G g0 s) : Kx V G g0 s.dec := x.still rfl rfl
@@ -202,14 +207,14 @@ theorem Kx.call (x : Kx V G g0 s) {Z : W → Prop} {Φ : W → ∀ {s' : St σ},
 
 /-- The words that a step in the block checker's words may change without a word about tables and the top. -/
 def Pln (q : W) : Prop := Cel q ∧ q.toNat ≠ 68719478272 ∧ ¬ (68719482176 ≤ q.toNat ∧ q.toNat < 68719482240) ∧ ¬ (68719482496 ≤ q.toNat ∧ q.toNat < 68719482560) ∧ ¬ (68719482624 ≤ q.toNat ∧ q.toNat < 68719482688) ∧
-  ¬ (224145702912 ≤ q.toNat ∧ q.toNat < 224682573824) ∧ ¬ (226561622016 ≤ q.toNat ∧ q.toNat < 227098492928) ∧ ¬ (227232710656 ≤ q.toNat ∧ q.toNat < 227769581568)
+  ¬ (224145702912 ≤ q.toNat ∧ q.toNat < 224682573824) ∧ ¬ (226561622016 ≤ q.toNat ∧ q.toNat < 227098492928) ∧ ¬ (227232710656 ≤ q.toNat ∧ q.toNat < 227769581568) ∧ q.toNat ≠ 292057776696 ∧ ¬ (292058300416 ≤ q.toNat ∧ q.toNat < 292058824704)
 
 /-- **A step in plain words.** -/
 theorem Kx.pln (x : Kx V G g0 s) {Z : W → Prop} {k : Nat} (hφ : SameF s.ffi s'.ffi) (hs : ∀ q, ¬ Z q → s'.mem q = s.mem q) (hZ : ∀ q, Z q → Pln q) (hk : ∀ q, Z q → Arn q → k ≤ q.toNat) :
     ∃ y : Kx V G g0 s', x.Le k Z y ∧ y.top = x.top ∧ y.P = x.P := by
   obtain ⟨Q', q1, -, -⟩ := x.Q.cel hφ hs fun q hq => (hZ q hq).1
   exact ⟨⟨x.g, x.sg, x.P, Q', x.top, x.qp, fun t ht => (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => hs a fun z => by have := mOwn ht ha; have := (hZ _ z).2; omega,
-    (hs _ fun z => (hZ _ z).2.1 rfl).trans x.topE, x.t8, x.tl, x.th⟩, ⟨q1.mono fun q hq => .inl (hZ q hq).1.1, fun _ h => h, Nat.le_refl _, fun q q1 q2 => hs q fun z => by have := hk q z q1; omega, fun q _ q2 => hs q q2⟩, rfl, rfl⟩
+    (hs _ fun z => (hZ _ z).2.1 rfl).trans x.topE, x.t8, x.tl, x.th, x.gh, x.sea.move q1.den fun a ha => hs a fun z => by have := (hZ _ z).2; unfold SeA at ha; omega⟩, ⟨q1.mono fun q hq => .inl (hZ q hq).1.1, fun _ h => h, Nat.le_refl _, fun q q1 q2 => hs q fun z => by have := hk q z q1; omega, fun q _ q2 => hs q q2, fun _ => rfl⟩, rfl, rfl⟩
 
 /-- **A store to a cell.** -/
 theorem Kx.st64 (x : Kx V G g0 s) {Z : W → Prop} {k : Nat} {a v : W} (h8 : a.toNat % 8 = 0) (ha : Pln a) (hn : ¬ Arn a) (hz : Pst a → Z a) : st64 C s.mem a v = some (upd1 s.mem a v) ∧
@@ -217,7 +222,25 @@ theorem Kx.st64 (x : Kx V G g0 s) {Z : W → Prop} {k : Nat} {a v : W} (h8 : a.t
   have hb := ha.1.1
   refine ⟨st64_dom (G.hA a h8 (by unfold BvW at hb; omega) (by unfold BvW at hb; omega)), ?_⟩
   obtain ⟨y, h1, h2⟩ := x.pln (s' := ⟨upd1 s.mem a v, s.clock, s.ffi⟩) (Z := fun q => q = a) (k := k) (.refl _) (fun q hq => upd1_ne _ _ hq) (fun q hq => hq ▸ ha) fun q hq h => absurd (hq ▸ h) hn
-  exact ⟨y, { h1 with ps := fun q q1 q2 => h1.ps q q1 fun e => q2 (e ▸ hz (e ▸ q1)) }, h2⟩
+  exact ⟨y, { h1 with ps := fun q q1 q2 => h1.ps q q1 fun e => q2 (e ▸ hz (e ▸ q1)), se := fun q2 => h1.se fun e => q2 (by subst e; exact hz (by unfold Pst; decide)) }, h2⟩
+
+/-- The context of the queries is another one. -/
+def Kx.wg (x : Kx V G g0 s) {q : NM.Blk.QCtx} {T : Nat → Expr} (h : Sea q T x.g s x.Q) : Kx V G g0 s := { x with gh := (q, T), sea := h }
+
+theorem Kx.le_wg (x : Kx V G g0 s) {q : NM.Blk.QCtx} {T : Nat → Expr} (h : Sea q T x.g s x.Q) {k : Nat} {Z : W → Prop} (hz : Z 292057776656) : x.Le k Z (x.wg h) :=
+  ⟨.refl _, fun _ h => h, Nat.le_refl _, fun _ _ _ => rfl, fun _ _ _ => rfl, fun n => absurd hz n⟩
+
+/-- **The counter of the closed forms is set to 0.** -/
+theorem Kx.seal0 (x : Kx V G g0 s) (q : NM.Blk.QCtx) (T : Nat → Expr) : ConPanqueque.Lift.st64 C s.mem 292057776696 0 = some (upd1 s.mem 292057776696 0) ∧
+    ∃ y : Kx V G g0 (⟨upd1 s.mem 292057776696 0, s.clock, s.ffi⟩ : St σ), (∀ k, x.Le k (fun q => q = 292057776656) y) ∧ y.top = x.top ∧ y.gh = (q, T) := by
+  refine ⟨st64_dom (G.hA _ (by decide) (by decide) (by decide)), ?_⟩
+  have hs : ∀ q, q ≠ 292057776696 → upd1 s.mem 292057776696 0 q = s.mem q := fun q hq => upd1_ne _ _ hq
+  obtain ⟨Q', q1, -, -⟩ := x.Q.cel (s' := ⟨upd1 s.mem 292057776696 0, s.clock, s.ffi⟩) (Z := fun q => q = 292057776696) (.refl _) hs fun q hq => by subst hq; unfold Cel BvW; decide
+  refine ⟨⟨x.g, x.sg, x.P, Q', x.top, x.qp, fun t ht => (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => hs a fun e => ?_, (hs _ (by decide)).trans x.topE, x.t8, x.tl, x.th, (q, T), .zero (upd1_self s.mem 292057776696 0)⟩,
+    fun k => ⟨q1.mono fun q hq => .inl (by subst hq; unfold BvW; decide), fun _ h => h, Nat.le_refl _, fun q q1 _ => hs q fun e => ?_, fun q q1 _ => hs q fun e => ?_, fun n => absurd rfl n⟩, rfl, rfl⟩
+  · subst e; revert q1; unfold Arn; decide
+  · subst e; revert q1; unfold Pst; decide
+  · subst e; have := mOwn ht ha; revert this; decide
 
 /-- **A store to the arena.** -/
 theorem Kx.st32 (x : Kx V G g0 s) {Z : W → Prop} {k : Nat} {a : W} (v : W) (h4 : a.toNat % 4 = 0) (h1 : 283467841536 ≤ a.toNat) (h2 : a.toNat < 287762808832) (hk : k ≤ a.toNat / 8 * 8) : ∃ m', st32 C s.mem a v = some m' ∧
@@ -225,15 +248,15 @@ theorem Kx.st32 (x : Kx V G g0 s) {Z : W → Prop} {k : Nat} {a : W} (v : W) (h4
   have e := align8_toNat a
   obtain ⟨m', e1, e2, e3, e4⟩ := st32_frame (C := C) (m := s.mem) (a := a) v h4 (G.hA _ (by omega) (by omega) (by omega))
   obtain ⟨y, h3, h5⟩ := x.pln (s' := ⟨m', s.clock, s.ffi⟩) (Z := fun q => q = align8 a) (k := k) (.refl _) (fun q hq => e4 q hq) (fun q hq => by subst hq; unfold Pln Cel BvW; omega) fun q hq _ => by subst hq; omega
-  exact ⟨m', e1, e2, e3, y, { h3 with ps := fun q q1 _ => h3.ps q q1 fun e => by subst e; unfold Pst at q1; omega }, h5⟩
+  exact ⟨m', e1, e2, e3, y, { h3 with ps := (fun q q1 _ => h3.ps q q1 fun e => by subst e; unfold Pst at q1; omega), se := (fun _ => h3.se fun c => by have := congrArg BitVec.toNat c; rw [show (292057776656 : W).toNat = 292057776656 from rfl] at this; omega) }, h5⟩
 
 /-! ### The arena -/
 
 /-- **The top of the arena moves.** -/
 theorem Kx.setTop (x : Kx V G g0 s) {t : Nat} (h8 : t % 8 = 0) (hl : 283467841536 ≤ t) (hh : t ≤ 287762808832) : ∃ y : Kx V G g0 (⟨upd1 s.mem 68719478272 (nw t), s.clock, s.ffi⟩ : St σ), y.top = t ∧ y.P = x.P ∧ (x.top ≤ t → ∀ k Z, x.Le k Z y) := by
   obtain ⟨Q', q1, -, -⟩ := x.Q.cel (s' := ⟨upd1 s.mem 68719478272 (nw t), s.clock, s.ffi⟩) (Z := fun q => q = 68719478272) (.refl _) (fun q hq => upd1_ne _ _ hq) fun q hq => by subst hq; unfold Cel BvW; decide
-  refine ⟨⟨x.g, x.sg, x.P, Q', t, x.qp, fun u hu => (x.tab u hu).imp fun _ q => q.frame (mLay G.hA u hu) fun a ha => upd1_ne _ _ fun e => ?_, upd1_self s.mem 68719478272 (nw t), h8, hl, hh⟩, rfl, rfl, fun ht k Z =>
-    ⟨q1.mono fun q hq => .inl (by subst hq; unfold BvW; decide), fun _ h => h, ht, fun q q1 _ => upd1_ne _ _ fun e => ?_, fun q q1 _ => upd1_ne _ _ fun e => ?_⟩⟩
+  refine ⟨⟨x.g, x.sg, x.P, Q', t, x.qp, fun u hu => (x.tab u hu).imp fun _ q => q.frame (mLay G.hA u hu) fun a ha => upd1_ne _ _ fun e => ?_, upd1_self s.mem 68719478272 (nw t), h8, hl, hh, x.gh, x.sea.move q1.den fun a ha => upd1_ne _ _ fun e => by subst e; revert ha; unfold SeA; decide⟩, rfl, rfl, fun ht k Z =>
+    ⟨q1.mono fun q hq => .inl (by subst hq; unfold BvW; decide), fun _ h => h, ht, fun q q1 _ => upd1_ne _ _ fun e => ?_, fun q q1 _ => upd1_ne _ _ fun e => ?_, fun _ => rfl⟩⟩
   · subst e; revert q1; unfold Arn; decide
   · subst e; revert q1; unfold Pst; decide
   · subst e; have := mOwn hu ha; have a1 : (68719478272 : W).toNat = 68719478272 := rfl; omega
@@ -276,8 +299,8 @@ theorem Kx.backQ (x : Kx V G g0 s) {Z : W → Prop} {R : ∀ (g : State) (s : St
     · exact .inr (.inr (ownXO x))
   have hm : ∀ q, BvW q → ¬ (q.toNat = 68719478288 ∨ q.toNat = 68719478296 ∨ (68719482176 ≤ q.toNat ∧ q.toNat < 68719482240) ∨ (224145702912 ≤ q.toNat ∧ q.toNat < 224682573824)) → s'.mem q = s.mem q :=
     fun q q1 q2 => h1.mem q q1.nqu (fun x => q2 (hx q x)) q1.g
-  refine ⟨⟨g', _, _, Q', x.top, x.qp.seq hq, fun t ht => ?_, (hm _ (by unfold BvW; decide) (by decide)).trans x.topE, x.t8, x.tl, x.th⟩,
-    fun k => ⟨h1.mono fun q hq => .inl (by have := hx q hq; unfold BvW; omega), fun _ p => p.1, Nat.le_refl _, fun q q1 _ => hm q (.arn q1) (by unfold Arn at q1; omega), fun q q1 _ => hm q q1.bk (by unfold Pst at q1; omega)⟩, h3, fun _ p => p.2, rfl, h2⟩
+  refine ⟨⟨g', _, _, Q', x.top, x.qp.seq hq, fun t ht => ?_, (hm _ (by unfold BvW; decide) (by decide)).trans x.topE, x.t8, x.tl, x.th, x.gh, x.sea.move h1.den fun a ha => hm a ha.bv (by unfold SeA at ha; omega)⟩,
+    fun k => ⟨h1.mono fun q hq => .inl (by have := hx q hq; unfold BvW; omega), fun _ p => p.1, Nat.le_refl _, fun q q1 _ => hm q (.arn q1) (by unfold Arn at q1; omega), fun q q1 _ => hm q q1.bk (by unfold Pst at q1; omega), fun _ => rfl⟩, h3, fun _ p => p.2, rfl, h2⟩
   rcases List.mem_cons.1 ht with rfl | ht
   · exact hR _ _ _ h2
   · refine (x.tab t (.tail _ ht)).imp fun _ q => q.frame (mLay G.hA t (.tail _ ht)) fun a ha => ?_

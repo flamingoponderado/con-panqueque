@@ -20,45 +20,6 @@ theorem headArgs2_args (fs : State) (v : Nat) : (headArgs2 fs v).2 = argsD fs v 
   | none => rw [show rowD fs v = .none from by unfold rowD; rw [h]; rfl]
   | some r => rw [NM.L2.rowD_of h]; cases r <;> rfl
 
-theorem unfRow_of_head {fs : State} {v : Nat} (h : unfHead2 fs v ≠ none) : unfRow fs (rowD fs (headArgs2 fs v).1) = true := by
-  unfold unfHead2 at h
-  cases hr : rowD fs (headArgs2 fs v).1 with
-  | const c ls =>
-    rw [hr] at h
-    by_cases q : (fs.ct c).kind = 2 ∧ (fs.ct c).nlps = (fs.atoms.lvls ls).length
-    · unfold unfRow; simp [q.1, q.2]
-    · exact absurd (ite_eq_right q) h
-  | _ => rw [hr] at h; exact absurd rfl h
-
-/-- `unfold` at a head that unfolds. -/
-theorem runs_unfM {ops : AtomOps} {Sx : Nat → Steps} (hSu : ∀ k, (Sx k).unf = unf2) {fs fs' : State} {v : Nat} {o : Option Nat} (hu : unfHead2 fs v ≠ none) (h : Runs (unfR ops Sx v) fs o fs') :
-    ∃ r, o = some r ∧ Runs (fun k => unfoldM2 ops (Sx k.1) k.2 v) fs r fs' := by
-  have hy := unfRow_of_head hu
-  obtain ⟨N, seg, mh, mhl, h⟩ := h
-  have key : ∀ i : Nat × Nat, N ≤ i.1 → N ≤ i.2 → ∀ t, ∃ r, o = some r ∧ unfoldM2 ops (Sx i.1) i.2 v fs (mh ++ t) = .ok r fs' seg := fun i h1 h2 t => by
-    have q := h i h1 h2 t
-    unfold unfR at q
-    unfold unfoldM2
-    rw [hSu] at q ⊢
-    unfold unf2 at q ⊢
-    rw [read_bind, hy] at q
-    rw [read_bind, hy]
-    dsimp only at q ⊢
-    generalize memo2 (getRed2 v) (putRed2 v) ((Sx i.1).delta v >>= fun p => applyAll2 ops (Sx i.1) i.2 p.1 p.2) = m at q ⊢
-    have q : NM.L2.K.bind m (fun e => (Pure.pure (some e) : K (Option Nat))) fs (mh ++ t) = _ := q
-    unfold NM.L2.K.bind at q
-    cases hm : m fs (mh ++ t) with
-    | ok a s1 g1 =>
-      rw [hm] at q
-      have q : (NM.L2.Res.ok (some a) s1 (g1 ++ [])) = .ok o fs' seg := q
-      cases q
-      exact ⟨a, rfl, by rw [List.append_nil]⟩
-    | _ => rw [hm] at q; exact nomatch q
-  obtain ⟨r, rfl, -⟩ := key (N, N) (Nat.le_refl _) (Nat.le_refl _) []
-  refine ⟨r, rfl, N, seg, mh, mhl, fun i h1 h2 t => ?_⟩
-  obtain ⟨r', e, q⟩ := key i h1 h2 t
-  cases e; exact q
-
 section
 variable {slot : Nat → Nat → Nat} {cmp : LvlCmp}
 
@@ -193,13 +154,7 @@ theorem lzCtx_of (i : ι) (c : Lsp) : LzCtx hctx hD hX slot S Lp Rl ((Tw i 0).wi
   lit ty b s I fs v hl h hv := by
     rw [Fd_reduce_nat hctx]
     exact litAtV_of H.env (H.cfg i 0 c) H.domB H.domBl H.domS (H.ct i 0 c).mj (H.ct i 0 c).rd (fun _ _ _ => rfl) (K.r i c 0 (.inl rfl)).2 ty b s I fs v hl h hv
-  unf ty b s I fs v hl h hv hu := by
-    rw [Fd_unfold hctx]
-    refine (unfold_wp (Sx := towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp) hctx (lvlOps_ok slot) (lvlInst_ok slot) H.env (fun wr cells ty N => eval_lvl hctx hD hX slot S N) (fun _ => rfl) (fun _ => rfl) (H.ct i 0 c).rd (H.ct i 0 c).def
-      (instAt_lvl hctx hD hX H.err1 slot S _) (K.r i c 0 (.inl rfl)).1 (Nat.le_of_lt hl) h hv).imp ?_ fun _ _ _ e => e
-    rintro _ s' ⟨o, fs', I', ty', ⟨a1, a2, rfl⟩, st⟩
-    obtain ⟨r, rfl, a3⟩ := runs_unfM (fun _ => rfl) hu a1
-    exact ⟨r, fs', I', ty', ⟨a3, a2 r rfl, rfl⟩, st⟩
+  unf ty b s I fs v hl h hv hu := by rw [Fd_mstep hctx]; exact (K.r i c 0 (.inl rfl)).st ty b s I fs v hl h hv hu
   app ty b s I fs u v hl h hu hv := app_rule_wp (K.pj i c) (H.ct i 0 c) (K.apc H i c) (H.cheap i) (K.f i).2.1 (K.iop H i c 0 (.inl rfl)) (lvsEqAt_of H.err1 H.env (H.leq i 0 c) H.cmpOK) (Nat.le_of_lt hl) h hu hv
   apn fs u v h := runs_app_no h (headArgs2_args fs u) (headArgs2_args fs v)
   one ty b s I fs v u hl h hv hu := by
@@ -236,7 +191,7 @@ end
 section
 variable {T : RestSvc σ (lvlSvc hctx hD hX slot S).A} {M : Nat}
 theorem RAt.mono (h : RAt (lvlSvc hctx hD hX slot S) T cmp nn M) (hN : N ≤ M) : RAt (lvlSvc hctx hD hX slot S) T cmp nn N :=
-  ⟨fun ty b s I fs v hl => h.1 ty b s I fs v (Nat.lt_of_lt_of_le hl hN), fun ty b s I fs v hl => h.2 ty b s I fs v (Nat.lt_of_lt_of_le hl hN)⟩
+  ⟨fun ty b s I fs v hl => h.1 ty b s I fs v (Nat.lt_of_lt_of_le hl hN), fun ty b s I fs v hl => h.2 ty b s I fs v (Nat.lt_of_lt_of_le hl hN), fun ty b s I fs v hl => h.3 ty b s I fs v (Nat.lt_of_lt_of_le hl hN)⟩
 end
 
 section

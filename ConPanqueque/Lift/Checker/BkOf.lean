@@ -68,7 +68,7 @@ theorem Iv3.kx (h : Iv3 R env g s) (hφ : SameF s.ffi s'.ffi) (hm : ∀ q, q ≠
       · exact io'.xo
       rcases List.mem_cons.1 ht with rfl | ht
       · exact ix'.ix
-      · obtain rfl := List.mem_singleton.1 ht; exact ix'.ix2, ht, by decide, by decide, by decide⟩
+      · obtain rfl := List.mem_singleton.1 ht; exact ix'.ix2, ht, by decide, by decide, by decide, (⟨2 ^ 32, fun _ => .none, fun _ => []⟩, fun _ => default), .none⟩
   refine ⟨x, ⟨Nat.le_trans i1 q1.le, fun n hn => (q1.id n (Nat.lt_of_lt_of_le hn i1)).trans (i2 n hn), hn, fun n hn => (q1.ab n (Nat.lt_of_lt_of_le hn i1)).trans (i4 n hn),
     i5.grow (fun q hq => hm q fun e => by subst e; revert hq; unfold PinA; decide) q1.name q1.le q1.ab q1.id q1.nml⟩, rfl, io', ix', ?_, ?_, ?_⟩
   · obtain ⟨f, hf⟩ := ix'.im

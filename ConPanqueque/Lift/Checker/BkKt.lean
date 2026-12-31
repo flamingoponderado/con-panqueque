@@ -114,9 +114,10 @@ theorem Kx.qMore (x : Kx V G g0 s) {p : W} {cap : Nat} {es : List QE} (h : x.Tl 
       have := congrArg BitVec.toNat e
       rw [ad4_toNat (by omega), ad4_toNat (by omega)] at this; omega
   rintro vs s5 ⟨-, rfl, z, z1, z2, z3⟩
-  obtain ⟨o1, u, u1, u2, -⟩ := z.st64 (Z := TlC) (k := z.top) (a := 292057776664) (v := p') (by decide) (by unfold Pln Cel BvW; decide) (by unfold Arn; decide) fun _ => .inr rfl
+  obtain ⟨o1, u, u0, u2, -⟩ := z.st64 (Z := fun q => q = 292057776664) (k := z.top) (a := 292057776664) (v := p') (by decide) (by unfold Pln Cel BvW; decide) (by unfold Arn; decide) fun _ => rfl
+  have u1 : z.Le z.top TlC u := u0.mono (Nat.le_refl _) fun _ q => .inr q
   have xu : x.Le x.top TlC u := z1.no.trans u1 z1.top
-  refine wp_upd (by exact o1) (wp_pure ⟨u, p', xu, ⟨?_, upd1_self s5.mem 292057776664 p', ⟨by omega, by omega, by rw [u2]; have := z2.2.2; omega⟩, Nat.le_add_right _ _, fun j hj => ?_⟩, y2⟩)
+  refine wp_upd (by exact o1) (wp_pure ⟨u, p', xu, ⟨?_, upd1_self s5.mem 292057776664 p', ⟨by omega, by omega, by rw [u2]; have := z2.2.2; omega⟩, Nat.le_add_right _ _, fun j hj => ?_, (u0.se (by decide)).trans ((z1.se id).trans h.se)⟩, y2⟩)
   · exact (upd1_ne (a := 292057776664) s5.mem p' (show (292057776656 : W) ≠ 292057776664 by decide)).trans ((z1.ps _ (by unfold Pst; decide) id).trans h.nq)
   · obtain ⟨w, l, a1, a2, a3, a4⟩ := h.ent j hj
     obtain ⟨b1, b2⟩ := pr8_ad4 (p := p) (j := j) (by omega) (by omega)

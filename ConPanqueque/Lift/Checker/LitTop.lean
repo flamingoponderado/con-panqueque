@@ -32,7 +32,8 @@ theorem whnf_tower4 {M : Nat} {lo : LvlOps} (hcmp : cmp.OK) (hX1 : ∀ s, X (nm 
       CnvAt (lvlSvc hctx hD hX slot S) T (towO (lvlOps slot) (lvlInst slot) litOps lo cmp) nn N ∧ ChkAt (lvlSvc hctx hD hX slot S) T (towO (lvlOps slot) (lvlInst slot) litOps lo cmp) nn N)
     (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) litOps lo cmp) nn N → WfAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) litOps lo cmp) nn N → WgAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) litOps lo cmp) nn N → MwAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) litOps lo cmp) nn N) :
     ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) litOps lo cmp) nn N ∧
-      WnAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) litOps lo cmp) nn N :=
+      WfAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) litOps lo cmp) nn N ∧
+      WgAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) litOps lo cmp) nn N :=
   whnf_tower3 hcmp hX1 hV hT hL hA hC (succRd_of hG) (litCtorAt_of hV hG hDb hDs) (projLitAt_of hV hG hDb hBl hDs hT.rd fun _ _ _ _ => rfl) hI
     (fun _ _ _ h => litAt_of (ops := lvlOps slot) hV hG hDb hBl hDs hT.mj hT.rd (fun _ _ _ => rfl) h) hMw
 end

@@ -104,7 +104,7 @@ theorem Kx.stA (x : Kx V G g0 s) {a : W} (v : W) (h8 : a.toNat % 8 = 0) (h1 : 28
     ∃ y : Kx V G g0 (⟨upd1 s.mem a v, s.clock, s.ffi⟩ : St σ), x.Le a.toNat NoW y ∧ y.top = x.top := by
   refine ⟨st64_dom (G.hA a h8 (by omega) (by omega)), ?_⟩
   obtain ⟨y, y1, y2, -⟩ := x.pln (s' := ⟨upd1 s.mem a v, s.clock, s.ffi⟩) (Z := fun q => q = a) (k := a.toNat) (.refl _) (fun q hq => upd1_ne _ _ hq) (fun q hq => by subst hq; unfold Pln Cel BvW; omega) fun q hq _ => by subst hq; exact Nat.le_refl _
-  exact ⟨y, { y1 with ps := fun q q1 _ => y1.ps q q1 fun e => by subst e; unfold Pst at q1; omega }, y2⟩
+  exact ⟨y, { y1 with ps := fun q q1 _ => y1.ps q q1 fun e => by subst e; unfold Pst at q1; omega, se := fun _ => y1.se fun e => by have hs : (292057776656 : W).toNat = 292057776656 := rfl; rw [e] at hs; omega }, y2⟩
 
 /-! ### The state with the openings -/
 

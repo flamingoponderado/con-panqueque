@@ -13,7 +13,7 @@ variable {σ : Type}
 
 /-! ### The text -/
 
-abbrev nUnf : MlS := nm [117, 110, 102, 111, 108, 100]
+abbrev nUnf : MlS := nm [109, 95, 115, 116, 101, 112]
 abbrev nWc : MlS := nm [119, 104, 110, 102, 95, 99, 111, 114, 101]
 abbrev nWf : MlS := nm [119, 104, 110, 102, 95, 99, 111, 114, 101, 95, 102, 117, 108, 108]
 abbrev nOne : MlS := nm [111, 110, 101, 95, 115, 105, 100, 101, 100]
@@ -30,10 +30,8 @@ abbrev nHd : MlS := nm [104, 101, 97, 100, 95, 111, 107]
 
 /-- Both sides unfold. -/
 noncomputable def lzBoth (C : Ctx) (x : List W) : PM σ SR :=
-  (Fd C Nm.prog nUnf [x.getD 12 0]).call (fun w => PM.popS List.tail
-    (((Fd C Nm.prog nWc [w]).call (fun w_2 => PM.pure (SR.norm (w :: x.set 12 w_2))) PM.throw).seqS fun x =>
-      (Fd C Nm.prog nUnf [x.getD 14 0]).call (fun w => PM.popS List.tail
-        ((Fd C Nm.prog nWc [w]).call (fun w_2 => PM.pure (SR.norm (w :: x.set 14 w_2))) PM.throw)) PM.throw)) PM.throw
+  ((Fd C Nm.prog nUnf [x.getD 12 0]).call (fun w => PM.pure (SR.norm (x.set 12 w))) PM.throw).seqS fun x =>
+    (Fd C Nm.prog nUnf [x.getD 13 0]).call (fun w => PM.pure (SR.norm (x.set 13 w))) PM.throw
 
 /-- `app_rule` under the budget of the attempts. -/
 noncomputable def lzAtt (C : Ctx) (v g : W) (x : List W) : PM σ SR :=
@@ -70,8 +68,7 @@ noncomputable def lzApp (C : Ctx) (x : List W) : PM σ SR :=
 /-- Both sides unfolded once are the same. -/
 noncomputable def lzMeet (C : Ctx) (w : W) (x : List W) : PM σ SR :=
   if w = 0 then PM.pure (SR.norm (w >>> 1 :: w :: x)) else (Fd C Nm.prog nUnf [x.getD 12 0]).call (fun w_1 => PM.popS List.tail
-    ((Fd C Nm.prog nWc [w_1]).call (fun w_2 => PM.popS List.tail ((Fd C Nm.prog nUnf [x.getD 13 0]).call (fun w_3 => PM.popS List.tail
-      ((Fd C Nm.prog nWc [w_3]).call (fun w_4 => if w_2 = w_4 then PM.pure (SR.retv 1) else PM.pure (SR.norm (w_3 :: w_2 :: w_1 :: w >>> 1 :: 0 :: x))) PM.throw)) PM.throw)) PM.throw)) PM.throw
+    ((Fd C Nm.prog nUnf [x.getD 13 0]).call (fun w_2 => if w_1 = w_2 then PM.pure (SR.retv 1) else PM.pure (SR.norm (w_1 :: w >>> 1 :: 0 :: x))) PM.throw)) PM.throw
 
 /-- The same head on both sides. -/
 noncomputable def lzHead (C : Ctx) (x : List W) : PM σ SR :=
@@ -95,12 +92,10 @@ noncomputable def lzLow (C : Ctx) (v v_3 : W) (x : List W) : PM σ SR :=
 /-- Behind the test of the lower side: the higher rank first. -/
 noncomputable def lzHigh (C : Ctx) (x : List W) : PM σ SR :=
   (if x.getD 0 0 < x.getD 1 0 then
-      (Fd C Nm.prog nUnf [x.getD 12 0]).call (fun w => PM.popS List.tail
-        (((Fd C Nm.prog nWc [w]).call (fun w_2 => PM.pure (SR.norm (w :: x.set 12 w_2))) PM.throw).seqS fun x => PM.pure (SR.cont x))) PM.throw
+      ((Fd C Nm.prog nUnf [x.getD 12 0]).call (fun w => PM.pure (SR.norm (x.set 12 w))) PM.throw).seqS fun x => PM.pure (SR.cont x)
       else PM.pure (SR.norm x)).seqS fun x =>
     (if x.getD 1 0 < x.getD 0 0 then
-      (Fd C Nm.prog nUnf [x.getD 13 0]).call (fun w => PM.popS List.tail
-        (((Fd C Nm.prog nWc [w]).call (fun w_2 => PM.pure (SR.norm (w :: x.set 13 w_2))) PM.throw).seqS fun x => PM.pure (SR.cont x))) PM.throw
+      ((Fd C Nm.prog nUnf [x.getD 13 0]).call (fun w => PM.pure (SR.norm (x.set 13 w))) PM.throw).seqS fun x => PM.pure (SR.cont x)
       else PM.pure (SR.norm x)).seqS fun x => (lzHead C x).seqS fun x => lzBoth C x
 
 /-- Both sides unfold: the ranks. -/
@@ -114,15 +109,13 @@ noncomputable def lzOne (C : Ctx) (x : List W) : PM σ SR :=
   (if x.getD 0 0 = 0 then
     (Fd C Nm.prog nOne [x.getD 11 0, x.getD 10 0]).call (fun w => PM.popS List.tail
       ((if w = 0 then if x.getD 6 0 = 6 then (Fd C Nm.prog nWh [x.getD 10 0]).call (fun w_2 => PM.pure (SR.norm (w :: x.set 10 w_2))) PM.throw
-          else (Fd C Nm.prog nUnf [x.getD 10 0]).call (fun w_2 => PM.popS List.tail
-          ((Fd C Nm.prog nWc [w_2]).call (fun w_3 => PM.pure (SR.norm (w_2 :: w :: x.set 10 w_3))) PM.throw)) PM.throw
+          else (Fd C Nm.prog nUnf [x.getD 10 0]).call (fun w_2 => PM.pure (SR.norm (w :: x.set 10 w_2))) PM.throw
         else PM.pure (SR.norm (w :: x.set 11 w))).seqS fun x => PM.pure (SR.cont x))) PM.throw
     else PM.pure (SR.norm x)).seqS fun x =>
   (if x.getD 1 0 = 0 then
     (Fd C Nm.prog nOne [x.getD 10 0, x.getD 11 0]).call (fun w => PM.popS List.tail
       ((if w = 0 then if x.getD 7 0 = 6 then (Fd C Nm.prog nWh [x.getD 11 0]).call (fun w_2 => PM.pure (SR.norm (w :: x.set 11 w_2))) PM.throw
-          else (Fd C Nm.prog nUnf [x.getD 11 0]).call (fun w_2 => PM.popS List.tail
-          ((Fd C Nm.prog nWc [w_2]).call (fun w_3 => PM.pure (SR.norm (w_2 :: w :: x.set 11 w_3))) PM.throw)) PM.throw
+          else (Fd C Nm.prog nUnf [x.getD 11 0]).call (fun w_2 => PM.pure (SR.norm (w :: x.set 11 w_2))) PM.throw
         else PM.pure (SR.norm (w :: x.set 10 w))).seqS fun x => PM.pure (SR.cont x))) PM.throw
     else PM.pure (SR.norm x)).seqS fun x => lzRank C x
 

@@ -125,7 +125,7 @@ theorem Kx.clssCtors (x : Kx V G g0 s) {names : List Name} {tv : List Expr} {Ms 
   refine wp_call (((x.dec.minMarks (F := F) ((x.le_dec (k := 0) (Z := NoW)).im him noImW) h0 hq ((x.le_dec (k := x.top) (Z := NoW)).slT (Nat.le_refl _) hS) hsn hB (Nat.le_of_lt hc2))).imp (fun _ s1 ⟨r, r1, F', r2, r3⟩ => wp_pure ?_) fun _ _ _ q => wp_throw q)
   have xr : x.Le x.top ImW r := x.le_dec.trans r1 (Nat.le_refl _)
   have nI : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292058824704 → ¬ ImW q := fun q h z => by have := ownIm z; omega
-  have cr : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292058824704 → s1.mem q = s.mem q := fun q h => xr.ps _ (by unfold Pst; omega) (nI q h)
+  have cr : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776696 → s1.mem q = s.mem q := fun q h => xr.ps _ (by unfold Pst; omega) (nI q ⟨h.1, by omega⟩)
   have rR : r.RcS names tv Ms js := hR.rsI (xr.mono (Nat.le_refl _) fun _ q => .inr q) (r2.mem fun n => by rw [r3.1 n 1 (by decide)]; exact hF1 n)
   have rW : r.Wks H st l t := hW.rs (xr.mono (Nat.le_refl _) fun _ q => .inr q)
   have rS : r.SlT lo p sl := xr.slT (Nat.le_refl _) hS
@@ -143,7 +143,7 @@ theorem Kx.clssCtors (x : Kx V G g0 s) {names : List Name} {tv : List Expr} {Ms 
     refine ⟨y, (xr.mono (Nat.le_refl _) fun _ q => .inr q).trans (y1.mono (Nat.le_refl _) fun _ q => q.rs) xr.top, ⟨F', y1.im r2 fun _ q => q.nim, r3⟩, y2, e5.symm.trans (Classical.not_not.1 q), fun c h => ⟨(rI c h).keep (by omega) y1 (Nat.le_refl _) fun q q1 q2 z => by unfold CtsZ at z; omega, y3 c h⟩, Y, N, y4⟩
   rintro i vs s5 hi' ⟨-, rfl, y, y1, y2, y3, Y, N, y4⟩
   have xd := y1.trans (y.le_dec (k := y.top) (Z := CtsZ)) y1.top
-  have c5 : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292058824704 ∧ q.toNat % 8 = 0 → ld64 C s5.dec.mem q = some (s1.mem q) := fun q h => (y.dec.dm _ _ h).trans (congrArg some (xd.ps _ (by unfold Pst; omega) fun z => by unfold CtsZ at z; omega))
+  have c5 : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776696 ∧ q.toNat % 8 = 0 → ld64 C s5.dec.mem q = some (s1.mem q) := fun q h => (y.dec.dm _ _ ⟨h.1, by omega, h.2.2⟩).trans (congrArg some (xd.ps _ (by unfold Pst; omega) fun z => by unfold CtsZ at z; omega))
   obtain ⟨t1, -⟩ := hM.wd xd (Nat.le_refl _) hi'
   obtain ⟨-, -, -, -, -, -, -, -, ⟨nc1, nc2⟩, -⟩ := hM.2.2.2.2.2 i hi'
   have hct : Ms[i].ctors.length < 2 ^ 31 := by omega

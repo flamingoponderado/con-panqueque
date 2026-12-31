@@ -599,6 +599,11 @@ structure RunQ (Q : SR → St σ → Prop) : Prop where
   cont : ∀ {r tr hk n e : W} {s' : St σ}, RI tr hk n e s' → Q (.cont [r, tr, base, hk, n, e]) s'
   brk : ∀ {r tr hk n e : W} {s' : St σ}, RE r tr s' → Q (.brk [r, tr, base, hk, n, e]) s'
 
+/-- **A node**, behind its application case. -/
+theorem nodeR1_wp (K : RC) {t q r tr n e : W} {s1 : St σ} (h : NI t q tr n e s1) {Q : SR → St σ → Prop} (hQ' : NQ Q) : wp (nodeR1 C [t, q, r, tr, base, 0, n, e]) Q X s1 :=
+  node_step hQ' (fun c Q' q => by subst c; exact nodeLam_wp K h q) (node_step hQ' (fun c Q' q => by subst c; exact nodeVar_wp K h q) (node_step hQ' (fun c Q' q => by subst c; exact nodeConst_wp K h q)
+      (node_step hQ' (fun c Q' q => by subst c; exact nodeApp2_wp K h q) (node_step hQ' (fun c Q' q => by subst c; exact nodeLet_wp K h q) (node_step hQ' (fun c Q' q => by subst c; exact nodeProj_wp K h q) (nodeLast_wp K h hQ'))))))
+
 /-- **A node.** -/
 theorem runNode_wp (K : RC) {r tr n e : W} {s1 : St σ} (h : RI tr 0 n e s1) {Q : SR → St σ → Prop}
     (hQ : RunQ (hctx := hctx) (hD := hD) (hX := hX) (T := T) (Sx := Sx) (nn := nn) (N := N) (v0 := v0) (base := base) (P := P) (ty := ty) (m := m) (φ := φ) (I := I) (fs := fs) Q) :
@@ -613,16 +618,13 @@ theorem runNode_wp (K : RC) {r tr n e : W} {s1 : St σ} (h : RI tr 0 n e s1) {Q 
   show wp (PM.ev (fun x => ld8 C x.mem (I'.N a <<< (4 : Nat) + 12)) fun v => PM.popS (fun vs => vs.tail.tail) ((if v = 4 then nodeApp1 C [r, tr, base, 0, I'.N a, e] v else PM.pure (SR.norm [v, I'.N a <<< (4 : Nat), r, tr, base, 0, I'.N a, e])).seqS (nodeR1 C))) Q X s1
   refine wp_ev (a := t) (by exact t1) (wp_popS ?_)
   have hQ' : NQ (popQ (fun vs => vs.tail.tail) Q) := ⟨fun h => hQ.cont h, fun h => hQ.brk h⟩
-  have rest : ∀ {t q r tr n e : W} {s' : St σ}, NI t q tr n e s' → wp (nodeR1 C [t, q, r, tr, base, 0, n, e]) (popQ (fun vs => vs.tail.tail) Q) X s' := fun h =>
-    node_step hQ' (fun c Q' q => by subst c; exact nodeLam_wp K h q) (node_step hQ' (fun c Q' q => by subst c; exact nodeVar_wp K h q) (node_step hQ' (fun c Q' q => by subst c; exact nodeConst_wp K h q)
-      (node_step hQ' (fun c Q' q => by subst c; exact nodeApp2_wp K h q) (node_step hQ' (fun c Q' q => by subst c; exact nodeLet_wp K h q) (node_step hQ' (fun c Q' q => by subst c; exact nodeProj_wp K h q) (nodeLast_wp K h hQ'))))))
   have hN : NI t (I'.N a <<< (4 : Nat)) tr (I'.N a) e s1 := ⟨ty', b', I', fs', ws, Ds, a, ii, l, hS, rfl, ha, he, rfl, t1⟩
   by_cases c : t = 4
   · subst c
     rw [ite_eq_left rfl]
-    exact wp_seqS (nodeApp1_wp K hN ⟨fun h => hQ'.cont h, fun h => hQ'.brk h⟩ fun h => rest h)
+    exact wp_seqS (nodeApp1_wp K hN ⟨fun h => hQ'.cont h, fun h => hQ'.brk h⟩ fun h => nodeR1_wp K h hQ')
   · rw [ite_eq_right c]
-    exact wp_seqS (wp_pure (rest hN))
+    exact wp_seqS (wp_pure (nodeR1_wp K hN hQ'))
 
 /-- **The kinds of the values** that the machine goes on from. -/
 theorem val_kind {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs : State} (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {v : Nat} (hv : VOK fs v) : ∃ t, ld8 C s.mem (I.V v <<< (5 : Nat) + 20) = some t ∧
@@ -720,10 +722,10 @@ theorem val_src {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs : State} (hP : EPr
     unfold argsD; rw [hrr]
     cases rr <;> first | rfl | exact absurd ⟨_, _, rfl⟩ c
 
-/-- **A reference**: evaluated; what applies goes on with its head, its own arguments on the stack. -/
-theorem runRef_wp (K : RC) {r tr n e : W} {s1 : St σ} (h : RI tr 1 n e s1) {Q : SR → St σ → Prop}
+/-- **A reference**, evaluated: what applies goes on with its head, its own arguments on the stack. -/
+theorem refRest_wp (K : RC) {r tr n e : W} {s1 : St σ} (h : RI tr 1 n e s1) {Q : SR → St σ → Prop}
     (hQ : RunQ (hctx := hctx) (hD := hD) (hX := hX) (T := T) (Sx := Sx) (nn := nn) (N := N) (v0 := v0) (base := base) (P := P) (ty := ty) (m := m) (φ := φ) (I := I) (fs := fs) Q) :
-    wp (runRef C [r, tr, base, 1, n, e]) Q X s1 := by
+    wp (refRest C [r, tr, base, 1, n, e]) Q X s1 := by
   obtain ⟨ty', b', I', fs', ws, Ds, hkn, V, hS, hk0, hH⟩ := h
   have hr : RefM ty'.pool.ms.at_ I' fs' n V := by
     cases hH with
@@ -731,24 +733,8 @@ theorem runRef_wp (K : RC) {r tr n e : W} {s1 : St σ} (h : RI tr 1 n e s1) {Q :
     | ref h => exact h
     | const h => rcases h with rfl | rfl <;> exact absurd hk0 (by decide)
   clear hH hk0
-  dsimp only [runRef]
-  refine wp_seqI (fun ys s2 => s2 = s1 ∧ ys = [r, tr, base, 1, n, e]) (wp_ite (fun c => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
-  · have hP := hS.st.pre.pre
-    have c : n.toNat < 2 ^ 28 := c
-    cases hr with
-    | lit h1 h2 => omega
-    | cell hi hx hs => rw [hx, cref_toNat (by omega)] at c; omega
-    | @val v hv hx =>
-      subst hx
-      obtain ⟨u, u1, u2⟩ := hP.tagR hv
-      refine wp_ev (a := u) (by exact u1) (wp_ite (fun q => ?_) fun _ => wp_pure ⟨rfl, rfl⟩)
-      obtain ⟨c, ls, g1, hc, hls, hls', r1, r2⟩ := u2 q
-      refine wp_ev (a := nw ls) (by exact r2) (wp_ev (a := nw c) (by exact r1) (wp_pure ?_))
-      have ev : absV fs' v = .const (fs'.atoms.name c) (fs'.atoms.lvls ls) := hS.wf.absV_eq g1
-      rw [ev] at hS
-      exact hQ.cont ⟨ty', b', I', fs', ws, Ds, 2, _, hS, rfl, .const (.inl rfl) hc hls' hls⟩
-  rintro ys s2 ⟨rfl, rfl⟩
-  refine wp_seqS (wp_callC hS.clk (fun hc => by rw [Fd_mforce hctx]; exact K.M.force v0 ty' b' s2.dec I' fs' n V (hS.ini K hc) hr (hS.rea K).head) ?_)
+  dsimp only [refRest]
+  refine wp_seqS (wp_callC hS.clk (fun hc => by rw [Fd_mforce hctx]; exact K.M.force v0 ty' b' s1.dec I' fs' n V (hS.ini K hc) hr (hS.rea K).head) ?_)
   rintro r s3 hc3 ⟨ty3, I3, fs3, hm3, R, hR, hF⟩
   have hS3 := (hS.call hc3 hm3).red (Cur2 := .app R Ds) fun env henv => .head _ (hF env henv)
   clear hS hr hF hm3 hc3
@@ -837,5 +823,36 @@ theorem runRef_wp (K : RC) {r tr n e : W} {s1 : St σ} (h : RI tr 1 n e s1) {Q :
     rintro _ s6 hc6 hw
     obtain ⟨b6, hS6⟩ := hw hc6
     exact wp_pure (wp_pure (wp_pure (hQ.cont ⟨_, b6, I3, fs3, _, _, 2, _, hS6, rfl, .const (.inl rfl) hc hls hls'⟩)))
+
+/-- **A reference**: a constant's value is entered at once. -/
+theorem runRef_wp (K : RC) {r tr n e : W} {s1 : St σ} (h : RI tr 1 n e s1) {Q : SR → St σ → Prop}
+    (hQ : RunQ (hctx := hctx) (hD := hD) (hX := hX) (T := T) (Sx := Sx) (nn := nn) (N := N) (v0 := v0) (base := base) (P := P) (ty := ty) (m := m) (φ := φ) (I := I) (fs := fs) Q) :
+    wp (runRef C [r, tr, base, 1, n, e]) Q X s1 := by
+  have h0 := h
+  obtain ⟨ty', b', I', fs', ws, Ds, hkn, V, hS, hk0, hH⟩ := h
+  have hr : RefM ty'.pool.ms.at_ I' fs' n V := by
+    cases hH with
+    | node h => exact absurd hk0 (by decide)
+    | ref h => exact h
+    | const h => rcases h with rfl | rfl <;> exact absurd hk0 (by decide)
+  clear hH hk0
+  dsimp only [runRef]
+  refine wp_seqI (fun ys s2 => s2 = s1 ∧ ys = [r, tr, base, 1, n, e]) (wp_ite (fun c => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
+  · have hP := hS.st.pre.pre
+    have c : n.toNat < 2 ^ 28 := c
+    cases hr with
+    | lit h1 h2 => omega
+    | cell hi hx hs => rw [hx, cref_toNat (by omega)] at c; omega
+    | @val v hv hx =>
+      subst hx
+      obtain ⟨u, u1, u2⟩ := hP.tagR hv
+      refine wp_ev (a := u) (by exact u1) (wp_ite (fun q => ?_) fun _ => wp_pure ⟨rfl, rfl⟩)
+      obtain ⟨c, ls, g1, hc, hls, hls', r1, r2⟩ := u2 q
+      refine wp_ev (a := nw ls) (by exact r2) (wp_ev (a := nw c) (by exact r1) (wp_pure ?_))
+      have ev : absV fs' v = .const (fs'.atoms.name c) (fs'.atoms.lvls ls) := hS.wf.absV_eq g1
+      rw [ev] at hS
+      exact hQ.cont ⟨ty', b', I', fs', ws, Ds, 2, _, hS, rfl, .const (.inl rfl) hc hls' hls⟩
+  rintro ys s2 ⟨rfl, rfl⟩
+  exact refRest_wp K h0 hQ
 end
 end ConPanqueque.Lift.Stores

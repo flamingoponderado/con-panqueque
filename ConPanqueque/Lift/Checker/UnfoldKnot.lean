@@ -76,7 +76,8 @@ theorem whnf_knot2 {M : Nat} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (h
     (hCt : CtRd L T nn) (hDf : DefRd L T nn IP) (hIn : InstAt L io IP) (hLit : ProjLitAt L T Sb nn)
     (hI : ∀ N, N < M → WhAt L T Sx nn N → WnAt L T Sx nn N → IotaAt L T Sx Sb nn N) (hLi : ∀ N, N < M → WhAt L T Sx nn N → WnAt L T Sx nn N → LitAt L T Sx nn N)
     (hMw : ∀ N, N < M → WhAt L T Sx nn N → WfAt L T Sx nn N → WgAt L T Sx nn N → MwAt L T Sx nn N) :
-    ∀ N, N ≤ M → WhAt L T Sx nn N ∧ WnAt L T Sx nn N :=
+    ∀ N, N ≤ M → WhAt L T Sx nn N ∧ WfAt L T Sx nn N ∧
+      WgAt L T Sx nn N :=
   whnf_knot hctx hops hV hE hSx hSp hCt hLit hI hLi (fun N _ h _ => unf_at hctx hops hio hV hE hSu hSd hCt hDf hIn N h) hMw
 end
 

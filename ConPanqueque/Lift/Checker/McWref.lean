@@ -14,11 +14,17 @@ open NM.L2 (State VRec FRec NEnt NRec VOK absV absN absF absNRow CtOK Atoms Atom
 open NM (MRed Eqv Eqvs clo uses Val slot)
 variable {σ : Type}
 
-cut_def wrPre := Nm.s_m_wref at k k m m
 cut_def wrRest := Nm.s_m_wref at k k m k
 cut_def wrRun := wrRest at k a k k b k k k k k m m
 cut_def wrTail := wrRest at k a k k b k k k k k m k
 cut_def wrMark := wrTail at k k k k k m
+
+/-- The start of `m_wref` and of `m_step`; `vs` are the variables. -/
+noncomputable def startT (C : Ctx) (vs : List W) (md : W) : PM σ SR :=
+  if md = 0 then
+    PM.ev (fun s => ld64 C s.mem 68719479296) fun y => PM.ev (fun s => ld64 C s.mem 68719479304) fun z =>
+      if ((if 67108864 < y then (1 : W) else 0) ||| if z = 0 then (1 : W) else 0) = 0 then PM.pure (.norm vs) else (Nm.l_m_start C).call (fun _ => PM.pure (.norm vs)) PM.throw
+  else PM.pure (.norm vs)
 
 theorem Fd_mwhp {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a b : W) : Fd (σ := σ) C Nm.prog (nm [109, 95, 119, 104, 112]) [a, b] = Nm.l_m_whp C a b := by unfold Fd; rw [Nm.F_m_whp h]; rfl
 
@@ -308,8 +314,8 @@ theorem MPre.act (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : MPre (lvlSvc hc
   exact h.pre.mput H.env H.ma (s' := s) (.refl _) (fun q hq => (upd1_ne s.mem (1 : W) (show q ≠ MDc from fun c => hq (by rw [c]; exact own))).symm) (hW.act h.pre.wf hp (hle.trans hl) e hn)
 
 /-- **The machine is ready**: a run goes on, or a new one is started. -/
-theorem wrPre_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {a : W} (hN : s.clock ≤ N) :
-    wp (wrPre C a b (s.mem MDc)) (fun r s1 => r = .norm [s.mem MDc, b, a] ∧ s1.mem MDc = s.mem MDc ∧ s1.clock ≤ N ∧ s1.ffi = s.ffi ∧ (∀ q, ¬ MaOwn q → s1.mem q = s.mem q) ∧
+theorem startT_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {vs : List W} (hN : s.clock ≤ N) :
+    wp (startT C vs (s.mem MDc)) (fun r s1 => r = .norm vs ∧ s1.mem MDc = s.mem MDc ∧ s1.clock ≤ N ∧ s1.ffi = s.ffi ∧ (∀ q, ¬ MaOwn q → s1.mem q = s.mem q) ∧
       (s.mem MDc = if ty.pool.ms.md then 1 else 0) ∧ (ty.pool.ms.md = false → ∀ i, ty.pool.ms.at_ i = none) ∧
       ∃ σm, ty.pool.ms.at_.Le σm ∧ MPre (lvlSvc hctx hD hX slot S) T nn (ty.mpin ⟨σm, true⟩) b (virt s1) I fs) X s := by
   have gP : MPc.toNat = 68719479296 := rfl
@@ -341,7 +347,7 @@ theorem wrPre_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : EPre (lvlSvc hc
     have emp : nw mp.toNat = mp := BitVec.eq_of_toNat_eq (nw_toNat (Nat.lt_of_le_of_lt q.2 (by decide)))
     exact mk s σm mp.toNat ep sh rfl (fun _ _ => rfl) a1 ⟨c1, c (ne_of_toNat (by omega)) a3, c (ne_of_toNat (by omega)) a4,
       by unfold ld64; rw [ite_eq_left (H.dom _ (by omega) (by omega) (by omega)), upd1_self], q.1, a8, a9, a10 q.1, c2, b1, q.2, c3, c4⟩ (by rw [emp]; exact c (ne_of_toNat (by omega)) a2)
-  dsimp only [wrPre]
+  unfold startT
   refine wp_ite (fun q => ?_) fun q => wp_pure ⟨rfl, e5, hN, rfl, fun _ _ => rfl, a6, a7, go (.inl q)⟩
   refine wp_ev (a := mp) (by exact a2) (wp_ev (a := ep) (by exact a3) (wp_ite (fun q2 => ?_) fun q2 => ?_))
   · by_cases k1 : (67108864 : W) < mp
@@ -685,7 +691,7 @@ theorem wref_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (wg : WgAt (X := X) (
   unfold Nm.l_m_wref
   show wp (Nm.s_m_wref C _).1 _ _ _
   dsimp only [Nm.s_m_wref]
-  refine wp_ev (a := b) (by exact h.ss.1) (wp_ev (a := s.mem MDc) (by show ld64 C s.mem MDc = _; unfold ld64; exact ite_eq_left (H.dom _ (by omega) (by omega) (by omega))) (wp_retS (wp_seqS ((wrPre_wp H h hN).imp ?_ fun _ _ _ q => q))))
+  refine wp_ev (a := b) (by exact h.ss.1) (wp_ev (a := s.mem MDc) (by show ld64 C s.mem MDc = _; unfold ld64; exact ite_eq_left (H.dom _ (by omega) (by omega) (by omega))) (wp_retS (wp_seqS ((startT_wp (vs := [s.mem MDc, b, I.V v]) H h hN).imp ?_ fun _ _ _ q => q))))
   rintro _ s1 ⟨rfl, a1, a2, a3, a4, a5, a6, σm, a7, a8⟩
   have hmd : s1.mem MDc = 0 ∨ s1.mem MDc = 1 := by
     rw [a1, a5]; cases ty.pool.ms.md

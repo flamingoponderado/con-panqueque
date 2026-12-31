@@ -11,10 +11,13 @@
 #define I_QLP  (IB + 0x220)   // the level parameters of the terms: address and number of the name ids
 #define I_QNL  (IB + 0x228)
 #define I_QS   (IB + 0x230)   // the sorts of the binders of the last question (u32 each)
+#define I_QAN  (IB + 0x238)   // the closed forms at QSA are those of the first I_QAN entries' types
+#define QSA    (IB + 0x00080000)   // u32 each; ITY is behind them
+#define QS_MAX 0x20000
 #define QT_CONST 8            // tag of ind_tget: constant -> entry + 1
 fun q_init(cap) {
   var a = xalloc((cap + 1) << 3);
-  st I_QB, a; st I_QN, 0;
+  st I_QB, a; st I_QN, 0; st I_QAN, 0;
   return 0;
 }
 // room for n more constants: the entries move to a new array at the end of the arena, so the
@@ -98,8 +101,19 @@ fun q_abs(e, d) {
   if NRNG(e) { throw Err E_INTERNAL; }
   return rw_go(RW_QABS, e, d << 12);
 }
+// the closed forms of the entries' types, made once for each number of entries
+fun q_seal() {
+  var nq = ld64 I_QN;
+  if (ld64 I_QAN) == nq { return 0; }
+  if nq >+ QS_MAX { throw Err E_CAP; }
+  var j = 0;
+  while j <+ nq { var t = q_abs(ld32 ((ld64 I_QB) + (j << 3)), j); st32 QSA + (j << 2), t; j = j + 1; }
+  st I_QAN, nq;
+  return 0;
+}
 // the closed form of e in the current context
 fun q_close(e) {
+  q_seal();
   var nq = ld64 I_QN; var j = ld64 G_XD;
   var r = q_abs(e, nq + j);
   while j {
@@ -112,7 +126,7 @@ fun q_close(e) {
   j = nq;
   while j {
     j = j - 1;
-    var t = q_abs(ld32 ((ld64 I_QB) + (j << 3)), j);
+    var t = ld32 (QSA + (j << 2));
     r = nd_mk(N_LAM, t, r, 0);
   }
   var x = pk_term_syn(r, ld64 I_QLP, ld64 I_QNL);
