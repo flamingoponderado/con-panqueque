@@ -14,7 +14,7 @@
 #define PT_MAXP 120
 #define PT_MAXT 440
 // a record of the pin stream: an opaque record named tc / pin / proof / tpin, its type and its value
-// (~/cp437/scripts/gen_pin_records.py, tools/gen_pins.py).  Only a proof can use the tables, and it
+// (tools/gen_pin_records.py, tools/gen_pins.py).  Only a proof can use the tables, and it
 // is checked: what they hold need not be trusted.
 fun pa_value(c, ty, vl) {
   if c == (ld64 P_R_TC) {

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Generate the auxiliary streams the checker reads at start-up:
 
-    pins/natop.src.ndjson   a verbatim copy of the released checker's pins/pins.ndjson
-                            (con-leche's pins/*.json re-encoded by its scripts/gen_pin_records.py)
+    pins/natop.src.ndjson   con-leche's pins/*.json re-encoded (tools/gen_pin_records.py)
                             -> pins/pins.ndjson, a file the program is given.  What it says is
                             checked: the certificates of the Nat operations
     pins/basis.src.ndjson   con-leche's basis pins (tools/gen_basis.py)

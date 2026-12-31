@@ -235,8 +235,8 @@ static void finish(void) {
   FILE *f = fopen("/proc/self/status", "r"); char l[256];
   if (f) { while (fgets(l, sizeof l, f)) if (!strncmp(l, "VmHWM", 5)) fprintf(stderr, "MEM %s", l); fclose(f); }
 }
-/* ---- The worker pool (NM_JOBS processes at a time, default 1: no fork).  The meaning of `claim` is that
-   of the released checker's pool (con-panqueque, docs/SOUNDNESS.md, A5).
+/* ---- The worker pool (NM_JOBS processes at a time, default 1: no fork).  What is assumed of
+   these calls: docs/SOUNDNESS.md, N3 and N4.
    early: called while the input is read, a[0] = bytes, a[1] = records read so far.  a[0] = 1: this process stops reading
           and works on them (it was just forked); 0: read on.
    agree: a[0] = b, a[1] = the record at position b of this process's fold order, for each built-in slot b, before spawn.

@@ -86,8 +86,7 @@ A missing file prints a message and exits 3.
 
 Sources (regenerate with `python3 tools/gen_basis.py && python3 tools/gen_pins.py`):
 
-* `pins/natop.src.ndjson`: a verbatim copy of the released checker's `pins/pins.ndjson`
-  (con-leche's `pins/*.json` re-encoded by its `scripts/gen_pin_records.py`). Five pin sets,
+* `pins/natop.src.ndjson`: con-leche's `pins/*.json` re-encoded by `tools/gen_pin_records.py`. Five pin sets,
   newest first; opaque records `tc` (new set), `pin` (next of the eleven slots), `proof`, `tpin`.
 * `pins/basis.src.ndjson`: written by `tools/gen_basis.py`, a transcription of con-leche
   `Basis/{Eq,Nat,Empty,False,Quot}.lean`, `StdAxioms.lean`, `TrustAxioms.lean`, `TrustPins.lean`.
@@ -142,7 +141,7 @@ and return; nothing is checked or stored. Tested by forcing phase 1 in `main`.
     in the file; con-leche's fold order hoists the operations (the driver).
   * `nat-pow-huge`: `E_CAP` here, reject in con-leche (engine; handled in main).
   * `bvar-index-overflow`: reject here; the con-leche binary printed no verdict.
-* Against the released checker (`tests/oracle.sh`): 87 differences. The released checker is not
+* Against the checker released then, the con-leche port (`tests/oracle.sh`): 87 differences. The released checker is not
   con-leche on reject versus decline. It declines only at axiom records and rejects elsewhere:
 
 | file | con-leche | released |

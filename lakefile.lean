@@ -1,85 +1,52 @@
 import Lake
 open Lake DSL System
 
-/-! `lake build` builds every Lean file of the repository: this package (the con-leche port, its scripts, the sources
-of the certificates) and then the package of the new core, `newcore/`.  The new core stays a package of its own because
-it needs other versions of con-leche and Flapjack, and Lean modules of one name cannot be there twice in one build.
-
-Parts: `lake build ConPanqueque` or `ConPanquequeCode` (the port), `lake build newcore` (the new core).
+/-! `lake build` builds every Lean file of the repository: the proofs about the checker's program (`pancake/nm`), the
+check that they are about the present text of it, the tests, and the sources of the certificates.
+`lake build ConPanqueque` builds the end theorems and what they need.
 `scripts/check_lean_files.py` checks that no Lean file is left out. -/
 
 package «con-panqueque» where
-  version := v!"0.1.0"
+  version := v!"0.2.3"
   -- Our files are not module-system files, though Mathlib is.
   allowNonModules := true
 
 require «con-leche» from "deps" / "con-leche"
 require Flapjack from "deps" / "flapjack"
 
-/-- The con-leche port without its code table. -/
-lean_lib ConPanqueque
+/-- The two Lean files that `scripts/generate.sh` makes from the program's text, `Lift/Trial/Nm.lean` and
+`NmLift.lean`.  The libraries wait for them.  The generator needs Flapjack's parser, which is built first. -/
+target generated pkg : Unit := do
+  let mut parser := #[]
+  for m in [`Flapjack.Parser, `Flapjack.Pancake.PanLang.Decl, `Flapjack.Pancake.PanLang.Prog] do
+    let some mod ← findModule? m | error s!"no module {m}: git submodule update --init"
+    parser := parser.push (← mod.olean.fetch)
+  (Job.collectArray parser).mapM fun _ => do
+    proc {cmd := (pkg.dir / "scripts" / "generate.sh").toString} (quiet := true)
+    -- What the files say counts, not how they came about: their own hashes are in the traces of their modules.
+    setTrace .nil
 
-/-- The concrete code table and the proofs that it meets every code assumption, up to the end theorems. -/
-lean_lib ConPanquequeCode where
-  roots := #[`ConPanqueque.Code.Top, `ConPanqueque.Code.Layout, `ConPanqueque.Start.Boot,
-    `ConPanqueque.Start.Stores, `ConPanqueque.Start.Empty, `ConPanqueque.Start.InitSR,
-    `ConPanqueque.Start.InitCtx, `ConPanqueque.Start.PinName, `ConPanqueque.Start.PinList,
-    `ConPanqueque.Start.PinCtx, `ConPanqueque.Start.PinPhase, `ConPanqueque.Start.Main,
-    `ConPanqueque.Start.Model, `ConPanqueque.Pipeline.Ext, `ConPanqueque.Pipeline.Prepare,
-    `ConPanqueque.Pipeline.NameInj, `ConPanqueque.Start.Forbid, `ConPanqueque.Start.Names,
-    `ConPanqueque.Start.Rest2, `ConPanqueque.Start.Main3, `ConPanqueque.Start.Main4,
-    `ConPanqueque.Code.Pool, `ConPanqueque.Prelude.PoolPost, `ConPanqueque.Start.MainPool,
-    `ConPanqueque.Start.PoolTop]
+/-- What `lake build` of our libraries is: the modules, after the library's extra targets.  Lake on its own reads the
+imports of all modules first, and on a fresh checkout the generated files are not there yet. -/
+library_facet afterGenerated lib : Unit := do
+  discard (← lib.extraDep.fetch).await
+  lib.elabArts.fetch
 
-/-- Every module of the port: whatever is in `ConPanqueque/`. -/
+/-- The end theorems (`ConPanqueque/Lift/Trial/MachModel.lean`) and what they need. -/
+lean_lib ConPanqueque where
+  extraDepTargets := #[`generated]
+  defaultFacets := #[`lean_lib.afterGenerated]
+
+/-- Every module: whatever is in `ConPanqueque/`, with the tests and the check of the generated files. -/
 @[default_target]
 lean_lib ConPanquequeAll where
   roots := #[`ConPanqueque]
   globs := #[.andSubmodules `ConPanqueque]
+  extraDepTargets := #[`generated]
+  defaultFacets := #[`lean_lib.afterGenerated]
 
-/-- `scripts/*.lean`.  `Emit` and `EmitPool` write `pancake/checker.pnk` and `pancake/checker_pool.pnk`. -/
-@[default_target]
-lean_lib Scripts where
-  srcDir := "scripts"
-  roots := #[`Emit, `EmitPool, `CheckPinDumps, `CodeScan, `ScanImplicitFields]
-
-/-- The proofs behind the certificates of the new core's program (`pancake/nm/tools/pins/README.md`). -/
+/-- The proofs behind the certificates of the program (`pancake/nm/tools/pins/README.md`). -/
 @[default_target]
 lean_lib PinSources where
   srcDir := "pancake/nm/tools/pins"
   roots := #[`Short_new]
-
--- con-ron's Lean twin of the checker and its Theorem 1 (the twin refines con-leche), built from the `deps/con-ron`
--- submodule. They depend on con-leche only (no Aeneas, no Mathlib).
-lean_lib ConRonArena where
-  srcDir := "deps/con-ron/proof"
-  roots := #[`ConRon.Arena]
-
-lean_lib ConRonBridge where
-  srcDir := "deps/con-ron/proof"
-  roots := #[`ConRon.Bridge]
-  globs := #[.andSubmodules `ConRon.Bridge]
-
-/-- Lake in `newcore/`: the generated files, then every module there.  Its messages go straight to the terminal. -/
-def buildNewcore (root : FilePath) : JobM Unit := do
-  let child ← IO.Process.spawn {cmd := (root / "newcore" / "scripts" / "build.sh").toString}
-  let code ← child.wait
-  unless code == 0 do
-    error s!"the build of newcore/ failed (exit code {code}); its messages are above"
-
-/-- The proofs of the new core, alone. -/
-target newcore pkg : Unit :=
-  Job.async do buildNewcore pkg.dir
-
-/-- Every Lean file: the libraries that are default targets, and after them, whether they succeed or not, the new core.
-(One after the other, so that two builds do not compete for the memory.) -/
-@[default_target]
-target all pkg : Unit := do
-  let mut libs := #[]
-  for lib in pkg.leanLibs do
-    if pkg.defaultTargets.contains lib.name then
-      libs := libs.push (← lib.elabArts.fetch)
-  Job.async do
-    for job in libs do
-      discard <| job.wait
-    buildNewcore pkg.dir
