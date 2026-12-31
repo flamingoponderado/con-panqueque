@@ -36,6 +36,7 @@
 #define T_SCL (SCG + 0x100) // (instance << 32 | node) -> node
 #define T_SCP (SCG + 0x140) // equal pairs
 #define T_SCE (SCG + 0x180) // pairs found different
+#define T_SCF (SCG + 0x1C0) // (field << 32 | structure) -> that field of its head normal form
 #define SCLG  (TABB + 97 * GIB + 0x10000000)
 #define G_SLN (SCG + 112)
 // how often the levels of a constant's type and value wait before the copy is made (counted in SCU, 4 bits each)
@@ -59,7 +60,7 @@
 #define SKREG 0x400000
 #define SNTB  (TABB + 96 * GIB)     // u32 slots: 6 bits of the hash, 26 of the number behind N1
 fun sc_init() {
-  tab_new(T_SCL, 12, 25, 4); tab_new(T_SCP, 12, 26, 4); tab_new(T_SCE, 12, 26, 4);
+  tab_new(T_SCL, 12, 25, 4); tab_new(T_SCP, 12, 26, 4); tab_new(T_SCE, 12, 26, 4); tab_new(T_SCF, 12, 26, 4);
   st G_SCG, 1; st G_SCGN, 1; st G_SOD, 0; st G_SLN, 0; st G_SKS, 64 - 18;
   sk_reset();
   @huge(0, 0, SCB + (N0 << 4), 1 * GIB);
@@ -129,7 +130,7 @@ fun sk_grow() {
 fun sn_reset() {
   st G_SNN, N3 + 1;
   sn_clear(17);
-  tab_clear(T_SCP, 12, 4); tab_clear(T_SCE, 12, 4);
+  tab_clear(T_SCP, 12, 4); tab_clear(T_SCE, 12, 4); tab_clear(T_SCF, 12, 4);
   return 0;
 }
 // the closed ones, too; what terms that stay remember of them is forgotten
@@ -821,7 +822,22 @@ fun sc_rb(x, top, sp, se, lv) {
   return r;
 }
 // dl: 0 = no unfolding, 1 = all the way, 2 = one unfolding first, then as 0
-fun sc_run(e, dl) {
+// The field i of the structure u (of the type s) after unfolding, 0 if there is none.  Only that field is built: most
+// structures are asked for one or two of many.
+fun sc_fld(s, i, u) {
+  { var w = SCN(u); if w { return sc_projf(s, i, w); } };
+  var t = NTAG(u);
+  if (t != N_APP) & (t != N_CONST) & (t != N_LET) & (t != N_PROJ) { return sc_projf(s, i, u); }
+  var key = (i << 32) | u;
+  var r = tab_get(T_SCF, key);
+  if r { return r; }
+  if (CFLAGS(s)) & CF_TBL { r = sc_run(u, 1, (s << 32) | (i + 1)); }
+  if r { tab_put(T_SCF, key, r); return r; }
+  var w = sc_whnf(u);
+  return sc_projf(s, i, w);
+}
+// want: 0, or (structure << 32 | field + 1): the answer is this field of the result, 0 if that is not the constructor
+fun sc_run(e, dl, want) {
   var s = ((ld64 G_SS) + 7) & 0xFFFFFFFFFFFFFFF8;
   var ss0 = ld64 G_SS;
   if (s + RNE + 64) >+ SSEND { throw Err E_CAP; }
@@ -885,7 +901,7 @@ fun sc_run(e, dl) {
       var u = sc_fo(en);
       var c = sc_core(u);
       var f = sc_projf(NA(x), NC(x), c);
-      if f == 0 { if dl == 1 { c = sc_whnf(u); f = sc_projf(NA(x), NC(x), c); } }
+      if f == 0 { if dl == 1 { f = sc_fld(NA(x), NC(x), u); } }
       if f == 0 { x = sc_mk(N_PROJ, NA(x), u, NC(x)); lv = 0; break; }
       x = f; lv = 0; continue;
     }
@@ -959,7 +975,14 @@ fun sc_run(e, dl) {
     sp = sp + ((mi + 1) << 3);
     x = sc_instlv(RBODY(rl), inst);
   }
-  var r = sc_rb(x, top, sp, se, lv);
+  var r = 0;
+  if want {
+    var s = want >>> 32;
+    if (NTAG(x)) == N_CONST { if (NA(x)) == (CTCTOR(s)) { if ((se - sp) >>> 3) == ((CTNP(s)) + (CTNF(s))) {
+      var i = (want & 0xFFFFFFFF) - 1;
+      if i <+ (CTNF(s)) { r = ld64 (sp + (((CTNP(s)) + i) << 3)); r = sc_fo(r); }
+    } } }
+  } else { r = sc_rb(x, top, sp, se, lv); }
   st G_SS, ss0;
   return r;
 }
@@ -968,14 +991,14 @@ fun sc_core1(e) {
   if (NTAG(e)) == N_APP { var h = NC(e); var t = NTAG(h);
     if t == N_FV2 { return e; }
     if t == N_CONST { if (CKIND(NA(h))) != K_REC { return e; } } }
-  return sc_run(e, 0);
+  return sc_run(e, 0, 0);
 }
 // one unfolding of the definition at the head, and the head normal form of that
 fun sc_dstep(e) {
   if (NTAG(e)) != N_APP { var v = sc_cval(e); return sc_core(v); }
   var r = SCU(e);
   if r { return r; }
-  r = sc_run(e, 2);
+  r = sc_run(e, 2, 0);
   sc_keep(SCB + (e << 4) + 4, e, r);
   return r;
 }
@@ -1009,8 +1032,7 @@ fun sc_uc(e) {
 fun sc_dproj(e) {
   var h = sc_hd(e);
   if (NTAG(h)) != N_PROJ { return 0; }
-  var s = sc_whnf(NB(h));
-  var f = sc_projf(NA(h), NC(h), s);
+  var f = sc_fld(NA(h), NC(h), NB(h));
   if f == 0 { return 0; }
   return sc_re(f, e);
 }
@@ -1069,7 +1091,7 @@ fun sc_whnf(e) {
   if t >+ N_APP { if t != N_LET { if t != N_PROJ { return e; } } }
   var m = SCN(e);
   if m { return m; }
-  var cur = sc_run(e, 1);
+  var cur = sc_run(e, 1, 0);
   { var r = sc_nat(cur); if r { cur = r; } };
   sc_keep(SCB + (e << 4) + 12, e, cur);
   return cur;

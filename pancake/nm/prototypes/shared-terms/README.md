@@ -24,22 +24,22 @@ is that of Lean's own kernel. No code was copied.
 
 ## Results
 
-Seconds on an 8-core machine. Both programs were translated to C and compiled with gcc, not with the verified
-compiler, so compare the columns with each other. Medians of three runs for the first three libraries, single runs for
-the others. doppio's times are medians from an earlier session on the same machine.
+Seconds on an 8-core machine. Both programs were built with the verified compiler, each with a branch layout from its
+own profile. Medians of three runs for the first three libraries on one process, single runs for the rest. doppio's
+times (one process) are medians from an earlier session on the same machine.
 
-| library | today, 1 process | prototype, 1 process | doppio | today, 8 processes | prototype, 8 processes |
-|---|---|---|---|---|---|
-| init | 2.23 | 1.62 | 1.67 | 0.73 | 0.68 |
-| std | 4.01 | 2.74 | 2.70 | 1.26 | 1.20 |
-| con-leche | 4.42 | 3.05 | 2.82 | 1.57 | 1.31 |
-| navier-stokes-euler | 12.55 | 9.59 | 7.64 | 3.58 | 3.29 |
-| cslib | 17.7 | 15.3 | 12.7 | 5.97 | 5.80 |
-| Mathlib | 47.8 | 44.6 | 36.4 | 14.8 | 14.8 |
+| library | today, 1 process | prototype, 1 process | less time | doppio | today, 8 processes | prototype, 8 processes |
+|---|---|---|---|---|---|---|
+| init | 2.58 | 1.84 | 29 % | 1.67 | 0.79 | 0.73 |
+| std | 4.65 | 3.08 | 34 % | 2.70 | 1.34 | 1.27 |
+| con-leche | 5.04 | 3.37 | 33 % | 2.82 | 1.70 | 1.40 |
+| navier-stokes-euler | 14.48 | 10.54 | 27 % | 7.64 | 3.88 | 3.45 |
+| cslib | 20.26 | 16.27 | 20 % | 12.7 | 6.30 | 6.10 |
+| Mathlib | 54.22 | 47.09 | 13 % | 36.4 | 15.81 | 15.41 |
 
 - The verdicts are those of the present program on 989 small files and on the libraries above.
 - What it does not settle by itself (about 10 declarations of init, 20 of std, 540 of cslib) goes to the proved engine.
-- On one process it takes 1.2 to 1.3 times the memory on the first four libraries.
+- On one process it takes 1.2 to 1.3 times the memory (Mathlib: 6.9 GB instead of 5.4 GB).
 
 ## What the numbers taught
 
@@ -47,6 +47,7 @@ the others. doppio's times are medians from an earlier session on the same machi
   cache; closed ones are kept until there are 4 million.
 - On the large libraries most closed terms were copies of types and definitions for a list of universe levels. Now the
   levels wait, and a copy is made only for a constant that has been used a dozen times at the same levels.
+- A projection needs one field of a structure. Only that field is built, not the whole constructor application.
 - An operation on numbers with an open operand and a large number is left alone. Unfolding it goes one unit at a time.
 - A term keeps its type for as long as it is kept. If that type names a variable that is not open any more, a proof has
   to say why this is harmless. That is open.
