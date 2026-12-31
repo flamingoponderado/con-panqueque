@@ -27,6 +27,8 @@
 #define FEB (NHCB + 2 * GIB)
 #define FE_NMR (FEB + 7 * GIB)
 #define FE_ST (GLOB + 0x1900)
+#define G_RESPELL (GLOB + 0x4C8)
+#define AUXT (INB + 0x3FC000000UL)   /* the program's own streams follow the input here */
 
 /* fepos: the fold position (in the released checker's order) of a record the engine has checked.
    NM_POSFILE=file: the positions are written there at exit, one per line (the hybrid driver gives the
@@ -45,10 +47,16 @@ void fe_pos_write(void) {
 }
 /* @ferel(0, 0, a, n): the whole pages of [a, a + n) of the input mapping are dropped from memory
    (a private file mapping; the program does not read them again, and after a re-spelling it could not: they would
-   hold the file's text) */
+   hold the file's text).  Of a re-spelled input the lines given back are counted first, for big_index in ffi.c. */
+unsigned long rel_end, rel_lines;   /* where the re-spelled text that is still there starts, and the lines before it */
 void ffiferel(unsigned char *c, long clen, unsigned char *a, long alen) {
   uintptr_t lo = ((uintptr_t)a + 4095) & ~4095UL, hi = ((uintptr_t)a + (unsigned long)alen) & ~4095UL;
   (void)c; (void)clen;
+  if (*(uint64_t *)G_RESPELL && (uintptr_t)a >= INB && (uintptr_t)a < AUXT) {
+    const unsigned char *p = a, *e = a + alen;
+    while (p < e && (p = memchr(p, '\n', (size_t)(e - p)))) { rel_lines++; p++; }
+    rel_end = (uintptr_t)e;
+  }
   if (lo < hi) madvise((void *)lo, hi - lo, MADV_DONTNEED);
 }
 /* the dotted name of a name id, from the front end's name records (16 B: prefix | len << 32, address) */

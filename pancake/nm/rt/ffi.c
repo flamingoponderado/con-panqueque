@@ -550,11 +550,17 @@ static int big_number(const unsigned char *p, const unsigned char *e, unsigned l
   }
   return x >= lim;
 }
+extern unsigned long rel_end, rel_lines;   /* ffi_fe.c */
 static int big_index(unsigned long k) {
+  if (!*(volatile uint64_t *)G_NNM) return 0;   /* the reader has not started: the re-spelling refused the text, and left it half rewritten */
   unsigned long n = *(volatile uint64_t *)GLOB;   /* the length of the text, which may have been re-spelled */
   if (n > in_size + 1) n = in_size;
   const unsigned char *p = (const unsigned char *)INB, *end = p + n, *e, *d;
-  if (!k) return 0;
+  if (rel_end) {   /* of a re-spelled text, what was given back holds the file's bytes again */
+    if (k <= rel_lines) return 0;
+    k -= rel_lines; p = (const unsigned char *)rel_end;
+  }
+  if (!k || p >= end) return 0;
   while (--k) { p = memchr(p, '\n', (size_t)(end - p)); if (!p) return 0; p++; }
   e = memchr(p, '\n', (size_t)(end - p)); if (!e) e = end;
   if (e - p < 8 || e[-1] != '}') return 0;
