@@ -1,0 +1,71 @@
+--- a/00_defs.pk
++++ b/00_defs.pk
+@@ -49,6 +49,8 @@
+ #define N_STR 10
+ #define N_BYTES 11
+ #define N_PROJ 12
++#define N_FV2 14
++#define NF_V2 8
+ #define NF_LP 1
+ #define NF_OK 2
+ #define OVF 0x8000000000000000
+--- a/14_cv.pk
++++ b/14_cv.pk
+@@ -746,6 +746,20 @@
+ fun nm_check(err, ty, vl, kind) {
+   nm_boundary();
+   st G_SS, SSB; st G_CHEAP, 0; st G_ATT, ATTMAX; st G_ATC, 0; st G_ATS, 512; st G_FUEL, NOFUEL; st G_LSPN, 0; st G_SIPN, 0;
++  { var so = 0; var er = 0; //#C sc_try
++    try so = sc_try(ty, vl, kind) catch Err => er { so = 0; //#C sc_throw
++      if er == E_CAP { //#C sc_thr_cap
++      } if er == E_APP { //#C sc_thr_app
++      } if er == 17 { //#C sc_thr_decl
++      } if er == E_PROP { //#C sc_thr_prop
++      } if er == E_PROJ { //#C sc_thr_proj
++      } if er == E_FN { //#C sc_thr_fn
++      } if er == E_SORT { //#C sc_thr_sort
++      } if er == E_INTERNAL { //#C sc_thr_int
++      } }
++    st G_SS, SSB; st G_CHEAP, 0;
++    if so { //#C sc_ok
++      return 0; } };
+   var fr = fr_root(0);
+   var t = infer(ty, fr, 1);
+   var u = ensure_sort(t);
+--- a/50_fe_0defs.pk
++++ b/50_fe_0defs.pk
+@@ -58,7 +58,7 @@
+ // (variables, sorts, constants, literals, free variables) have the hash's home slot only.
+ #define FE_NHN (GLOB + 0x508)     // home slots
+ #define FE_NHLIM (GLOB + 0x580)   // the node id at which nd_room must be called before a node is made
+-#define FE_NDCAP (N0 + 0x08000000)
++#define FE_NDCAP (N0 + 0x07000000)   // (prototype: the ids from N1 on are the temporary terms)
+ #define FE_PS_MAX 65533
+ #define FE_PSP_MAX 0xFFC0000   // ids in FE_PSP (it ends at FE_LVPS)
+ 
+--- a/50_fe_1node.pk
++++ b/50_fe_1node.pk
+@@ -209,6 +209,13 @@
+ }
+ fun nd_new(tag, a, b, c, s) {
+   var n = ld64 G_NDN;
++  { var v2 = 0;
++    if tag == N_FV2 { v2 = 1; } else {
++      if tag >=+ N_APP { if tag <=+ N_LET {
++        v2 = ((NFLAGS(a)) | (NFLAGS(b))) & NF_V2;
++        if tag == N_LET { v2 = v2 | ((NFLAGS(c)) & NF_V2); }
++      } else { if tag == N_PROJ { v2 = (NFLAGS(b)) & NF_V2; } } } }
++    if v2 { return sc_new(n, tag, a, b, c); } };
+   var fl = 0; var rng = 0; var mask = 0; var ps = 0; var fvb = 0; var far = NOFAR;
+   if tag == N_BVAR {
+     fl = NF_OK; rng = a + 1;
+--- a/99_main.pk
++++ b/99_main.pk
+@@ -26,6 +26,7 @@
+   fe_init();
+   nm_init();
+   xo_init();
++  sc_init();
+   pin_tabs();
+   pin_load();   // the pins, src/74_pin3_aux.pk
+   rk_main();

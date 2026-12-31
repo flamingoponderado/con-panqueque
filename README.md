@@ -152,6 +152,8 @@ makes it fast was learned from other checkers and from the literature. No code w
   forms whose states are a head and a stack of arguments that are not evaluated; keeping the values of recursors;
   a memo table over the machine's states; leaving out the zero digits in products of large numbers; and asking
   the system for large pages.
+  An unproved prototype of doppio's central design, checking on shared terms where equal terms are the same node, is in
+  [`pancake/nm/prototypes/shared-terms`](pancake/nm/prototypes/shared-terms/README.md); it is not part of the checker.
 - **[con-leche](https://github.com/leanprover/con-leche)** supplies the set-theoretic model,
   the per-rule model lemmas, the pure checker that the record kinds follow, and the idea of
   proving acceptance sound directly against a model.
