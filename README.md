@@ -222,7 +222,8 @@ This takes long, about 50 minutes on 16 cores. Two of the files are generated fr
 | `lake build ConPanquequeAll` | every module of `ConPanqueque/`, with the tests and `ImportCheck.lean` |
 | `lake build PinSources` | the source of the shorter certificates of `Nat.div` and `Nat.mod` |
 
-`scripts/check_lean_files.py` checks that no Lean file is left out of `lake build`.
+`scripts/check_lean_files.py` checks that no Lean file is left out of `lake build`, and `scripts/check_axioms.py` that
+the main theorems depend on no axioms but `propext`, `Classical.choice` and `Quot.sound`. CI runs both.
 
 ## Licence
 
