@@ -72,7 +72,7 @@ theorem quot3 (h : Iv3 R env g s) (hw : Rw3 R s.mem r D a k l d st) {cv : CVRec}
     wp (Nm.l_pk_axiom C c0 tyw 133143986176 (nw cv.levelParams.length) (nw q)) (fun _ s' => ∃ env' g', Stp Rr Qr Tr pins env g D env' g' ∧ Iv3 R env' g' s' ∧ SameF s.ffi s'.ffi ∧ ∀ q, Kp3 q → s'.mem q = s.mem q) X s1 := by
   have nm := hw.nms cv hd
   obtain ⟨c, c1, rfl, c3⟩ := (nm _ (List.mem_cons_self ..)).2 _ dn.nm
-  obtain ⟨xs, rfl, x2, x3⟩ := tabl_ids dn.ps fun u hu => (nm u (List.mem_cons_of_mem _ hu)).2
+  obtain ⟨xs, rfl, x2, x3⟩ := tabl_ids dn.ps fun u hu w e _ => (nm u (List.mem_cons_of_mem _ hu)).2 w e
   obtain ⟨tn, t1, rfl, t3⟩ := hw.node h.n32 (by rw [he]; exact List.mem_cons_self ..) xp
   have h1 : Iv3 R env g s1 := h.scr (by rw [f1]; exact .refl _) fun q hq => o1 q fun x => hq (x.elim .inl fun x => .inr (.inl x))
   obtain ⟨slot, B, Rl, nn, S, Lp, ty, b1, I, fs, l0, c0, i1, i2, i3, i4, i5, io, ix, i6⟩ := h1

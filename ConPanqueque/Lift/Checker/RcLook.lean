@@ -16,21 +16,21 @@ variable {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop} {Q : W → St 
 /-- Words of a table at the indices `us`. -/
 inductive TabL (C : Ctx) (m : W → W) (T : W) : List Nat → List W → Prop
   | nil : TabL C m T [] []
-  | cons {u : Nat} {v : W} {us : List Nat} {vs : List W} : ld32 C m (T + nw u <<< (2 : Nat)) = some v → TabL C m T us vs → TabL C m T (u :: us) (v :: vs)
+  | cons {u : Nat} {v : W} {us : List Nat} {vs : List W} : ld32 C m (T + nw u <<< (2 : Nat)) = some v ∧ v ≠ 0 → TabL C m T us vs → TabL C m T (u :: us) (v :: vs)
 
 theorem TabL.len {m : W → W} {T : W} : ∀ {us : List Nat} {vs : List W}, TabL C m T us vs → vs.length = us.length
   | _, _, .nil => rfl
   | _, _, .cons _ h => congrArg (· + 1) h.len
 
-theorem TabL.snoc {m : W → W} {T : W} {u : Nat} {v : W} (h : ld32 C m (T + nw u <<< (2 : Nat)) = some v) : ∀ {us : List Nat} {vs : List W}, TabL C m T us vs → TabL C m T (us ++ [u]) (vs ++ [v])
+theorem TabL.snoc {m : W → W} {T : W} {u : Nat} {v : W} (h : ld32 C m (T + nw u <<< (2 : Nat)) = some v ∧ v ≠ 0) : ∀ {us : List Nat} {vs : List W}, TabL C m T us vs → TabL C m T (us ++ [u]) (vs ++ [v])
   | _, _, .nil => .cons h .nil
   | _, _, .cons h1 h2 => .cons h1 (h2.snoc h)
 
 theorem TabL.of {m m' : W → W} {T : W} : ∀ {us : List Nat} {vs : List W}, TabL C m T us vs → (∀ u ∈ us, ld32 C m' (T + nw u <<< (2 : Nat)) = ld32 C m (T + nw u <<< (2 : Nat))) → TabL C m' T us vs
   | _, _, .nil, _ => .nil
-  | _, _, .cons h h', o => .cons ((o _ (List.mem_cons_self ..)).trans h) (h'.of fun u hu => o u (List.mem_cons_of_mem _ hu))
+  | _, _, .cons h h', o => .cons ⟨(o _ (List.mem_cons_self ..)).trans h.1, h.2⟩ (h'.of fun u hu => o u (List.mem_cons_of_mem _ hu))
 
-theorem nmOf_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) (hD : ∀ s, X (nm [69, 114, 114]) 17 s) {a : Nat} (ha : a < 100000000000000) (hn : (s.mem 68719483144).toNat ≤ 268435456)
+theorem nmOf_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {a : Nat} (ha : a < 100000000000000) (hn : (s.mem 68719483144).toNat ≤ 268435456)
     (hK : ∀ w, a < (s.mem 68719483144).toNat → ld32 C s.mem (114890375168 + nw a <<< (2 : Nat)) = some w → w ≠ 0 → Q w s) : wp (Nm.l_fe_name_of C (nw a)) Q X s := by
   dsimp only [Nm.l_fe_name_of, Nm.s_fe_name_of]
   refine wp_ev (glb hA s.mem 68719483144 (by decide) (by decide) (by decide)) (wp_ite (fun _ => ?_) fun c1 => ?_)
@@ -38,7 +38,9 @@ theorem nmOf_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) (hD : �
     opn; exact bad_call hA hP _
   have la : a < (s.mem 68719483144).toNat := by rw [BitVec.le_def, nw64 (k := a) (by omega)] at c1; exact Nat.not_le.mp c1
   obtain ⟨w, hw⟩ := tab_ex hA s.mem 114890375168 (by decide) (show a < 1000000000 by omega)
-  exact wp_ev hw (wp_ite (fun _ => wp_throw (hD _)) fun c2 => wp_pure (hK w la hw c2))
+  refine wp_ev hw (wp_ite (fun _ => ?_) fun c2 => wp_pure (hK w la hw c2))
+  refine wp_ev (glb hA s.mem 68719483496 (by decide) (by decide) (by decide)) ?_
+  opn; exact bad_call hA hP _
 
 /-- **The level parameters**: the indices at `o` become ids. -/
 theorem nmMapAt_wp {o : W} (o8 : o.toNat % 8 = 0) (o1 : 132070244352 ≤ o.toNat) (o2 : o.toNat + 67108864 ≤ 335007449088) (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {ps : List Nat} (hl : ps.length < 16777216) (hp : ∀ u ∈ ps, u < 1073741824) (ha : ArgsAt C s.mem o (ps.map nw)) (hn : (s.mem 68719483144).toNat ≤ 268435456)
@@ -86,7 +88,9 @@ theorem nmMapAt_wp {o : W} (o8 : o.toNat % 8 = 0) (o1 : 132070244352 ≤ o.toNat
       rw [BitVec.toNat_add, shl_nat, nw64 (by omega), show (114890375168 : W).toNat = 114890375168 from rfl]; omega
     have hw' : ld32 C s.mem (114890375168 + nw ps[i] <<< (2 : Nat)) = some w := by
       rw [← hw]; exact (ConPanqueque.Lift.Memo.ld32_congr (by omega) (h5 _ (by have := align8_toNat (114890375168 + nw ps[i] <<< (2 : Nat)); omega))).symm
-    refine wp_ev hw ?_
+    refine wp_ev hw (wp_ite (fun _ => ?_) fun w0 => ?_)
+    · refine wp_ev (glb hA s1.mem 68719483496 (by decide) (by decide) (by decide)) ?_
+      opn; exact bad_call hA hP _
     have ai := aN i hi
     have a8 := align8_toNat (o + nw i <<< (2 : Nat))
     obtain ⟨m', e1, e2, e3, e4⟩ := st32_frame (C := C) (m := s1.mem) (a := o + nw i <<< (2 : Nat)) w (by omega) (hA _ (by omega) (by omega) (by omega))
@@ -96,7 +100,7 @@ theorem nmMapAt_wp {o : W} (o8 : o.toNat % 8 = 0) (o1 : 132070244352 ≤ o.toNat
       rw [BitVec.toNat_add, ai, aN _ (by omega), show (4 : W).toNat = 4 from rfl]; omega)
     rw [nx]
     have tk : ps.take (i + 1) = ps.take i ++ [ps[i]] := by rw [List.take_add_one, List.getElem?_eq_getElem li]; rfl
-    refine wp_pure ⟨i + 1, ws ++ [w], li, rfl, by rw [tk]; exact h1.snoc hw', fun u hu => ?_, ?_, h4, fun q hq => (e4 q fun c => hq (by rw [c]; omega)).trans (h5 q hq)⟩
+    refine wp_pure ⟨i + 1, ws ++ [w], li, rfl, by rw [tk]; exact h1.snoc ⟨hw', w0⟩, fun u hu => ?_, ?_, h4, fun q hq => (e4 q fun c => hq (by rw [c]; omega)).trans (h5 q hq)⟩
     · rw [tk] at hu
       rcases List.mem_append.mp hu with hu | hu
       · exact h2 u hu
@@ -179,7 +183,7 @@ theorem pxA_nat {k : Nat} (h : k < 33554432) : (pxA k).toNat = 312995741696 + 8 
 
 /-- **An expression, first reading**: its node, and the pair is kept. -/
 theorem exNote_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {a k : Nat} (ha : a < 100000000000000) (hn : (s.mem 68719483136).toNat ≤ 1000000000) (hm : s.mem 68719479168 = 1) (hk : s.mem 68719479184 = nw k) (k1 : k < 2 ^ 32)
-    (hK : ∀ w (s' : St σ), a < (s.mem 68719483136).toNat → ld32 C s.mem (108447924224 + nw a <<< (2 : Nat)) = some w → k < 33554416 → s'.ffi = s.ffi → s'.mem = upd1 (upd1 s.mem (pxA k) (pairW a w)) 68719479184 (nw (k + 1)) → Q w s') : wp (Nm.l_fe_expr_of C (nw a)) Q X s := by
+    (hK : ∀ w (s' : St σ), a < (s.mem 68719483136).toNat → ld32 C s.mem (108447924224 + nw a <<< (2 : Nat)) = some w → w ≠ 0 → k < 33554416 → s'.ffi = s.ffi → s'.mem = upd1 (upd1 s.mem (pxA k) (pairW a w)) 68719479184 (nw (k + 1)) → Q w s') : wp (Nm.l_fe_expr_of C (nw a)) Q X s := by
   dsimp only [Nm.l_fe_expr_of, Nm.s_fe_expr_of]
   refine wp_ev (glb hA s.mem 68719479168 (by decide) (by decide) (by decide)) ?_
   rw [hm]
@@ -189,7 +193,9 @@ theorem exNote_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) (hX :
     opn; exact bad_call hA hP _
   have la : a < (s.mem 68719483136).toNat := by rw [BitVec.le_def, nw64 (k := a) (by omega)] at c1; exact Nat.not_le.mp c1
   obtain ⟨w, hw⟩ := tab_ex hA s.mem 108447924224 (by decide) (show a < 1000000000 by omega)
-  refine wp_ev hw ?_
+  refine wp_ev hw (wp_ite (fun _ => ?_) fun w0 => ?_)
+  · refine wp_ev (glb hA s.mem 68719483496 (by decide) (by decide) (by decide)) ?_
+    opn; exact bad_call hA hP _
   opn
   refine wp_ite (fun _ => ?_) fun c => absurd rfl c
   refine wp_call ?_
@@ -202,7 +208,7 @@ theorem exNote_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) (hX :
   refine wp_st64 (hA _ (by rw [show (312995741696 + nw k <<< (3 : Nat) : W).toNat = _ from pk]; omega) (by rw [show (312995741696 + nw k <<< (3 : Nat) : W).toNat = _ from pk]; omega) (by rw [show (312995741696 + nw k <<< (3 : Nat) : W).toNat = _ from pk]; omega)) ?_
   refine wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_pure (wp_pure (X := X) ?_))
   refine wp_pure ?_
-  refine hK w _ la hw k2 rfl ?_
+  refine hK w _ la hw w0 k2 rfl ?_
   show upd1 _ _ (nw k + 1) = _
   rw [show nw k + 1 = nw (k + 1) from by unfold nw; rw [BitVec.ofNat_add]; rfl]; rfl
 

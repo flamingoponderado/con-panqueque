@@ -7,7 +7,11 @@ B = build
 checker_pool:
 	$(MAKE) -C nm B=../$(B) ../$(B)/nm
 
+# the runtime's regression tests
+test: checker_pool
+	python3 nm/tests/big_index.py $(B)/nm
+
 clean:
 	rm -rf $(B)
 
-.PHONY: checker_pool clean
+.PHONY: checker_pool test clean

@@ -65,9 +65,7 @@ theorem valStep {Q : SR → St σ → Prop} {k : List W → PM σ SR} {us : List
     wp (((Nm.l_pval_put C (nw v.1) (nw v.2)).call (fun _ => PM.pure (SR.norm us)) PM.throw).seqS k) Q X s := by
   have hA := R.hA
   obtain ⟨t, ht⟩ := Option.isSome_iff_exists.1 ht
-  obtain ⟨g, hg', hgx⟩ := h.bs.ex.ex
-  obtain ⟨xl, e⟩ := idR_lt hg' ht
-  obtain ⟨w, x1, x2, x3⟩ := hgx _ xl
+  obtain ⟨xl, w, w0, x1, x2, x3⟩ := h.bs.ex.of ht
   have lim := h.bs.ex.lim
   have ex := xiA_nat (i := v.2) (by omega)
   have w32 : w.toNat < 2 ^ 32 := Txt.ld32_lt (by omega) x1
@@ -89,7 +87,7 @@ theorem valStep {Q : SR → St σ → Prop} {k : List W → PM σ SR} {us : List
       exact ld32_congr y4 (ob _ (by omega))
     exact ⟨t', c1, (same _ (by omega) (by omega) (by omega)).trans r1, ⟨q, (same _ (by omega) (by omega) (by omega)).trans r2, r3, r4⟩, ⟨w', (same _ (by omega) (by omega) (by omega)).trans r5, hden _ _ r6⟩, (same _ (by omega) (by omega) (by omega)).trans r7⟩
   · rcases List.mem_cons.1 hx with rfl | hx
-    · exact ⟨t, w, ht, a1.trans (congrArg some (lo32_of w32)), hden _ _ (e ▸ x2)⟩
+    · exact ⟨t, w, ht, a1.trans (congrArg some (lo32_of w32)), hden _ _ x2⟩
     · obtain ⟨t', w', c1, c2, c3⟩ := h.vals x hx
       obtain ⟨b1, b2⟩ := of_decide_eq_true (List.all_eq_true.1 hf x hx)
       have := pvlA_nat b1

@@ -130,7 +130,7 @@ theorem tyA_ext {I I' : IdMap} {fs : State} (h : IdExt I I' fs) {A : Option Nat}
 
 set_option maxHeartbeats 2000000 in
 /-- **`cv_main`** is the model's `cvMain2`. -/
-theorem cv_main_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hSm : BinNe hctx hD hX slot S T (nm [115, 97, 109, 101, 95, 99, 108, 111, 115, 117, 114, 101]) Sm nn N) (hPf : PrfB hctx hD hX slot S T Pf nn N) (hWc : WhAt (lvlSvc hctx hD hX slot S) T Sx nn N)
+theorem cv_main_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hSm : BinNe hctx hD hX slot S T (nm [115, 97, 109, 101, 95, 99, 108, 111, 115, 117, 114, 101]) (fun k u v => NM.L2.try2 (Sm k u v)) nn N) (hPf : PrfB hctx hD hX slot S T Pf nn N) (hWc : WhAt (lvlSvc hctx hD hX slot S) T Sx nn N)
     (hLz : TriNe hctx hD hX slot S T (nm [99, 118, 95, 108, 97, 122, 121]) Lz nn N) (hL1 : ∀ fs v A, Runs (fun k => Lz k v v A) fs true fs) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs)
     {u v : Nat} {A : Option Nat} (hu : VOK fs u) (hv : VOK fs v) (hA : ∀ t, A = some t → VOK fs t) (hne : u ≠ v) :
     wp (Fd C Nm.prog (nm [99, 118, 95, 109, 97, 105, 110]) [I.V u, I.V v, tyA I A]) (fun x s' => ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs
@@ -152,8 +152,8 @@ theorem cv_main_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hSm : BinNe hctx hD h
     refine wp_callC (N := N) hN (fun hl => hSm ty b s.dec I fs u v hl h.dec hu hv hne) ?_
     rintro x s1 c1 ⟨r, fs1, I1, ty1, ⟨a1, rfl⟩, st1⟩
     cases r with
-    | true => exact wp_ite (fun q => absurd (show (1 : W) = 0 from q) (by decide)) fun _ => wp_pure ⟨true, fs1, I1, ty1, ⟨runs_cvm_same (runs_try a1), rfl⟩, st1⟩
-    | false => exact wp_ite (fun _ => wp_pure ⟨fs1, I1, ty1, rfl, c1, st1, runs_try a1⟩) fun q => absurd rfl q
+    | true => exact wp_ite (fun q => absurd (show (1 : W) = 0 from q) (by decide)) fun _ => wp_pure ⟨true, fs1, I1, ty1, ⟨runs_cvm_same a1, rfl⟩, st1⟩
+    | false => exact wp_ite (fun _ => wp_pure ⟨fs1, I1, ty1, rfl, c1, st1, a1⟩) fun q => absurd rfl q
   rintro _ s1 ⟨fs1, I1, ty1, rfl, c1, st1, a1⟩
   have hu1 : VOK fs1 u := vokUp st1.le hu
   have hv1 : VOK fs1 v := vokUp st1.le hv

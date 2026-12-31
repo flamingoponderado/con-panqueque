@@ -1,3 +1,4 @@
+import ConPanqueque.Lift.Checker.LnGap
 import ConPanqueque.Lift.Checker.NmCopy
 
 /-!
@@ -23,9 +24,6 @@ def WatchK (C : Ctx) (X : MlS → W → St σ → Prop) (Q : W → St σ → Pro
   | .num _, s => Q (nw nn) s
   | .str l, s => (q = 0 → wp (Nm.l_fe_watch C (nw nn) 0 a (nw l.length)) (fun _ s2 => Q (nw nn) s2) X s) ∧
       (q ≠ 0 → (s.mem (nmr q + 8) >>> (48 : Nat) = 0 → Q (nw nn) s) ∧ (s.mem (nmr q + 8) >>> (48 : Nat) ≠ 0 → wp (Nm.l_fe_watch C (nw nn) (s.mem (nmr q + 8) >>> (48 : Nat)) a (nw l.length)) (fun _ s2 => Q (nw nn) s2) X s))
-
-theorem nw_inj' {i j : Nat} (h1 : i < 2 ^ 64) (h2 : j < 2 ^ 64) (h : nw i = nw j) : i = j := by
-  have := congrArg BitVec.toNat h; rwa [nw64 h1, nw64 h2] at this
 
 theorem SrcB.move {m m' : W → W} {a : W} {l : List UInt8} (h : SrcB C m a l) (o : ∀ q : W, a.toNat ≤ q.toNat + 7 → q.toNat < a.toNat + l.length → m' q = m q) : SrcB C m' a l := by
   refine ⟨h.rd, ?_⟩

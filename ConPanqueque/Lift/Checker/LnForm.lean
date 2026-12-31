@@ -71,6 +71,9 @@ structure LnAt (m : W → W) (p : W) (l : List UInt8) (r : ConLeche.Frontend.Lin
   nl : (10 : UInt8) ∉ l
   nz : (0 : UInt8) ∉ l
 
+/-- No expression has the number `i` yet. -/
+abbrev Fre (C : Ctx) (m : W → W) (i : Nat) : Prop := ld32 C m (108447924224 + nw i <<< (2 : Nat)) = some 0
+
 theorem At.line {m : W → W} {p : W} {l : List UInt8} {d e : Nat} (h : At (Bt m p) l d) (h' : Ats (Bt m p) e [10]) (he : e = d) {r : ConLeche.Frontend.LineRec} (hr : ConLeche.Frontend.lineRecord l = some r) : LnAt m p l r :=
   ⟨by subst he; exact h.ats.app' h' (by rw [h.len, Nat.zero_add]), hr, fun c => (h.ok _ c).2 rfl, fun c => (h.ok _ c).1 rfl⟩
 
@@ -227,6 +230,9 @@ theorem wp_bi {B : Nat → Nat} {p : W} {l : List UInt8} {d : Nat} (_ : At B l d
 
 /-- A word that a cell or a table holds. -/
 theorem le_nw {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) (h : ¬ nw a ≤ nw b) : b < a := by rw [BitVec.le_def, nw_toNat ha, nw_toNat hb] at h; omega
+
+theorem xi_ad {f : Nat} (h : f < 1000000000) : (108447924224 + nw f <<< (2 : Nat)).toNat = 108447924224 + 4 * f := by
+  rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, nw_toNat (by omega), Nat.shiftLeft_eq, show (108447924224 : W).toNat = 108447924224 from rfl]; omega
 
 /-- A word of a table with 4 bytes a row. -/
 theorem tab_ex {C : Ctx} (hA : DomAll C) (m : W → W) (T : W) (hT : 2 ^ 30 ≤ T.toNat ∧ T.toNat < 2 ^ 37 ∧ T.toNat % 4 = 0) {j : Nat} (h : j < 1000000000) : ∃ v, ld32 C m (T + nw j <<< (2 : Nat)) = some v := by

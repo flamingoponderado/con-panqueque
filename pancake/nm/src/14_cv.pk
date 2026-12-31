@@ -121,7 +121,12 @@ fun same_closure(a, b) {
   { var k = 0; var e = n << 2;
     while k <+ e {
       var p = ld32 (pa + FH + k); var q = ld32 (pb + FH + k);
-      if p != q { st32 pend + (np << 3), p; st32 pend + (np << 3) + 4, q; np = np + 1; }
+      if p != q {
+        // two different numbers: the entries will not all be equal
+        var lp = cv_litof(p);
+        if lp { var lq = cv_litof(q); if lq { if lp != lq { return 0; } } }
+        st32 pend + (np << 3), p; st32 pend + (np << 3) + 4, q; np = np + 1;
+      }
       k = k + 4;
     } };
   if np == 0 { return 1; }
@@ -535,14 +540,45 @@ fun cv_low(a, z, rk) {
   }
   return 0;
 }
-// have the applications a and b (of the same length) at one place both a constructor without arguments, the same one,
-// or both an application that has a constructor without arguments as an argument (and so on, d levels)?
+#macro ISLIT(t) ((t == V_NAT) | (t == V_BIG))
+// 1 + the small number that x is written as: x is the number, or `OfNat.ofNat T n i` (known by its shape: the
+// second of three arguments is a number), evaluated or not, or `Nat.succ` of a number; 0: none
+fun cv_litof(x) {
+  var t = VTAG(x);
+  if t == V_THUNK {
+    var n = VA(x);
+    if (NTAG(n)) != N_APP { return 0; }
+    n = NA(n);
+    if (NTAG(n)) != N_APP { return 0; }
+    n = NB(n);
+    if (NTAG(n)) != N_NAT { return 0; }
+    return (NA(n)) + 1;
+  }
+  var k = 1;
+  if t == V_APP {
+    var h = VHEAD(x); var j = 1;
+    if (VNARGS(x)) == 1 {
+      if (VTAG(h)) != V_CONST { return 0; }
+      if (VA(h)) != (ld64 G_P_NAT_SUCC) { return 0; }
+      j = 0; k = 2;
+    } else { if (VNARGS(x)) != 3 { return 0; } }
+    x = ld32 (((VA(x)) + j) << 2);
+    t = VTAG(x);
+  }
+  if t != V_NAT { return 0; }
+  return (VA(x)) + k;
+}
+// 1: the applications a and b (of the same length) have at one place both a constructor without arguments, the same one,
+// or both an application that has a constructor without arguments as an argument (and so on, d levels).
+// 2: they have two different numbers at one place, so comparing the arguments will fail.  0: neither.
 fun cv_ctorarg(a, b) {
   var p = (VA(a)) << 2; var q = (VA(b)) << 2; var e = p + ((VNARGS(a)) << 2);
   while p != e {
     var x = ld32 p; var y = ld32 q;
     if x == y { if (VTAG(x)) == V_CONST { if (CKIND(VA(x))) == K_CTOR { return 1; } } }
     else {
+      var lx = cv_litof(x);
+      if lx { var ly = cv_litof(y); if ly { if lx != ly { return 2; } } }
       var cx = cv_hasctor(x, 3);
       if cx { var cy = cv_hasctor(y, 3); if cy { return 1; } }
     }
@@ -563,7 +599,6 @@ fun cv_hasctor(v, d) {
   }
   return 0;
 }
-#macro ISLIT(t) ((t == V_NAT) | (t == V_BIG))
 #define ATSMIN 16
 // an application in weak head normal form at whose head nothing unfolds: a variable, or a constructor other than Nat.succ
 fun cv_rigid(v) {
@@ -637,6 +672,7 @@ fun cv_lazy(a, b, ty) {
     if rka <+ rkb { var x = unfold(b); b = whnf_core(x); continue; }
     if ua == ub { if (ta == V_APP) & (tb == V_APP) { if (VNARGS(a)) == (VNARGS(b)) {
       var ok = cv_ctorarg(a, b);
+      var no = ok >>> 1;
       if ok {
         // a branch on a constructor that both sides have: the unfoldings first
         var x = unfold(a); var x1 = whnf_core(x);
@@ -646,6 +682,7 @@ fun cv_lazy(a, b, ty) {
       }
       var fu = ld64 G_FUEL;
       var reg = (CFLAGS(ua)) & CF_REGULAR;
+      if no { st G_FUEL, 0; ok = app_rule(a, b); st G_FUEL, fu; } else {   // (no budget: it ends at the first difference)
       if (reg == 0) & (fu >+ 512) {
         // at an abbreviation: a small attempt, its rounds are taken from the budget there is
         // (used up: the next ones get half)
@@ -665,7 +702,7 @@ fun cv_lazy(a, b, ty) {
           st G_ATT, bud;
         } }
         st G_FUEL, NOFUEL;
-      } else { ok = app_rule(a, b); } }
+      } else { ok = app_rule(a, b); } } }
       if ok { return 1; }
     } } }
     var x = unfold(a); a = whnf_core(x);

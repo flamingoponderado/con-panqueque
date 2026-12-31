@@ -53,78 +53,92 @@ def Tried (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X (nm [69,
   ∃ (l : List W) (r : Bool) (fs' : State) (I' : IdMap) (ty' : Gh), vs = l ++ bw r :: R ∧ l.length = n ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => M.Ap k u v) fs r fs'
 
 set_option maxHeartbeats 2000000 in
-theorem lzAtt_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) {R : List W} (e2 : R.getD 12 0 = I.V u) (e3 : R.getD 13 0 = I.V v) {g f y : W} :
-    wp (lzAtt C f g (y :: R)) (fun o s' => ∃ vs, o = .norm vs ∧ Tried hctx hD hX slot S T M nn N ty b s I fs u v R 2 vs s') X s := by
+theorem lzAtt_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) {R : List W} (e2 : R.getD 12 0 = I.V u) (e3 : R.getD 13 0 = I.V v) {g f y0 y : W} :
+    wp (lzAtt C f g (y0 :: y :: R)) (fun o s' => ∃ vs, o = .norm vs ∧ Tried hctx hD hX slot S T M nn N ty b s I fs u v R 3 vs s') X s := by
   have hV := H.env
   unfold lzAtt
   refine wp_ev (a := s.mem 68719479336) (by exact EPre.fuelRd hV (by decide) (by decide) s.mem) ?_
   generalize s.mem 68719479336 = v6
   obtain ⟨k1, k2⟩ := (EStep.refl h).fuel hV (a := 68719479328) (by decide) (by decide) v6
   refine wp_upd (m := upd1 s.mem 68719479328 v6) (by exact k1) (wp_popS ?_)
-  refine wp_seqM (fun vs s' => ∃ (v6 : W) (r : Bool) (fs' : State) (I' : IdMap) (ty' : Gh), vs = v6 :: g :: f :: bw r :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => M.Ap k u v) fs r fs')
+  refine wp_seqM (fun vs s' => ∃ (v6 : W) (r : Bool) (fs' : State) (I' : IdMap) (ty' : Gh), vs = v6 :: g :: f :: y0 :: bw r :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => M.Ap k u v) fs r fs')
     (H.app.call (s := { s with mem := upd1 s.mem 68719479328 v6 }) (show s.clock ≤ N from hN) k2.pre hu hv e2 e3 fun s1 r fs1 I1 ty1 c1 st1 r1 => wp_pure ⟨v6, r, fs1, I1, ty1, rfl, c1, k2.trans st1, r1⟩) ?_
   rintro _ s1 ⟨w6, r, fs1, I1, ty1, rfl, c1, st1, r1⟩
-  refine wp_seqM (fun vs s' => ∃ (v6 : W), vs = v6 :: g :: f :: bw r :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty1 s' I1 fs1) (wp_ite (fun _ => ?_) fun _ => wp_pure ⟨w6, rfl, c1, st1⟩) ?_
+  refine wp_seqM (fun vs s' => ∃ (v6 : W), vs = v6 :: g :: f :: y0 :: bw r :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty1 s' I1 fs1) (wp_ite (fun _ => ?_) fun _ => wp_pure ⟨w6, rfl, c1, st1⟩) ?_
   · refine wp_ev (by exact EPre.fuelRd hV (a := 68719479328) (by decide) (by decide) s1.mem) (wp_ite (fun _ => ?_) fun _ => wp_pure ⟨w6, rfl, c1, st1⟩)
     refine wp_ev (by exact EPre.fuelRd hV (a := 68719479344) (by decide) (by decide) s1.mem) ?_
     generalize s1.mem 68719479344 = c
     obtain ⟨j1, j2⟩ := st1.fuel hV (a := 68719479344) (by decide) (by decide) (c + 1)
-    refine wp_upd (m := upd1 s1.mem 68719479344 (c + 1)) (by exact j1) (wp_popS (wp_seqM (fun vs s' => ∃ z v6 : W, vs = z :: v6 :: g :: f :: bw r :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty1 s' I1 fs1)
+    refine wp_upd (m := upd1 s1.mem 68719479344 (c + 1)) (by exact j1) (wp_popS (wp_seqM (fun vs s' => ∃ z v6 : W, vs = z :: v6 :: g :: f :: y0 :: bw r :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty1 s' I1 fs1)
       (wp_ite (fun _ => wp_pure ⟨_, _, rfl, c1, j2⟩) fun _ => wp_ite (fun _ => wp_pure ⟨_, _, rfl, c1, j2⟩) fun _ => wp_pure ⟨_, _, rfl, c1, j2⟩) ?_))
     rintro _ s2 ⟨z, v6, rfl, c2, st2⟩
     obtain ⟨j3, j4⟩ := st2.fuel hV (a := 68719479336) (by decide) (by decide) v6
     exact wp_upd (m := upd1 s2.mem 68719479336 v6) (by exact j3) (wp_pure ⟨v6, rfl, c2, j4⟩)
   rintro _ s2 ⟨v6, rfl, c2, st2⟩
   obtain ⟨j3, j4⟩ := st2.fuel hV (a := 68719479328) (by decide) (by decide) 18446744073709551615
-  exact wp_upd (m := upd1 s2.mem 68719479328 18446744073709551615) (by exact j3) (wp_pure ⟨_, rfl, [g, f], r, fs1, I1, ty1, rfl, rfl, c2, j4, r1⟩)
+  exact wp_upd (m := upd1 s2.mem 68719479328 18446744073709551615) (by exact j3) (wp_pure ⟨_, rfl, [g, f, y0], r, fs1, I1, ty1, rfl, rfl, c2, j4, r1⟩)
 
 set_option maxHeartbeats 2000000 in
-theorem lzAts_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) {R : List W} (e2 : R.getD 12 0 = I.V u) (e3 : R.getD 13 0 = I.V v) {g f y : W} :
-    wp (lzAts C f g (y :: R)) (fun o s' => ∃ vs, o = .norm vs ∧ Tried hctx hD hX slot S T M nn N ty b s I fs u v R 2 vs s') X s := by
+theorem lzAts_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) {R : List W} (e2 : R.getD 12 0 = I.V u) (e3 : R.getD 13 0 = I.V v) {g f y0 y : W} :
+    wp (lzAts C f g (y0 :: y :: R)) (fun o s' => ∃ vs, o = .norm vs ∧ Tried hctx hD hX slot S T M nn N ty b s I fs u v R 3 vs s') X s := by
   have hV := H.env
   unfold lzAts
   refine wp_ev (a := s.mem 68719479352) (by exact EPre.fuelRd hV (by decide) (by decide) s.mem) ?_
   generalize s.mem 68719479352 = v6
   obtain ⟨k1, k2⟩ := (EStep.refl h).fuel hV (a := 68719479328) (by decide) (by decide) v6
   refine wp_upd (m := upd1 s.mem 68719479328 v6) (by exact k1) (wp_popS ?_)
-  refine wp_seqM (fun vs s' => ∃ (r : Bool) (fs' : State) (I' : IdMap) (ty' : Gh), vs = v6 :: g :: f :: bw r :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => M.Ap k u v) fs r fs')
+  refine wp_seqM (fun vs s' => ∃ (r : Bool) (fs' : State) (I' : IdMap) (ty' : Gh), vs = v6 :: g :: f :: y0 :: bw r :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => M.Ap k u v) fs r fs')
     (H.app.call (s := { s with mem := upd1 s.mem 68719479328 v6 }) (show s.clock ≤ N from hN) k2.pre hu hv e2 e3 fun s1 r fs1 I1 ty1 c1 st1 r1 => wp_pure ⟨r, fs1, I1, ty1, rfl, c1, k2.trans st1, r1⟩) ?_
   rintro _ s1 ⟨r, fs1, I1, ty1, rfl, c1, st1, r1⟩
   refine wp_ev (by exact EPre.fuelRd hV (a := 68719479328) (by decide) (by decide) s1.mem) ?_
   generalize s1.mem 68719479328 = c
-  refine wp_popS (wp_seqM (fun vs s' => ∃ f : W, vs = c :: v6 :: g :: f :: bw r :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty1 s' I1 fs1)
+  refine wp_popS (wp_seqM (fun vs s' => ∃ f : W, vs = c :: v6 :: g :: f :: y0 :: bw r :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty1 s' I1 fs1)
     (wp_ite (fun _ => wp_pure ⟨_, rfl, c1, st1⟩) fun _ => wp_pure ⟨_, rfl, c1, st1⟩) ?_)
   rintro _ s2 ⟨f, rfl, c2, st2⟩
-  refine wp_seqM (fun vs s' => vs = c :: v6 :: g :: f :: bw r :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty1 s' I1 fs1)
+  refine wp_seqM (fun vs s' => vs = c :: v6 :: g :: f :: y0 :: bw r :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty1 s' I1 fs1)
     (wp_ite (fun _ => wp_ite (fun _ => wp_ite (fun _ => ?_) fun _ => wp_pure ⟨rfl, c2, st2⟩) fun _ => wp_pure ⟨rfl, c2, st2⟩) fun _ => wp_pure ⟨rfl, c2, st2⟩) ?_
   · obtain ⟨j3, j4⟩ := st2.fuel hV (a := 68719479352) (by decide) (by decide) (v6 >>> 1)
     exact wp_upd (m := upd1 s2.mem 68719479352 (v6 >>> 1)) (by exact j3) (wp_pure ⟨rfl, c2, j4⟩)
   rintro _ s3 ⟨rfl, c3, st3⟩
   obtain ⟨j3, j4⟩ := st3.fuel hV (a := 68719479328) (by decide) (by decide) f
-  exact wp_upd (m := upd1 s3.mem 68719479328 f) (by exact j3) (wp_pure ⟨_, rfl, [g, f], r, fs1, I1, ty1, rfl, rfl, c3, j4, r1⟩)
+  exact wp_upd (m := upd1 s3.mem 68719479328 f) (by exact j3) (wp_pure ⟨_, rfl, [g, f, y0], r, fs1, I1, ty1, rfl, rfl, c3, j4, r1⟩)
+
+set_option maxHeartbeats 1000000 in
+theorem lzNo_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) {R : List W} (e2 : R.getD 12 0 = I.V u) (e3 : R.getD 13 0 = I.V v) {g f y0 y : W} :
+    wp (lzNo C f g (y0 :: y :: R)) (fun o s' => ∃ vs, o = .norm vs ∧ Tried hctx hD hX slot S T M nn N ty b s I fs u v R 3 vs s') X s := by
+  have hV := H.env
+  unfold lzNo
+  obtain ⟨k1, k2⟩ := (EStep.refl h).fuel hV (a := 68719479328) (by decide) (by decide) 0
+  refine wp_upd (m := upd1 s.mem 68719479328 0) (by exact k1) ?_
+  refine wp_seqM (fun vs s' => ∃ (r : Bool) (fs' : State) (I' : IdMap) (ty' : Gh), vs = g :: f :: y0 :: bw r :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => M.Ap k u v) fs r fs')
+    (H.app.call (s := { s with mem := upd1 s.mem 68719479328 0 }) (show s.clock ≤ N from hN) k2.pre hu hv e2 e3 fun s1 r fs1 I1 ty1 c1 st1 r1 => wp_pure ⟨r, fs1, I1, ty1, rfl, c1, k2.trans st1, r1⟩) ?_
+  rintro _ s1 ⟨r, fs1, I1, ty1, rfl, c1, st1, r1⟩
+  obtain ⟨j3, j4⟩ := st1.fuel hV (a := 68719479328) (by decide) (by decide) f
+  exact wp_upd (m := upd1 s1.mem 68719479328 f) (by exact j3) (wp_pure ⟨_, rfl, [g, f, y0], r, fs1, I1, ty1, rfl, rfl, c1, j4, r1⟩)
 
 set_option maxHeartbeats 2000000 in
 theorem lzApp_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v ca : Nat} (hu : VOK fs u) (hv : VOK fs v) (hca : ca < 2 ^ 27) (hka : (fs.ct ca).kind = 2)
-    {R : List W} (e1 : R.getD 3 0 = nw ca) (e2 : R.getD 12 0 = I.V u) (e3 : R.getD 13 0 = I.V v) {y : W} {Q : SR → St σ → Prop}
+    {R : List W} (e1 : R.getD 3 0 = nw ca) (e2 : R.getD 12 0 = I.V u) (e3 : R.getD 13 0 = I.V v) {y0 y : W} {Q : SR → St σ → Prop}
     (hQ1 : ∀ s' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => M.Ap k u v) fs true fs' → Q (.retv 1) s')
-    (hQ0 : ∀ s' fs' I' ty' y, s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => M.Ap k u v) fs false fs' → Q (.norm (y :: R)) s') :
-    wp (lzApp C (y :: R)) Q X s := by
+    (hQ0 : ∀ s' fs' I' ty' y0 y, s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => M.Ap k u v) fs false fs' → Q (.norm (y0 :: y :: R)) s') :
+    wp (lzApp C (y0 :: y :: R)) Q X s := by
   obtain ⟨w, w3, q'⟩ := H.ct _ _ _ _ _ h.tab ca hca
   obtain ⟨-, -, fl, f1, -⟩ := q'.dfn hka
   unfold lzApp
   refine wp_ev (by exact EPre.fuelRd H.env (a := 68719479328) (by decide) (by decide) s.mem) ?_
   generalize s.mem 68719479328 = f
   refine wp_ev (a := w) (by show ld32 C s.mem (98784247808 + R.getD 3 0 <<< (2 : Nat)) = _; rw [e1]; exact w3) (wp_ev (a := fl) (by exact f1) (wp_popS ?_))
-  refine wp_seqM (fun vs s' => Tried hctx hD hX slot S T M nn N ty b s I fs u v R 2 vs s') (wp_ite (fun _ => wp_ite (fun _ => ?_) fun _ => ?_) fun _ => ?_) ?_
+  refine wp_seqM (fun vs s' => Tried hctx hD hX slot S T M nn N ty b s I fs u v R 3 vs s') (wp_ite (fun _ => wp_ite (fun _ => wp_ite (fun _ => ?_) fun _ => ?_) fun _ => ?_) fun _ => ?_) ?_
   · exact (lzAtt_wp H hN h hu hv e2 e3).imp (by rintro _ s' ⟨vs, rfl, q⟩; exact q) fun _ _ _ x => x
-  · exact H.app.call hN h hu hv e2 e3 fun s1 r fs1 I1 ty1 c1 st1 r1 => wp_pure ⟨[_, _], r, fs1, I1, ty1, rfl, rfl, c1, st1, r1⟩
+  · exact H.app.call hN h hu hv e2 e3 fun s1 r fs1 I1 ty1 c1 st1 r1 => wp_pure ⟨[_, _, _], r, fs1, I1, ty1, rfl, rfl, c1, st1, r1⟩
   · exact (lzAts_wp H hN h hu hv e2 e3).imp (by rintro _ s' ⟨vs, rfl, q⟩; exact q) fun _ _ _ x => x
+  · exact (lzNo_wp H hN h hu hv e2 e3).imp (by rintro _ s' ⟨vs, rfl, q⟩; exact q) fun _ _ _ x => x
   rintro _ s1 ⟨l, r, fs1, I1, ty1, rfl, hl, c1, st1, r1⟩
-  obtain ⟨g, f, rfl⟩ : ∃ g f, l = [g, f] := by
+  obtain ⟨g, f, y0, rfl⟩ : ∃ g f y0, l = [g, f, y0] := by
     match l, hl with
-    | [g, f], _ => exact ⟨g, f, rfl⟩
+    | [g, f, y0], _ => exact ⟨g, f, y0, rfl⟩
   cases r with
-  | false => exact wp_ite (fun _ => wp_pure (hQ0 s1 fs1 I1 ty1 _ c1 st1 r1)) fun q => absurd rfl q
+  | false => exact wp_ite (fun _ => wp_pure (hQ0 s1 fs1 I1 ty1 _ _ c1 st1 r1)) fun q => absurd rfl q
   | true => exact wp_ite (fun q => absurd q (show (1 : W) ≠ 0 by decide)) fun _ => wp_pure (hQ1 s1 fs1 I1 ty1 c1 st1 r1)
 
 /-! ### The same head -/
@@ -134,9 +148,9 @@ set_option maxHeartbeats 2000000 in
 theorem lzMeet_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) (nu : unfHead2 fs u ≠ none) (nv : unfHead2 fs v ≠ none) (hne : u ≠ v)
     {R : List W} (e2 : R.getD 12 0 = I.V u) (e3 : R.getD 13 0 = I.V v) (w : W) {Q : SR → St σ → Prop}
     (hQ : ∀ s' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => NM.L2.meet2 (M.Uw k) u v) fs true fs' → Q (.retv 1) s') :
-    wp (lzMeet C w R) (midQ (fun vs s' => ∃ fs' I' ty', vs = 0 :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => NM.L2.meet2 (M.Uw k) u v) fs false fs') Q) X s := by
+    wp (lzMeet C w R) (midQ (fun vs s' => ∃ (y0 : W) (fs' : State) (I' : IdMap) (ty' : Gh), vs = y0 :: 0 :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => NM.L2.meet2 (M.Uw k) u v) fs false fs') Q) X s := by
   unfold lzMeet
-  refine wp_ite (fun q => wp_pure ⟨fs, I, ty, by rw [q], hN, .refl h, runs_meet_no hne⟩) fun _ => ?_
+  refine wp_ite (fun q => wp_pure ⟨_, fs, I, ty, by rw [q], hN, .refl h, runs_meet_no hne⟩) fun _ => ?_
   refine H.unfC hN h hu nu e2 fun s1 e1 fs1 I1 ty1 c1 st1 v1 r1 => wp_popS (H.wc.call c1 st1.pre v1 rfl fun s2 a2 fs2 I2 ty2 c2 st2 v2 r2 => wp_popS ?_)
   have st2 := st1.trans st2
   have hv2 := vokUp st2.le hv
@@ -149,7 +163,7 @@ theorem lzMeet_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock
   · rw [decide_eq_true (st34.pre.V_inj (vokUp st34.le v2) v4 q)] at run
     exact wp_pure (hQ s4 fs4 I4 ty4 c4 st run)
   · rw [decide_eq_false fun e => q (by rw [e])] at run
-    exact wp_pure ⟨fs4, I4, ty4, rfl, c4, st, run⟩
+    exact wp_pure ⟨_, fs4, I4, ty4, rfl, c4, st, run⟩
 
 /-- The outcome of the test at the same head. -/
 def HdR (M : LzM) (ca cb u v : Nat) (fs : State) (r : Bool) (fs' : State) : Prop := ∃ fsm, Runs (fun k => NM.L2.meet2 (M.Uw k) u v) fs false fsm ∧ Runs (tryR M.At ca cb u v) fsm r fs'
@@ -185,15 +199,15 @@ theorem lzHead_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock
   obtain ⟨l2, ⟨w2, a3, a4⟩, -⟩ := h.vspine hv.1 hrv
   have el : (argsD fs u).length = as.length ∧ (argsD fs v).length = as'.length := by unfold argsD; rw [hru, hrv]; exact ⟨rfl, rfl⟩
   refine wp_ev (a := w1) (by exact a1) (wp_ev (a := w2) (by exact a3) (wp_ite (fun q3 => ?_) fun q3 => wp_pure (no (fun _ e => q3 (a2.trans ((by rw [← el.1, ← el.2, e.2.2] : nw as.length = nw as'.length).trans a4.symm))) s rfl rfl hN)))
-  refine wp_call ((cv_ctorarg_wp (s := s.dec) H.ct h.dec hu hv hru hrv (nw_inj (by omega) (by omega) ((a2.symm.trans q3).trans a4))).imp ?_ fun _ _ _ x => wp_throw x)
+  refine wp_call ((cv_ctorarg_wp (s := s.dec) H.env H.ct h.dec hu hv hru hrv (nw_inj (by omega) (by omega) ((a2.symm.trans q3).trans a4))).imp ?_ fun _ _ _ x => wp_throw x)
   rintro w s1 ⟨m1, m2, m3⟩
   have st1 : EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty s1 I fs := (EStep.refl h).at m1 m2
   have c1 : s1.clock ≤ N := Nat.le_trans m3 (Nat.le_trans (Nat.sub_le _ _) hN)
-  refine wp_popS (wp_seqI _ (lzMeet_wp H c1 st1.pre hu hv nu nv hne rfl rfl w (Q := popQ List.tail (midQ _ Q)) fun s2 fs2 I2 ty2 c2 st2 r2 => hQ1 s2 fs2 I2 ty2 c2 (st1.trans st2) r2) ?_)
-  rintro _ s2 ⟨fs2, I2, ty2, rfl, c2, st2, r2⟩
+  refine wp_popS (wp_seqI _ (lzMeet_wp H c1 st1.pre hu hv nu nv hne rfl rfl w (Q := popQ (fun vs => vs.tail.tail) (midQ _ Q)) fun s2 fs2 I2 ty2 c2 st2 r2 => hQ1 s2 fs2 I2 ty2 c2 (st1.trans st2) r2) ?_)
+  rintro _ s2 ⟨y0, fs2, I2, ty2, rfl, c2, st2, r2⟩
   have st2 := st1.trans st2
   have hR : ∀ {r : Bool} {fs' : State}, Runs (fun k => M.Ap k u v) fs2 r fs' → HdR M ca ca u v fs r fs' := fun hr => ⟨fs2, r2, by unfold tryR; simp only [ite_true]; exact H.at_ _ _ _ _ _ hr⟩
-  refine lzApp_wp (R := [x0, x1, nw ca, nw ca, x4, x5, x6, x7, tagW (.app hd' as'), tagW (.app hd as), 0, x11, I.V u, I.V v, wt]) H c2 st2.pre (vokUp st2.le hu) (vokUp st2.le hv) hca (by rw [st2.le.ct]; exact hka) rfl (st2.ext.V u hu.2).symm (st2.ext.V v hv.2).symm (fun s3 fs3 I3 ty3 c3 st3 r3 => hQ s3 fs3 I3 ty3 c3 (st2.trans st3) (hR r3)) fun s3 fs3 I3 ty3 y c3 st3 r3 => ?_
+  refine lzApp_wp (R := [x0, x1, nw ca, nw ca, x4, x5, x6, x7, tagW (.app hd' as'), tagW (.app hd as), 0, x11, I.V u, I.V v, wt]) H c2 st2.pre (vokUp st2.le hu) (vokUp st2.le hv) hca (by rw [st2.le.ct]; exact hka) rfl (st2.ext.V u hu.2).symm (st2.ext.V v hv.2).symm (fun s3 fs3 I3 ty3 c3 st3 r3 => hQ s3 fs3 I3 ty3 c3 (st2.trans st3) (hR r3)) fun s3 fs3 I3 ty3 y0 y c3 st3 r3 => ?_
   have st3 := st2.trans st3
   exact ⟨fs3, I3, ty3, by rw [st3.ext.V u hu.2, st3.ext.V v hv.2]; rfl, c3, st3, hR r3⟩
 

@@ -63,7 +63,7 @@ theorem fe_decl3_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v
       wp (Nm.l_pk_value C c ty vl kd 133143986176 (nw cv.levelParams.length) rk fl) (fun _ => Q 0) X s') : wp (Nm.l_fe_decl C kd uns (nw cv.name) (nw cv.type) (nw v) (nw cv.levelParams.length) rk fl) Q X s := by
   dsimp only [Nm.l_fe_decl, Nm.s_fe_decl]
   opn
-  refine wp_call ((nmOf_wp (s := s.dec) hA (hE 15) (hE 17) hn h0.nn fun c c1 c2 c3 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
+  refine wp_call ((nmOf_wp (s := s.dec) hA (hE 15) hn h0.nn fun c c1 c2 c3 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
   opn
   refine wp_call (((P3S.mk0 (m := s.dec.dec.mem) h0).exp (s := s.dec.dec) hA (hE 1) fun ty s2 t1 t2 f2 o2 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
   opn

@@ -45,10 +45,10 @@ def RecW (C : Ctx) (X : MlS → W → St σ → Prop) (Q : W → St σ → Prop)
   wp (Nm.l_fe_record C p) (fun w s' => (s'.mem 68719484776 ≠ 0 → Q 0 s') ∧ (s'.mem 68719484776 = 0 → wp (goLine C w) Q X s'.dec)) X s
 
 /-- The lambda lines. -/
-theorem RdI.lam (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {ln : List UInt8} {i x t b : Nat} {bi : BinderInfoRec} {y z : W} (hl : LnAt s.mem p ln (.expr i (.lam x bi t b))) (hi : s.mem 68719483136 = nw i)
-    (hb : b < i) (ht : t < i) (i9 : i < 1000000000) (hy : ld32 C s.mem (108447924224 + nw t <<< (2 : Nat)) = some y) (hz : ld32 C s.mem (108447924224 + nw b <<< (2 : Nat)) = some z) : wp (Nm.l_fe_bind C (p + nw (ln.length + 1)) 5 y z (nw i)) Q X s0 := by
-  obtain ⟨F, d1, v1, e1⟩ := h.exAt hi i9 ht hy
-  obtain ⟨E, d2, v2, e2⟩ := h.exAt hi i9 hb hz
+theorem RdI.lam (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {ln : List UInt8} {i x t b : Nat} {bi : BinderInfoRec} {y z : W} (hl : LnAt s.mem p ln (.expr i (.lam x bi t b))) (hi : Fre C s.mem i)
+    (hb : z ≠ 0 ∧ b < 1000000000) (ht : y ≠ 0 ∧ t < 1000000000) (i9 : i < 1000000000) (hy : ld32 C s.mem (108447924224 + nw t <<< (2 : Nat)) = some y) (hz : ld32 C s.mem (108447924224 + nw b <<< (2 : Nat)) = some z) : wp (Nm.l_fe_bind C (p + nw (ln.length + 1)) 5 y z (nw i)) Q X s0 := by
+  obtain ⟨F, d1, v1, e1⟩ := h.exAt ht.2 hy ht.1
+  obtain ⟨E, d2, v2, e2⟩ := h.exAt hb.2 hz hb.1
   have h0 := h.at hm hf
   refine bind_line h0.inv (k := 5) (.inl rfl) (by rw [hm]; exact d1) (by rw [hm]; exact d2) v1 v2 (by omega) fun s2 hs => ?_
   obtain ⟨st', l', e, a1, a2⟩ := h0.expr (r := .lam x bi t b) (by rw [hm]; exact hl) (by rw [hm]; exact hi) i9 (by exo; simp only [e1, e2]; rfl) (by show (Expr.lam F E).hasFvar = false; simp only [Expr.hasFvar, v1, v2, Bool.or_self]) hs hn
@@ -71,9 +71,9 @@ theorem RdI.line (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q 
       rw [off_nat (by omega)] at e
       exact List.length_eq_zero_iff.mp (by omega)
     · rintro rfl; exact (BitVec.add_zero p).symm
-  refine fe_line_wp hctx R.hA R.hP r1 r2 (fun A F I a f i _ _ _ ha hf' i9 hl hi y z hy hz => ?_) (fun T0 => ?_) ?_ (fun T0 => ?_) ?_
+  refine fe_line_wp hctx R.hA R.hP r1 r2 (fun A F I a f i _ _ _ i9 hl hi y z hf' ha hy hz => ?_) (fun T0 => ?_) ?_ (fun T0 => ?_) ?_
   · rw [hm] at hl hi hy hz
-    have q := h.app hN hn (s0 := s0.dec) hm hf hl hi i9 ha hf' hy hz
+    have q := h.app hN hn (s0 := s0.dec) hm hf hl hi i9 hf' ha hy hz
     have e : (appL A F I ++ ([10] : List UInt8)).length = (appL A F I).length + 1 := List.length_append
     rw [e]; exact q
   · rw [Fd_ie hctx]
@@ -83,9 +83,9 @@ theorem RdI.line (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q 
       have m2 : s'.mem = s.mem := m'.trans hm
       rw [show s0.dec.mem = s.mem from hm] at hl hi hy hz
       exact h.lam hN hn m2 (f'.trans hf) hl hi hb ht i9 hy hz
-    · intro s' m' f' ln i u y hl hi i9 hu _ hy
+    · intro s' m' f' ln i u y hl hi i9 hu _ y0 hy
       rw [show s0.dec.mem = s.mem from hm] at hl hi hy hu
-      exact h.sort hN hn (m'.trans hm) (f'.trans hf) hl hi i9 hu hy
+      exact h.sort hN hn (m'.trans hm) (f'.trans hf) hl hi i9 hu y0 hy
     · intro d i Yi Ii vi hd T hi
       rw [show s0.dec.mem = s.mem from hm] at T hi
       rw [Fd_let hctx]; exact h.lets (s0 := s0.dec.dec) hN hn hm hf Ii vi hd T hi

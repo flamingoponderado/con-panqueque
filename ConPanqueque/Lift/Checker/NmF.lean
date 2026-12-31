@@ -14,36 +14,36 @@ open ConLeche ConLeche.Frontend
 /-- A table that has meaning. -/
 structure SmOk (S : Sm) : Prop where
   pos : 2 ≤ S.nn
-  z : S.ix 0 = 1
   k1 : (S.K 1).2 = .str [255]
   lt : ∀ i, S.ix i < S.nn
   pr : ∀ i, 2 ≤ i → i < S.nn → (S.K i).1 < i ∧ ∀ l, (S.K i).2 = .str l → ∃ y, l = sby y
   df : ∀ i j, 1 ≤ i → i < S.nn → 1 ≤ j → j < S.nn → S.K i = S.K j → i = j
 
-theorem SmOk.add {S : Sm} (h : SmOk S) {k : Nat × Cmpt} (h1 : k.1 < S.nn) (h2 : ∀ l, k.2 = .str l → ∃ y, l = sby y) (hN : S.N ≠ 0) : SmOk (S.add k) := by
+theorem SmOk.add {S : Sm} (h : SmOk S) {k : Nat × Cmpt} (h1 : k.1 < S.nn) (h2 : ∀ l, k.2 = .str l → ∃ y, l = sby y) (n : Nat) : SmOk (S.add n k) := by
+  have p0 := h.pos
   by_cases c : ∃ j, 1 ≤ j ∧ j < S.nn ∧ S.K j = k
   · have e : S.idOf k < S.nn := by unfold Sm.idOf; rw [dif_pos c]; exact c.choose_spec.2.1
     unfold Sm.add
     simp only [ite_eq_left c]
-    refine ⟨h.pos, ?_, h.k1, fun i => ?_, h.pr, h.df⟩
-    · show (if 0 = S.N then _ else S.ix 0) = 1
-      rw [ite_eq_right (Ne.symm hN)]; exact h.z
-    · show (if i = S.N then S.idOf k else S.ix i) < S.nn
-      split
-      · exact e
+    refine ⟨h.pos, h.k1, fun i => ?_, h.pr, h.df⟩
+    show (if i = n then S.idOf k else if S.N ≤ i ∧ i < n then 0 else S.ix i) < S.nn
+    split
+    · exact e
+    · split
+      · omega
       · exact h.lt i
   · have e : S.idOf k = S.nn := by unfold Sm.idOf; rw [dif_neg c]
     unfold Sm.add
     simp only [ite_eq_right c]
-    refine ⟨Nat.le_succ_of_le h.pos, ?_, ?_, fun i => ?_, fun i i1 i2 => ?_, fun i j i1 i2 j1 j2 q => ?_⟩
-    · show (if 0 = S.N then _ else S.ix 0) = 1
-      rw [ite_eq_right (Ne.symm hN)]; exact h.z
+    refine ⟨Nat.le_succ_of_le h.pos, ?_, fun i => ?_, fun i i1 i2 => ?_, fun i j i1 i2 j1 j2 q => ?_⟩
     · show (if 1 = S.nn then k else S.K 1).2 = _
       rw [ite_eq_right (by have := h.pos; omega)]; exact h.k1
-    · show (if i = S.N then S.idOf k else S.ix i) < S.nn + 1
+    · show (if i = n then S.idOf k else if S.N ≤ i ∧ i < n then 0 else S.ix i) < S.nn + 1
       split
       · rw [e]; exact Nat.lt_succ_self _
-      · exact Nat.lt_succ_of_lt (h.lt i)
+      · split
+        · omega
+        · exact Nat.lt_succ_of_lt (h.lt i)
     · show ((if i = S.nn then k else S.K i).1 < i) ∧ ∀ l, (if i = S.nn then k else S.K i).2 = .str l → _
       split
       · next c => subst c; exact ⟨h1, h2⟩
@@ -63,21 +63,21 @@ theorem SmOk.add {S : Sm} (h : SmOk S) {k : Nat × Cmpt} (h1 : k.1 < S.nn) (h2 :
           exact h.df i j i1 (by omega) j1 (by omega) q
 
 theorem Sm.step_N (S : Sm) (r : LineRec) : S.N ≤ (S.step r).N := by
-  cases r <;> first | exact Nat.le_succ _ | exact Nat.le_refl _
+  cases r <;> first | exact Nat.le_refl _ | (show S.N ≤ if _ < S.N then S.N else _ + 1; split <;> omega)
 
-theorem SmOk.step {S : Sm} (h : SmOk S) (hN : S.N ≠ 0) (r : LineRec) : SmOk (S.step r) := by
+theorem SmOk.step {S : Sm} (h : SmOk S) (r : LineRec) : SmOk (S.step r) := by
   cases r with
   | name i r =>
-    refine h.add ?_ ?_ hN
+    refine h.add ?_ ?_ i
     · cases r <;> exact h.lt _
     · cases r with
       | num a v => exact fun l e => nomatch e
       | str a y => exact fun l e => ⟨y, (Cmpt.str.inj e).symm⟩
   | _ => exact h
 
-theorem SmOk.run : ∀ (rs : List LineRec) {S : Sm}, SmOk S → S.N ≠ 0 → SmOk (rs.foldl Sm.step S)
-  | [], _, h, _ => h
-  | r :: rs, S, h, hN => SmOk.run rs (h.step hN r) (by have := S.step_N r; omega)
+theorem SmOk.run : ∀ (rs : List LineRec) {S : Sm}, SmOk S → SmOk (rs.foldl Sm.step S)
+  | [], _, h => h
+  | r :: rs, _, h => SmOk.run rs (h.step r)
 
 /-- The names of a table, from the first on, whatever name the id 0 has. -/
 theorem SmOk.nms {S : Sm} (h : SmOk S) (J : Name) : ∀ n, n ≤ S.nn → 2 ≤ n → ∃ f : Nat → Name, f 0 = J ∧ f 1 = .anonymous ∧ ∀ i, 2 ≤ i → i < n → (S.K i).1 < i ∧ CmpD (f (S.K i).1) (S.K i).2 (f i)
@@ -270,7 +270,7 @@ theorem Good.endS {S : Sm} {l : List UInt8} {f : Nat → Name} (h : NmD (endS S 
 
 theorem endS_le (S : Sm) (l : List UInt8) : S.nn ≤ (endS S l).nn ∧ ∀ i, i < S.nn → (endS S l).K i = S.K i := Sm.run_le _ S
 
-theorem SmOk.endS {S : Sm} (h : SmOk S) (hN : S.N ≠ 0) (l : List UInt8) : SmOk (endS S l) := h.run _ hN
+theorem SmOk.endS {S : Sm} (h : SmOk S) (l : List UInt8) : SmOk (endS S l) := h.run _
 
 /-- The numbers that the text does not reach keep their ids. -/
 theorem Sm.run_ix : ∀ (rs : List LineRec) (S : Sm) (i : Nat), (rs.foldl Sm.step S).N ≤ i → (rs.foldl Sm.step S).ix i = S.ix i
@@ -285,9 +285,10 @@ theorem Sm.run_ix : ∀ (rs : List LineRec) (S : Sm) (i : Nat), (rs.foldl Sm.ste
     have h2 : (S.step r).N ≤ i := Nat.le_trans (mono rs _) h
     cases r with
     | name j r =>
-      show (if i = S.N then _ else S.ix i) = _
-      have h2 : S.N + 1 ≤ i := h2
-      exact ite_eq_right (by omega)
+      show (if i = j then _ else if S.N ≤ i ∧ i < j then 0 else S.ix i) = _
+      have h2 : (if j < S.N then S.N else j + 1) ≤ i := h2
+      have h3 : j < i ∧ S.N ≤ i := by split at h2 <;> omega
+      rw [ite_eq_right (by omega), ite_eq_right (by omega)]
     | _ => rfl
 
 theorem Trc.ix {S0 S : Sm} {l0 l : List UInt8} (h : Trc S0 l0 S l) {i : Nat} (hi : S.N ≤ i) : S.ix i = S0.ix i := by

@@ -104,13 +104,11 @@ theorem RdI.rread (h : RdI R S l st p s slot B P nn ty I fs NE NL) (c1 : s.mem 6
   have h' := h.frm (s' := s') (by rw [hn.ffi]; exact .refl _) (fun q hq => hn.out q fun c => hq (.inl c)) fun j hj => hn.low j (by rwa [ex, nw64 (by omega)] at hj)
   obtain ⟨l', e, hT⟩ := h.txt.line hl
   have hlen : l.length = ln.length + 1 + l'.length := by rw [e, List.length_append, List.length_cons]; omega
-  obtain ⟨g, hg, h2⟩ := h.ex.ex
   have hx : ∀ j (hj : j < (dcEs d).length), ∃ w e, s'.mem (pxA (x + j)) = pairW (dcEs d)[j] w ∧ st.exprs.get? (dcEs d)[j] = some e ∧ st.expr (dcEs d)[j] = .ok e ∧ Den C s.mem fs.atoms B w e := fun j hj => by
     obtain ⟨a1, w, a2, a3⟩ := hn.prs j hj
     have a1 : (dcEs d)[j] < NE := by rwa [h.ex.cnt, nw64 (by have := h.ex.lim; omega)] at a1
-    obtain ⟨w', b1, b2, b3⟩ := h2 _ a1
-    obtain rfl : w = w' := Option.some.inj (a2.symm.trans b1)
-    exact ⟨w, _, a3, hg.get? a1, by unfold StateD.expr; rw [hg.get? a1]; rfl, b2⟩
+    obtain ⟨-, t, b1, b2, -⟩ := h.ex.at (by have := h.ex.lim; omega) a2.1 a2.2
+    exact ⟨w, t, a3, b1, by unfold StateD.expr; rw [b1]; rfl, b2⟩
   obtain ⟨D, hD⟩ := h.declOk hd fun i hi => by
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hi
     obtain ⟨w, e, -, -, a, -⟩ := hx j hj

@@ -45,7 +45,7 @@ theorem Sme.dec {s s' : St σ} (h : Sme s s') : Sme s s'.dec := h
 
 /-! ### Names -/
 
-theorem TabL.get {m : W → W} {T : W} : ∀ {us : List Nat} {vs : List W}, TabL C m T us vs → ∀ j (h : j < us.length), ∃ w, vs[j]? = some w ∧ ld32 C m (T + nw us[j] <<< (2 : Nat)) = some w
+theorem TabL.get {m : W → W} {T : W} : ∀ {us : List Nat} {vs : List W}, TabL C m T us vs → ∀ j (h : j < us.length), ∃ w, vs[j]? = some w ∧ ld32 C m (T + nw us[j] <<< (2 : Nat)) = some w ∧ w ≠ 0
   | _, _, .nil, j, h => absurd h (Nat.not_lt_zero _)
   | _, _, .cons a _, 0, _ => ⟨_, rfl, a⟩
   | _, _, .cons _ b, j + 1, h => b.get j (Nat.lt_of_succ_lt_succ h)
@@ -54,7 +54,7 @@ theorem TabL.get {m : W → W} {T : W} : ∀ {us : List Nat} {vs : List W}, TabL
 theorem LsR.get {m0 m : W → W} {pl o : Nat} {us : List Nat} (h : LsR C m0 m pl o us) {j : Nat} (hj : j < us.length) : ∃ w, ld32 C m (292326211584 + nw o <<< (2 : Nat) + nw j <<< (2 : Nat)) = some w ∧ NidR C m0 us[j] w := by
   obtain ⟨ws, t, a⟩ := h.ex
   obtain ⟨w, e1, e2⟩ := t.get j hj
-  refine ⟨w, ?_, h.lt _ (List.getElem_mem hj), e2⟩
+  refine ⟨w, ?_, h.lt _ (List.getElem_mem hj), e2.1, e2.2⟩
   have := a.rd j w e1
   rwa [← slot4_shl] at this
 

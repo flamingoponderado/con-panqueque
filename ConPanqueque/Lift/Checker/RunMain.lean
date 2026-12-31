@@ -61,7 +61,7 @@ theorem pin_kp : ∀ a n, (a, n) ∈ pinCells → KpW a ∧ ¬ PldW a := by
 
 /-- The table of the watched names is one. -/
 theorem smW_ok : SmOk smW := by
-  refine ⟨by decide, rfl, rfl, fun i => ?_, fun i i1 i2 => ?_, fun i j i1 i2 j1 j2 e => ?_⟩
+  refine ⟨by decide, rfl, fun i => ?_, fun i i1 i2 => ?_, fun i j i1 i2 j1 j2 e => ?_⟩
   · show (if i = 0 then 1 else 0) < 86
     split <;> omega
   · have i2 : i < 86 := i2
@@ -103,11 +103,11 @@ theorem prep_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.D
   obtain ⟨S3, e3⟩ : ∃ S3, S3 = endS (Smre S2 260000001) preT := ⟨_, rfl⟩
   obtain ⟨S4, e4⟩ : ∃ S4, S4 = endS (Smre S3 1) (bodyL l) := ⟨_, rfl⟩
   have k0 : SmOk smW := smW_ok
-  have re : ∀ {S : Sm} (N : Nat), SmOk S → SmOk (Smre S N) := fun N h => ⟨h.pos, h.z, h.k1, h.lt, h.pr, h.df⟩
-  have k1 : SmOk S1 := e1 ▸ (re 1 k0).endS (by decide) pl
-  have k2 : SmOk S2 := e2 ▸ (re 1 k1).endS (by decide : (1 : Nat) ≠ 0) basT
-  have k3 : SmOk S3 := e3 ▸ (re 260000001 k2).endS (by decide : (260000001 : Nat) ≠ 0) preT
-  have k4 : SmOk S4 := e4 ▸ (re 1 k3).endS (by decide : (1 : Nat) ≠ 0) (bodyL l)
+  have re : ∀ {S : Sm} (N : Nat), SmOk S → SmOk (Smre S N) := fun N h => ⟨h.pos, h.k1, h.lt, h.pr, h.df⟩
+  have k1 : SmOk S1 := e1 ▸ (re 1 k0).endS pl
+  have k2 : SmOk S2 := e2 ▸ (re 1 k1).endS basT
+  have k3 : SmOk S3 := e3 ▸ (re 260000001 k2).endS preT
+  have k4 : SmOk S4 := e4 ▸ (re 1 k3).endS (bodyL l)
   obtain ⟨f, f1, f2, f3⟩ := k4.ex
   have g4 : Good f (Smre S3 1) (bodyL l) := Good.endS (by rw [← e4]; exact f1)
   have n3 : NmD S3.K S3.nn f := g4.now
@@ -173,7 +173,7 @@ theorem RspP.start {s s' : St σ} {l l' pl : List UInt8} (h : RspP s s' l l') (h
   have pa : auxT = 69793218560 + nw 17112760320 := rfl
   have l0 := hm.lim; have l1 := h.le; have l2 := hm.plim
   have b : ∀ k, k ≤ pl.length → Bt s'.mem auxT k = Bt s.mem auxT k := fun k hk => by rw [pa, Bt_sh, Bt_sh]; exact h.rest _ (by omega) (by omega)
-  refine ⟨fun q h1 h2 h3 h4 h5 h6 h7 h8 => ?_, h.len, by omega, h.txt, h.end0, (h.same _ (by unfold CanW; decide) (by decide) (by decide) (by decide)).trans hm.plen, l2, fun i hi => (b _ (by omega)).trans (hm.ptxt i hi), (b _ (Nat.le_refl _)).trans hm.pend⟩
+  refine ⟨fun q h1 h2 h3 h4 h5 h6 h7 h8 => ?_, h.len, h.lim, h.txt, h.end0, (h.same _ (by unfold CanW; decide) (by decide) (by decide) (by decide)).trans hm.plen, l2, fun i hi => (b _ (by omega)).trans (hm.ptxt i hi), (b _ (Nat.le_refl _)).trans hm.pend⟩
   by_cases c1 : q.toNat = 68719483136
   · rw [show q = 68719483136 from BitVec.eq_of_toNat_eq c1]; exact h.nie
   by_cases c2 : q.toNat = 68719483392

@@ -78,8 +78,9 @@ theorem put (hA : DomAll C) (m : W → W) {a : W} (h1 : 2 ^ 30 + 8 ≤ a.toNat) 
   have := nw_inj' (i := w.toNat % 256) (by omega) (by omega) (Option.some.inj this)
   unfold Bt at this; rw [z] at this; exact this.symm
 
-/-- **`can_out`.** -/
-theorem out_wp (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : Cn s.mem o t) {c : W} (c' : UInt8) (hc : c.toNat = c'.toNat) : wp (Nm.l_can_out C c) (fun _ s' => App s s' o t [c']) X s := by
+/-- **`can_out`**, with the words that stay. -/
+theorem outF_wp (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : Cn s.mem o t) {c : W} (c' : UInt8) (hc : c.toNat = c'.toNat) :
+    wp (Nm.l_can_out C c) (fun _ s' => App s s' o t [c'] ∧ ∀ q : W, 278099132416 ≤ q.toNat → q.toNat ≠ 281320357888 → s'.mem q = s.mem q) X s := by
   have pT : (273804165120 : W).toNat = 273804165120 := rfl
   have ol := h.ol
   have en := tN ol
@@ -94,7 +95,7 @@ theorem out_wp (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : Cn
   have b1 : ∀ k, k ≤ o → Bt (upd1 m' 281320357888 (273804165120 + nw o + 1)) 273804165120 k = Bt m' 273804165120 k := fun k hk => by
     have := tN (k := k) (by omega); have a8 := align8_toNat (273804165120 + nw k)
     unfold Bt byt; rw [n1 _ (by omega)]
-  refine ⟨⟨rfl, fun q hq => ?_, fun k hk => (b1 k (by omega)).trans (e3 _ _ (by decide) (by omega) (by omega)), fun q q1 q2 => ?_⟩, ⟨?_, by show o + 1 ≤ _; omega, ?_, h.tl⟩, .one ?_, ?_⟩
+  refine ⟨⟨⟨rfl, fun q hq => ?_, fun k hk => (b1 k (by omega)).trans (e3 _ _ (by decide) (by omega) (by omega)), fun q q1 q2 => ?_⟩, ⟨?_, by show o + 1 ≤ _; omega, ?_, h.tl⟩, .one ?_, ?_⟩, fun q q1 q2 => (n1 q q2).trans (e4 q (by omega))⟩
   · unfold CanW at hq; exact (n1 q (by omega)).trans (e4 q (by omega))
   · have := h.tl; exact (n1 q (by omega)).trans (e4 q (by omega))
   · exact (upd1_self m' 281320357888 _).trans (nw_add _ o 1)
@@ -102,6 +103,10 @@ theorem out_wp (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : Cn
   · refine (b1 o (Nat.le_refl _)).trans (e2.trans ?_)
     rw [hc]; exact Nat.mod_eq_of_lt c'.toNat_lt
   · exact (n1 281320357904 (by decide)).trans (e4 _ (by rw [show (281320357904 : W).toNat = 281320357904 from rfl]; omega))
+
+/-- **`can_out`.** -/
+theorem out_wp (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : Cn s.mem o t) {c : W} (c' : UInt8) (hc : c.toNat = c'.toNat) : wp (Nm.l_can_out C c) (fun _ s' => App s s' o t [c']) X s :=
+  (outF_wp hA hE h c' hc).imp (fun _ _ x => x.1) fun _ _ _ x => x
 
 /-- **`can_cp`**: the bytes `S` at `A`, which are the input's or the work area's. -/
 theorem cp_wp (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : Cn s.mem o t) {A b : W} {S : List UInt8} (h1 : 2 ^ 30 + 8 ≤ A.toNat) (h2 : A.toNat + S.length ≤ 273804165120 + o) (hS : Ats (Bt s.mem A) 0 S) (hb : b = A + nw S.length) :

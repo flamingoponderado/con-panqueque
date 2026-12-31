@@ -93,9 +93,7 @@ theorem pcv_put_wp (h : Bs R S s slot B P nn ty I fs NE NL et lt) {k ni xi d a b
   have ea := nmxA_nat (i := a) (by omega)
   have eb := nmxA_nat (i := b) (by omega)
   have en := nmxA_nat (i := ni) (by omega)
-  obtain ⟨g, hg, hgx⟩ := h.ex.ex
-  obtain ⟨xl, rfl⟩ := idR_lt hg ht
-  obtain ⟨w, x1, x2, x3⟩ := hgx xi xl
+  obtain ⟨xl, w, w0, x1, x2, x3⟩ := h.ex.of ht
   have lim := h.ex.lim
   have ex := xiA_nat (i := xi) (by omega)
   have w32 : w.toNat < 2 ^ 32 := Txt.ld32_lt (by omega) x1

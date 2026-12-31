@@ -49,7 +49,7 @@ theorem RdI.at (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hm : s0.mem = s
   · rw [hm]; exact h.z
 
 /-- **A line that makes a node.** -/
-theorem RdI.misc (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {ln : List UInt8} {r : ExprRec} {i : Nat} (hl : LnAt s.mem p ln (.expr i r)) (hi : s.mem 68719483136 = nw i) (i9 : i < 1000000000)
+theorem RdI.misc (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {ln : List UInt8} {r : ExprRec} {i : Nat} (hl : LnAt s.mem p ln (.expr i r)) (hi : Fre C s.mem i) (i9 : i < 1000000000)
     {k : Nat} {a b1 c1 : W} {t : Expr} (hv : View fs.atoms (Den C s.mem fs.atoms B) (nw B) a b1 c1 k t) (hk : k ≤ 13) (hcn : Canon k b1 c1)
     (ha : a.toNat < 2 ^ 32) (hb : b1.toNat < 2 ^ 32) (hc : c1.toNat < 2 ^ 32) (hls : k = 3 → ∀ j, j < 2 ^ 32 → b1 = nw j → LvL fs.atoms j) (he : exprOf st.lk r = .ok t) (hfv : t.hasFvar = false) :
     wp (Nm.l_fe_misc C (p + nw (ln.length + 1)) (nw i) (nw k) a b1 c1) Q X s0 := by
@@ -59,34 +59,29 @@ theorem RdI.misc (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q 
   exact hN.go h hn e hl.rc hl.nl a1 a2
 
 /-- An expression of the stream. -/
-theorem RdI.exAt (h : RdI R S l st p s slot B P nn ty I fs NE NL) {i j : Nat} (hi : s.mem 68719483136 = nw i) (i9 : i < 1000000000) (hj : j < i) {w : W} (hw : ld32 C s.mem (108447924224 + nw j <<< (2 : Nat)) = some w) :
+theorem RdI.exAt (h : RdI R S l st p s slot B P nn ty I fs NE NL) {j : Nat} (j9 : j < 1000000000) {w : W} (hw : ld32 C s.mem (108447924224 + nw j <<< (2 : Nat)) = some w) (h0 : w ≠ 0) :
     ∃ e, Den C s.mem fs.atoms B w e ∧ e.hasFvar = false ∧ st.expr j = .ok e := by
-  have lim := h.ex.lim
-  obtain rfl : i = NE := nw_inj' (by omega) (by omega) (hi.symm.trans h.ex.cnt)
-  obtain ⟨g, hg, h2⟩ := h.ex.ex
-  obtain ⟨w', a1, a2, a3⟩ := h2 j hj
-  obtain rfl : w = w' := Option.some.inj (hw.symm.trans a1)
-  exact ⟨g j, a2, a3, by unfold StateD.expr; rw [hg.get? hj]; rfl⟩
+  obtain ⟨-, e, a1, a2, a3⟩ := h.ex.at (by omega) hw h0
+  exact ⟨e, a2, a3, by unfold StateD.expr; rw [a1]; rfl⟩
 
 /-- A name of the stream. -/
-theorem RdI.nmAt (h : RdI R S l st p s slot B P nn ty I fs NE NL) {j : Nat} (hj : j < (s.mem 68719483144).toNat) {w : W} (hw : ld32 C s.mem (114890375168 + nw j <<< (2 : Nat)) = some w) :
+theorem RdI.nmAt (h : RdI R S l st p s slot B P nn ty I fs NE NL) {j : Nat} (hj : j < (s.mem 68719483144).toNat) {w : W} (hw : ld32 C s.mem (114890375168 + nw j <<< (2 : Nat)) = some w) (h0 : w ≠ 0) :
     ∃ c, w = nw c ∧ c < S.nn ∧ c < 2 ^ 27 ∧ st.name j = .ok (fs.atoms.name c) := by
   obtain ⟨A, e, hM⟩ := h.nms.mem
   have n1 := hM.n1
   rw [hM.cnt, nw64 (by omega)] at hj
   obtain ⟨a1, a2⟩ := hM.rd j hj
   obtain rfl : w = _ := Option.some.inj (hw.symm.trans a1)
-  exact ⟨S.ix j, rfl, a2, Nat.lt_of_lt_of_le a2 hM.tab.n1, by unfold StateD.name; rw [h.nms.st.get? hj, h.name]; rfl⟩
+  exact ⟨S.ix j, rfl, a2, Nat.lt_of_lt_of_le a2 hM.tab.n1, by unfold StateD.name; rw [h.nms.st.get? hj fun c => h0 (by rw [c]; rfl), h.name]; rfl⟩
 
 /-- A level of the stream. -/
-theorem RdI.lvAt (h : RdI R S l st p s slot B P nn ty I fs NE NL) {j : Nat} (hj : j < (s.mem 68719483152).toNat) {w : W} (hw : ld32 C s.mem (112742891520 + nw j <<< (2 : Nat)) = some w) :
+theorem RdI.lvAt (h : RdI R S l st p s slot B P nn ty I fs NE NL) {j : Nat} (hj : j < (s.mem 68719483152).toNat) {w : W} (hw : ld32 C s.mem (112742891520 + nw j <<< (2 : Nat)) = some w) (h0 : w = 0 → j = 0) :
     ∃ d, w = nw d ∧ d < fs.atoms.nl ∧ st.level j = .ok (fs.atoms.lvl d) := by
   have n1 := h.lv.lim
-  obtain ⟨g, d, h1, h2, -⟩ := h.lv.ex
   rw [h.lv.cnt, nw64 (by omega)] at hj
-  obtain ⟨a1, a2, a3⟩ := h2 j hj
+  obtain ⟨d, a1, a2, a3⟩ := h.lv.rd j hj
   obtain rfl : w = _ := Option.some.inj (hw.symm.trans a1)
-  exact ⟨d j, rfl, a2, by unfold StateD.level; rw [h1.get? hj, a3]; rfl⟩
+  exact ⟨d, rfl, a2, by unfold StateD.level; rw [a3]; unfold LvE; rw [ite_eq_right fun c => c.2 (h0 (by rw [c.1]; rfl))]; rfl⟩
 
 /-- A term's node has a small number, and is there. -/
 theorem den_bd {m : W → W} {A : Atoms} {w : W} {e : Expr} (h : Den C m A B w e) (hB : B ≤ 2 ^ 31 + 2 ^ 27) : w.toNat < (nw B).toNat ∧ w.toNat < 2 ^ 32 := by
@@ -109,8 +104,8 @@ theorem RdI.pi (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l 
   obtain ⟨r1, r2, r3, -⟩ := h.txt.rd R.hA
   refine fe_pi_wp R.hctx R.hA R.hP r1 r2 (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right (by decide)) r3) (by rw [hm]; exact h.txt.z) fun s' m' f' ln i x bi t b y z hl hi hb ht i9 hy hz => ?_
   rw [hm] at hl hi hy hz
-  obtain ⟨F, d1, v1, e1⟩ := h.exAt hi i9 ht hy
-  obtain ⟨E, d2, v2, e2⟩ := h.exAt hi i9 hb hz
+  obtain ⟨F, d1, v1, e1⟩ := h.exAt ht.2 hy ht.1
+  obtain ⟨E, d2, v2, e2⟩ := h.exAt hb.2 hz hb.1
   have h0 := h.at (m'.trans hm) (f'.trans hf)
   have mm := m'.trans hm
   refine bind_line h0.inv (k := 6) (.inr rfl) (by rw [mm]; exact d1) (by rw [mm]; exact d2) v1 v2 (by omega) fun s2 hs => ?_
@@ -118,10 +113,10 @@ theorem RdI.pi (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l 
   exact hN.go h hn e hl.rc hl.nl a1 a2
 
 /-- The application lines. -/
-theorem RdI.app (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {ln : List UInt8} {i a f : Nat} (hl : LnAt s.mem p ln (.expr i (.app f a))) (hi : s.mem 68719483136 = nw i) (i9 : i < 1000000000)
-    (ha : a < i) (hf' : f < i) {y z : W} (hy : ld32 C s.mem (108447924224 + nw f <<< (2 : Nat)) = some y) (hz : ld32 C s.mem (108447924224 + nw a <<< (2 : Nat)) = some z) : wp (Nm.l_fe_app C (p + nw (ln.length + 1)) y z (nw i)) Q X s0 := by
-  obtain ⟨F, d1, v1, e1⟩ := h.exAt hi i9 hf' hy
-  obtain ⟨E, d2, v2, e2⟩ := h.exAt hi i9 ha hz
+theorem RdI.app (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {ln : List UInt8} {i a f : Nat} (hl : LnAt s.mem p ln (.expr i (.app f a))) (hi : Fre C s.mem i) (i9 : i < 1000000000)
+    {y z : W} (hf' : (y ≠ 0 ∧ f < 1000000000)) (ha : (z ≠ 0 ∧ a < 1000000000)) (hy : ld32 C s.mem (108447924224 + nw f <<< (2 : Nat)) = some y) (hz : ld32 C s.mem (108447924224 + nw a <<< (2 : Nat)) = some z) : wp (Nm.l_fe_app C (p + nw (ln.length + 1)) y z (nw i)) Q X s0 := by
+  obtain ⟨F, d1, v1, e1⟩ := h.exAt hf'.2 hy hf'.1
+  obtain ⟨E, d2, v2, e2⟩ := h.exAt ha.2 hz ha.1
   have h0 := h.at hm hf
   refine app_line h0.inv (by rw [hm]; exact d1) (by rw [hm]; exact d2) v1 v2 (by omega) fun s2 hs => ?_
   obtain ⟨st', l', e, a1, a2⟩ := h0.expr (r := .app f a) (by rw [hm]; exact hl) (by rw [hm]; exact hi) i9 (by exo; simp only [e1, e2]; rfl) (by simp only [Expr.hasFvar, v1, v2, Bool.or_self]) hs hn
@@ -129,13 +124,13 @@ theorem RdI.app (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l
 
 /-- `fe_let`. -/
 theorem RdI.lets (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {d i : Nat} {Yi : List UInt8} (Ii : IntText Yi i) (vi : i < 1000000000) (hd : d ≤ 20) (T0 : At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d)
-    (hi : s.mem 68719483136 = nw i) : wp (Nm.l_fe_let C p (p + nw d) (nw i)) Q X s0 := by
+    (hi : Fre C s.mem i) : wp (Nm.l_fe_let C p (p + nw d) (nw i)) Q X s0 := by
   obtain ⟨r1, r2, r3, -⟩ := h.txt.rd R.hA
   refine fe_let_wp R.hctx R.hA R.hP r1 r2 (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right (by decide)) r3) (by rw [hm]; exact h.txt.z) Ii vi hd (by rw [hm]; exact T0) (by rw [hm]; exact hi) fun s' m' f' ln nd b x t v yt yv yb hl hb ht hv ht' hv' hb' => ?_
   rw [hm] at hl ht' hv' hb'
-  obtain ⟨T, d1, v1, e1⟩ := h.exAt hi vi ht ht'
-  obtain ⟨V, d2, v2, e2⟩ := h.exAt hi vi hv hv'
-  obtain ⟨E, d3, v3, e3⟩ := h.exAt hi vi hb hb'
+  obtain ⟨T, d1, v1, e1⟩ := h.exAt ht.2 ht' ht.1
+  obtain ⟨V, d2, v2, e2⟩ := h.exAt hv.2 hv' hv.1
+  obtain ⟨E, d3, v3, e3⟩ := h.exAt hb.2 hb' hb.1
   have h0 := h.at (m'.trans hm) (f'.trans hf)
   refine let_line h0.inv (by rw [m', hm]; exact d1) (by rw [m', hm]; exact d2) (by rw [m', hm]; exact d3) v1 v2 v3 (by omega) fun s2 hs => ?_
   obtain ⟨st', l', e, a1, a2⟩ := h0.expr (r := .letE x t v b nd) (by rw [m', hm]; exact hl) (by rw [m', hm]; exact hi) vi (by exo; simp only [e1, e2, e3]; rfl) (by simp only [Expr.hasFvar, v1, v2, v3, Bool.or_self]) hs hn
@@ -143,12 +138,12 @@ theorem RdI.lets (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q 
 
 /-- `fe_proj`. -/
 theorem RdI.proj (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {d i : Nat} {Yi : List UInt8} (Ii : IntText Yi i) (vi : i < 1000000000) (hd : d ≤ 20) (T0 : At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d)
-    (hi : s.mem 68719483136 = nw i) : wp (Nm.l_fe_proj C p (p + nw d) (nw i)) Q X s0 := by
+    (hi : Fre C s.mem i) : wp (Nm.l_fe_proj C p (p + nw d) (nw i)) Q X s0 := by
   obtain ⟨r1, r2, r3, -⟩ := h.txt.rd R.hA
-  refine fe_proj_wp R.hctx R.hA R.hP r1 r2 (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right (by decide)) r3) (by rw [hm]; exact h.txt.z) Ii vi hd (by rw [hm]; exact T0) (by rw [hm]; exact hi) fun s' m' f' ln k x m yn yx hl hk9 hx hm' hn' hx' => ?_
+  refine fe_proj_wp R.hctx R.hA R.hP r1 r2 (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right (by decide)) r3) (by rw [hm]; exact h.txt.z) Ii vi hd (by rw [hm]; exact T0) (by rw [hm]; exact hi) fun s' m' f' ln k x m yn yx hl hk9 hx hm' hm0 hn' hx' => ?_
   rw [hm] at hl hm' hn' hx'
-  obtain ⟨E, d1, v1, e1⟩ := h.exAt hi vi hx hx'
-  obtain ⟨c, rfl, -, c27, e2⟩ := h.nmAt hm' hn'
+  obtain ⟨E, d1, v1, e1⟩ := h.exAt hx.2 hx' hx.1
+  obtain ⟨c, rfl, -, c27, e2⟩ := h.nmAt hm' hn' hm0
   obtain ⟨g1, g2⟩ := den_bd d1 h.inv.bnd.2
   have hk : k < 2 ^ 32 := by omega
   exact h.misc hN hn (m'.trans hm) (f'.trans hf) hl hi vi (k := 12) (t := .proj (fs.atoms.name c) k E) (.proj rfl rfl c27 hk g1 d1) (by decide) ⟨fun q => absurd q (by decide), fun _ _ q => absurd rfl q⟩ (by rw [nw64 (by omega)]; omega) g2 (by rw [nw64 (by omega)]; exact hk) (fun q => absurd q (by decide))
@@ -162,17 +157,17 @@ theorem _root_.ConPanqueque.Lift.Front.FInv.nat {hctx : CtxOK C Nm.prog Nm.exns}
   exact ⟨(L.nat x).2 hx, L.natV x hx⟩
 
 /-- A sort. -/
-theorem RdI.sort (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {ln : List UInt8} {i u : Nat} (hl : LnAt s.mem p ln (.expr i (.sort u))) (hi : s.mem 68719483136 = nw i) (i9 : i < 1000000000)
-    (hu : u < (s.mem 68719483152).toNat) {y : W} (hy : ld32 C s.mem (112742891520 + nw u <<< (2 : Nat)) = some y) : wp (Nm.l_fe_misc C (p + nw (ln.length + 1)) (nw i) 2 y 0 0) Q X s0 := by
+theorem RdI.sort (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {ln : List UInt8} {i u : Nat} (hl : LnAt s.mem p ln (.expr i (.sort u))) (hi : Fre C s.mem i) (i9 : i < 1000000000)
+    (hu : u < (s.mem 68719483152).toNat) {y : W} (y0 : y = 0 → u = 0) (hy : ld32 C s.mem (112742891520 + nw u <<< (2 : Nat)) = some y) : wp (Nm.l_fe_misc C (p + nw (ln.length + 1)) (nw i) 2 y 0 0) Q X s0 := by
   have q := Vals.ld32_lt (by have := lvxA_nat (i := u) (by have := h.lv.lim; rw [h.lv.cnt, nw64 (by omega)] at hu; omega); unfold lvxA at this; omega) hy
-  obtain ⟨d, rfl, d1, d2⟩ := h.lvAt hu hy
+  obtain ⟨d, rfl, d1, d2⟩ := h.lvAt hu hy y0
   have hd : d < 2 ^ 32 := by
     obtain ⟨cells, hp0, -⟩ := h.inv.pre.far
     have := hp0.evm.lvl.1.lv.cap; omega
   exact h.misc hN hn hm hf hl hi i9 (k := 2) (t := .sort (fs.atoms.lvl d)) (.sort rfl hd d1) (by decide) ⟨fun _ => rfl, fun _ _ _ => rfl⟩ q (by decide) (by decide) (fun q => absurd q (by decide)) (by exo; simp only [d2]; rfl) rfl
 
 /-- A numeral below 10⁹. -/
-theorem RdI.small (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {ln : List UInt8} {i v : Nat} (hl : LnAt s.mem p ln (.expr i (.natVal v))) (hi : s.mem 68719483136 = nw i) (i9 : i < 1000000000)
+theorem RdI.small (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {ln : List UInt8} {i v : Nat} (hl : LnAt s.mem p ln (.expr i (.natVal v))) (hi : Fre C s.mem i) (i9 : i < 1000000000)
     (hv : v < 1000000000) : wp (Nm.l_fe_misc C (p + nw (ln.length + 1)) (nw i) 8 (nw v) 0 0) Q X s0 := by
   obtain ⟨a1, a2⟩ := h.inv.nat (x := v) (by omega)
   exact h.misc hN hn hm hf hl hi i9 (k := 8) (t := .lit (fs.atoms.lit 2 v)) (.lit rfl rfl (by decide) (by decide) (by omega) a1) (by decide) ⟨fun _ => rfl, fun _ _ _ => rfl⟩ (by rw [nw64 (by omega)]; omega) (by decide) (by decide) (fun q => absurd q (by decide)) (by exo; rw [a2]) rfl

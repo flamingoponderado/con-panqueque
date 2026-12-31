@@ -397,16 +397,17 @@ theorem Boot.bs (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomA
       obtain ⟨i, i1, i2, i3⟩ := wl_known q
       exact ⟨i, i2, (hn i (by omega) i2).trans i3⟩
     w0 := h.fe.w0
-    ex := ⟨h.zc h0 _, by decide, fun _ => default, ⟨rfl, rfl, fun i q => absurd q (Nat.not_lt_zero i)⟩, fun i q => absurd q (Nat.not_lt_zero i)⟩
-    lv := ⟨h.fe.nlv, Nat.le_refl _, by decide, rfl, fun _ => .zero, fun _ => 0, IdR.one _ rfl, fun i q => by
-      obtain rfl : i = 0 := by omega
-      exact ⟨h.z32 hA h0 (by decide) (by decide), Nat.zero_lt_one, rfl⟩, fun i q => ⟨0, by decide, by have := lx i (by omega); exact h.z32 hA h0 (by omega) (by omega), fun q => absurd rfl q⟩, fun i _ q => by have := lx i q; exact h.z32 hA h0 (by omega) (by omega)⟩
+    ex := .none (h.zc h0 _) fun i q => by have := Nd.xiA_nat (i := i) q; exact h.z32 hA h0 (by omega) (by omega)
+    lv := .start h.fe.nlv ⟨0, h.z32 hA h0 (by decide) (by decide), Nat.zero_lt_one, rfl⟩ ⟨0, by decide, h.z32 hA h0 (by decide) (by decide), fun q => absurd rfl q⟩
+      fun i _ q => by have := lx i q; exact h.z32 hA h0 (by omega) (by omega)
     cls := h.fe.cls }
 
-theorem Boot.l1z (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) : L1z C s.mem := fun i _ hi => by
-  have : (ll1A i).toNat = 113816633344 + 4 * i := by
-    unfold ll1A; rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Vals.nw_toNat (by omega), show (113816633344 : W).toNat = 113816633344 from rfl]; omega
-  exact h.z32 hA h0 (by omega) (by omega)
+theorem Boot.l1z (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) : L1z C s.mem := by
+  refine ⟨fun i hi => ?_, fun i _ hi => ?_⟩
+  · have := Nd.xiA_nat hi; exact h.z32 hA h0 (by omega) (by omega)
+  · have : (ll1A i).toNat = 113816633344 + 4 * i := by
+      unfold ll1A; rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Vals.nw_toNat (by omega), show (113816633344 : W).toNat = 113816633344 from rfl]; omega
+    exact h.z32 hA h0 (by omega) (by omega)
 
 /-- No pin is there. -/
 theorem Boot.pa (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (Dn : W → Expr → Prop) : PaI C s.mem Dn := by

@@ -494,6 +494,7 @@ static int hopeless_input(void) {
 static int other_spelling(void) {
   static const char *const w[] = {"{\"inductive\":{\"types\"", "{\"def\":{\"name\"", "{\"thm\":{\"name\"", "{\"axiom\":{\"name\"", "{\"opaque\":{\"name\""};
   unsigned long n = in_size < 16384 ? in_size : 16384;
+  if (in_size && ((const char *)INB)[in_size - 1] != '\n') return 1;   /* the last line has no end */
   if (in_size > (1UL << 20)) return 0;
   if (in_size < RESPELL_ALL) return 1;   /* so short that re-spelling costs less than a second run would */
   for (size_t i = 0; i < sizeof w / sizeof *w; i++) if (memmem((void *)INB, n, w[i], strlen(w[i]))) return 1;
@@ -533,10 +534,47 @@ static void repin(const uint64_t *v) {
   setenv("NM_FULLPINS", "1", 1);
   execv("/proc/self/exe", main_argv);
 }
+/* Does the line where the reader stopped define an index that is too big for the program's tables?  Then the text may
+   be a good one, and the verdict is "declined".  (An undefined index that is only used is an error of the text.)
+   The key of the defined index is the first or the last one of a line: other orders are re-spelled before this. */
+#define NAME_LIM 240000000UL    /* fe_newix in fe/2lines.pkt */
+#define LEVEL_LIM 134217728UL   /* the same */
+#define EXPR_LIM 1000000000UL   /* at most nine digits are read */
+#define G_NNM (GLOB + 0x1908)   /* FE_NNM: 1 + the largest name index */
+static int big_number(const unsigned char *p, const unsigned char *e, unsigned long lim) {
+  unsigned long x = 0;
+  if (p == e || *p == '0') return 0;
+  for (; p < e; p++) {
+    if (*p < '0' || *p > '9') return 0;
+    if (x < lim) x = 10 * x + (*p - '0');
+  }
+  return x >= lim;
+}
+extern unsigned long rel_end, rel_lines;   /* ffi_fe.c */
+static int big_index(unsigned long k) {
+  if (!*(volatile uint64_t *)G_NNM) return 0;   /* the reader has not started: the re-spelling refused the text, and left it half rewritten */
+  unsigned long n = *(volatile uint64_t *)GLOB;   /* the length of the text, which may have been re-spelled */
+  if (n > in_size + 1) n = in_size;
+  const unsigned char *p = (const unsigned char *)INB, *end = p + n, *e, *d;
+  if (rel_end) {   /* of a re-spelled text, what was given back holds the file's bytes again */
+    if (k <= rel_lines) return 0;
+    k -= rel_lines; p = (const unsigned char *)rel_end;
+  }
+  if (!k || p >= end) return 0;
+  while (--k) { p = memchr(p, '\n', (size_t)(end - p)); if (!p) return 0; p++; }
+  e = memchr(p, '\n', (size_t)(end - p)); if (!e) e = end;
+  if (e - p < 8 || e[-1] != '}') return 0;
+  unsigned long lim = !memcmp(p, "{\"in\":", 6) ? NAME_LIM : !memcmp(p, "{\"il\":", 6) ? LEVEL_LIM : !memcmp(p, "{\"ie\":", 6) ? EXPR_LIM : 0;
+  if (lim) { p += 6; d = memchr(p, ',', (size_t)(e - p)); return d && big_number(p, d, lim); }
+  for (d = --e; d > p && d[-1] >= '0' && d[-1] <= '9'; d--) ;
+  return d - p >= 6 && !memcmp(d - 6, ",\"ie\":", 6) && big_number(d, e, EXPR_LIM);
+}
 static int say(const uint64_t *v) {
   long code = (long)v[4]; int r = 1;
   if (code == 0) { printf("nm-pancake: accepted %lu declarations (%lu checked, %lu trusted)\n", v[0], v[1], v[2]); r = 0; }
   else if (code == 17) { printf("nm-pancake: declined: outside the supported fragment, at record %lu (line %lu)\n", v[0], v[3]); r = 2; }
+  else if ((code == 15 || code == 11) && ((code == 11 && *(volatile uint64_t *)G_NNM == NAME_LIM) || big_index(v[3]))) {   /* (the largest name index is refused at the end of the text) */
+    printf("nm-pancake: declined: an index too big for the program's tables, at record %lu (line %lu)\n", v[0], v[3]); r = 2; }
   else if (code == 1 || code == 11 || code == 21) { printf("nm-pancake: abnormal stop: code %ld (1 internal, 11 capacity, 21 memo cell) at record %lu (line %lu)\n", code, v[0], v[3]); r = 3; }
   else printf("nm-pancake: rejected: code %ld at record %lu (line %lu)\n", code, v[0], v[3]);
   fflush(stdout); return r;

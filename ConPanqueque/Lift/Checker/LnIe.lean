@@ -1,4 +1,5 @@
 import ConPanqueque.Lift.Checker.LnBv
+import ConPanqueque.Lift.Checker.LnGap
 
 /-!
 # the line readers of the lines that begin with their index
@@ -14,14 +15,14 @@ open ConLeche.Json
 variable {σ : Type}
 
 theorem fe_ie_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z < n) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0) (T0 : At (Bt s.mem p) [123, 34, 105, 101, 34, 58] 6)
-    (hbind : ∀ s' : St σ, s'.mem = s.mem → s'.ffi = s.ffi → ∀ (l : List UInt8) (i x : Nat) (bi : ConLeche.Frontend.BinderInfoRec) (t b : Nat) (y z : W), LnAt s.mem p l (.expr i (.lam x bi t b)) → s.mem 68719483136 = nw i → b < i → t < i → i < 1000000000 →
+    (hbind : ∀ s' : St σ, s'.mem = s.mem → s'.ffi = s.ffi → ∀ (l : List UInt8) (i x : Nat) (bi : ConLeche.Frontend.BinderInfoRec) (t b : Nat) (y z : W), LnAt s.mem p l (.expr i (.lam x bi t b)) → Fre C s.mem i → (z ≠ 0 ∧ b < 1000000000) → (y ≠ 0 ∧ t < 1000000000) → i < 1000000000 →
       ld32 C s.mem (108447924224 + nw t <<< (2 : Nat)) = some y → ld32 C s.mem (108447924224 + nw b <<< (2 : Nat)) = some z → wp (Nm.l_fe_bind C (p + nw (l.length + 1)) 5 y z (nw i)) Q X s')
-    (hsort : ∀ s' : St σ, s'.mem = s.mem → s'.ffi = s.ffi → ∀ (l : List UInt8) (i u : Nat) (y : W), LnAt s.mem p l (.expr i (.sort u)) → s.mem 68719483136 = nw i → i < 1000000000 → u < (s.mem 68719483152).toNat → u < 1000000000 →
+    (hsort : ∀ s' : St σ, s'.mem = s.mem → s'.ffi = s.ffi → ∀ (l : List UInt8) (i u : Nat) (y : W), LnAt s.mem p l (.expr i (.sort u)) → Fre C s.mem i → i < 1000000000 → u < (s.mem 68719483152).toNat → u < 1000000000 → (y = 0 → u = 0) →
       ld32 C s.mem (112742891520 + nw u <<< (2 : Nat)) = some y → wp (Nm.l_fe_misc C (p + nw (l.length + 1)) (nw i) 2 y 0 0) Q X s')
-    (hlet : ∀ (d i : Nat) (Yi : List UInt8), IntText Yi i → i < 1000000000 → d ≤ 20 → At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d → s.mem 68719483136 = nw i → wp (Fd C Nm.prog (nm [102, 101, 95, 108, 101, 116]) [p, p + nw d, nw i]) Q X s.dec)
-    (hproj : ∀ (d i : Nat) (Yi : List UInt8), IntText Yi i → i < 1000000000 → d ≤ 20 → At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d → s.mem 68719483136 = nw i → wp (Fd C Nm.prog (nm [102, 101, 95, 112, 114, 111, 106]) [p, p + nw d, nw i]) Q X s.dec)
-    (hnat : ∀ (d i : Nat) (Yi : List UInt8), IntText Yi i → i < 1000000000 → d ≤ 20 → At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d → s.mem 68719483136 = nw i → wp (Fd C Nm.prog (nm [102, 101, 95, 110, 97, 116]) [p, p + nw d, nw i]) Q X s.dec)
-    (hstr : ∀ (d i : Nat) (Yi : List UInt8), IntText Yi i → i < 1000000000 → d ≤ 20 → At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d → s.mem 68719483136 = nw i → wp (Fd C Nm.prog (nm [102, 101, 95, 115, 116, 114]) [p, p + nw d, nw i]) Q X s.dec) :
+    (hlet : ∀ (d i : Nat) (Yi : List UInt8), IntText Yi i → i < 1000000000 → d ≤ 20 → At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d → Fre C s.mem i → wp (Fd C Nm.prog (nm [102, 101, 95, 108, 101, 116]) [p, p + nw d, nw i]) Q X s.dec)
+    (hproj : ∀ (d i : Nat) (Yi : List UInt8), IntText Yi i → i < 1000000000 → d ≤ 20 → At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d → Fre C s.mem i → wp (Fd C Nm.prog (nm [102, 101, 95, 112, 114, 111, 106]) [p, p + nw d, nw i]) Q X s.dec)
+    (hnat : ∀ (d i : Nat) (Yi : List UInt8), IntText Yi i → i < 1000000000 → d ≤ 20 → At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d → Fre C s.mem i → wp (Fd C Nm.prog (nm [102, 101, 95, 110, 97, 116]) [p, p + nw d, nw i]) Q X s.dec)
+    (hstr : ∀ (d i : Nat) (Yi : List UInt8), IntText Yi i → i < 1000000000 → d ≤ 20 → At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d → Fre C s.mem i → wp (Fd C Nm.prog (nm [102, 101, 95, 115, 116, 114]) [p, p + nw d, nw i]) Q X s.dec) :
     wp (Nm.l_fe_ie C p) Q X s := by
   have hB := Bt_lt s.mem p
   have hq0 : p + 6 = p + nw 6 := rfl
@@ -37,8 +38,9 @@ theorem fe_ie_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X :
   obtain ⟨d1, hd1⟩ : ∃ x, x = 6 + n1 := ⟨_, rfl⟩
   rw [← hd1] at T1 ⊢
   have hq1 : p + nw d1 = p + nw d1 := rfl
-  refine wp_ev (glb hA s.mem 68719483136 (by decide) (by decide) (by decide)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c2 => ?_)
-  have hie := (Decidable.not_not.mp c2).symm
+  obtain ⟨u0, hu0⟩ := tab_ex hA s.mem 108447924224 (by decide) vi
+  refine wp_ev hu0 (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c2 => ?_)
+  have hie : Fre C s.mem i := hu0.trans (congrArg some (Decidable.not_not.mp c2))
   lds hq1
   opn
   refine wp_ite (fun c3 => ?_) fun _ => ?_
@@ -167,16 +169,14 @@ theorem fe_ie_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X :
     refine wp_ev (hr.b (adq hq30 2 2 rfl) (by omega)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c33 => ?_)
     have t33 := lit1 (c := 10) 10 rfl (Decidable.not_not.mp c33)
     have hq34 := adq hq30 3 3 rfl
-    refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c35 => ?_
-    have lb : b < i := le_nw (by omega) (by omega) c35
-    refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c36 => ?_
-    have lt : t < i := le_nw (by omega) (by omega) c36
-    obtain ⟨yt, ht⟩ := tab_ex hA s.mem 108447924224 (by decide) vt
-    refine wp_ev ht ?_
     obtain ⟨yb, hb⟩ := tab_ex hA s.mem 108447924224 (by decide) vb
-    refine wp_ev hb ?_
+    refine wp_ev hb (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c35 => ?_)
+    have lb : yb ≠ 0 := c35
+    obtain ⟨yt, ht⟩ := tab_ex hA s.mem 108447924224 (by decide) vt
+    refine wp_ev ht (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c36 => ?_)
+    have lt : yt ≠ 0 := c36
     have ln : LnAt s.mem p _ _ := T32.line t33 (by omega) (by simpa only [List.append_assoc, List.cons_append, List.nil_append] using rec_lam bi Ib Ix It Ii)
-    have h := hbind (St.dec ⟨s.mem, clk27, s.ffi⟩) rfl rfl _ i x bi t b _ _ ln hie lb lt vi ht hb
+    have h := hbind (St.dec ⟨s.mem, clk27, s.ffi⟩) rfl rfl _ i x bi t b _ _ ln hie ⟨lb, vb⟩ ⟨lt, vt⟩ vi ht hb
     rw [T32.len] at h
     rw [Nd.Fd_bind hctx, hq34]
     exact wp_call (h.imp (fun _ _ h => wp_pure h) fun _ _ _ x => wp_throw x)
@@ -202,12 +202,11 @@ theorem fe_ie_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X :
     refine wp_ev (hr.b (adq hq40 1 1 rfl) (by omega)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c42 => ?_)
     have t42 := lit1 (c := 10) 10 rfl (Decidable.not_not.mp c42)
     have hq43 := adq hq40 2 2 rfl
-    refine wp_ev (glb hA s.mem 68719483152 (by decide) (by decide) (by decide)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c44 => ?_)
-    have lu : u < (s.mem 68719483152).toNat := by rw [BitVec.le_def, nw_toNat (n := u) (by omega)] at c44; omega
-    obtain ⟨yu, hu⟩ := tab_ex hA s.mem 112742891520 (by decide) vu
-    refine wp_ev hu ?_
+    refine wp_seqS (lv_of_call hA hP vu fun yu lu hu hu0 => wp_pure ?_)
+    show wp _ _ _ _
+    nrm
     have ln : LnAt s.mem p _ _ := T41.line t42 (by omega) (by simpa only [List.append_assoc, List.cons_append, List.nil_append] using rec_sort Iu Ii)
-    have h := hsort s.dec rfl rfl _ i u _ ln hie vi lu vu hu
+    have h := hsort s.dec.dec rfl rfl _ i u _ ln hie vi lu vu hu0 hu
     rw [T41.len] at h
     rw [Fd_misc hctx, hq43]
     exact wp_call (h.imp (fun _ _ h => wp_pure h) fun _ _ _ x => wp_throw x)

@@ -41,7 +41,7 @@ theorem rec3_ax {Q : W → St σ → Prop} (h : Iv3 R env g s) (hw : Rw3 R s.mem
   obtain ⟨rfl, -⟩ := DeclRec.ax.inj e1
   have nm := hw.nms cv rfl
   obtain ⟨c, c1, rfl, c3⟩ := (nm _ (List.mem_cons_self ..)).2 _ dn.nm
-  obtain ⟨xs, rfl, x2, x3⟩ := tabl_ids dn.ps fun u hu => (nm u (List.mem_cons_of_mem _ hu)).2
+  obtain ⟨xs, rfl, x2, x3⟩ := tabl_ids dn.ps fun u hu w e _ => (nm u (List.mem_cons_of_mem _ hu)).2 w e
   obtain ⟨tn, t1, rfl, t3⟩ := hw.node h.n32 (List.mem_cons_self ..) xp
   have h1 : Iv3 R env g s1 := h.scr (by rw [f1]; exact .refl _) fun q hq => o1 q fun x => hq (x.elim .inl fun x => .inr (.inl x))
   obtain ⟨slot, B, Rl, nn, S, Lp, ty, b1, I, fs, l0, c0, i1, i2, i3, i4, i5, io, ix, i6⟩ := h1

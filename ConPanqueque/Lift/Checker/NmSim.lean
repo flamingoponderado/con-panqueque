@@ -23,12 +23,12 @@ open Classical in
 noncomputable def Sm.idOf (S : Sm) (k : Nat × Cmpt) : Nat := if h : ∃ j, 1 ≤ j ∧ j < S.nn ∧ S.K j = k then h.choose else S.nn
 
 open Classical in
-/-- One more name of the stream. -/
-noncomputable def Sm.add (S : Sm) (k : Nat × Cmpt) : Sm where
+/-- One more name of the stream, with the number `n`.  The numbers that it passes over have no name (the id 0); `N` is above every number that has been given. -/
+noncomputable def Sm.add (S : Sm) (n : Nat) (k : Nat × Cmpt) : Sm where
   K := if ∃ j, 1 ≤ j ∧ j < S.nn ∧ S.K j = k then S.K else fun i => if i = S.nn then k else S.K i
   nn := if ∃ j, 1 ≤ j ∧ j < S.nn ∧ S.K j = k then S.nn else S.nn + 1
-  ix := fun i => if i = S.N then S.idOf k else S.ix i
-  N := S.N + 1
+  ix := fun i => if i = n then S.idOf k else if S.N ≤ i ∧ i < n then 0 else S.ix i
+  N := if n < S.N then S.N else n + 1
 
 /-- The key of a name line. -/
 def Sm.key (S : Sm) : NameRec → Nat × Cmpt
@@ -37,7 +37,7 @@ def Sm.key (S : Sm) : NameRec → Nat × Cmpt
 
 /-- A line. -/
 noncomputable def Sm.step (S : Sm) : LineRec → Sm
-  | .name _ r => S.add (S.key r)
+  | .name n r => S.add n (S.key r)
   | _ => S
 
 /-- The lines `rs` are a beginning of the text. -/
@@ -55,14 +55,14 @@ theorem Good.now (h : Good f S l) : NmD S.K S.nn f := h [] (.nil l)
 theorem Good.step (h : Good f S (ln ++ 10 :: l)) (hr : lineRecord ln = some r) (hn : (10 : UInt8) ∉ ln) : Good f (S.step r) l := fun rs hs => h (r :: rs) (.cons hr hn hs)
 
 /-- The table only grows. -/
-theorem Sm.add_le (S : Sm) (k : Nat × Cmpt) : S.nn ≤ (S.add k).nn ∧ ∀ i, i < S.nn → (S.add k).K i = S.K i := by
+theorem Sm.add_le (S : Sm) (n : Nat) (k : Nat × Cmpt) : S.nn ≤ (S.add n k).nn ∧ ∀ i, i < S.nn → (S.add n k).K i = S.K i := by
   unfold Sm.add
   by_cases h : ∃ j, 1 ≤ j ∧ j < S.nn ∧ S.K j = k
   · refine ⟨by simp only [ite_eq_left h]; exact Nat.le_refl _, fun i _ => by simp only [ite_eq_left h]⟩
   · refine ⟨by simp only [ite_eq_right h]; exact Nat.le_succ _, fun i hi => by simp only [ite_eq_right h]; exact ite_eq_right (by omega)⟩
 
 theorem Sm.step_le (S : Sm) (r : LineRec) : S.nn ≤ (S.step r).nn ∧ ∀ i, i < S.nn → (S.step r).K i = S.K i := by
-  cases r <;> first | exact S.add_le _ | exact ⟨Nat.le_refl _, fun _ _ => rfl⟩
+  cases r <;> first | exact S.add_le _ _ | exact ⟨Nat.le_refl _, fun _ _ => rfl⟩
 
 theorem Sm.run_le : ∀ (rs : List LineRec) (S : Sm), S.nn ≤ (rs.foldl Sm.step S).nn ∧ ∀ i, i < S.nn → (rs.foldl Sm.step S).K i = S.K i
   | [], S => ⟨Nat.le_refl _, fun _ _ => rfl⟩

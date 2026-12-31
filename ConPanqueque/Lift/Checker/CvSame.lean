@@ -1,4 +1,5 @@
 import ConPanqueque.Lift.Checker.SameRead
+import ConPanqueque.Lift.Checker.CvLit
 
 /-!
 # `same_closure`
@@ -60,8 +61,12 @@ noncomputable def scEnt (C : Ctx) (x : List W) : PM σ SR :=
   PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 6 0 + 36 + x.getD 1 0)) fun v =>
   PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 5 0 + 36 + x.getD 1 0)) fun v_6 =>
   PM.popS (fun vs => vs.tail.tail)
-    ((if v ≠ v_6 then PM.upd (fun x_1 => st32 C x_1 (x.getD 3 0 + x.getD 2 0 <<< 3) v) (PM.upd (fun x_1 => st32 C x_1 (x.getD 3 0 + x.getD 2 0 <<< 3 + 4) v_6)
-        (PM.pure (SR.norm (v_6 :: v :: x.set 2 (x.getD 2 0 + 1)))))
+    ((if v ≠ v_6 then
+        (Nm.l_cv_litof C v).call (fun w => PM.popS List.tail
+          ((if w = 0 then PM.pure (SR.norm (w :: v_6 :: v :: x)) else
+            (Nm.l_cv_litof C v_6).call (fun w_1 => if w_1 = 0 then PM.pure (SR.norm (w :: v_6 :: v :: x)) else if w ≠ w_1 then PM.pure (SR.retv 0) else PM.pure (SR.norm (w :: v_6 :: v :: x))) PM.throw).seqS fun x =>
+              PM.upd (fun x_1 => st32 C x_1 (x.getD 6 0 + x.getD 5 0 <<< 3) (x.getD 2 0)) (PM.upd (fun x_1 => st32 C x_1 (x.getD 6 0 + x.getD 5 0 <<< 3 + 4) (x.getD 1 0))
+                (PM.pure (SR.norm (x.set 5 (x.getD 5 0 + 1))))))) PM.throw
       else PM.pure (SR.norm (v_6 :: v :: x))).seqS fun x => PM.pure (SR.norm (x.set 3 (x.getD 3 0 + 4))))
 
 /-- The entries that differ are collected; then the guard. -/
@@ -197,7 +202,8 @@ theorem scEnt_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hb : TopOK b) (hN : s.c
     {f g : Nat} {x y : FRec} (hx : fs.frames[f]? = some x) (hy : fs.frames[g]? = some y) (hl : (fPack x.slots).entries.length = (fPack y.slots).entries.length) (r : List W) {Q : SR → St σ → Prop}
     (hQ : ∀ s', s'.clock ≤ N → EMid (lvlSvc hctx hD hX slot S) T nn ty b b s.mem s.ffi I fs ty s' I fs → PrsIn C s'.mem I b (dfs (fPack x.slots).entries (fPack y.slots).entries) →
       Q (.norm (nw (fPack x.slots).entries.length <<< (2 : Nat) :: nw (fPack x.slots).entries.length <<< (2 : Nat) :: nw (dfs (fPack x.slots).entries (fPack y.slots).entries).length :: b :: nw (fPack x.slots).entries.length ::
-        I.F g <<< (3 : Nat) :: I.F f <<< (3 : Nat) :: r)) s') :
+        I.F g <<< (3 : Nat) :: I.F f <<< (3 : Nat) :: r)) s')
+    (hZ : ∀ s', s'.clock ≤ N → EMid (lvlSvc hctx hD hX slot S) T nn ty b b s.mem s.ffi I fs ty s' I fs → Q (.retv 0) s') :
     wp (PM.while (fun x1 _ => some (if x1.getD 1 0 < x1.getD 0 0 then 1 else 0)) (scEnt C)
       (nw (fPack x.slots).entries.length <<< (2 : Nat) :: 0 :: 0 :: b :: nw (fPack x.slots).entries.length :: I.F g <<< (3 : Nat) :: I.F f <<< (3 : Nat) :: r)) Q X s := by
   have hn : (fPack x.slots).entries.length ≤ 64 := by obtain ⟨_, _, _, _, _, _, -, -, -, -, -, -, -, -, a, -⟩ := h.frames_test hx hy; exact a
@@ -244,17 +250,28 @@ theorem scEnt_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hb : TopOK b) (hN : s.c
   have pq : VOK fs q := ⟨Nat.pos_of_ne_zero (by rw [← hey] at my; simpa using (List.mem_filter.mp my).2), hw.2 q my⟩
   have k4 : BitVec.ofNat 64 (4 * k) + 4 = BitVec.ofNat 64 (4 * (k + 1)) := (BitVec.ofNat_add (4 * k) 4).symm
   unfold scEnt
-  refine wp_ev (a := I.V p) (by exact rp) (wp_ev (a := I.V q) (by exact rq) (wp_popS (wp_seqM (fun vs s' => vs = I.V q :: I.V p :: nw ex.length <<< (2 : Nat) :: BitVec.ofNat 64 (4 * k) ::
+  refine wp_ev (a := I.V p) (by exact rp) (wp_ev (a := I.V q) (by exact rq) (wp_popS (wp_seqI (fun vs s' => vs = I.V q :: I.V p :: nw ex.length <<< (2 : Nat) :: BitVec.ofNat 64 (4 * k) ::
       nw (dfs (ex.take (k + 1)) (ey.take (k + 1))).length :: b :: nw ex.length :: I.F g <<< (3 : Nat) :: I.F f <<< (3 : Nat) :: r ∧ s'.clock ≤ N ∧
       EMid (lvlSvc hctx hD hX slot S) T nn ty b b s.mem s.ffi I fs ty s' I fs ∧ PrsIn C s'.mem I b (dfs (ex.take (k + 1)) (ey.take (k + 1)))) (wp_ite (fun ne => ?_) fun e => ?_) ?_)))
   · have hne : p ≠ q := fun e => ne (by rw [e])
     rw [ite_eq_right hne] at hd
+    -- two numbers that differ end the comparison
+    refine wp_call ((cv_litof_wp (s := s1.dec.dec) hV hm.dec.dec.pre pp).imp ?_ fun _ _ _ x => wp_throw x)
+    rintro w _ rfl
+    refine wp_popS (wp_seqI (fun vs s' => vs = w :: I.V q :: I.V p :: nw ex.length <<< (2 : Nat) :: BitVec.ofNat 64 (4 * k) :: nw D.length :: b :: nw ex.length :: I.F g <<< (3 : Nat) :: I.F f <<< (3 : Nat) :: r ∧ s'.clock ≤ N ∧
+      EMid (lvlSvc hctx hD hX slot S) T nn ty b b s.mem s.ffi I fs ty s' I fs ∧ PrsIn C s'.mem I b D) (wp_ite (fun _ => wp_pure ⟨rfl, Nat.le_trans (Nat.le_trans (Nat.sub_le _ _) (Nat.sub_le _ _)) k1, hm.dec.dec, hp⟩) fun _ => ?_) ?_)
+    · refine wp_call ((cv_litof_wp (s := s1.dec.dec.dec) hV hm.dec.dec.dec.pre pq).imp ?_ fun _ _ _ x => wp_throw x)
+      rintro w' _ rfl
+      have k3 : s1.dec.dec.dec.clock ≤ N := Nat.le_trans (Nat.le_trans (Nat.le_trans (Nat.sub_le _ _) (Nat.sub_le _ _)) (Nat.sub_le _ _)) k1
+      exact wp_ite (fun _ => wp_pure ⟨rfl, k3, hm.dec.dec.dec, hp⟩) fun _ => wp_ite (fun _ => wp_pure (hZ _ k3 hm.dec.dec.dec)) fun _ => wp_pure ⟨rfl, k3, hm.dec.dec.dec, hp⟩
+    clear hm hp k1 rp rq
+    rintro _ s1 ⟨rfl, k1, hm, hp⟩
     have a0 := s8_nat (p := b) (j := D.length) (by omega)
     have a4 : (s8 b D.length + 4).toNat = b.toNat + 8 * D.length + 4 := by rw [← a0]; exact addK _ 4 (by omega)
-    obtain ⟨m1, t1, t2, t3, t4⟩ := hm.dec.wr (s1 := s1.dec) hV (p := s8 b D.length) (w := I.V p) (by omega) (by omega) hb.lo (by omega) (v28 pp.2 pp.1)
+    obtain ⟨m1, t1, t2, t3, t4⟩ := hm.wr (s1 := s1) hV (p := s8 b D.length) (w := I.V p) (by omega) (by omega) hb.lo (by omega) (v28 pp.2 pp.1)
     obtain ⟨m2, t5, t6, t7, t8⟩ := t2.wr hV (p := s8 b D.length + 4) (w := I.V q) (by omega) (by omega) hb.lo (by omega) (v28 pq.2 pq.1)
     refine wp_upd (m := m1) (by show st32 C s1.mem (b + nw D.length <<< (3 : Nat)) (I.V p) = _; rw [s8_eq _ (by omega)]; exact t1)
-      (wp_upd (m := m2) (by show st32 C m1 (b + nw D.length <<< (3 : Nat) + 4) (I.V q) = _; rw [s8_eq _ (by omega)]; exact t5) (wp_pure ⟨?_, Nat.le_trans (Nat.sub_le _ _) k1, t6, ?_⟩))
+      (wp_upd (m := m2) (by show st32 C m1 (b + nw D.length <<< (3 : Nat) + 4) (I.V q) = _; rw [s8_eq _ (by omega)]; exact t5) (wp_pure ⟨?_, k1, t6, ?_⟩))
     · rw [hd, List.length_append]
       show _ :: _ :: _ :: _ :: (nw D.length + 1) :: _ = _
       rw [show nw D.length + 1 = nw (D.length + 1) from (BitVec.ofNat_add _ _).symm]; rfl
@@ -549,15 +566,15 @@ theorem scGuard_wp (H : SmCtx hctx hD hX slot S Tb nn InP Pf Cu N) (hN : s.clock
     exact ((EStep.refl h).at m1 m2).trans st
 
 set_option maxHeartbeats 2000000 in
-/-- **`same_closure`** at two values that differ. -/
+/-- **`same_closure`** at two values that differ.  It may give up: two entries that are different numbers end it. -/
 theorem same_closure_wp (H : SmCtx hctx hD hX slot S Tb nn InP Pf Cu N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) ((Tb.withSip l).withLsp c) nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) (hne : u ≠ v) :
     wp (Nm.l_same_closure C (I.V u) (I.V v)) (fun x s' => ERes (lvlSvc hctx hD hX slot S) ((Tb.withSip l).withLsp c) nn ty b s.mem s.ffi I fs
-      (fun r fs' _ => Runs (fun k => same2 (fun w => dropP2 (InP k) w) (Pf k) (Cu k) u v) fs r fs' ∧ x = bw r) s') X s := by
+      (fun r fs' _ => Runs (fun k => NM.L2.try2 (same2 (fun w => dropP2 (InP k) w) (Pf k) (Cu k) u v)) fs r fs' ∧ x = bw r) s') X s := by
   obtain ⟨ru, hru⟩ := NM.L2.get_of_lt hu.2; obtain ⟨rv, hrv⟩ := NM.L2.get_of_lt hv.2
   obtain ⟨g1, gu⟩ := h.vtag hu.1 hru; obtain ⟨g2, gv⟩ := h.vtag hv.1 hrv
   have miss : ∀ s', s'.mem = s.mem → s'.ffi = s.ffi → SameAt fs u v none → ERes (lvlSvc hctx hD hX slot S) ((Tb.withSip l).withLsp c) nn ty b s.mem s.ffi I fs
-      (fun r fs' _ => Runs (fun k => same2 (fun w => dropP2 (InP k) w) (Pf k) (Cu k) u v) fs r fs' ∧ (0 : W) = bw r) s' := fun s' e1 e2 hs =>
-    ⟨false, fs, I, ty, ⟨runs_same (In := fun k w => dropP2 (InP k) w) h.cok h.cok (.refl _) hu hs (.pure _ _), rfl⟩, (EStep.refl h).at e1 e2⟩
+      (fun r fs' _ => Runs (fun k => NM.L2.try2 (same2 (fun w => dropP2 (InP k) w) (Pf k) (Cu k) u v)) fs r fs' ∧ (0 : W) = bw r) s' := fun s' e1 e2 hs =>
+    ⟨false, fs, I, ty, ⟨runs_try (runs_same (In := fun k w => dropP2 (InP k) w) h.cok h.cok (.refl _) hu hs (.pure _ _)), rfl⟩, (EStep.refl h).at e1 e2⟩
   rw [same_text]
   refine wp_ev (a := tagW ru) (by exact g1) (wp_ev (a := tagW rv) (by exact g2) (wp_ite (fun q => wp_pure (miss s rfl rfl ?_)) fun q => ?_))
   · have au := isApp_tag hru gu; have av := isApp_tag hrv gv
@@ -618,10 +635,10 @@ theorem same_closure_wp (H : SmCtx hctx hD hX slot S Tb nn InP Pf Cu N) (hN : s.
   refine wp_ev (a := nw (fPack x.slots).entries.length) (by exact t7) (wp_ev (a := b) (by exact h1.ss.1) (wp_popS (wp_seqI (fun vs s' => vs = nw (dfs (fPack x.slots).entries (fPack y.slots).entries).length :: b ::
       nw (fPack x.slots).entries.length :: I.F g <<< (3 : Nat) :: I.F f <<< (3 : Nat) :: [I.F g, I.F f, tagW ru, I.V u, I.V v] ∧ s'.clock ≤ N ∧ EMid (lvlSvc hctx hD hX slot S) ((Tb.withSip l).withLsp c) nn ty b b s1.mem s1.ffi I fs ty s' I fs ∧
       PrsIn C s'.mem I b (dfs (fPack x.slots).entries (fPack y.slots).entries))
-    (wp_popS (scEnt_wp H.env h1.top k1 h1 hx hy hel _ fun s' j1 j2 j3 => ⟨rfl, j1, j2, j3⟩)) ?_)))
+    (wp_popS (scEnt_wp H.env h1.top k1 h1 hx hy hel _ (fun s' j1 j2 j3 => ⟨rfl, j1, j2, j3⟩) fun s' _ hm => ⟨false, fs, I, ty, ⟨runs_try_no _ fs, rfl⟩, st0.trans ⟨hm.sf, hm.ext, hm.nodes, hm.grow, hm.le, hm.gh, hm.pre, hm.keep⟩⟩)) ?_)))
   rintro _ s2 ⟨rfl, k2, hm, hp⟩
   have st1 : EStep (lvlSvc hctx hD hX slot S) ((Tb.withSip l).withLsp c) nn ty b s.mem s.ffi I fs ty s2 I fs := st0.trans ⟨hm.sf, hm.ext, hm.nodes, hm.grow, hm.le, hm.gh, hm.pre, hm.keep⟩
-  refine scGuard_wp H k2 hm.pre hu hv hds0 hdl hdv hp fun s' r fs' I' ty' st hr => ⟨r, fs', I', ty', ⟨runs_same (In := fun k w => dropP2 (InP k) w) h.cok st.pre.cok st.le hu hs ?_, rfl⟩, st1.trans st⟩
+  refine scGuard_wp H k2 hm.pre hu hv hds0 hdl hdv hp fun s' r fs' I' ty' st hr => ⟨r, fs', I', ty', ⟨runs_try (runs_same (In := fun k w => dropP2 (InP k) w) h.cok st.pre.cok st.le hu hs ?_), rfl⟩, st1.trans st⟩
   refine hr.eq fun k => ?_
   show sipGuard2 u v (entriesEq2 _ _ _ x.slots y.slots) fs = _
   have : entriesEq2 (fun w => dropP2 (InP k) w) (Pf k) (Cu k) x.slots y.slots = lpD InP Pf Cu (dfs (fPack x.slots).entries (fPack y.slots).entries) k := funext fun s => by
@@ -641,7 +658,7 @@ open NM.L2 (K T2 Pend2 same2 dropP2)
 theorem same_ne {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Nat} {S : SPar} {nn N : Nat}
     {hctx : CtxOK C Nm.prog Nm.exns} {hD : DomL C} {hX : ∀ s, X (nm [69, 114, 114]) 11 s} {Tb : RestSvc σ (lvlSvc hctx hD hX slot S).A}
     {InP : Nat × Nat → Nat → K (T2 × Pend2)} {Pf : Nat × Nat → Nat → K Bool} {Cu : Nat × Nat → Nat → Nat → K Bool} (H : SmCtx hctx hD hX slot S Tb nn InP Pf Cu N) (l : List (Nat × Nat)) (c : Lsp) :
-    BinNe hctx hD hX slot S ((Tb.withSip l).withLsp c) (nm [115, 97, 109, 101, 95, 99, 108, 111, 115, 117, 114, 101]) (fun k u v => same2 (fun w => dropP2 (InP k) w) (Pf k) (Cu k) u v) nn N := by
+    BinNe hctx hD hX slot S ((Tb.withSip l).withLsp c) (nm [115, 97, 109, 101, 95, 99, 108, 111, 115, 117, 114, 101]) (fun k u v => NM.L2.try2 (same2 (fun w => dropP2 (InP k) w) (Pf k) (Cu k) u v)) nn N := by
   intro ty b s I fs u v hl h hu hv hne
   unfold Fd; rw [Nm.F_same_closure hctx]
   exact same_closure_wp H (Nat.le_of_lt hl) h hu hv hne

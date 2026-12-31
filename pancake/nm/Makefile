@@ -38,6 +38,9 @@ $(X64NM):
 # the front end's readers, from their templates
 gen:
 	python3 fe/gen.py
+# verdicts on files with indices beyond the tables
+test: $(B)/nm
+	python3 tests/big_index.py $(B)/nm
 clean:
 	rm -rf $(B)
-.PHONY: gen clean
+.PHONY: gen test clean

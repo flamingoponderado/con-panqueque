@@ -123,14 +123,12 @@ theorem RdI.rfin (h : RdI R S l st p s slot B P nn ty I fs NE NL) (ex : s.mem 68
   have h' := h.frm (s' := s') (by rw [hn.ffi]; exact .refl _) (fun q hq => hn.out q fun c => hq (.inl c)) fun j hj => hn.low j (by rwa [ex, nw64 (by omega)] at hj)
   obtain ⟨l', e, hT⟩ := h.txt.line hl
   have hlen : l.length = ln.length + 1 + l'.length := by rw [e, List.length_append, List.length_cons]; omega
-  obtain ⟨g, hg, h2⟩ := h.ex.ex
   refine ⟨ln, l', d, D, x, slot, B, _, nn, ty, I, fs, NE, NL, e, rfl, lnAt_congr hl (by omega) fun q q1 q2 => hn.out q fun c => ?_, hD, hn.nb, e0.trans ex, hn.xnt, hn.cap, h', fun j hj => ?_⟩
   · have := c.num; omega
   · obtain ⟨a1, w, a2, a3⟩ := hn.prs j hj
     have a1 : (dcEs d)[j] < NE := by rwa [h.ex.cnt, nw64 (by have := h.ex.lim; omega)] at a1
-    obtain ⟨w', b1, b2, b3⟩ := h2 _ a1
-    obtain rfl : w = w' := Option.some.inj (a2.symm.trans b1)
-    exact ⟨w, _, a3, hg.get? a1, Nd.den_mem (fun q q1 q2 => hn.out q fun c => by have := c.num; omega) b2⟩
+    obtain ⟨-, t, b1, b2, -⟩ := h.ex.at (by have := h.ex.lim; omega) a2.1 a2.2
+    exact ⟨w, t, a3, b1, Nd.den_mem (fun q q1 q2 => hn.out q fun c => by have := c.num; omega) b2⟩
 
 /-- What the reader of a block is given, in the first phase. -/
 theorem RdI.ibK (h : RdI R S l st p s slot B P nn ty I fs NE NL) (h0 : P1 s x) :
@@ -142,7 +140,7 @@ theorem RdI.ibK (h : RdI R S l st p s slot B P nn ty I fs NE NL) (h0 : P1 s x) :
     fun es s1 s2 hj hf o => hj.move hf (fun q hq => o q fun c => hq (c.elim .inl fun c => .inr (.inr c))) (by rw [o _ (by unfold RcS IdW; decide)]; exact hj.nb), fun es s1 a Q hj _ ha hK => ?_⟩
   · have := c.num; unfold InR at hq; omega
   · have := c.num; omega
-  · obtain ⟨c, rfl, -, c2, -⟩ := h.nmAt hu.lt hu.rd
+  · obtain ⟨c, rfl, -, c2, -⟩ := h.nmAt hu.lt hu.rd hu.nz
     rw [nw64 (by omega)]; exact c2
   · intro d
     rcases c with c | c
@@ -155,12 +153,10 @@ theorem RdI.ibK (h : RdI R S l st p s slot B P nn ty I fs NE NL) (h0 : P1 s x) :
     rcases c with c | c
     · rw [c] at d; revert d; decide
     · omega
-  · refine Nt.exp R.hA R.hP R.hX h0 hj ha fun w s2 a1 a2 a3 a4 => ?_
-    obtain ⟨g, hg, h2⟩ := h.ex.ex
+  · refine Nt.exp R.hA R.hP R.hX h0 hj ha fun w s2 a1 a2 w0 a3 a4 => ?_
     have a1 : a < NE := by rwa [h.ex.cnt, nw64 (by omega)] at a1
-    obtain ⟨w', d1, b1, -⟩ := h2 _ a1
-    obtain rfl : w = w' := Option.some.inj (a2.symm.trans d1)
-    have b3 : st.expr a = .ok (g a) := by unfold StateD.expr; rw [hg.get? a1]; rfl
+    obtain ⟨-, t, d1, b1, -⟩ := h.ex.at (by omega) a2 w0
+    have b3 : st.expr a = .ok t := by unfold StateD.expr; rw [d1]; rfl
     obtain ⟨_, _, _, _, r, -⟩ := b1.view
     exact hK w s2 ⟨_, b1, b3⟩ r.hi a3 (a3.ffi.trans hj.ffi.symm) a4
 
@@ -173,7 +169,7 @@ theorem indOk (hF : ∀ s, X (nm [69, 114, 114]) 14 s) : IndOk R := by
   have K := h.ibK h0
   obtain ⟨AN, e, hM⟩ := h.nms.mem
   have N : NmK C s.mem S.nn S.K AN e R.f st.name := ⟨hM.tab.rows, h.nms.good.now, h.nms.inj, fun u w hu => by
-    obtain ⟨c, a, b, -, d⟩ := h.nmAt hu.lt hu.rd
+    obtain ⟨c, a, b, -, d⟩ := h.nmAt hu.lt hu.rd hu.nz
     exact ⟨c, a, b, by rw [← h.name]; exact d⟩⟩
   have V := vdK_of (X := X) (F := Rc1) (A := fs.atoms) (B := B) (ex := st.expr) R.hA hF N fun q c => by
     have := c.num

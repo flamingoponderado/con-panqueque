@@ -91,7 +91,9 @@ fun fe_map_names(p, n) {
   while p <+ e {
     var x = ld32 p;
     if x >=+ nn { return fe_bad(ld64 FE_CUR); }
-    st32 p, ld32 (FE_NMX + (x << 2));
+    x = ld32 (FE_NMX + (x << 2));
+    if x == 0 { return fe_bad(ld64 FE_CUR); }
+    st32 p, x;
     p = p + 4;
   }
   return 0;
@@ -99,7 +101,7 @@ fun fe_map_names(p, n) {
 fun fe_name_of(ni) {
   if ni >=+ (ld64 FE_NNM) { return fe_bad(ld64 FE_CUR); }
   var c = ld32 (FE_NMX + (ni << 2));
-  if c == 0 { throw Err PK_DECLINE; }   // never: every name's number is at least 1
+  if c == 0 { return fe_bad(ld64 FE_CUR); }   // no such name
   return c;
 }
 // the node of an export expression index.  While a record is read in phase 1 the (index, node)
@@ -110,6 +112,7 @@ fun fe_expr_of(i) {
   if m == 3 { return rk_xreplay(i); }
   if i >=+ (ld64 FE_NIE) { return fe_bad(ld64 FE_CUR); }
   var n = ld32 (FE_XI + (i << 2));
+  if n == 0 { return fe_bad(ld64 FE_CUR); }
   if m == 1 { rk_xnote(i, n); }
   return n;
 }
@@ -454,8 +457,8 @@ fun fe_record(p) {
   return rk_add(p, kind);
 }
 
-// ---- the header, the first line of a file: {"meta":{..}}.  Its value is read as JSON and not used:
-// an object whose values are strings and objects (lean4export writes no others).
+// ---- the header, the first line of a file: {"meta":{..}}.  Its value is any JSON object; it is read
+// (by can_val, src/51_fe_canon.pk) and not used.
 fun fe_ws(p) {
   while 1 {
     var c = ld8 p;
@@ -464,37 +467,12 @@ fun fe_ws(p) {
   }
   return p;
 }
-fun fe_hstr(p) {
-  if (ld8 p) != 34 { return fe_bad(p); }
-  fe_jstr(p + 1, FE_SCR);
-  return ld64 FE_Q;
-}
-// a member at p, and the blanks after it
-fun fe_hmem(p) {
-  var q = fe_hstr(p); q = fe_ws(q);
-  if (ld8 q) != 58 { return fe_bad(q); }
-  q = fe_ws(q + 1);
-  if (ld8 q) == 123 { q = fe_hobj(q); } else { q = fe_hstr(q); }
-  return fe_ws(q);
-}
-// the object at p: returns the place after it
-fun fe_hobj(p) {
-  var q = fe_ws(p + 1);
-  if (ld8 q) == 125 { return q + 1; }
-  while 1 {
-    q = fe_hmem(q);
-    var c = ld8 q;
-    if c == 125 { break; }
-    if c != 44 { return fe_bad(q); }
-    q = fe_ws(q + 1);
-  }
-  return q + 1;
-}
 fun fe_header(p) {
   if (LDU(p)) != @W("{\"meta\":") { return fe_bad(p); }
   var q = fe_ws(p + 8);
   if (ld8 q) != 123 { return fe_bad(q); }
-  q = fe_hobj(q); q = fe_ws(q);
+  st G_CANO, CAN_T; st G_CANP, CAN_P;
+  q = can_val(q, 0); q = fe_ws(q);
   if (ld8 q) != 125 { return fe_bad(q); }
   q = fe_ws(q + 1);
   st FE_META, 1;

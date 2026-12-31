@@ -119,6 +119,45 @@ theorem mk_dig {a : W} {F : Nat → Nat} (hF : ∀ k, F k < 256) {d : Nat} (ha :
   obtain ⟨a4, a5, a6⟩ := k6 (by omega); obtain ⟨e5, l5, i5, n5⟩ := n4 a4; obtain ⟨e6, l6, i6, n6⟩ := n5 a5; obtain ⟨e7, l7, i7⟩ := n6 a6
   exact ⟨a4, a5, a6, i7.1 (by have := i4.2 a4; have := i5.2 a5; have := i6.2 a6; omega)⟩
 
+set_option maxHeartbeats 1600000 in
+/-- **Where there are digits the mask is 0.** -/
+theorem mk_end {a : W} {F : Nat → Nat} (hF : ∀ k, F k < 256) {d : Nat} (ha : a.toNat = W8 F d) :
+    (F d ≤ 9 → F (d + 1) ≤ 9 → (mk8 a).toNat % 65536 = 0 ∧ (F (d + 2) ≤ 9 → (mk8 a).toNat % 16777216 = 0 ∧ (F (d + 3) ≤ 9 → (mk8 a).toNat % 4294967296 = 0 ∧ (F (d + 4) ≤ 9 → (mk8 a).toNat % 1099511627776 = 0 ∧
+      (F (d + 5) ≤ 9 → (mk8 a).toNat % 281474976710656 = 0 ∧ (F (d + 6) ≤ 9 → (mk8 a).toNat % 72057594037927936 = 0 ∧ (F (d + 7) ≤ 9 → (mk8 a).toNat = 0))))))) := by
+  obtain ⟨u0, u1, u2, u3, u4, u5, u6, u7, r0, r1, r2, r3, r4, r5, r6, e0, l0, i0, n0⟩ := mk_bytes hF ha
+  have E0 : (mk8 a).toNat = u0 + 256 * r0 := e0
+  clear e0 ha
+  generalize (mk8 a).toNat = M at *
+  intro a0 a1
+  obtain ⟨e1, l1, i1, n1⟩ := n0 a0
+  have z0 := i0.2 a0; have z1 := i1.2 a1
+  have M1 : M = 65536 * r1 := by omega
+  refine ⟨by omega, fun a2 => ?_⟩
+  obtain ⟨e2, l2, i2, n2⟩ := n1 a1
+  have z2 := i2.2 a2
+  have M2 : M = 16777216 * r2 := by omega
+  refine ⟨by omega, fun a3 => ?_⟩
+  obtain ⟨e3, l3, i3, n3⟩ := n2 a2
+  have z3 := i3.2 a3
+  have M3 : M = 4294967296 * r3 := by omega
+  clear E0 e1 e2 e3 l0 l1 l2 l3 i0 i1 i2 i3 n0 n1 n2 z0 z1 z2 z3 M1 M2
+  refine ⟨by omega, fun a4 => ?_⟩
+  obtain ⟨e4, l4, i4, n4⟩ := n3 a3
+  have z4 := i4.2 a4
+  have M4 : M = 1099511627776 * r4 := by omega
+  refine ⟨by omega, fun a5 => ?_⟩
+  obtain ⟨e5, l5, i5, n5⟩ := n4 a4
+  have z5 := i5.2 a5
+  have M5 : M = 281474976710656 * r5 := by omega
+  refine ⟨by omega, fun a6 => ?_⟩
+  obtain ⟨e6, l6, i6, n6⟩ := n5 a5
+  have z6 := i6.2 a6
+  have M6 : M = 72057594037927936 * r6 := by omega
+  refine ⟨by omega, fun a7 => ?_⟩
+  obtain ⟨e7, l7, i7⟩ := n6 a6
+  have z7 := i7.2 a7
+  omega
+
 /-! ### The block -/
 
 /-- Four digits of the word. -/
@@ -150,6 +189,10 @@ theorem nw_add (p : W) (d k : Nat) : p + nw d + nw k = p + nw (d + k) := by unfo
 
 theorem dg9 : ∀ b, b < 256 → (nw b - 48 < 10 → (b ^^^ 48) ≤ 9 ∧ (nw b - 48).toNat = (b ^^^ 48)) := by
   have h : ∀ b : Fin 256, (nw b.val - 48 < 10 → (b.val ^^^ 48) ≤ 9 ∧ (nw b.val - 48).toNat = (b.val ^^^ 48)) := by decide +kernel
+  exact fun b hb => h ⟨b, hb⟩
+
+theorem dg9n : ∀ b, b < 256 → ¬ (nw b - 48 < 10) → 9 < (b ^^^ 48) := by
+  have h : ∀ b : Fin 256, ¬ (nw b.val - 48 < 10) → 9 < (b.val ^^^ 48) := by decide +kernel
   exact fun b hb => h ⟨b, hb⟩
 
 /-- A word whose bytes were moved up: the low ones are 0. -/
@@ -265,15 +308,18 @@ theorem nv8 (hB : ∀ k, dg B k < 256) (ha : a.toNat = W8 (dg B) d) (h : dg B d 
 end
 
 set_option maxHeartbeats 1600000 in
-/-- **The block reads a number**, or fails. -/
-theorem digT_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {p a q : W} {d : Nat} {bad : PM σ SR} {L : W → W → List W} {Q : SR → St σ → Prop} (hq : q = p + nw d)
+/-- **The block reads a number, all of its digits**, or fails. -/
+theorem digT_end {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {p a q : W} {d : Nat} {bad : PM σ SR} {L : W → W → List W} {Q : SR → St σ → Prop} (hq : q = p + nw d)
     (hdom : ∀ k, k < 10 → C.dom (align8 (p + nw (d + k))) = true) (ha : a.toNat = W8 (dg (Bt s.mem p)) d) (hbad : wp bad Q X s)
-    (hL : ∀ n v, NumAt (Bt s.mem p) d n v → Q (.norm (L (nw v) (p + nw (d + n)))) s) : wp (digT C a q bad L) Q X s := by
+    (hL : ∀ n v, NumAt (Bt s.mem p) d n v → 9 < dg (Bt s.mem p) (d + n) → Q (.norm (L (nw v) (p + nw (d + n)))) s) : wp (digT C a q bad L) Q X s := by
   subst hq
   have hB := Bt_lt s.mem p
   have hF := dg_lt hB
   generalize hBB : Bt s.mem p = B at *
   obtain ⟨k1, k2, k3, k4⟩ := mk_dig hF ha
+  have ke := mk_end hF ha
+  have mz : mk8 a = 0 ↔ (mk8 a).toNat = 0 := ⟨fun h => by rw [h]; rfl, fun h => BitVec.eq_of_toNat_eq h⟩
+  have m1 : mk8 a &&& 65280 = 0 ↔ (mk8 a).toNat / 2 ^ 8 % 2 ^ 8 = 0 := msk0 _ 8 8 (by decide)
   have m8 : mk8 a &&& 255 = 0 ↔ (mk8 a).toNat / 2 ^ 0 % 2 ^ 8 = 0 := msk0 _ 0 8 (by decide)
   have m16 : mk8 a &&& 65535 = 0 ↔ (mk8 a).toNat / 2 ^ 0 % 2 ^ 16 = 0 := msk0 _ 0 16 (by decide)
   have m32 : mk8 a &&& 4294967295 = 0 ↔ (mk8 a).toNat / 2 ^ 0 % 2 ^ 32 = 0 := msk0 _ 0 32 (by decide)
@@ -285,37 +331,37 @@ theorem digT_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {p a q 
     rw [msk_nat a 0 8 (by decide), ha]; have := hF d; unfold W8; omega
   have a00 : a &&& 255 = 0 ↔ dg B d = 0 := ⟨fun h => by rw [← a0, h]; rfl, fun h => BitVec.eq_of_toNat_eq (a0.trans h)⟩
   -- a number of n digits
-  have out : ∀ (n : Nat) (w q' : W), n + 1 ≤ 9 → q' = p + nw (d + (n + 1)) → (∀ k, k < n + 1 → dg B (d + k) ≤ 9) → dg B d ≠ 0 → w.toNat = dvf (dg B) d (n + 1) 0 → dvf (dg B) d (n + 1) 0 < 1000000000 →
-      wp (PM.pure (SR.norm (L w q')) : PM σ SR) Q X s := fun n w q' h9 hq h h0 hw hv => by
+  have out : ∀ (n : Nat) (w q' : W), n + 1 ≤ 9 → q' = p + nw (d + (n + 1)) → (∀ k, k < n + 1 → dg B (d + k) ≤ 9) → dg B d ≠ 0 → w.toNat = dvf (dg B) d (n + 1) 0 → dvf (dg B) d (n + 1) 0 < 1000000000 → 9 < dg B (d + (n + 1)) →
+      wp (PM.pure (SR.norm (L w q')) : PM σ SR) Q X s := fun n w q' h9 hq h h0 hw hv hd => by
     refine wp_pure ?_
     rw [hq, show w = nw (dvf (dg B) d (n + 1) 0) from BitVec.eq_of_toNat_eq (by rw [hw, nw_toNat (by omega)])]
-    exact hL _ _ (num_at hB h h0 h9 hv)
+    exact hL _ _ (num_at hB h h0 h9 hv) hd
   have st : ∀ (k : Nat) (c : W), c = nw k → p + nw d + c = p + nw (d + k) := fun k c e => by rw [e, nw_add]
   unfold digT
   refine wp_ite (fun c0 => ?_) fun c0 => ?_
-  · refine wp_ite (fun _ => hbad) fun _ => wp_pure ?_
+  · refine wp_ite (fun _ => hbad) fun cz => wp_pure ?_
     rw [st 1 1 rfl]
     have z := a00.1 c0
     have zb : B d = 48 := by have := dg_dig _ (hB d) (by show dg B d ≤ 9; omega); have h2 : dg B d = B d - 48 := this.2.2; omega
-    exact hL 1 0 ⟨⟨[48], rfl, .zero, .one zb⟩, by decide, by decide, by decide⟩
+    exact hL 1 0 ⟨⟨[48], rfl, .zero, .one zb⟩, by decide, by decide, by decide⟩ (Nat.not_le.mp fun g => cz (m1.2 (by have := (ke (by omega) g).1; omega)))
   have c0' : dg B d ≠ 0 := fun h => c0 (a00.2 h)
   refine wp_ite (fun c1 => ?_) fun c1 => ?_
   · refine wp_ite (fun c2 => ?_) fun c2 => ?_
     · refine wp_ite (fun _ => hbad) fun c3 => ?_
       have h0 := k1 (by have := m8.1 (Decidable.not_not.mp c3); omega)
       exact out 0 _ _ (by decide) (st 1 1 rfl) (fun k hk => by obtain rfl : k = 0 := by omega
-                                                               exact h0) c0' (a0.trans (by show _ = 10 * 0 + dg B d; omega)) (by show 10 * 0 + dg B d < _; omega)
+                                                               exact h0) c0' (a0.trans (by show _ = 10 * 0 + dg B d; omega)) (by show 10 * 0 + dg B d < _; omega) (Nat.not_le.mp fun g => c2 (m16.2 (by have := (ke h0 g).1; omega)))
     · have c2 := m16.1 (Decidable.not_not.mp c2)
       refine wp_ite (fun c3 => ?_) fun c3 => ?_
       · have h := k2 (by omega)
         obtain ⟨v1, v2⟩ := nv2 hF ha h
         exact out 1 _ _ (by decide) (st 2 2 rfl) (fun k hk => by have : k = 0 ∨ k = 1 := by omega
-                                                                 rcases this with rfl | rfl; exact h.1; exact h.2) c0' v1 (Nat.lt_of_lt_of_le v2 (by decide))
+                                                                 rcases this with rfl | rfl; exact h.1; exact h.2) c0' v1 (Nat.lt_of_lt_of_le v2 (by decide)) (Nat.not_le.mp fun g => c3 (m2.2 (by have := ((ke h.1 h.2).2 g).1; omega)))
       · have c3 := m2.1 (Decidable.not_not.mp c3)
         have h := k3 (by omega)
         obtain ⟨v1, v2⟩ := nv3 hF ha h
         exact out 2 _ _ (by decide) (st 3 3 rfl) (fun k hk => by have : k = 0 ∨ k = 1 ∨ k = 2 := by omega
-                                                                 rcases this with rfl | rfl | rfl; exact h.1; exact h.2.1; exact h.2.2) c0' v1 (Nat.lt_of_lt_of_le v2 (by decide))
+                                                                 rcases this with rfl | rfl | rfl; exact h.1; exact h.2.1; exact h.2.2) c0' v1 (Nat.lt_of_lt_of_le v2 (by decide)) (Nat.not_le.mp fun g => c1 (m32.2 (by have := (((ke h.1 h.2.1).2 h.2.2).2 g).1; omega)))
   have c1 := m32.1 (Decidable.not_not.mp c1)
   obtain ⟨h0, h1, h2, h3, j4, j5, j6, j7⟩ := k4 (by omega)
   refine wp_ite (fun c2 => ?_) fun c2 => ?_
@@ -325,13 +371,13 @@ theorem digT_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {p a q 
       have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 := by omega
       rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
     rw [st 8 8 rfl, show p + nw (d + 8) + 1 = p + nw (d + 9) from nw_add p (d + 8) 1]
-    refine wp_ev (by rw [ld8_bt s.mem (hdom 8 (by decide)), hBB]) (wp_ite (fun c3 => ?_) fun _ => out 7 _ _ (by decide) rfl h8 c0' v1 (Nat.lt_of_lt_of_le v2 (by decide)))
-    refine wp_ev (by rw [ld8_bt s.mem (hdom 9 (by decide)), hBB]) (wp_ite (fun _ => hbad) fun _ => ?_)
+    refine wp_ev (by rw [ld8_bt s.mem (hdom 8 (by decide)), hBB]) (wp_ite (fun c3 => ?_) fun c8 => out 7 _ _ (by decide) rfl h8 c0' v1 (Nat.lt_of_lt_of_le v2 (by decide)) (dg9n _ (hB (d + 8)) c8))
+    refine wp_ev (by rw [ld8_bt s.mem (hdom 9 (by decide)), hBB]) (wp_ite (fun _ => hbad) fun cn => ?_)
     obtain ⟨g1, g2⟩ := dg9 _ (hB (d + 8)) c3
     have e9 : dvf (dg B) d 9 0 = 10 * dvf (dg B) d 8 0 + dg B (d + 8) := rfl
     have g1 : dg B (d + 8) ≤ 9 := g1
     have l9 : dvf (dg B) d 9 0 < 1000000000 := by rw [e9]; omega
-    refine out 8 _ _ (by decide) rfl (fun k hk => ?_) c0' ?_ l9
+    refine out 8 _ _ (by decide) rfl (fun k hk => ?_) c0' ?_ l9 (dg9n _ (hB (d + 9)) cn)
     · by_cases e : k = 8
       · subst e; exact g1
       · exact h8 k (by omega)
@@ -341,23 +387,29 @@ theorem digT_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {p a q 
   · refine wp_ite (fun c4 => ?_) fun c4 => ?_
     · obtain ⟨v1, v2⟩ := nv4 hF ha ⟨h0, h1, h2, h3⟩
       exact out 3 _ _ (by decide) (st 4 4 rfl) (fun k hk => by have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 := by omega
-                                                               rcases this with rfl | rfl | rfl | rfl <;> assumption) c0' v1 (Nat.lt_of_lt_of_le v2 (by decide))
+                                                               rcases this with rfl | rfl | rfl | rfl <;> assumption) c0' v1 (Nat.lt_of_lt_of_le v2 (by decide)) (Nat.not_le.mp fun g => c4 (m4.2 (by have := ((((ke h0 h1).2 h2).2 h3).2 g).1; omega)))
     · have c4 := m4.1 (Decidable.not_not.mp c4)
       have h4 := j4 (by omega)
       obtain ⟨v1, v2⟩ := nv5 hF ha ⟨h0, h1, h2, h3, h4⟩
       exact out 4 _ _ (by decide) (st 5 5 rfl) (fun k hk => by have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 := by omega
-                                                               rcases this with rfl | rfl | rfl | rfl | rfl <;> assumption) c0' v1 (Nat.lt_of_lt_of_le v2 (by decide))
+                                                               rcases this with rfl | rfl | rfl | rfl | rfl <;> assumption) c0' v1 (Nat.lt_of_lt_of_le v2 (by decide)) (Nat.not_le.mp fun g => c3 (m45.2 (by have := (((((ke h0 h1).2 h2).2 h3).2 h4).2 g).1; omega)))
   have c3 := m45.1 (Decidable.not_not.mp c3)
   refine wp_ite (fun c4 => ?_) fun c4 => ?_
   · obtain ⟨h4, h5⟩ := j5 (by omega)
     obtain ⟨v1, v2⟩ := nv6 hF ha ⟨h0, h1, h2, h3, h4, h5⟩
     exact out 5 _ _ (by decide) (st 6 6 rfl) (fun k hk => by have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 := by omega
-                                                             rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> assumption) c0' v1 (Nat.lt_of_lt_of_le v2 (by decide))
+                                                             rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> assumption) c0' v1 (Nat.lt_of_lt_of_le v2 (by decide)) (Nat.not_le.mp fun g => c4 (m6.2 (by have := ((((((ke h0 h1).2 h2).2 h3).2 h4).2 h5).2 g).1; omega)))
   · have c4 := m6.1 (Decidable.not_not.mp c4)
     obtain ⟨h4, h5, h6⟩ := j6 (by omega)
     obtain ⟨v1, v2⟩ := nv7 hF ha ⟨h0, h1, h2, h3, h4, h5, h6⟩
     exact out 6 _ _ (by decide) (st 7 7 rfl) (fun k hk => by have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 := by omega
-                                                             rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption) c0' v1 (Nat.lt_of_lt_of_le v2 (by decide))
+                                                             rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption) c0' v1 (Nat.lt_of_lt_of_le v2 (by decide)) (Nat.not_le.mp fun g => c2 (mz.2 (((((((ke h0 h1).2 h2).2 h3).2 h4).2 h5).2 h6).2 g)))
+
+/-- **The block reads a number**, or fails. -/
+theorem digT_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {p a q : W} {d : Nat} {bad : PM σ SR} {L : W → W → List W} {Q : SR → St σ → Prop} (hq : q = p + nw d)
+    (hdom : ∀ k, k < 10 → C.dom (align8 (p + nw (d + k))) = true) (ha : a.toNat = W8 (dg (Bt s.mem p)) d) (hbad : wp bad Q X s)
+    (hL : ∀ n v, NumAt (Bt s.mem p) d n v → Q (.norm (L (nw v) (p + nw (d + n)))) s) : wp (digT C a q bad L) Q X s :=
+  digT_end hq hdom ha hbad fun n v h _ => hL n v h
 
 end ConPanqueque.Lift.Txt
 #print axioms ConPanqueque.Lift.Txt.num_at

@@ -40,7 +40,7 @@ structure Nt (C : Ctx) (k : Nat) (es : List Nat) (s s' : St σ) : Prop where
   ffi : s'.ffi = s.ffi
   xnt : s'.mem 68719479184 = nw (k + es.length)
   cap : k + es.length ≤ 33554416
-  prs : ∀ j (h : j < es.length), es[j] < (s.mem 68719483136).toNat ∧ ∃ w, ld32 C s.mem (108447924224 + nw es[j] <<< (2 : Nat)) = some w ∧ s'.mem (pxA (k + j)) = pairW es[j] w
+  prs : ∀ j (h : j < es.length), es[j] < (s.mem 68719483136).toNat ∧ ∃ w, (ld32 C s.mem (108447924224 + nw es[j] <<< (2 : Nat)) = some w ∧ w ≠ 0) ∧ s'.mem (pxA (k + j)) = pairW es[j] w
   low : ∀ j, j < k → s'.mem (pxA j) = s.mem (pxA j)
   out : ∀ q, ¬ Rc1 q → s'.mem q = s.mem q
   nb : (s'.mem 68719478392).toNat ≤ 134217728
@@ -89,11 +89,11 @@ theorem Nt.move (h : Nt C k es s s') (hf : s2.ffi = s'.ffi) (o : ∀ q, ¬ (RcS 
 
 /-- **One more expression.** -/
 theorem Nt.exp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (h0 : P1 s k) (h : Nt C k es s s') {a : Nat} (ha : a < 100000000000000)
-    (hK : ∀ w (s2 : St σ), a < (s.mem 68719483136).toNat → ld32 C s.mem (108447924224 + nw a <<< (2 : Nat)) = some w → Nt C k (es ++ [a]) s s2 → (∀ q, ¬ RcP q → s2.mem q = s'.mem q) → Q w s2) : wp (Nm.l_fe_expr_of C (nw a)) Q X s' := by
+    (hK : ∀ w (s2 : St σ), a < (s.mem 68719483136).toNat → ld32 C s.mem (108447924224 + nw a <<< (2 : Nat)) = some w → w ≠ 0 → Nt C k (es ++ [a]) s s2 → (∀ q, ¬ RcP q → s2.mem q = s'.mem q) → Q w s2) : wp (Nm.l_fe_expr_of C (nw a)) Q X s' := by
   have hc := h.cap
   have ne := h0.ne
   have e1 : s'.mem 68719483136 = s.mem 68719483136 := h.out _ fun c => absurd c.num (by decide)
-  refine exNote_wp hA hP hX ha (by rw [e1]; exact ne) ((h.out _ fun c => absurd c.num (by decide)).trans h0.mode) h.xnt (by omega) fun w s2 l1 l2 l3 l4 l5 => ?_
+  refine exNote_wp hA hP hX ha (by rw [e1]; exact ne) ((h.out _ fun c => absurd c.num (by decide)).trans h0.mode) h.xnt (by omega) fun w s2 l1 l2 l0 l3 l4 l5 => ?_
   rw [e1] at l1
   have an : (108447924224 + nw a <<< (2 : Nat) : W).toNat = 108447924224 + 4 * a := by
     rw [BitVec.toNat_add, shl_nat, nw64 (by omega), show (108447924224 : W).toNat = 108447924224 from rfl]; omega
@@ -104,7 +104,7 @@ theorem Nt.exp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) (hX : �
   have pn : ∀ j, j < 33554432 → (pxA j).toNat = 312995741696 + 8 * j := fun j hj => pxA_nat hj
   have xn : (68719479184 : W).toNat = 68719479184 := rfl
   have pne : ∀ j, j < 33554432 → pxA j ≠ 68719479184 := fun j hj c => by have := pn j hj; rw [c] at this; omega
-  refine hK w s2 l1 l2' ⟨l4.trans h.ffi, by rw [l5, upd1_self, ln, Nat.add_assoc], by omega, fun j hj => ?_, fun j hj => ?_, fun q hq => ?_, ?_⟩ fun q hq => ?_
+  refine hK w s2 l1 l2' l0 ⟨l4.trans h.ffi, by rw [l5, upd1_self, ln, Nat.add_assoc], by omega, fun j hj => ?_, fun j hj => ?_, fun q hq => ?_, ?_⟩ fun q hq => ?_
   · rw [l5, upd1_ne _ _ (pne _ (by omega))]
     by_cases c : j < es.length
     · have pj := pn (k + j) (by omega); have pk := pn (k + es.length) (by omega)
@@ -113,7 +113,7 @@ theorem Nt.exp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) (hX : �
       exact h.prs j c
     · obtain rfl : j = es.length := by omega
       simp only [List.getElem_append_right (Nat.le_refl _), Nat.sub_self, List.getElem_singleton]
-      exact ⟨l1, w, l2', upd1_self _ _ _⟩
+      exact ⟨l1, w, ⟨l2', l0⟩, upd1_self _ _ _⟩
   · have pj := pn j (by omega); have pk := pn (k + es.length) (by omega)
     rw [l5, upd1_ne _ _ (pne _ (by omega)), upd1_ne _ _ fun c => by rw [c] at pj; omega]
     exact h.low j hj
@@ -140,9 +140,9 @@ theorem fe_decl1_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) (hX
     (hK : ∀ (s' : St σ) c ws, uns = 0 → DcN C s cv c ws → Nt C k [cv.type, v] s s' → Q 0 s') : wp (Nm.l_fe_decl C kd uns (nw cv.name) (nw cv.type) (nw v) (nw cv.levelParams.length) rk fl) Q X s := by
   dsimp only [Nm.l_fe_decl, Nm.s_fe_decl]
   opn
-  refine wp_call ((nmOf_wp (s := s.dec) hA hP hD hn h0.nn fun c c1 c2 c3 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
+  refine wp_call ((nmOf_wp (s := s.dec) hA hP hn h0.nn fun c c1 c2 c3 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
   opn
-  refine wp_call ((Nt.exp (Q := _) hA hP hX h0 (h0.nil (s' := s.dec.dec) rfl (fun _ _ => rfl) rfl) ht fun ty s2 t1 t2 N2 o2 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
+  refine wp_call ((Nt.exp (Q := _) hA hP hX h0 (h0.nil (s' := s.dec.dec) rfl (fun _ _ => rfl) rfl) ht fun ty s2 t1 t2 _ N2 o2 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
   opn
   have a2 : ArgsAt C s2.mem 133143986176 (cv.levelParams.map nw) := argsAt_congr ha fun a a4 b1 b2 => by
     have a8 := align8_toNat a
@@ -168,7 +168,7 @@ theorem fe_decl1_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) (hX
   show wp _ _ _ _
   nrm
   refine wp_ite (fun hu => ?_) fun _ => wp_throw (hD _)
-  refine wp_call ((Nt.exp hA hP hX h0 (N3.move (s2 := s3.dec) rfl (fun _ _ => rfl) N3.nb) hv fun vl s4 _ _ N4 _ => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
+  refine wp_call ((Nt.exp hA hP hX h0 (N3.move (s2 := s3.dec) rfl (fun _ _ => rfl) N3.nb) hv fun vl s4 _ _ _ N4 _ => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
   refine wp_ev (glb hA _ 68719478344 (by decide) (by decide) (by decide)) ?_
   rw [(N4.out 68719478344 fun c => absurd c.num (by decide)).trans h0.ph]
   opn
@@ -220,7 +220,7 @@ theorem Nt.ff (h0 : P1 s k) (hs : FF RcS s s') (h : Nt C k es s' s2) : Nt C k es
   refine ⟨h.ffi.trans hs.ffi, h.xnt, hc, fun j hj => ?_, fun j hj => (h.low j hj).trans (hs.same _ fun c => ?_), fun q hq => (h.out q hq).trans (hs.same q fun c => hq (.inl c)), h.nb⟩
   · obtain ⟨a, w, b, c⟩ := h.prs j hj
     rw [o1] at a
-    exact ⟨a, w, (tab_ff hs (by omega) (by omega) (by omega)).symm.trans b, c⟩
+    exact ⟨a, w, ⟨(tab_ff hs (by omega) (by omega) (by omega)).symm.trans b.1, b.2⟩, c⟩
   · have p := pxA_nat (k := j) (by omega); have := c.num; omega
 
 end ConPanqueque.Lift.Txt

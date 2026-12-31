@@ -249,16 +249,53 @@ theorem type_txt (hU : Ints U us) (hW : Ints W ws) (f0 f1 f2 f3 f4 rf : Option B
       rdT_name, nat?_num, Option.bind_some, rdT_numIndices, nat?_num, Option.bind_some, rdT_numNested, nat?_num, Option.bind_some, rdT_numParams, nat?_num, Option.bind_some, rdT_type, nat?_num, Option.bind_some]
     cases f3 <;> cases f4 <;> cases f2 <;> cases f0 <;> cases f1 <;> rfl
 
+/-- The optional first member `"all":[..],` of a block. -/
+def allT : Option (List (List UInt8)) → List UInt8
+  | none => []
+  | some U => [34, 97, 108, 108, 34, 58] ++ arrT U ++ [44]
+
+/-- The optional member `isUnsafe":B,"` of a block, from the first letter of its key to the quote of the next one. -/
+def unsT : Option Bool → List UInt8
+  | none => []
+  | some b => [105, 115, 85, 110, 115, 97, 102, 101, 34, 58] ++ boolT b ++ [44, 34]
+
 /-- **The line of an inductive block.** -/
-theorem rec_ind {CT RT TT : List (List UInt8)} {cts : List IndCtorRec} {rcs : List IndRecRec} {tys : List IndTypeRec} (hc : Decs decodeIndCtor CT cts) (hr : Decs decodeIndRec RT rcs) (ht : Decs decodeIndType TT tys) :
-    lineRecord ([123, 34, 105, 110, 100, 117, 99, 116, 105, 118, 101, 34, 58, 123, 34, 99, 116, 111, 114, 115, 34, 58] ++ arrT CT ++ [44, 34, 114, 101, 99, 115, 34, 58] ++ arrT RT ++ [44, 34, 116, 121, 112, 101, 115, 34, 58] ++ arrT TT ++ [125, 125]) = some (.decl (.ind tys cts rcs)) := by
+theorem rec_ind {CT RT TT : List (List UInt8)} {cts : List IndCtorRec} {rcs : List IndRecRec} {tys : List IndTypeRec} {oa : Option (List (List UInt8))} {ob : Option Bool} (hU : ∀ U, oa = some U → ∃ us, Ints U us)
+    (hc : Decs decodeIndCtor CT cts) (hr : Decs decodeIndRec RT rcs) (ht : Decs decodeIndType TT tys) :
+    lineRecord ([123, 34, 105, 110, 100, 117, 99, 116, 105, 118, 101, 34, 58, 123] ++ allT oa ++ [34, 99, 116, 111, 114, 115, 34, 58] ++ arrT CT ++ [44, 34] ++ unsT ob ++ [114, 101, 99, 115, 34, 58] ++ arrT RT ++ [44, 34, 116, 121, 112, 101, 115, 34, 58] ++ arrT TT ++ [125, 125]) = some (.decl (.ind tys cts rcs)) := by
   obtain ⟨jc, c1, c2⟩ := decs_txt hc
   obtain ⟨jr, r1, r2⟩ := decs_txt hr
   obtain ⟨jt, t1, t2⟩ := decs_txt ht
-  refine line_txt (v := .obj [("inductive", .obj [("ctors", jc), ("recs", jr), ("types", jt)])]) ?_ ?_
-  · refine cast (congrArg (ValueText · _) ?_) (obj_txt (mems_one (mem_txt (cs := ['i', 'n', 'd', 'u', 'c', 't', 'i', 'v', 'e']) (by decide) (obj_txt (mems_cons (mem_txt (cs := ['c', 't', 'o', 'r', 's']) (by decide) (c1)) (mems_cons (mem_txt (cs := ['r', 'e', 'c', 's']) (by decide) (r1)) (mems_one (mem_txt (cs := ['t', 'y', 'p', 'e', 's']) (by decide) (t1)))))))))
-    simp [quo, ascii]
-  · decl [c2, r2, t2, decodeInductive, indFields]
+  cases oa with
+  | none =>
+    rcases ob with _ | b
+    · refine line_txt (v := .obj [("inductive", .obj [("ctors", jc), ("recs", jr), ("types", jt)])]) ?_ ?_
+      · refine cast (congrArg (ValueText · _) ?_) (obj_txt (mems_one (mem_txt (cs := ['i', 'n', 'd', 'u', 'c', 't', 'i', 'v', 'e']) (by decide) (obj_txt (mems_cons (mem_txt (cs := ['c', 't', 'o', 'r', 's']) (by decide) c1) (mems_cons (mem_txt (cs := ['r', 'e', 'c', 's']) (by decide) r1) (mems_one (mem_txt (cs := ['t', 'y', 'p', 'e', 's']) (by decide) t1) )))))))
+        simp [quo, ascii, allT, unsT]
+      · decl [c2, r2, t2, decodeInductive, indFields]
+    · refine line_txt (v := .obj [("inductive", .obj [("ctors", jc), ("isUnsafe", .bool b), ("recs", jr), ("types", jt)])]) ?_ ?_
+      · refine cast (congrArg (ValueText · _) ?_) (obj_txt (mems_one (mem_txt (cs := ['i', 'n', 'd', 'u', 'c', 't', 'i', 'v', 'e']) (by decide) (obj_txt (mems_cons (mem_txt (cs := ['c', 't', 'o', 'r', 's']) (by decide) c1) (mems_cons (mem_txt (cs := ['i', 's', 'U', 'n', 's', 'a', 'f', 'e']) (by decide) (bool_txt b)) (mems_cons (mem_txt (cs := ['r', 'e', 'c', 's']) (by decide) r1) (mems_one (mem_txt (cs := ['t', 'y', 'p', 'e', 's']) (by decide) t1) ))))))))
+        simp [quo, ascii, allT, unsT]
+      · decl [c2, r2, t2, decodeInductive, indFields]
+  | some U =>
+    obtain ⟨us, hU⟩ := hU U rfl
+    rcases ob with _ | b
+    · refine line_txt (v := .obj [("inductive", .obj [("all", .arr (us.map fun u => .num (u : Nat))), ("ctors", jc), ("recs", jr), ("types", jt)])]) ?_ ?_
+      · refine cast (congrArg (ValueText · _) ?_) (obj_txt (mems_one (mem_txt (cs := ['i', 'n', 'd', 'u', 'c', 't', 'i', 'v', 'e']) (by decide) (obj_txt (mems_cons (mem_txt (cs := ['a', 'l', 'l']) (by decide) (arr_txt hU)) (mems_cons (mem_txt (cs := ['c', 't', 'o', 'r', 's']) (by decide) c1) (mems_cons (mem_txt (cs := ['r', 'e', 'c', 's']) (by decide) r1) (mems_one (mem_txt (cs := ['t', 'y', 'p', 'e', 's']) (by decide) t1) ))))))))
+        simp [quo, ascii, allT, unsT]
+      · have hj0 := natList?_nums us
+        revert hj0
+        generalize (.arr (us.map fun u => .num (u : Nat)) : Json) = J0
+        intro hj0
+        decl [hj0, c2, r2, t2, decodeInductive, indFields]
+    · refine line_txt (v := .obj [("inductive", .obj [("all", .arr (us.map fun u => .num (u : Nat))), ("ctors", jc), ("isUnsafe", .bool b), ("recs", jr), ("types", jt)])]) ?_ ?_
+      · refine cast (congrArg (ValueText · _) ?_) (obj_txt (mems_one (mem_txt (cs := ['i', 'n', 'd', 'u', 'c', 't', 'i', 'v', 'e']) (by decide) (obj_txt (mems_cons (mem_txt (cs := ['a', 'l', 'l']) (by decide) (arr_txt hU)) (mems_cons (mem_txt (cs := ['c', 't', 'o', 'r', 's']) (by decide) c1) (mems_cons (mem_txt (cs := ['i', 's', 'U', 'n', 's', 'a', 'f', 'e']) (by decide) (bool_txt b)) (mems_cons (mem_txt (cs := ['r', 'e', 'c', 's']) (by decide) r1) (mems_one (mem_txt (cs := ['t', 'y', 'p', 'e', 's']) (by decide) t1) )))))))))
+        simp [quo, ascii, allT, unsT]
+      · have hj0 := natList?_nums us
+        revert hj0
+        generalize (.arr (us.map fun u => .num (u : Nat)) : Json) = J0
+        intro hj0
+        decl [hj0, c2, r2, t2, decodeInductive, indFields]
 end
 end ConPanqueque.Lift.Txt
 

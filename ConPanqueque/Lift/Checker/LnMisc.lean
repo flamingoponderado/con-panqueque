@@ -142,26 +142,29 @@ theorem fe_misc_wp (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I f
     nrm
     have xn := xiA_nat hi; have xa := align8_toNat (xiA i)
     obtain ⟨m3, v1, v2, v3, v4⟩ := st32_frame (C := C) (m := s2.mem) (a := xiA i) w (by omega) (hA _ (by omega) (by omega) (by omega))
-    refine wp_upd (m := m3) (by exact v1) (wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_)
+    refine wp_upd (m := m3) (by exact v1) (xnext_wp hA hi fun m5 hx5 => ?_)
+    show wp _ _ _ _
     have e136 : (68719483136 : W).toNat = 68719483136 := rfl
-    have pr : PrF s2.mem (upd1 m3 68719483136 (nw i + 1)) := fun q hq => by
+    have e184 : (68719483184 : W).toNat = 68719483184 := rfl
+    have pr : PrF s2.mem m5 := fun q hq => by
       unfold Prs at hq
-      rw [upd1_ne _ _ (ne_of_toNat (by rw [e136]; omega)), v4 _ (ne_of_toNat (by omega))]
+      exact (hx5.out _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega))).trans (v4 _ (ne_of_toNat (by omega)))
     have ps : ∀ x, Prs x → s1.mem x = s.mem x := fun x hx => mkF_prs B0 B27 r8 hx
     refine line_call (Q' := popQ List.tail (popQ List.tail (retQ Q))) (Q := Q) (hK _ ?_) fun _ _ q => q
-    have r1' := (r1.step (s' := s2) G.ffi G.st G.fr).prs (s' := St.dec ⟨upd1 m3 68719483136 (nw i + 1), s2.clock, s2.ffi⟩) (.refl _) pr
-    refine ⟨w, slot', B', K, nn', ty', N', ns', r1', r2, r3, r4, r5, fun N t d => ((den_p hA G.st).2 (r6 N t d)).prs pr, ((den_p hA G.st).2 r7).prs pr, fun x x1 x2 x3 x4 x5 x6 x7 => ?_, ?_, ?_, fun x x1 x2 x3 x4 x5 => ?_⟩
+    have r1' := (r1.step (s' := s2) G.ffi G.st G.fr).prs (s' := St.dec ⟨m5, s2.clock, s2.ffi⟩) (.refl _) pr
+    refine ⟨w, slot', B', K, nn', ty', N', ns', r1', r2, r3, r4, r5, fun N t d => ((den_p hA G.st).2 (r6 N t d)).prs pr, ((den_p hA G.st).2 r7).prs pr, fun x x1 x2 x3 x4 x5 x6 x7 => ?_, ?_, fun N hN hN2 => ?_, fun x x1 x2 x3 x3' x4 x5 => ?_⟩
     · exact (pr x x1).trans ((G.out x x1 (fun c => x2 (.inr (.inl c))) x7).trans (r8 x x2 x3 x4 x5 x6))
     · intro j hj
       have a5 := xiA_nat hj; have a6 := align8_toNat (xiA j)
-      refine (ld32_congr (m := m3) (by omega) (upd1_ne _ _ (ne_of_toNat (by rw [e136]; omega)))).trans ?_
+      refine (ld32_congr (m := m3) (by omega) (hx5.out _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)))).trans ?_
       by_cases c : j = i
       · subst c; rw [ite_eq_left rfl, v2, lo32_of (by omega)]
       · rw [ite_eq_right c, v3 _ (by omega) (ne_of_toNat (by omega))]
         have pj : Prs (align8 (xiA j)) := by unfold Prs; omega
         exact ld32_congr (by omega) ((G.prs _ pj (ne_of_toNat (by rw [show (68719483192 : W).toNat = 68719483192 from rfl]; omega))).trans (ps _ pj))
-    · exact (upd1_self m3 68719483136 (nw i + 1)).trans (Lvl.nw_succ (n := i) (by omega))
-    · exact (upd1_ne _ _ x3).trans ((v4 _ (ne_of_toNat (by omega))).trans ((G.prs x x1 x4).trans (ps x x1)))
+    · have p36 : Prs (68719483136 : W) := by unfold Prs; decide
+      exact hx5.cnt N hN ((v4 _ (ne_of_toNat (by omega))).trans ((G.prs _ p36 (by decide)).trans ((ps _ p36).trans hN2)))
+    · exact (hx5.out _ x3 x3').trans ((v4 _ (ne_of_toNat (by omega))).trans ((G.prs x x1 x4).trans (ps x x1)))
 
 /-- **The application lines**, for the driver. -/
 theorem app_line (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) {f a : W} {F E : Expr} (hF : Den C s.mem fs.atoms B f F) (hE : Den C s.mem fs.atoms B a E) (cF : F.hasFvar = false) (cE : E.hasFvar = false)

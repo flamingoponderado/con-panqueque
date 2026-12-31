@@ -148,7 +148,7 @@ theorem fe_r_qt3_wp {C : Ctx} {X : MlS → W → St σ → Prop} {p : W} {n z b 
   have h1 : P3 s412.dec.mem b e := h0.ff hsN
   have e9 := hq416
   opn
-  refine wp_call ((nmOf_wp (s := s412.dec) hA hP h.dec vn h1.nn fun c c1 c2 c3 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
+  refine wp_call ((nmOf_wp (s := s412.dec) hA hP vn h1.nn fun c c1 c2 c3 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
   opn
   refine wp_call (((P3S.mk0 (m := s412.dec.dec.mem) h1).exp (s := s412.dec.dec) hA (hE 1) fun ty s2 t1 t2 f2 o2 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
   refine wp_pure ?_

@@ -35,7 +35,7 @@ theorem digT_as {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {p a q 
     exact ⟨⟨ds, a1, a2, a3.of (fun _ h => hr.bt h) (by omega)⟩, b1, b2, b3⟩
 
 theorem fe_bytes_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z + 64 ≤ n) (hp0 : 69793218560 ≤ p.toNat) (hp : p.toNat + n ≤ 86973087744) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0)
-    (hK : ∀ (s' : St σ) (l : List UInt8) (i : Nat) (z : ByteArray), LnAt s.mem p l (.expr i (.byteArrayVal z)) → s.mem 68719483136 = nw i → i < 1000000000 → BaS C s s' z →
+    (hK : ∀ (s' : St σ) (l : List UInt8) (i : Nat) (z : ByteArray), LnAt s.mem p l (.expr i (.byteArrayVal z)) → Fre C s.mem i → i < 1000000000 → BaS C s s' z →
       wp (Nm.l_blob_mk C 1 132070244352 (nw z.data.toList.length)) (fun b s2 => wp (Nm.l_fe_misc C (p + nw (l.length + 1)) (nw i) 11 b 0 0) Q X s2.dec) X s') :
     wp (Nm.l_fe_bytes C p) Q X s := by
   have hB := Bt_lt s.mem p
@@ -114,8 +114,12 @@ theorem fe_bytes_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {
   refine wp_ev (hr.b (adq hq7 1 1 rfl) (by omega)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c9 => ?_)
   have t9 := lit1 (c := 10) 10 rfl (Decidable.not_not.mp c9)
   have hq10 := adq hq7 2 2 rfl
-  refine wp_ev (glb hA s2.mem 68719483136 (by decide) (by decide) (by decide)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c90 => ?_)
-  have hie : s.mem 68719483136 = nw i := ((H.same 68719483136 (.inl (by decide))).trans (J1.same 68719483136 (by decide) (.inl (by decide)))).symm.trans (Decidable.not_not.mp c90).symm
+  obtain ⟨u0, hu0⟩ := tab_ex hA s2.mem 108447924224 (by decide) vi
+  refine wp_ev hu0 (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c90 => ?_)
+  have hie : Fre C s.mem i := by
+    have e := xi_ad vi
+    have a := align8_toNat (108447924224 + nw i <<< (2 : Nat))
+    exact (ld32_congr (by omega) ((H.same _ (by omega)).trans (J1.same _ (Memo.ne_of_toNat (by rw [show (68719483392 : W).toNat = 68719483392 from rfl]; omega)) (.inl (Nat.lt_of_lt_of_le (show _ < 112742891520 by omega) (by decide)))))).symm.trans (hu0.trans (congrArg some (Decidable.not_not.mp c90)))
   have ln : LnAt s.mem p _ _ := T8.line t9 (by omega) (by simpa only [List.append_assoc, List.cons_append, List.nil_append] using rec_bytes S1 (hexValue_of h128 hbs) Ii)
   have h := hK (St.dec s2) _ i ⟨bs.toArray⟩ ln hie vi ⟨H.ffi.trans J1.ffi, fun q a b => (H.same q (by omega)).trans (J1.same q a (b.imp (fun h => Nat.lt_trans h (by decide)) fun h => h)), by show bs.length ≤ _; omega, H.args⟩
   rw [T8.len, show (⟨bs.toArray⟩ : ByteArray).data.toList.length = bs.length from rfl] at h

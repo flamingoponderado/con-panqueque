@@ -100,7 +100,7 @@ theorem Bst.scr {Z : W → Prop} (Q : Bst G g s) (hφ : SameF s.ffi s'.ffi) (hs 
       show (if _ then _ else _) = _
       split
       · rfl
-      · rename_i c; exact hz q fun x => x.elim (fun x => hq (.inr x)) c)
+      · rename_i c; exact hz q fun x => x.elim (fun x => hq (.inr (.inl x))) c)
     (Q.inv.nam.move rfl fun q q1 q2 => by
       show (if _ then _ else _) = _
       split

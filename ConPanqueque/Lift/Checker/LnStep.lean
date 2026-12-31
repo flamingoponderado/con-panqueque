@@ -68,8 +68,8 @@ theorem NdE.part (hA : DomAll C) {m : W → W} {B : Nat} (h : NdE C m A env B ps
 
 /-- The slot is not that of a counter. -/
 theorem mid_writes (hA : DomAll C) {m : W → W} (h : NdS C m sl cnt hn) (c27 : cnt < 2 ^ 27) {i ix : Nat} (hi : i < 2 ^ 30) {ky : W × W} (hj : path ky hn ix < 2 ^ 29) (a b : W) :
-    ∃ m1 m3 mA, st32 C m (slA (path ky hn ix)) (enc cnt ky) = some m1 ∧ st32 C (upd1 m1 68719476744 (nw (2 ^ 31 + cnt + 1))) (xiA i) (nw (2 ^ 31 + cnt)) = some m3 ∧
-      mA = upd1 (upd1 m3 68719483136 (nw (i + 1))) (nw (2 ^ 31 + cnt) <<< (4 : Nat)) (a ||| b <<< (32 : Nat)) ∧
+    ∃ m1 m3, st32 C m (slA (path ky hn ix)) (enc cnt ky) = some m1 ∧ st32 C (upd1 m1 68719476744 (nw (2 ^ 31 + cnt + 1))) (xiA i) (nw (2 ^ 31 + cnt)) = some m3 ∧
+      ∀ m5, Xn m3 m5 i → ∃ mA, mA = upd1 m5 (nw (2 ^ 31 + cnt) <<< (4 : Nat)) (a ||| b <<< (32 : Nat)) ∧
       (∀ q, ¬ InT q → q.toNat ≠ 68719476744 → ¬ Prs q → ¬ (16 * (2 ^ 31 + cnt) ≤ q.toNat ∧ q.toNat < 16 * (2 ^ 31 + cnt) + 16) → mA q = m q) ∧
       ∀ (k : Nat) (c' fl : W) (r : Nat), Mid C m (upd1 mA (w1A (nw (2 ^ 31 + cnt))) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat))) sl cnt hn ky ix i k a b c' fl r := by
   have hNB : (nw (2 ^ 31 + cnt)).toNat = 2 ^ 31 + cnt := nw_toNat (by omega)
@@ -77,41 +77,77 @@ theorem mid_writes (hA : DomAll C) {m : W → W} (h : NdS C m sl cnt hn) (c27 : 
   have aN := (node_ad (N := N) (by omega)).1; have aw := w1A_toNat (N := N) (by omega)
   have e44 : (68719476744 : W).toNat = 68719476744 := rfl
   have e36 : (68719483136 : W).toNat = 68719483136 := rfl
+  have e84 : (68719483184 : W).toNat = 68719483184 := rfl
   obtain ⟨m1, u1, u2, u3⟩ := slot_st (C := C) hA h.rd hj (enc_lt c27 ky)
   have xn := xiA_nat hi; have xa := align8_toNat (xiA i)
   obtain ⟨m3, v1, v2, v3, v4⟩ := st32_frame (C := C) (m := upd1 m1 68719476744 (nw (2 ^ 31 + cnt + 1))) (a := xiA i) N (by omega) (hA _ (by omega) (by omega) (by omega))
-  refine ⟨m1, m3, _, u1, v1, rfl, ?_, fun k c' fl r => ?_⟩
+  refine ⟨m1, m3, u1, v1, fun m5 hm => ⟨_, rfl, ?_, fun k c' fl r => ?_⟩⟩
   · intro q q1 q2 q3 q4
     unfold Prs at q3
-    rw [upd1_ne _ _ (ne_of_toNat (by omega)), upd1_ne _ _ (ne_of_toNat (by omega)), v4 _ (ne_of_toNat (by omega)), upd1_ne _ _ (ne_of_toNat (by omega)), u3 _ q1]
-  · have g : ∀ q : W, q ≠ w1A N → q ≠ N <<< (4 : Nat) → q ≠ 68719483136 → q ≠ align8 (xiA i) → q ≠ 68719476744 → ¬ InT q →
-        upd1 (upd1 (upd1 m3 68719483136 (nw (i + 1))) (N <<< (4 : Nat)) (a ||| b <<< (32 : Nat))) (w1A N) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat)) q = m q := fun q q1 q2 q3 q4 q5 q6 => by
-      rw [upd1_ne _ _ q1, upd1_ne _ _ q2, upd1_ne _ _ q3, v4 _ q4, upd1_ne _ _ q5, u3 _ q6]
-    have g3 : ∀ q : W, q ≠ w1A N → q ≠ N <<< (4 : Nat) → q ≠ 68719483136 →
-        upd1 (upd1 (upd1 m3 68719483136 (nw (i + 1))) (N <<< (4 : Nat)) (a ||| b <<< (32 : Nat))) (w1A N) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat)) q = m3 q := fun q q1 q2 q3 => by
-      rw [upd1_ne _ _ q1, upd1_ne _ _ q2, upd1_ne _ _ q3]
-    refine ⟨fun q q1 q2 q3 q4 => ?_, fun j hj' => ?_, ?_, ?_, ?_, ⟨fun j hj' => ?_, ?_, fun q q1 q2 q3 q4 q5 => ?_⟩⟩
+    rw [upd1_ne _ _ (ne_of_toNat (by omega)), hm.out _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)), v4 _ (ne_of_toNat (by omega)), upd1_ne _ _ (ne_of_toNat (by omega)), u3 _ q1]
+  · have g3 : ∀ q : W, q ≠ w1A N → q ≠ N <<< (4 : Nat) → q ≠ 68719483136 → q ≠ 68719483184 →
+        upd1 (upd1 m5 (N <<< (4 : Nat)) (a ||| b <<< (32 : Nat))) (w1A N) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat)) q = m3 q := fun q q1 q2 q3 q4 => by
+      rw [upd1_ne _ _ q1, upd1_ne _ _ q2, hm.out _ q3 q4]
+    have g : ∀ q : W, q ≠ w1A N → q ≠ N <<< (4 : Nat) → q ≠ 68719483136 → q ≠ 68719483184 → q ≠ align8 (xiA i) → q ≠ 68719476744 → ¬ InT q →
+        upd1 (upd1 m5 (N <<< (4 : Nat)) (a ||| b <<< (32 : Nat))) (w1A N) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat)) q = m q := fun q q1 q2 q3 q3' q4 q5 q6 => by
+      rw [g3 q q1 q2 q3 q3', v4 _ q4, upd1_ne _ _ q5, u3 _ q6]
+    refine ⟨fun q q1 q2 q3 q4 => ?_, fun j hj' => ?_, ?_, ?_, ?_, ⟨fun j hj' => ?_, fun M hM hM2 => ?_, fun q q1 q2 q3 q3' q4 q5 => ?_⟩⟩
     · unfold Prs at q3
-      exact g q (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) q1
+      exact g q (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) q1
     · obtain ⟨-, u⟩ := dom_sl (C := C) hA hj'
       unfold InT at u
       rw [← u2 j hj']
       refine ld32_congr (sl_mod j hj') ?_
-      rw [g3 _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)), v4 _ (ne_of_toNat (by omega)), upd1_ne _ _ (ne_of_toNat (by omega))]
-    · rw [g3 _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (by decide), v4 _ (ne_of_toNat (by omega)), upd1_self]
+      rw [g3 _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)), v4 _ (ne_of_toNat (by omega)), upd1_ne _ _ (ne_of_toNat (by omega))]
+    · rw [g3 _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (by decide) (by decide), v4 _ (ne_of_toNat (by omega)), upd1_self]
     · rw [hN, upd1_ne _ _ (ne_of_toNat (by omega)), upd1_self]
     · rw [hN, upd1_self]
     · have a5 := xiA_nat hj'; have a6 := align8_toNat (xiA j)
       rw [hN]
-      refine (ld32_congr (by omega) (g3 _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)))).trans ?_
+      refine (ld32_congr (by omega) (g3 _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)))).trans ?_
       by_cases c : j = i
       · subst c; rw [ite_eq_left rfl, v2, lo32_of (by omega)]
       · rw [ite_eq_right c, v3 _ (by omega) (ne_of_toNat (by omega))]
         refine ld32_congr (by omega) ?_
         rw [upd1_ne _ _ (ne_of_toNat (by omega)), u3 _ (by unfold InT; omega)]
-    · rw [upd1_ne _ _ (ne_of_toNat (by omega)), upd1_ne _ _ (ne_of_toNat (by omega)), upd1_self]
+    · rw [upd1_ne _ _ (ne_of_toNat (by omega)), upd1_ne _ _ (ne_of_toNat (by omega))]
+      refine hm.cnt M hM ?_
+      rw [v4 _ (ne_of_toNat (by omega)), upd1_ne _ _ (ne_of_toNat (by omega)), u3 _ (by unfold InT; omega)]; exact hM2
     · unfold Prs at q1
-      exact g q (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) q3 (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (by unfold InT; omega)
+      exact g q (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) q3 q3' (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (by unfold InT; omega)
+
+/-- **The counter after the number `i`.** -/
+theorem xnext_in (hA : DomAll C) {i : Nat} (hi : i < 2 ^ 30) {vs : List W} {k : List W → PM σ SR} {Q : SR → St σ → Prop} {X : MlS → W → St σ → Prop} {s : St σ} (h : ∀ m', Xn s.mem m' i → wp (k vs) Q X { s with mem := m' }) :
+    wp (PM.seqS (if nw i = s.mem 68719483136 then PM.upd (fun x => st64 C x 68719483136 (nw i + 1)) (PM.pure (SR.norm vs)) else
+      if s.mem 68719483136 < nw i then PM.ev (fun s => ld64 C s.mem 68719483184) fun v_1 => PM.upd (fun x => st64 C x 68719483184 (v_1 + s.mem 68719483136 - nw i)) (PM.upd (fun x => st64 C x 68719483136 (nw i + 1)) (PM.pure (SR.norm vs)))
+      else PM.ev (fun s => ld64 C s.mem 68719483184) fun v => PM.upd (fun x => st64 C x 68719483184 (v + 1)) (PM.pure (SR.norm vs))) k) Q X s := by
+  refine wp_seqI (fun vs' s' => vs' = vs ∧ ∃ m', Xn s.mem m' i ∧ s' = { s with mem := m' }) ?_ fun _ _ ⟨e1, m', x, e2⟩ => by subst e1; subst e2; exact h m' x
+  have ni := nw_toNat (n := i) (by omega)
+  have e1 : nw i + 1 = nw (i + 1) := Lvl.nw_succ (n := i) (by omega)
+  refine wp_ite (fun g => ?_) fun g => wp_ite (fun g2 => ?_) fun g2 => ?_
+  · refine wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_pure ⟨rfl, _, ⟨fun N hN e => ?_, fun q q1 _ => upd1_ne _ _ q1⟩, rfl⟩)
+    obtain rfl : i = N := by rw [e] at g; have := congrArg BitVec.toNat g; rwa [ni, nw_toNat (by omega)] at this
+    rw [upd1_self, e1]; unfold nxN; rw [ite_eq_right (Nat.lt_irrefl _)]
+  · refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_pure ⟨rfl, _, ⟨fun N hN e => ?_, fun q q1 q2 => (upd1_ne _ _ q1).trans (upd1_ne _ _ q2)⟩, rfl⟩)))
+    rw [e, BitVec.lt_def, ni, nw_toNat (by omega)] at g2
+    rw [upd1_self, e1]; unfold nxN; rw [ite_eq_right (by omega)]
+  · refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_pure ⟨rfl, _, ⟨fun N hN e => ?_, fun q _ q2 => upd1_ne _ _ q2⟩, rfl⟩))
+    rw [e, BitVec.lt_def, ni, nw_toNat (by omega)] at g2
+    have : i ≠ N := fun c => g (by rw [e, c])
+    rw [upd1_ne _ _ (by decide), e]; unfold nxN; rw [ite_eq_left (by omega)]
+
+theorem xnext_wp (hA : DomAll C) {i : Nat} (hi : i < 2 ^ 30) {vs : List W} {k : List W → PM σ SR} {Q : SR → St σ → Prop} {X : MlS → W → St σ → Prop} {s : St σ} (h : ∀ m', Xn s.mem m' i → wp (k vs) Q X { s with mem := m' }) :
+    wp (PM.ev (fun x => ld64 C x.mem 68719483136) fun v => PM.seqS (if nw i = v then PM.upd (fun x => st64 C x 68719483136 (nw i + 1)) (PM.pure (SR.norm vs)) else
+      if v < nw i then PM.ev (fun s => ld64 C s.mem 68719483184) fun v_1 => PM.upd (fun x => st64 C x 68719483184 (v_1 + v - nw i)) (PM.upd (fun x => st64 C x 68719483136 (nw i + 1)) (PM.pure (SR.norm vs)))
+      else PM.ev (fun s => ld64 C s.mem 68719483184) fun v => PM.upd (fun x => st64 C x 68719483184 (v + 1)) (PM.pure (SR.norm vs))) k) Q X s :=
+  wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (xnext_in hA hi h)
+
+/-- The same, where a variable ends after it. -/
+theorem xnext_pop (hA : DomAll C) {i : Nat} (hi : i < 2 ^ 30) {vs : List W} {f : List W → List W} {k : List W → PM σ SR} {Q : SR → St σ → Prop} {X : MlS → W → St σ → Prop} {s : St σ} (h : ∀ m', Xn s.mem m' i → wp (k vs) (popQ f Q) X { s with mem := m' }) :
+    wp (PM.ev (fun x => ld64 C x.mem 68719483136) fun v => PM.popS f (PM.seqS (if nw i = v then PM.upd (fun x => st64 C x 68719483136 (nw i + 1)) (PM.pure (SR.norm vs)) else
+      if v < nw i then PM.ev (fun s => ld64 C s.mem 68719483184) fun v_1 => PM.upd (fun x => st64 C x 68719483184 (v_1 + v - nw i)) (PM.upd (fun x => st64 C x 68719483136 (nw i + 1)) (PM.pure (SR.norm vs)))
+      else PM.ev (fun s => ld64 C s.mem 68719483184) fun v => PM.upd (fun x => st64 C x 68719483184 (v + 1)) (PM.pure (SR.norm vs))) k)) Q X s :=
+  wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_popS (xnext_in hA hi h))
 
 /-- The word of a mask: narrow, or with a number. -/
 theorem MW.two (hA : DomAll C) {m : W → W} {N M F : W} (h : MW C m N M F) (hw : WmN m) : ∃ w, ld32 C m (N <<< (2 : Nat)) = some w ∧

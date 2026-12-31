@@ -151,26 +151,11 @@ def RdC.Z {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop} (R : RdC σ C
 theorem RdC.hZ {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop} (R : RdC σ C X) {m m' : W → W} {A A' : Atoms} {B B' : Nat} {st st' : StateD} (ha : A.Ext A') (hs : StLe st st') (hd : ∀ w e, Den C m A B w e → Den C m' A' B' w e) (hD : st'.decls = st.decls)
     (o : ∀ q, ZW q → m' q = m q) (h : R.Z m A B st) : R.Z m' A' B' st' := SvZ.keep R.hPv h ha hs hD hd o
 
-/-- A longer table has the old entries. -/
-theorem tab_le {α : Type} {t t' : IdTable α} {N N' : Nat} {g g' : Nat → α} (h : Txt.IdR t N g) (h' : Txt.IdR t' N' g') (hN : N ≤ N') (hg : ∀ i, i < N → g' i = g i) : ∀ i x, t.get? i = some x → t'.get? i = some x := fun i x hx => by
-  by_cases c : i < N
-  · rw [h'.get? (Nat.lt_of_lt_of_le c hN), hg i c, ← h.get? c]; exact hx
-  · exfalso
-    have hs := h.size
-    unfold IdTable.get? at hx
-    rw [dif_neg (by omega), Std.HashMap.getElem?_of_isEmpty h.sp] at hx; cases hx
-
 /-- A new level. -/
-theorem StLe.level {st : StateD} {N : Nat} {g : Nat → Level} (h : IdR st.levels N g) (e : Level) : StLe st { st with levels := st.levels.insert N e } :=
-  ⟨fun _ _ h => h, tab_le h (h.ins (g' := fun i => if i = N then e else g i) e (fun i hi => ite_eq_right (by omega)) (ite_eq_left rfl)) (Nat.le_succ _) fun i hi => ite_eq_right (by omega), fun _ _ h => h⟩
+theorem StLe.level {st : StateD} {N : Nat} (h : st.levels.get? N = none) (e : Level) : StLe st { st with levels := st.levels.insert N e } := ⟨fun _ _ h => h, ins_le h, fun _ _ h => h⟩
 
 /-- A new expression, on con-leche's side. -/
-theorem StLe.expr {st : StateD} {N : Nat} {g : Nat → Expr} (h : IdR st.exprs N g) (e : Expr) : StLe st { st with exprs := st.exprs.insert N e } :=
-  ⟨fun _ _ h => h, fun _ _ h => h, fun i x hx => by
-    show (st.exprs.insert N e).get? i = some x
-    rw [IdTable.get?_insert, ite_eq_right fun c => ?_]; · exact hx
-    subst c
-    have := h.fresh; rw [IdTable.bound_eq, hx] at this; cases this⟩
+theorem StLe.expr {st : StateD} {N : Nat} (h : st.exprs.get? N = none) (e : Expr) : StLe st { st with exprs := st.exprs.insert N e } := ⟨fun _ _ h => h, fun _ _ h => h, ins_le h⟩
 
 /-- **The invariant of the line loop**, with the rest `l` of the input at `p`. -/
 structure RdI {C : Ctx} {X : MlS → W → St σ → Prop} (R : RdC σ C X) (S : Sm) (l : List UInt8) (st : StateD) (p : W) (s : St σ)
@@ -202,31 +187,26 @@ theorem hi_congr {C : Ctx} {m m' m0 : W → W} {N : Nat} (h : ∀ i, N ≤ i →
 def RdE {C : Ctx} {X : MlS → W → St σ → Prop} (R : RdC σ C X) (S : Sm) (l : List UInt8) (st : StateD) (p : W) (s : St σ) : Prop :=
   ∃ slot B P nn ty I fs NE NL, RdI R S l st p s slot B P nn ty I fs NE NL
 
-theorem clsT_congr {C : Ctx} {m m' : W → W} (h : ClsT C m) (o : ∀ q : W, 136366260224 ≤ q.toNat → q.toNat < 136366260480 → m' q = m q) : ClsT C m' := fun b hb => by
-  have e : (136366260224 + nw b : W).toNat = 136366260224 + b := by rw [BitVec.toNat_add, nw64 (by omega), show (136366260224 : W).toNat = 136366260224 from rfl]; omega
-  have a := align8_toNat (136366260224 + nw b)
-  exact (ld8_congr (o _ (by omega) (by omega))).trans (h b hb)
-
 section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {R : RdC σ C X} {S : Sm} {l : List UInt8} {st : StateD} {p : W} {s s' : St σ}
   {slot : Nat → Nat → Nat} {B : Nat} {P : SPar} {nn : Nat} {ty : Gh} {I : IdMap} {fs : State} {NE NL : Nat}
 
 set_option maxHeartbeats 1600000 in
 /-- **After an expression line.** -/
-theorem RdI.expr (h : RdI R S l st p s slot B P nn ty I fs NE NL) {ln : List UInt8} {r : ExprRec} {i : Nat} (hl : LnAt s.mem p ln (.expr i r)) (hi : s.mem 68719483136 = nw i) (i9 : i < 1000000000) {t : Expr}
+theorem RdI.expr (h : RdI R S l st p s slot B P nn ty I fs NE NL) {ln : List UInt8} {r : ExprRec} {i : Nat} (hl : LnAt s.mem p ln (.expr i r)) (hi : Fre C s.mem i) (i9 : i < 1000000000) {t : Expr}
     (he : exprOf st.lk r = .ok t) (hv : t.hasFvar = false) (hn : LnNew R.hctx R.hA R.hX R.cmp B S.nn R.env P R.Lp R.Rl nn R.b s I fs R.g R.lz R.c t i s') {lineNo : Nat} (h0 : lineNo ≠ 0) :
     ∃ st' l', l = ln ++ 10 :: l' ∧ applyOk st (.expr i r) lineNo = some st' ∧ RdE R S l' st' (p + nw (ln.length + 1)) s' := by
   have lim := h.ex.lim
-  obtain rfl : i = NE := nw_inj' (by omega) (by omega) (hi.symm.trans h.ex.cnt)
+  have hg := h.ex.no hi
   obtain ⟨l', rfl, hT⟩ := h.txt.line hl
-  obtain ⟨g, hg, -⟩ := h.ex.ex
   obtain ⟨w, slot', B', K, nn', ty', N', ns', r1, r2, r3, r4, r5, r6, r7, r8, r9⟩ := hn
   obtain ⟨B0, B27⟩ := h.inv.bnd
   have o : ∀ q, RdW q → s'.mem q = s.mem q := fun q hq => r8.rd B0 B27 hq
   have k1 : (68719483136 : W).toNat = 68719483136 := rfl
   have k2 : (68719483192 : W).toNat = 68719483192 := rfl
+  have k7 : (68719483184 : W).toNat = 68719483184 := rfl
   have k3 : (68719483496 : W).toNat = 68719483496 := rfl
-  have o' : ∀ q, Prs q → ¬ (108447924224 ≤ q.toNat ∧ q.toNat < 112742891520) → q.toNat ≠ 68719483136 → q.toNat ≠ 68719483192 → q.toNat ≠ 68719483496 → s'.mem q = s.mem q := fun q h1 h2 h3 h4 h5 => r9.rest q h1 h2 (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega))
+  have o' : ∀ q, Prs q → ¬ (108447924224 ≤ q.toNat ∧ q.toNat < 112742891520) → ¬ (q.toNat = 68719483136 ∨ q.toNat = 68719483184) → q.toNat ≠ 68719483192 → q.toNat ≠ 68719483496 → s'.mem q = s.mem q := fun q h1 h2 h3 h4 h5 => r9.rest q h1 h2 (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega))
   have k4 : (68719483480 : W).toNat = 68719483480 := rfl
   have k5 : (68719483152 : W).toNat = 68719483152 := rfl
   have k6 : (68719483488 : W).toNat = 68719483488 := rfl
@@ -239,7 +219,7 @@ theorem RdI.expr (h : RdI R S l st p s slot B P nn ty I fs NE NL) {ln : List UIn
     exact r8 q (fun c => by unfold Prs at c; omega) (fun c => by have := c.num; omega) (fun c => by unfold Ph2 at c; omega) (fun c => by unfold InT at c; omega) (ne_of_toNat (by rw [show (68719478024 : W).toNat = 68719478024 from rfl]; omega)) (ne_of_toNat (by rw [show (68719478144 : W).toNat = 68719478144 from rfl]; omega)) (by omega) : s'.mem q = s.mem q).trans (h.kw q hq)
   have tb : ∀ q : W, q.toNat < R.tlo → q.toNat < 86973087744 := fun q hq => by have := h.rl; have := h.txt.rel.2; have := h.txt.hi; omega
   have hi' := hi_congr h.hi fun q q1 q2 => o' q (by unfold Prs; omega) (by omega) (by omega) (by omega) (by omega)
-  refine ⟨_, l', rfl, expr_apply hg he h0, slot', B', _, nn', ty', _, _, i + 1, NL, r1, h.name, ?_, h.ex.ins i9 r6 r9 r7 hv, h.lv.congr (.refl _) fun q hq => ?_, clsT_congr h.cls fun q q1 q2 => o q (.inr (.inr (.inr (.inr (.inr ⟨q1, q2⟩))))), hT.congr fun q hq => ?_, okl h.z, kw, h.nl, hi', h.le, by rw [oz _ (.inr rfl)]; exact h.rl, fun q q1 q2 => have _tb := tb q q2; (r8 q (fun c => by unfold Prs at c; omega) (fun c => by have := c.num; omega) (fun c => by unfold Ph2 at c; omega) (fun c => by unfold InT at c; omega) (ne_of_toNat (by rw [show (68719478024 : W).toNat = 68719478024 from rfl]; omega)) (ne_of_toNat (by rw [show (68719478144 : W).toNat = 68719478144 from rfl]; omega)) (by omega)).trans (h.kt q q1 q2), R.hGd _ _ _ _ h.gd hl.rc hl.nl⟩
+  refine ⟨_, l', rfl, expr_apply hg he h0, slot', B', _, nn', ty', _, _, nxN NE i, NL, r1, h.name, ?_, h.ex.ins i9 r6 r9 r7 hv, h.lv.congr (.refl _) fun q hq => ?_, clsT_congr h.cls fun q q1 q2 => o q (.inr (.inr (.inr (.inr (.inr ⟨q1, q2⟩))))), hT.congr fun q hq => ?_, okl h.z, kw, h.nl, hi', h.le, by rw [oz _ (.inr rfl)]; exact h.rl, fun q q1 q2 => have _tb := tb q q2; (r8 q (fun c => by unfold Prs at c; omega) (fun c => by have := c.num; omega) (fun c => by unfold Ph2 at c; omega) (fun c => by unfold InT at c; omega) (ne_of_toNat (by rw [show (68719478024 : W).toNat = 68719478024 from rfl]; omega)) (ne_of_toNat (by rw [show (68719478144 : W).toNat = 68719478144 from rfl]; omega)) (by omega)).trans (h.kt q q1 q2), R.hGd _ _ _ _ h.gd hl.rc hl.nl⟩
   · have hN : NmRd C s'.mem S R.f (ln ++ 10 :: l') { st with exprs := st.exprs.insert i t } := h.nms.congr R.hA rfl fun q hq => by
       rcases hq with ⟨x, x1, x2⟩ | x
       · rcases x with x | x | x | x | x

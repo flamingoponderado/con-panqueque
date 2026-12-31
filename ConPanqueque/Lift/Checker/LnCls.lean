@@ -25,6 +25,11 @@ def ClsT (C : Ctx) (m : W → W) : Prop := ∀ b, b < 256 → ld8 C m (136366260
 noncomputable abbrev clC (C : Ctx) (vs : List W) (s : St σ) : Option W :=
   ((((ld8 C s.mem (vs.getD 3 0)).bind fun x => some [x]).bind fun xs => some (136366260224 :: xs)).bind (Flapjack.wordOpHOL Flapjack.BinOp.add)).bind (ld8 C s.mem)
 
+theorem clsT_congr {C : Ctx} {m m' : W → W} (h : ClsT C m) (o : ∀ q : W, 136366260224 ≤ q.toNat → q.toNat < 136366260480 → m' q = m q) : ClsT C m' := fun b hb => by
+  have e : (136366260224 + nw b : W).toNat = 136366260224 + b := by rw [BitVec.toNat_add, nw64 (by omega), show (136366260224 : W).toNat = 136366260224 from rfl]; omega
+  have a := align8_toNat (136366260224 + nw b)
+  exact (ld8_congr (o _ (by omega) (by omega))).trans (h b hb)
+
 theorem cls_wp {s : St σ} {p : W} {n z : Nat} (hr : RdOk C p n) (hc : ClsT C s.mem) (hz : Bt s.mem p z = 0) (hzn : z < n) {d : Nat} (hd : d ≤ z) {q : W} (hq : q = p + nw d) (u v w : W) (R : List W) {Q : SR → St σ → Prop}
     (hK : ∀ s' k, s'.mem = s.mem → s'.ffi = s.ffi → (∀ i, i < k → Plain (Bt s.mem p (d + i))) → d + k ≤ z → Q (.norm (u :: v :: w :: (p + nw (d + k)) :: R)) s') :
     wp (PM.while (clC C) (fun x => PM.pure (SR.norm (x.set 3 (x.getD 3 0 + 1)))) (u :: v :: w :: q :: R)) Q X s := by

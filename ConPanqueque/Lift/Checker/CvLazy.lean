@@ -38,8 +38,8 @@ noncomputable def lzBoth (C : Ctx) (x : List W) : PM σ SR :=
 /-- `app_rule` under the budget of the attempts. -/
 noncomputable def lzAtt (C : Ctx) (v g : W) (x : List W) : PM σ SR :=
   PM.ev (fun s => ld64 C s.mem 68719479336) fun v_6 => PM.upd (fun m => st64 C m 68719479328 v_6) (PM.popS List.tail
-    (((Fd C Nm.prog nApp [x.getD 13 0, x.getD 14 0]).call (fun w => PM.pure (SR.norm (v_6 :: g :: v :: x.set 0 w))) PM.throw).seqS fun x =>
-      (if x.getD 3 0 = 0 then PM.ev (fun s => ld64 C s.mem 68719479328) fun y => if y = 0 then PM.ev (fun s => ld64 C s.mem 68719479344) fun y =>
+    (((Fd C Nm.prog nApp [x.getD 14 0, x.getD 15 0]).call (fun w => PM.pure (SR.norm (v_6 :: g :: v :: x.set 1 w))) PM.throw).seqS fun x =>
+      (if x.getD 4 0 = 0 then PM.ev (fun s => ld64 C s.mem 68719479328) fun y => if y = 0 then PM.ev (fun s => ld64 C s.mem 68719479344) fun y =>
           PM.upd (fun m => st64 C m 68719479344 (y + 1)) (PM.popS List.tail
             ((if y + 1 = 256 then PM.pure (SR.norm ((y + 1) :: x.set 0 18446744073709551615)) else if 1024 < x.getD 0 0 then PM.pure (SR.norm ((y + 1) :: x.set 0 (x.getD 0 0 >>> 1))) else PM.pure (SR.norm ((y + 1) :: x))).seqS fun x =>
               PM.upd (fun m => st64 C m 68719479336 (x.getD 1 0)) (PM.pure (SR.norm x)))) else PM.pure (SR.norm x)
@@ -48,25 +48,30 @@ noncomputable def lzAtt (C : Ctx) (v g : W) (x : List W) : PM σ SR :=
 /-- `app_rule` under the budget of the abbreviations. -/
 noncomputable def lzAts (C : Ctx) (v g : W) (x : List W) : PM σ SR :=
   PM.ev (fun s => ld64 C s.mem 68719479352) fun v_6 => PM.upd (fun m => st64 C m 68719479328 v_6) (PM.popS List.tail
-    (((Fd C Nm.prog nApp [x.getD 13 0, x.getD 14 0]).call (fun w => PM.pure (SR.norm (v_6 :: g :: v :: x.set 0 w))) PM.throw).seqS fun x =>
+    (((Fd C Nm.prog nApp [x.getD 14 0, x.getD 15 0]).call (fun w => PM.pure (SR.norm (v_6 :: g :: v :: x.set 1 w))) PM.throw).seqS fun x =>
       PM.ev (fun s => ld64 C s.mem 68719479328) fun v => PM.popS List.tail
         ((if x.getD 2 0 ≠ 18446744073709551615 then PM.pure (SR.norm (v :: x.set 2 (x.getD 2 0 - (x.getD 0 0 - v)))) else PM.pure (SR.norm (v :: x))).seqS fun x =>
-          (if x.getD 4 0 = 0 then if x.getD 0 0 = 0 then if 16 < x.getD 1 0 then PM.upd (fun m => st64 C m 68719479352 (x.getD 1 0 >>> 1)) (PM.pure (SR.norm x)) else PM.pure (SR.norm x) else PM.pure (SR.norm x)
+          (if x.getD 5 0 = 0 then if x.getD 0 0 = 0 then if 16 < x.getD 1 0 then PM.upd (fun m => st64 C m 68719479352 (x.getD 1 0 >>> 1)) (PM.pure (SR.norm x)) else PM.pure (SR.norm x) else PM.pure (SR.norm x)
             else PM.pure (SR.norm x)).seqS fun x => PM.upd (fun m => st64 C m 68719479328 (x.getD 3 0)) (PM.pure (SR.norm x)))))
 
-/-- `app_rule` at the same head, under one of three budgets. -/
+/-- `app_rule` with no budget: an argument on one side is another number than its partner. -/
+noncomputable def lzNo (C : Ctx) (v g : W) (x : List W) : PM σ SR :=
+  PM.upd (fun m => st64 C m 68719479328 0) (((Fd C Nm.prog nApp [x.getD 14 0, x.getD 15 0]).call (fun w => PM.pure (SR.norm (g :: v :: x.set 1 w))) PM.throw).seqS fun x =>
+    PM.upd (fun m => st64 C m 68719479328 (x.getD 1 0)) (PM.pure (SR.norm x)))
+
+/-- `app_rule` at the same head, under one of four budgets. -/
 noncomputable def lzApp (C : Ctx) (x : List W) : PM σ SR :=
-  PM.ev (fun s => ld64 C s.mem 68719479328) fun v => PM.ev (fun s => ld32 C s.mem (98784247808 + x.getD 4 0 <<< (2 : Nat))) fun v_4 => PM.ev (fun s => ld8 C s.mem (94489280512 + v_4 <<< (7 : Nat) + 1)) fun v_5 =>
-  PM.popS (fun vs => vs.tail.tail) ((if ((if v_5 &&& 1 = 0 then 1 else 0) &&& if 512 < v then (1 : W) else 0) = 0 then
+  PM.ev (fun s => ld64 C s.mem 68719479328) fun v => PM.ev (fun s => ld32 C s.mem (98784247808 + x.getD 5 0 <<< (2 : Nat))) fun v_4 => PM.ev (fun s => ld8 C s.mem (94489280512 + v_4 <<< (7 : Nat) + 1)) fun v_5 =>
+  PM.popS (fun vs => vs.tail.tail) ((if x.getD 0 0 = 0 then if ((if v_5 &&& 1 = 0 then 1 else 0) &&& if 512 < v then (1 : W) else 0) = 0 then
       if v = 18446744073709551615 then lzAtt C v (v_5 &&& 1) x
-      else (Fd C Nm.prog nApp [x.getD 13 0, x.getD 14 0]).call (fun w => PM.pure (SR.norm ((v_5 &&& 1) :: v :: x.set 0 w))) PM.throw
-    else lzAts C v (v_5 &&& 1) x).seqS fun x => if x.getD 2 0 = 0 then PM.pure (SR.norm x) else PM.pure (SR.retv 1))
+      else (Fd C Nm.prog nApp [x.getD 14 0, x.getD 15 0]).call (fun w => PM.pure (SR.norm ((v_5 &&& 1) :: v :: x.set 1 w))) PM.throw
+    else lzAts C v (v_5 &&& 1) x else lzNo C v (v_5 &&& 1) x).seqS fun x => if x.getD 3 0 = 0 then PM.pure (SR.norm x) else PM.pure (SR.retv 1))
 
 /-- Both sides unfolded once are the same. -/
 noncomputable def lzMeet (C : Ctx) (w : W) (x : List W) : PM σ SR :=
-  if w = 0 then PM.pure (SR.norm (w :: x)) else (Fd C Nm.prog nUnf [x.getD 12 0]).call (fun w => PM.popS List.tail
-    ((Fd C Nm.prog nWc [w]).call (fun w_2 => PM.popS List.tail ((Fd C Nm.prog nUnf [x.getD 13 0]).call (fun w_3 => PM.popS List.tail
-      ((Fd C Nm.prog nWc [w_3]).call (fun w_4 => if w_2 = w_4 then PM.pure (SR.retv 1) else PM.pure (SR.norm (w_3 :: w_2 :: w :: 0 :: x))) PM.throw)) PM.throw)) PM.throw)) PM.throw
+  if w = 0 then PM.pure (SR.norm (w >>> 1 :: w :: x)) else (Fd C Nm.prog nUnf [x.getD 12 0]).call (fun w_1 => PM.popS List.tail
+    ((Fd C Nm.prog nWc [w_1]).call (fun w_2 => PM.popS List.tail ((Fd C Nm.prog nUnf [x.getD 13 0]).call (fun w_3 => PM.popS List.tail
+      ((Fd C Nm.prog nWc [w_3]).call (fun w_4 => if w_2 = w_4 then PM.pure (SR.retv 1) else PM.pure (SR.norm (w_3 :: w_2 :: w_1 :: w >>> 1 :: 0 :: x))) PM.throw)) PM.throw)) PM.throw)) PM.throw
 
 /-- The same head on both sides. -/
 noncomputable def lzHead (C : Ctx) (x : List W) : PM σ SR :=
@@ -74,7 +79,7 @@ noncomputable def lzHead (C : Ctx) (x : List W) : PM σ SR :=
     if ((if x.getD 9 0 = 11 then 1 else 0) &&& if x.getD 8 0 = 11 then (1 : W) else 0) = 0 then PM.pure (SR.norm x) else
     PM.ev (fun s => ld32 C s.mem (x.getD 12 0 <<< 5 + 20)) fun y => PM.ev (fun s => ld32 C s.mem (x.getD 13 0 <<< 5 + 20)) fun y_1 =>
     if y >>> 16 = y_1 >>> 16 then
-      (Nm.l_cv_ctorarg C (x.getD 12 0) (x.getD 13 0)).call (fun w => PM.popS List.tail ((lzMeet C w x).seqS fun x => lzApp C x)) PM.throw
+      (Nm.l_cv_ctorarg C (x.getD 12 0) (x.getD 13 0)).call (fun w => PM.popS (fun vs => vs.tail.tail) ((lzMeet C w x).seqS fun x => lzApp C x)) PM.throw
     else PM.pure (SR.norm x)
   else PM.pure (SR.norm x)
 

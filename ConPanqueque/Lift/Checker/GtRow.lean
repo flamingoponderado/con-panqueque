@@ -87,7 +87,7 @@ theorem val3g_wp {Q : W → St σ → Prop} (h : Iv3 R env g s) (h0 : P3 s.mem b
       Iv3 R env' g' s' → SameF s.ffi s'.ffi → (∀ q, Kp3 q → s'.mem q = s.mem q) → Q 0 s') : wp (Nm.l_fe_decl C kd uns (nw cv.name) (nw cv.type) (nw v) (nw cv.levelParams.length) rk fl) Q X s := by
   refine fe_decl3_wp R.hctx R.hA R.hE h0 ha hlt hlen hn fun s1 cw ws tyw vlw hu dn ht hv ha1 hf1 o1 => ?_
   obtain ⟨c, c1, rfl, c3⟩ := hN _ (List.mem_cons_self ..) _ dn.nm
-  obtain ⟨xs, rfl, x2, x3⟩ := tabl_ids dn.ps fun u hu => hN u (List.mem_cons_of_mem _ hu)
+  obtain ⟨xs, rfl, x2, x3⟩ := tabl_ids dn.ps fun u hu w e _ => hN u (List.mem_cons_of_mem _ hu) w e
   obtain ⟨tn, t1, rfl, t3⟩ := hP _ (List.mem_cons_self ..) _ ht
   obtain ⟨vn, v1, rfl, v3⟩ := hP _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)) _ hv
   have h1 : Iv3 R env g s1 := h.scr (by rw [hf1]; exact .refl _) fun q hq => o1 q fun x => hq (.inr (.inl x))

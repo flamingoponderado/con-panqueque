@@ -62,7 +62,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {R : RdC σ C X} {S : Sm} 
   {NE NL : Nat} {vs : List (Nat × Nat)}
 
 /-- **The rows are con-leche's constants.** -/
-theorem BasI.pins {st' : StateD} {T : Tbs} (h : BasI R S s0 slot B P0 nn ty I fs0 NE NL st'.exprs st'.levels basR.reverse vs s P fs) (hN : IdR st'.names S.N fun i => R.f (S.ix i)) (hC : Cov st' T) (hb : basC T = true) {a : W} {p : ConstantVal} (hp : (a, p) ∈ cvPins) :
+theorem BasI.pins {st' : StateD} {T : Tbs} (h : BasI R S s0 slot B P0 nn ty I fs0 NE NL st'.exprs st'.levels basR.reverse vs s P fs) (hN : IdN st'.names S.N S.ix R.f) (hC : Cov st' T) (hb : basC T = true) {a : W} {p : ConstantVal} (hp : (a, p) ∈ cvPins) :
     ∃ k i, a = pcvA k ∧ k < 24 ∧ i < S.nn ∧ R.f i = p.name ∧ PinAt C P.nm s.mem fs.atoms B k i p.levelParams p.type := by
   obtain ⟨r, r1, r2⟩ := basR_all _ hp
   have r2 : a = pcvA r.1 := r2

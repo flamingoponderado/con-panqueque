@@ -401,7 +401,8 @@ fun fe_r_type(q) {
   st I_NT, i + 1;
   return q;
 }
-// {"inductive":{"ctors":[..],"recs":[..],"types":[..]}}
+// {"inductive":{"all":[..],"ctors":[..],"isUnsafe":B,"recs":[..],"types":[..]}}
+// ("all" and "isUnsafe" are optional; lean4export does not write them, their values are not used)
 fun fe_r_ind(p) {
   var q = p;
   st I_NT, 0; st I_NC, 0; st I_NR, 0; st I_NRL, 0; st I_PLN, 2;
@@ -409,29 +410,53 @@ fun fe_r_ind(p) {
     var x_109 = ld64 a_109; var y_109 = ld64 (a_109 + 8);
     if ((x_109 >>> s_109) | ((y_109 << 1) << t_109)) != 8386676005303558779 { return fe_bad(p); }
     x_109 = ld64 (a_109 + 16);
-    if ((y_109 >>> s_109) | ((x_109 << 1) << t_109)) != 7143407448578422377 { return fe_bad(p); }
-    y_109 = ld64 (a_109 + 24);
-    if (((x_109 >>> s_109) | ((y_109 << 1) << t_109)) & 72057594037927935) != 25678142520848244 { return fe_bad(p); }
+    if (((y_109 >>> s_109) | ((x_109 << 1) << t_109)) & 281474976710655) != 135489615394409 { return fe_bad(p); }
   };
-  q = q + 23;
-  if (ld8 q) != 93 {
-    while 1 { q = fe_r_ctor(q); if (ld8 q) == 44 { q = q + 1; } else { break; } }
+  q = q + 14;
+  if (ld8 (q + 1)) == 97 {
+    if ((LDU(q)) & 281474976710655) != 63919522341154 { return fe_bad(p); }
+    q = q + 6;
+    fe_rd_arr(q, FE_SCR); q = ld64 FE_Q;
+    if (ld8 q) != 44 { return fe_bad(p); }
+    q = q + 1;
   }
   { var a_110 = q; var s_110 = (a_110 & 7) << 3; var t_110 = 63 ^ s_110; a_110 = a_110 & 0xFFFFFFFFFFFFFFF8;
     var x_110 = ld64 a_110; var y_110 = ld64 (a_110 + 8);
-    if ((x_110 >>> s_110) | ((y_110 << 1) << t_110)) != 2482437106968964189 { return fe_bad(p); }
+    if ((x_110 >>> s_110) | ((y_110 << 1) << t_110)) != 4189037538741347106 { return fe_bad(p); }
     x_110 = ld64 (a_110 + 16);
-    if (((y_110 >>> s_110) | ((x_110 << 1) << t_110)) & 65535) != 23354 { return fe_bad(p); }
+    if (((y_110 >>> s_110) | ((x_110 << 1) << t_110)) & 255) != 91 { return fe_bad(p); }
   };
-  q = q + 10;
+  q = q + 9;
+  if (ld8 q) != 93 {
+    while 1 { q = fe_r_ctor(q); if (ld8 q) == 44 { q = q + 1; } else { break; } }
+  }
+  if (ld8 q) != 93 { return fe_bad(p); }
+  if (ld8 (q + 1)) != 44 { return fe_bad(p); }
+  if (ld8 (q + 2)) != 34 { return fe_bad(p); }
+  q = q + 3;
+  if (ld8 q) == 105 {
+    { var a_111 = q; var s_111 = (a_111 & 7) << 3; var t_111 = 63 ^ s_111; a_111 = a_111 & 0xFFFFFFFFFFFFFFF8;
+      var x_111 = ld64 a_111; var y_111 = ld64 (a_111 + 8);
+      if ((x_111 >>> s_111) | ((y_111 << 1) << t_111)) != 7306634593855435625 { return fe_bad(p); }
+      x_111 = ld64 (a_111 + 16);
+      if (((y_111 >>> s_111) | ((x_111 << 1) << t_111)) & 65535) != 14882 { return fe_bad(p); }
+    };
+    q = q + 10;
+    fe_rd_bool(q); q = ld64 FE_Q;
+    if (ld8 q) != 44 { return fe_bad(p); }
+    if (ld8 (q + 1)) != 34 { return fe_bad(p); }
+    q = q + 2;
+  }
+  if ((LDU(q)) & 72057594037927935) != 25678142519862642 { return fe_bad(p); }
+  q = q + 7;
   if (ld8 q) != 93 {
     while 1 { q = fe_r_rec(q); if (ld8 q) == 44 { q = q + 1; } else { break; } }
   }
-  { var a_111 = q; var s_111 = (a_111 & 7) << 3; var t_111 = 63 ^ s_111; a_111 = a_111 & 0xFFFFFFFFFFFFFFF8;
-    var x_111 = ld64 a_111; var y_111 = ld64 (a_111 + 8);
-    if ((x_111 >>> s_111) | ((y_111 << 1) << t_111)) != 8315175953951239261 { return fe_bad(p); }
-    x_111 = ld64 (a_111 + 16);
-    if (((y_111 >>> s_111) | ((x_111 << 1) << t_111)) & 16777215) != 5978658 { return fe_bad(p); }
+  { var a_112 = q; var s_112 = (a_112 & 7) << 3; var t_112 = 63 ^ s_112; a_112 = a_112 & 0xFFFFFFFFFFFFFFF8;
+    var x_112 = ld64 a_112; var y_112 = ld64 (a_112 + 8);
+    if ((x_112 >>> s_112) | ((y_112 << 1) << t_112)) != 8315175953951239261 { return fe_bad(p); }
+    x_112 = ld64 (a_112 + 16);
+    if (((y_112 >>> s_112) | ((x_112 << 1) << t_112)) & 16777215) != 5978658 { return fe_bad(p); }
   };
   q = q + 11;
   if (ld8 q) != 93 {

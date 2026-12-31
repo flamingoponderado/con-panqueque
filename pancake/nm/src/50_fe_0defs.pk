@@ -72,9 +72,13 @@
 #define T_FE_RW   (GLOB + 0x18C0)   // Tab64: memo of the term rewriter (cleared per use)
 // statistics block (printed by @stat 100 and, labelled, by the exit hook in rt/ffi_fe.c)
 #define FE_ST      (GLOB + 0x1900)
-#define FE_NIE     (GLOB + 0x1900)   // expression lines read (= next export expression index)
-#define FE_NNM     (GLOB + 0x1908)   // next export name index (name lines + 1)
-#define FE_NLV     (GLOB + 0x1910)   // next export level index (level lines + 1)
+// The indices of an export may come in any order and with gaps.  An index is free when its map's entry is
+// 0 (for a level: 0 at an index other than 0).  FE_XI is 0 at every index that is not taken; FE_LVX and
+// FE_NMX are below FE_NLV and FE_NNM, and are cleared up to there when a gap is made (fe_newix).
+#define FE_NIE     (GLOB + 0x1900)   // 1 + the largest export expression index so far, or 0
+#define FE_NNM     (GLOB + 0x1908)   // 1 + the largest export name index so far
+#define FE_NLV     (GLOB + 0x1910)   // 1 + the largest export level index so far
+#define FE_SKEW    (GLOB + 0x1930)   // lines read less what the three say (0 without gaps); for messages
 #define FE_NREC    (GLOB + 0x1918)   // records read
 #define FE_NCHK    (GLOB + 0x1920)   // records checked natively (front door + nm_check)
 #define FE_NTRUST  (GLOB + 0x1928)   // records installed without a check

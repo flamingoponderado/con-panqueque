@@ -1,4 +1,5 @@
 import ConPanqueque.Lift.Checker.CanMem
+import ConPanqueque.Lift.Checker.LnTxt
 
 /-!
 # a value is read and re-spelled
@@ -189,6 +190,195 @@ theorem dig_of {b : Nat} (hb : b < 256) (h1 : ¬ (nw b < 48)) (h2 : ¬ (57 < nw 
   rw [BitVec.lt_def, nw64 (by omega), show (57 : W).toNat = 57 from rfl] at h2
   exact ⟨⟨UInt8.le_iff_toNat_le.2 (by rw [e]; show 48 ≤ b; omega), UInt8.le_iff_toNat_le.2 (by rw [e]; show b ≤ 57; omega)⟩, e.symm, by omega⟩
 
+/-! ### Strings without escapes -/
+
+/-- A character that is written as it is. -/
+def Pl (c : Nat) : Prop := 32 ≤ c ∧ c ≤ 126 ∧ c ≠ 34 ∧ c ≠ 92
+
+theorem ascii_pl {cs : List Char} (h : ∀ c ∈ cs, Pl c.toNat) : StringText (34 :: ascii cs ++ [34]) (String.ofList cs) ∧ Okb (34 :: ascii cs ++ [34]) := by
+  refine ⟨quo_text fun c hc => ?_, (Okb.cons (by decide) fun x hx => ?_).app (Okb.cons (by decide) okb_nil)⟩
+  · obtain ⟨h1, h2, h3, h4⟩ := h c hc
+    exact ⟨h1, by omega, fun e => h3 (by rw [e]; rfl), fun e => h4 (by rw [e]; rfl)⟩
+  · obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hx
+    obtain ⟨h1, h2, h3, h4⟩ := h c hc
+    have e : (c.toNat.toUInt8).toNat = c.toNat := u8_nat (by omega)
+    exact ⟨fun q => by rw [q] at e; have : (0 : UInt8).toNat = 0 := rfl; omega, fun q => by rw [q] at e; have : (10 : UInt8).toNat = 10 := rfl; omega⟩
+
+/-- Of two texts at one place, the shorter one is the beginning of the other. -/
+theorem ats_pre {l1 l2 : List UInt8} {d : Nat} (h1 : Ats B d l1) (h2 : Ats B d l2) (h : l1.length ≤ l2.length) : ∃ r, l2 = l1 ++ r := by
+  refine ⟨l2.drop l1.length, ?_⟩
+  have e : l2.take l1.length = l1 := List.ext_getElem (by rw [List.length_take]; omega) fun i a b => by
+    rw [List.getElem_take]; exact UInt8.toNat_inj.1 ((h2 i (by omega)).symm.trans (h1 i b))
+  conv => lhs; rw [← List.take_append_drop l1.length l2, e]
+
+theorem str_pre {Y r : List UInt8} {y y' : String} (h : StringText Y y) (h' : StringText (Y ++ r) y') : y = y' := by
+  generalize e : Y ++ r = K at h'
+  cases h with
+  | mk a =>
+    cases h' with
+    | mk b =>
+      have a1 := parseStringRest_complete a r
+      have b1 := parseStringRest_complete b []
+      simp only [List.cons_append, List.append_assoc, List.nil_append, List.cons.injEq, true_and] at e
+      rw [e] at a1
+      exact (Prod.mk.inj (Option.some.inj (a1.symm.trans b1))).1
+
+/-- **A string is read in one way.** -/
+theorem str_uniq {Y K : List UInt8} {y k : String} {e e' : Nat} (T : At B (l ++ Y) e) (T' : At B (l ++ K) e') (h : StringText Y y) (h' : StringText K k) : y = k := by
+  have a := T.ats.split.2; have b := T'.ats.split.2
+  rcases Nat.le_total Y.length K.length with c | c
+  · obtain ⟨r, rfl⟩ := ats_pre a b c; exact str_pre h h'
+  · obtain ⟨r, rfl⟩ := ats_pre b a c; exact (str_pre h' h).symm
+
+/-- What was added after a step that added nothing. -/
+theorem App.base {s s2 s' : St σ} {S : List UInt8} (a : App s2 s' o t S) (c : CS s s2 o t) (h : s2.mem 281320357904 = s.mem 281320357904) : App s s' o t S :=
+  ⟨c.trans a.cs (Nat.le_refl _) (Nat.le_refl _), a.cn, a.ats, a.st.trans h⟩
+
+set_option maxRecDepth 8000 in
+/-- **`can_pstr`**: a string is written, without its escapes if it needs none. -/
+theorem pstr_wp (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (H : Tx C p n z B s.mem) (T : At B l d) (h : Cn s.mem o t) :
+    wp (Nm.l_can_pstr C (p + nw d)) (fun w s2 => ∃ Y Y' y e, StringText Y y ∧ StringText Y' y ∧ Okb Y' ∧ w = p + nw e ∧ At B (l ++ Y) e ∧ d < e ∧ App s s2 o t Y') X s := by
+  dsimp only [Nm.l_can_pstr, Nm.s_can_pstr]
+  refine wp_ev (H.byte T rfl) (wp_ite (fun _ => wp_retS (bad_call hA (hE _) _)) fun k => ?_)
+  have k := H.is T 34 (by decide) rfl (Decidable.not_not.1 k)
+  have T1 := T.snoc 34 k (by decide)
+  have o1 : 86973087744 ≤ (280246616064 : W).toNat := by decide
+  have o2 : (280246616064 : W).toNat + 1073741824 ≤ 335007449088 := by decide
+  have pS : (280246616064 : W).toNat = 280246616064 := rfl
+  have hz' : Bt s.mem p z = 0 := H.htx.hz
+  have T1' := H.fw T1
+  have hzn := H.hzn
+  refine wp_retS ?_
+  show wp (PM.call (Nm.l_fe_jstr C (p + nw d + nw 1) _) _ _) _ _ _
+  rw [Txt.nw_add p d 1]
+  refine wp_call ((fe_jstr_wp hA (hE _) (hE _) H.hr H.hzn H.h1 (s := s.dec) hz' (T1'.le_z hz') o1 o2 (by decide)).imp (fun w s2 hj => ?_) fun _ _ _ x => wp_throw x)
+  obtain ⟨k, Y, y, rfl, a1, a2, a3, a4, a5, a6, J⟩ := hj.out o1 o2
+  have a3 : Ats (Bt s.mem p) (d + 1) Y := a3
+  have a5 : Bt s.mem p (d + 1 + k) = 34 := a5
+  have T3 : At B (l ++ (34 :: Y ++ [34])) (d + 1 + k + 1) := by
+    have := H.bw ((T1'.bytes a3 a4 rfl a2).bytes (l' := [34]) (.one a5) (by decide) rfl rfl)
+    simpa [List.append_assoc] using this
+  obtain ⟨e, he⟩ : ∃ e, e = d + 1 + k + 1 := ⟨_, rfl⟩
+  have a6 : s2.mem 68719483392 = p + nw e := by rw [he]; exact a6
+  rw [← he] at T3
+  have de : d < e := by omega
+  have ol := h.ol; have tl := h.tl
+  have js : ∀ q : W, q ≠ 68719483392 → (q.toNat < 280246616064 ∨ 281320357888 ≤ q.toNat) → s2.mem q = s.mem q := J.same
+  have c2 : CS s s2 o t := by
+    refine ⟨J.ffi, fun q hq => ?_, fun k hk => ?_, fun q q1 q2 => ?_⟩
+    · unfold CanW at hq; exact js q (fun c => hq (.inl (by rw [c]; rfl))) (by omega)
+    · have := tN (k := k) (by omega); have a8 := align8_toNat (273804165120 + nw k)
+      unfold Bt byt; rw [js _ (ne_of_toNat (by show _ ≠ 68719483392; omega)) (by omega)]
+    · exact js q (ne_of_toNat (by show _ ≠ 68719483392; omega)) (by omega)
+  have n2 : Cn s2.mem o t := ⟨(js _ (by decide) (by decide)).trans h.eo, ol, (js _ (by decide) (by decide)).trans h.et, tl⟩
+  have st2 : s2.mem 281320357904 = s.mem 281320357904 := js _ (by decide) (by decide)
+  obtain ⟨N, hN⟩ : ∃ N, N = y.toList.length := ⟨_, rfl⟩
+  have N28 : N ≤ 268435452 := by have := J.len; rw [List.length_map] at this; omega
+  -- a number of the work area
+  have rdS : ∀ i (hi : i < y.toList.length) (m : W → W), (∀ q : W, 280246616064 ≤ q.toNat → q.toNat < 281320357888 → m q = s2.mem q) → ld32 C m (280246616064 + nw i <<< (2 : Nat)) = some (nw (y.toList[i]).toNat) := fun i hi m hm => by
+    have := J.args.rd i (nw (y.toList[i]).toNat) (by rw [List.getElem?_map, List.getElem?_map, List.getElem?_eq_getElem hi]; rfl)
+    rw [← slot4_shl] at this
+    have ea : (280246616064 + nw i <<< (2 : Nat) : W).toNat = 280246616064 + 4 * i := by rw [BitVec.toNat_add, shl_nat, nw64 (by omega), pS]; omega
+    have a8 := align8_toNat (280246616064 + nw i <<< (2 : Nat))
+    exact (ConPanqueque.Lift.Memo.ld32_congr (by omega) (hm _ (by omega) (by omega))).trans this
+  have c21 : ∀ c : Char, c.toNat < 2 ^ 32 := fun c => c.val.toNat_lt
+  refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_popS ?_)
+  rw [a6, ← hN]
+  refine wp_seqI (fun vs s' => ∃ i', vs = [i', p + nw e, nw N, p + nw d] ∧ s'.mem = s2.mem ∧ s'.ffi = s2.ffi) (wp_ite (fun _ => ?_) fun _ => wp_pure ⟨_, rfl, rfl, rfl⟩) ?_
+  · refine wp_seqM (fun vs s' => ∃ i, i ≤ N ∧ vs = [nw i, p + nw e, nw N, p + nw d] ∧ (∀ j (hj : j < y.toList.length), j < i → Pl (y.toList[j]).toNat) ∧ s'.mem = s2.mem ∧ s'.ffi = s2.ffi)
+      (wp_while (fun vs s' => ∃ i, i ≤ N ∧ vs = [nw i, p + nw e, nw N, p + nw d] ∧ (∀ j (hj : j < y.toList.length), j < i → Pl (y.toList[j]).toNat) ∧ s'.mem = s2.mem ∧ s'.ffi = s2.ffi) ?_
+      ⟨0, Nat.zero_le _, rfl, fun _ _ c => absurd c (Nat.not_lt_zero _), rfl, rfl⟩) ?_
+    · rintro _ s3 ⟨i, hi, rfl, hp, m3, f3⟩
+      refine ⟨_, rfl, fun _ => ⟨i, hi, rfl, hp, m3, f3⟩, fun c => ?_⟩
+      have c : (nw i : W) < nw N := inz c
+      rw [BitVec.lt_def, nw64 (by omega), nw64 (by omega)] at c
+      have iy : i < y.toList.length := by omega
+      have c3 := c21 (y.toList[i])
+      refine wp_ev (rdS i iy _ fun q _ _ => congrFun m3 q) (wp_popS ?_)
+      have stop : ∃ i', i' ≤ N ∧ [nw i, p + nw e, nw N, p + nw d] = [nw i', p + nw e, nw N, p + nw d] ∧ (∀ j (hj : j < y.toList.length), j < i' → Pl (y.toList[j]).toNat) ∧ s3.dec.mem = s2.mem ∧ s3.dec.ffi = s2.ffi := ⟨i, hi, rfl, hp, m3, f3⟩
+      refine wp_seqS (wp_ite (fun _ => wp_pure stop) fun k1 => wp_pure (wp_seqS (wp_ite (fun _ => wp_pure stop) fun k2 => wp_pure (wp_seqS (wp_ite (fun _ => wp_pure stop) fun k3 => wp_pure (wp_seqS (wp_ite (fun _ => wp_pure stop) fun k4 => wp_pure (wp_pure ?_))))))))
+      have k1 : ¬ (nw (y.toList[i]).toNat : W) < 32 := k1
+      have k2 : ¬ (126 : W) < nw (y.toList[i]).toNat := k2
+      have k3 : ¬ (nw (y.toList[i]).toNat : W) = 34 := k3
+      have k4 : ¬ (nw (y.toList[i]).toNat : W) = 92 := k4
+      rw [BitVec.lt_def, nw64 (by omega), show (32 : W).toNat = 32 from rfl] at k1
+      rw [BitVec.lt_def, nw64 (by omega), show (126 : W).toNat = 126 from rfl] at k2
+      refine ⟨i + 1, c, ?_, fun j hj hji => ?_, m3, f3⟩
+      · show [nw i + 1, p + nw e, nw N, p + nw d] = _
+        rw [show nw i + 1 = nw (i + 1) from (BitVec.ofNat_add i 1).symm]
+      · by_cases ej : j = i
+        · subst ej; exact ⟨by omega, by omega, fun q => k3 (by rw [q]; rfl), fun q => k4 (by rw [q]; rfl)⟩
+        · exact hp j hj (by omega)
+    · rintro _ s3 ⟨i, hi, rfl, hp, m3, f3⟩
+      refine wp_ite (fun k => ?_) fun _ => wp_pure ⟨_, rfl, m3, f3⟩
+      obtain rfl : i = N := nw_inj' (by omega) (by omega) k
+      have pl : ∀ c ∈ y.toList, Pl c.toNat := fun c hc => by
+        obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hc
+        exact hp j hj (by omega)
+      have n3 : Cn s3.mem o t := by rw [m3]; exact n2
+      refine wp_seqS (wp_call ((outF_wp (s := s3.dec) (c := (34 : W)) hA hE n3 34 rfl).imp (fun _ s4 ⟨a7, w7⟩ => wp_pure ?_) fun _ _ _ x => wp_throw x))
+      have a7 : App s s4 o t [34] := a7.base (c2.still m3 f3) ((congrFun m3 _).trans st2)
+      have w7 : ∀ q : W, 280246616064 ≤ q.toNat → q.toNat < 281320357888 → s4.mem q = s2.mem q := fun q q1 q2 => (w7 q (by omega) (by omega)).trans (congrFun m3 q)
+      refine wp_seqM (fun vs s' => vs = [nw i, p + nw e, nw i, p + nw d] ∧ App s s' o t (34 :: ascii y.toList))
+        (wp_while (fun vs s' => ∃ j, j ≤ i ∧ vs = [nw j, p + nw e, nw i, p + nw d] ∧ App s s' o t (34 :: ascii (y.toList.take j)) ∧ ∀ q : W, 280246616064 ≤ q.toNat → q.toNat < 281320357888 → s'.mem q = s2.mem q) ?_
+        ⟨0, Nat.zero_le _, rfl, a7, w7⟩) ?_
+      · rintro _ s5 ⟨j, hj, rfl, a8, w8⟩
+        refine ⟨_, rfl, fun c => ?_, fun c => ?_⟩
+        · have c : ¬ (nw j : W) < nw i := iz c
+          rw [BitVec.lt_def, nw64 (by omega), nw64 (by omega)] at c
+          obtain rfl : j = i := by omega
+          rw [hN, List.take_length] at a8
+          exact ⟨by rw [hN], a8⟩
+        have c : (nw j : W) < nw i := inz c
+        rw [BitVec.lt_def, nw64 (by omega), nw64 (by omega)] at c
+        have jy : j < y.toList.length := by omega
+        obtain ⟨g1, g2, -, -⟩ := pl _ (List.getElem_mem jy)
+        have e8 : ((y.toList[j]).toNat.toUInt8).toNat = (y.toList[j]).toNat := u8_nat (by omega)
+        refine wp_ev (rdS j jy _ w8) (wp_seqS (wp_call ((outF_wp (s := s5.dec.dec) (c := nw (y.toList[j]).toNat) hA hE a8.cn (y.toList[j]).toNat.toUInt8 (by rw [nw64 (by omega), e8])).imp (fun _ s6 ⟨a9, w9⟩ => wp_pure (wp_pure ?_)) fun _ _ _ x => wp_throw x)))
+        refine ⟨j + 1, c, ?_, ?_, fun q q1 q2 => (w9 q (by omega) (by omega)).trans (w8 q q1 q2)⟩
+        · show [nw j + 1, p + nw e, nw i, p + nw d] = _
+          rw [show nw j + 1 = nw (j + 1) from (BitVec.ofNat_add j 1).symm]
+        · have := a8.trans (a9.of_still rfl rfl)
+          have ea : ascii (y.toList.take (j + 1)) = ascii (y.toList.take j) ++ [(y.toList[j]).toNat.toUInt8] := by
+            rw [← List.take_append_getElem jy]; simp only [ascii, List.map_append, List.map_cons, List.map_nil]
+          rw [ea]; exact this
+      · rintro _ s5 ⟨rfl, a8⟩
+        refine wp_seqS (wp_call ((out_wp (s := s5.dec) (c := (34 : W)) hA hE a8.cn 34 rfl).imp (fun _ s6 a9 => wp_pure (wp_pure ?_)) fun _ _ _ x => wp_throw x))
+        obtain ⟨u1, u2⟩ := ascii_pl pl
+        rw [String.ofList_toList] at u1
+        exact ⟨_, _, y, e, a1, u1, u2, rfl, T3, de, a8.trans (a9.of_still rfl rfl)⟩
+  · rintro _ s3 ⟨i', rfl, m3, f3⟩
+    have c3 : CS s s3 o t := c2.still m3 f3
+    have n3 : Cn s3.dec.mem o t := by show Cn s3.mem o t; rw [m3]; exact n2
+    obtain ⟨u1, u2, u3, u4⟩ := (H.step c3.same).src T T3
+    have h0 := H.h0; have h1 := H.h1
+    refine wp_seqS (wp_call ((cp_wp (s := s3.dec) hA hE n3 (by omega) (by omega) u1 u2).imp (fun _ s4 a7 => wp_pure (wp_pure ?_)) fun _ _ _ x => wp_throw x))
+    have a7 : App s3 s4 o t _ := a7.of_still rfl rfl
+    exact ⟨_, _, y, e, a1, a1, T3.okr, rfl, T3, de, a7.base c3 ((congrFun m3 _).trans st2)⟩
+
+/-- `-0`: the number is 0. -/
+theorem neg0 {S : List UInt8} {v : Json} {e : Nat} (h : ValueText S v) (T : At B l d) (T2 : At B (l ++ S) e) (h1 : B d = 45) (h2 : B (d + 1) = 48) : S = [45, 48] ∧ ValueText [48] v := by
+  have g := T2.ats.split.2
+  rw [T.len, Nat.zero_add] at g
+  have f : ∀ c r, S = c :: r → c.toNat = 45 := fun c r q => by subst q; exact (g 0 (Nat.succ_pos _)).symm.trans h1
+  have f2 : ∀ c c' r, S = c :: c' :: r → c'.toNat = 48 := fun c c' r q => by subst q; exact (g 1 (Nat.succ_lt_succ (Nat.succ_pos _))).symm.trans h2
+  cases h with
+  | num h => cases h with
+    | nonneg h => cases h with
+      | zero => exact absurd (f _ _ rfl) (by decide)
+      | digits a => have := f _ _ rfl; have := UInt8.le_iff_toNat_le.1 a; have : (0x31 : UInt8).toNat = 49 := rfl; omega
+    | neg h => cases h with
+      | zero => exact ⟨rfl, .num (.nonneg .zero)⟩
+      | digits a => have := f2 _ _ _ rfl; have := UInt8.le_iff_toNat_le.1 a; have : (0x31 : UInt8).toNat = 49 := rfl; omega
+  | str h => cases h; exact absurd (f _ _ rfl) (by decide)
+  | null => exact absurd (f _ _ rfl) (by decide)
+  | true => exact absurd (f _ _ rfl) (by decide)
+  | false => exact absurd (f _ _ rfl) (by decide)
+  | emptyArr _ => exact absurd (f _ _ rfl) (by decide)
+  | arr _ _ _ => exact absurd (f _ _ rfl) (by decide)
+  | emptyObj _ => exact absurd (f _ _ rfl) (by decide)
+  | obj _ _ _ => exact absurd (f _ _ rfl) (by decide)
+
 /-- What `can_tok` finds. -/
 def Tk (p : W) (B : Nat → Nat) (l : List UInt8) (d : Nat) (s : St σ) (w : W) (s2 : St σ) : Prop := (s2.mem = s.mem ∧ s2.ffi = s.ffi) ∧ ∃ S v e, ValueText S v ∧ w = p + nw e ∧ At B (l ++ S) e ∧ d < e
 
@@ -312,10 +502,10 @@ theorem mem_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v s, X
   have H4 := H.step c5.same
   refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_popS ?_))
   rw [hs, n4.eo]
-  obtain ⟨u1, u2, u3, u4⟩ := H4.src T T1
   have h0 := H.h0; have h1 := H.h1; have hzn := H.hzn; have ol4 := n4.ol
-  refine wp_seqS (wp_call ((cp_wp (s := s4.dec) hA hE n4 (by omega) (by omega) u1 u2).imp (fun _ s5 a5 => wp_pure ?_) fun _ _ _ x => wp_throw x))
-  have a5 : App s4 s5 (a + S'.length) t K := a5.of_still rfl rfl
+  refine wp_seqS (wp_call ((pstr_wp (s := s4.dec) hA hE H4 T n4).imp (fun _ s5 ⟨Y, K', y, e5, y1, y2, ok5, _, T5', _, a5⟩ => wp_pure ?_) fun _ _ _ x => wp_throw x))
+  obtain rfl := str_uniq T5' T1 y1 k1
+  have a5 : App s4 s5 (a + S'.length) t K' := a5.of_still rfl rfl
   refine wp_seqS (wp_call ((out_wp (s := s5.dec) (c := (58 : W)) hA hE a5.cn 58 rfl).imp (fun _ s6 a6 => wp_pure ?_) fun _ _ _ x => wp_throw x))
   have a6 := a5.trans (a6.of_still rfl rfl)
   have ta := tN (k := a) (by omega)
@@ -327,9 +517,9 @@ theorem mem_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v s, X
   have ol7 := a7.cn.ol; have tl := h.tl
   have b8 : ∀ k, k < 4294967296 → Bt (upd1 s7.mem 281320357904 (273804165120 + nw (a + S'.length))) 273804165120 k = Bt s7.mem 273804165120 k := fun k hk => Bt_ge (fun q hq => n8 q (by omega)) hk
   have c8 := c5.trans a7.cs (by omega) (Nat.le_refl _)
-  refine ⟨K ++ a1 ++ 58 :: a2 ++ S, K ++ [58] ++ S', e4, a + S'.length, ⟨key, v, v', .mk k1 w1 w2 v1, ?_, v3⟩, (T1.okr.app (Okb.cons (by decide) okb_nil)).app ok, rfl, ?_, by omega, by omega, ⟨c8.ffi, fun q hq => (n8 q fun c => hq (by unfold CanW; omega)).trans (c8.same q hq), fun k hk => (b8 k (by omega)).trans (c8.txt k hk), fun q q1 q2 => (n8 q (by omega)).trans (c8.stk q q1 q2)⟩,
+  refine ⟨K ++ a1 ++ 58 :: a2 ++ S, K' ++ [58] ++ S', e4, a + S'.length, ⟨_, v, v', .mk k1 w1 w2 v1, ?_, v3⟩, (ok5.app (Okb.cons (by decide) okb_nil)).app ok, rfl, ?_, by omega, by omega, ⟨c8.ffi, fun q hq => (n8 q fun c => hq (by unfold CanW; omega)).trans (c8.same q hq), fun k hk => (b8 k (by omega)).trans (c8.txt k hk), fun q q1 q2 => (n8 q (by omega)).trans (c8.stk q q1 q2)⟩,
     ⟨(n8 _ (by decide)).trans a7.cn.eo, ol7, (n8 _ (by decide)).trans a7.cn.et, tl⟩, upd1_self s7.mem 281320357904 _, a7.ats.keep fun k hk => b8 k (by omega)⟩
-  · have := MemberText.mk k1 ws_nil ws_nil v2
+  · have := MemberText.mk y2 ws_nil ws_nil v2
     simpa [List.append_assoc] using this
   · simpa [List.append_assoc] using T5
 
@@ -466,23 +656,42 @@ theorem val_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v s, X
       show wp (PM.call (Fd C Nm.prog (nm [99, 97, 110, 95, 97, 114, 114]) [p + nw d, dep + 1]) _ _) _ _ _
       rw [Fd_can_arr hctx]
       exact wp_call ((arr_wp (s := s.dec) hctx hA hE ih H T h (H.is T 91 (by decide) rfl k2) _).imp (fun _ _ g => wp_pure (wp_pure (g.pre rfl rfl))) fun _ _ _ x => wp_throw x)
-    refine wp_seqM (fun vs s2 => (CS s s2 o t ∧ Cn s2.mem o t) ∧ ∃ S v e x, vs = [p + nw e, x, p + nw d, dep] ∧ ValueText S v ∧ At B (l ++ S) e ∧ d < e) (wp_ite (fun _ => ?_) fun _ => ?_) ?_
-    · exact wp_call ((cstr_wp (s := s.dec) hA hE H T h).imp (fun _ s2 ⟨⟨c2, n2⟩, Y, y, e, y1, r, T2, l2⟩ => wp_pure ⟨⟨c2.pre rfl rfl, n2⟩, Y, _, e, nw (B d), by rw [r]; rfl, .str y1, T2, l2⟩) fun _ _ _ x => wp_throw x)
-    · exact wp_call ((tok_wp (s := s.dec) hA hE H T).imp (fun _ s2 ⟨q2, Y, y, e, y1, r, T2, l2⟩ => wp_pure ⟨⟨(CS.refl s o t).still q2.1 q2.2, by rw [q2.1]; exact h⟩, Y, _, e, nw (B d), by rw [r]; rfl, y1, T2, l2⟩) fun _ _ _ x => wp_throw x)
-    rintro _ s2 ⟨⟨c2, n2⟩, S, v, e, x, rfl, v1, T2, l2⟩
     refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) ?_
-    rw [n2.eo]
+    rw [h.eo]
     refine wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_
-    have n8 : ∀ q : W, q.toNat ≠ 281320357904 → upd1 s2.mem 281320357904 (273804165120 + nw o) q = s2.mem q := fun q hq => upd1_ne _ _ fun c => hq (by rw [c]; rfl)
+    have n8 : ∀ q : W, q.toNat ≠ 281320357904 → upd1 s.mem 281320357904 (273804165120 + nw o) q = s.mem q := fun q hq => upd1_ne _ _ fun c => hq (by rw [c]; rfl)
     have ol := h.ol; have tl := h.tl
-    have c3 : CS s2 ⟨upd1 s2.mem 281320357904 (273804165120 + nw o), s2.clock, s2.ffi⟩ o t := ⟨rfl, fun q hq => n8 q fun c => hq (by unfold CanW; omega), fun k hk => Bt_ge (fun q hq => n8 q (by omega)) (by omega), fun q q1 q2 => n8 q (by omega)⟩
-    have n3 : Cn (upd1 s2.mem 281320357904 (273804165120 + nw o)) o t := ⟨(n8 _ (by decide)).trans n2.eo, ol, (n8 _ (by decide)).trans n2.et, tl⟩
-    have c4 := c2.trans c3 (Nat.le_refl _) (Nat.le_refl _)
-    obtain ⟨u1, u2, u3, u4⟩ := (H.step c4.same).src T T2
+    have c3 : CS s ⟨upd1 s.mem 281320357904 (273804165120 + nw o), s.clock, s.ffi⟩ o t := ⟨rfl, fun q hq => n8 q fun c => hq (by unfold CanW; omega), fun k hk => Bt_ge (fun q hq => n8 q (by omega)) (by omega), fun q q1 q2 => n8 q (by omega)⟩
+    have n3 : Cn (upd1 s.mem 281320357904 (273804165120 + nw o)) o t := ⟨(n8 _ (by decide)).trans h.eo, ol, (n8 _ (by decide)).trans h.et, tl⟩
+    have g3 : upd1 s.mem 281320357904 (273804165120 + nw o) 281320357904 = 273804165120 + nw o := upd1_self _ _ _
+    have H3 := H.step c3.same
+    refine wp_seqS (wp_ite (fun _ => ?_) fun _ => wp_pure ?_)
+    · refine wp_seqS (wp_call ((pstr_wp (s := St.dec ⟨upd1 s.mem 281320357904 (273804165120 + nw o), s.clock, s.ffi⟩) hA hE H3 T n3).imp (fun _ s5 ⟨Y, Y', y, e, y1, y2, ok, r, T2, l2, a5⟩ => wp_pure (wp_pure ?_)) fun _ _ _ x => wp_throw x))
+      subst r
+      exact ⟨Y, Y', e, o, ⟨_, _, .str y1, .str y2, .refl _⟩, ok, rfl, T2, l2, Nat.le_refl _, c3.trans (a5.cs.pre rfl rfl) (Nat.le_refl _) (Nat.le_refl _), a5.cn, a5.st.trans g3, a5.ats⟩
+    refine wp_seqS (wp_call ((tok_wp (s := St.dec ⟨upd1 s.mem 281320357904 (273804165120 + nw o), s.clock, s.ffi⟩) hA hE H3 T).imp (fun _ s2 ⟨q2, S, v, e, v1, r, T2, l2⟩ => wp_pure ?_) fun _ _ _ x => wp_throw x))
+    subst r
+    have c4 : CS s s2 o t := c3.still q2.1 q2.2
+    have n4 : Cn s2.mem o t := by rw [q2.1]; exact n3
+    have g4 : s2.mem 281320357904 = 273804165120 + nw o := (congrFun q2.1 _).trans g3
+    have H4 := H.step c4.same
+    refine wp_seqM (fun vs s' => (s'.mem = s2.mem ∧ s'.ffi = s2.ffi) ∧ ∃ S' d' l', vs = [p + nw e, nw (B d), p + nw d', dep] ∧ ValueText S' v ∧ At B l' d' ∧ At B (l' ++ S') e) (wp_ite (fun k5 => ?_) fun _ => wp_pure ⟨⟨rfl, rfl⟩, S, d, l, rfl, v1, T, T2⟩) ?_
+    · have k5 := H.is T 45 (by decide) rfl k5
+      have T1 := T.snoc 45 k5 (by decide)
+      refine wp_ev (H4.byte T1 (Txt.nw_add p d 1)) (wp_ite (fun k6 => ?_) fun _ => wp_pure ⟨⟨rfl, rfl⟩, S, d, l, rfl, v1, T, T2⟩)
+      obtain ⟨rfl, v2⟩ := neg0 v1 T T2 k5 (H.is T1 48 (by decide) rfl k6)
+      refine wp_pure ⟨⟨rfl, rfl⟩, [48], d + 1, l ++ [45], ?_, v2, T1, by rw [List.append_assoc]; exact T2⟩
+      show [p + nw e, nw (B d), p + nw d + 1, dep] = _
+      rw [show p + nw d + 1 = p + nw (d + 1) from Txt.nw_add p d 1]
+    rintro _ s3 ⟨q3, S', d', l', rfl, v2, T3, T4⟩
+    have c5 : CS s s3 o t := c4.still q3.1 q3.2
+    have n5 : Cn s3.dec.mem o t := by show Cn s3.mem o t; rw [q3.1]; exact n4
+    obtain ⟨u1, u2, u3, u4⟩ := (H.step c5.same).src T3 T4
     have h0 := H.h0; have h1 := H.h1; have hzn := H.hzn
-    refine wp_seqS (wp_call ((cp_wp (s := St.dec ⟨upd1 s2.mem 281320357904 (273804165120 + nw o), s2.clock, s2.ffi⟩) hA hE n3 (by omega) (by omega) u1 u2).imp (fun _ s5 a5 => wp_pure (wp_pure ?_)) fun _ _ _ x => wp_throw x))
-    exact ⟨S, S, e, o, ⟨v, v, v1, v1, .refl _⟩, T2.okr, rfl, T2, l2, Nat.le_refl _, c4.trans (a5.cs.pre rfl rfl) (Nat.le_refl _) (Nat.le_refl _), a5.cn, a5.st.trans (upd1_self s2.mem 281320357904 _), a5.ats⟩
+    refine wp_seqS (wp_call ((cp_wp (s := s3.dec) hA hE n5 (by omega) (by omega) u1 u2).imp (fun _ s5 a5 => wp_pure (wp_pure ?_)) fun _ _ _ x => wp_throw x))
+    exact ⟨S, S', e, o, ⟨v, v, v1, v2, .refl _⟩, T4.okr, rfl, T2, l2, Nat.le_refl _, c5.trans (a5.cs.pre rfl rfl) (Nat.le_refl _) (Nat.le_refl _), a5.cn, a5.st.trans ((congrFun q3.1 _).trans g4), a5.ats⟩
 end
 end ConPanqueque.Lift.Front
 
+#print axioms ConPanqueque.Lift.Front.pstr_wp
 #print axioms ConPanqueque.Lift.Front.val_wp

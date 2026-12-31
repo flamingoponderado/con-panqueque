@@ -1,5 +1,5 @@
 import ConPanqueque.Lift.Checker.PreIn
-import ConPanqueque.Lift.Checker.HdRd
+import ConPanqueque.Lift.Checker.HdJs
 
 /-!
 # the input is read
@@ -77,7 +77,7 @@ theorem PreV.at {C : Ctx} {m m' : W → W} {f : Nat → Name} {n0 : Nat} {A : At
   have hd : ∀ w e, Den C m A B w e → Den C m' A B w e := fun w e hd => Nd.den_mem (fun q q1 q2 => o q fun c => by unfold HdW at c; omega) hd
   refine ⟨fun w e hk => hd _ _ (h.1 w e hk), fun r hr => ?_⟩
   obtain ⟨t, b, t1, t2⟩ := h.2 r hr
-  have w32 : ∀ q : W, q.toNat % 4 = 0 → (68719483584 ≤ q.toNat ∧ q.toNat + 8 ≤ 132070244352 ∨ 133143986176 ≤ q.toNat) → ld32 C m' q = ld32 C m q := fun q q4 hq => by
+  have w32 : ∀ q : W, q.toNat % 4 = 0 → (68719483584 ≤ q.toNat ∧ q.toNat + 8 ≤ 132070244352 ∨ (133143986176 ≤ q.toNat ∧ q.toNat + 8 ≤ 273804165120) ∨ 281320357912 ≤ q.toNat) → ld32 C m' q = ld32 C m q := fun q q4 hq => by
     have := align8_toNat q
     exact ld32_congr q4 (o _ fun c => by unfold HdW at c; omega)
   have r1 := rkrA_nat (r := r) (by omega)
@@ -94,13 +94,13 @@ def RdC.inp {C : Ctx} {X : MlS → W → St σ → Prop} (R : RdC σ C X) (S' : 
 
 set_option maxRecDepth 8000 in
 /-- **The input is read**: all of it but a header, or as much as there was when the process was told to stop. -/
-theorem PreE.run (h : PreE R S K s0 s S' slot B P nn ty I fs x0 y0) (hF : ∀ s, X (nm [69, 114, 114]) 14 s) {l : List UInt8} (hl : s.mem 68719476736 = nw l.length) (hi : l.length + 1024 ≤ 17179869184) (ht : Ats (Bt s.mem 69793218560) 0 l) (hz : Bt s.mem 69793218560 l.length = 0)
+theorem PreE.run (h : PreE R S K s0 s S' slot B P nn ty I fs x0 y0) (hE : ∀ v s, X (nm [69, 114, 114]) v s) {l : List UInt8} (hl : s.mem 68719476736 = nw l.length) (hi : l.length + 1024 ≤ 17179869184) (ht : Ats (Bt s.mem 69793218560) 0 l) (hz : Bt s.mem 69793218560 l.length = 0)
     (hg : Good R.f (Smre S' 1) (bodyL l))
-    (hK : ∀ s1 S4 l' st p s' slot B P nn ty I fs NE NL, SameF s.ffi s1.ffi → (∀ q, ¬ HdW q → s1.mem q = s.mem q) → HdOk l → (∃ n, n ≠ 0 ∧ parseLines st l' n = parseLines (stN (fun i => R.f (S'.ix i)) 1) (bodyL l) 1) → (s'.mem 68719484776 = 0 → l' = []) →
+    (hK : ∀ s1 S4 l' st p s' slot B P nn ty I fs NE NL, SameF s.ffi s1.ffi → (∀ q, ¬ HdW q → s1.mem q = s.mem q) → HdOk l → (∃ n, n ≠ 0 ∧ parseLines st l' n = parseLines (stN S'.ix R.f 1) (bodyL l) 1) → (s'.mem 68719484776 = 0 → l' = []) →
       RdI (R.inp S' K x0 y0 (bodyL l) (St.mem s1)) S4 l' st p s' slot B P nn ty I fs NE NL → Q 0 s') : wp (Nm.l_fe_file C 69793218560) Q X s := by
   have hA := R.hA
   have pn : (69793218560 : W).toNat = 69793218560 := rfl
-  have hzE := h.z (LineOf (bodyL l)) (stN (fun i => R.f (S'.ix i)) 1) rfl
+  have hzE := h.z (LineOf (bodyL l)) (stN S'.ix R.f 1) rfl
   obtain ⟨lf, x, e1, e2, e3, e4, e5, e6, e7⟩ := hzE.sv.ex
   have hy : y0 ≤ 317827579904 := by have := hzE.y0; rw [e1, nw64 (by omega)] at this; omega
   have hx : x0 ≤ 33554416 := by have := hzE.x0; rw [e5, nw64 (by omega)] at this; omega
@@ -108,15 +108,18 @@ theorem PreE.run (h : PreE R S K s0 s S' slot B P nn ty I fs x0 y0) (hF : ∀ s,
   have hr : RdOk C 69793218560 (l.length + 1024) := RdOk.ofA hA (by decide) (by omega)
   -- the state at the first line that is read as a line
   have start : ∀ (s1 : St σ) (l' : List UInt8) (p' : W), s1.ffi = s.ffi → (∀ q, ¬ HdW q → s1.mem q = s.mem q) → bodyL l = l' → 69793218560 ≤ p'.toNat → p'.toNat + l'.length = 69793218560 + l.length → (∀ k, k ≤ l'.length → Bt s1.mem p' k = Bt s.mem 69793218560 (p'.toNat - 69793218560 + k)) →
-      Ats (Bt s1.mem p') 0 l' → RdI (R.inp S' K x0 y0 (bodyL l) s1.mem) (Smre S' 1) l' (stN (fun i => R.f (S'.ix i)) 1) p' s1 slot B { P with fe := s1.mem } nn ty I fs 0 1 := by
+      Ats (Bt s1.mem p') 0 l' → RdI (R.inp S' K x0 y0 (bodyL l) s1.mem) (Smre S' 1) l' (stN S'.ix R.f 1) p' s1 slot B { P with fe := s1.mem } nn ty I fs 0 1 := by
     rintro s1 l' p' f1 o rfl p1 p2 b ha
     have ol : ∀ i, i < 134217728 → ld32 C s1.mem (ll1A i) = ld32 C s.mem (ll1A i) := fun i hi => by
       have := ll1A_nat (i := i) (by omega); have := align8_toNat (ll1A i)
       exact ld32_congr (by omega) (o _ fun c => by unfold HdW at c; omega)
+    have ox : ∀ i, i < 2 ^ 30 → ld32 C s1.mem (xiA i) = ld32 C s.mem (xiA i) := fun i hi => by
+      have := xiA_nat (i := i) (by omega); have := align8_toNat (xiA i)
+      exact ld32_congr (by omega) (o _ fun c => by unfold HdW at c; omega)
     have hT : TxtA s1.mem p' (bodyL l) := ⟨p1, by omega, ha, by rw [b _ (Nat.le_refl _), ← hz]; exact congrArg _ (by omega), (o _ (by unfold HdW; decide)).trans (fin.trans (BitVec.eq_of_toNat_eq (by rw [off_nat (by omega), off_nat (by omega)]; omega))),
       by rw [o _ (by unfold HdW; decide), h.rel]; exact ⟨Nat.le_refl _, p1⟩⟩
     have hd : ∀ w e, Den C s.mem fs.atoms B w e → Den C s1.mem fs.atoms B w e := fun w e hd => Nd.den_mem (fun q q1 q2 => o q fun c => by unfold HdW at c; omega) hd
-    have hZ : SvZ C (LineOf (bodyL l)) 5 x0 y0 (PreV C s1.mem R.f S'.nn K x0 y0) s1.mem fs.atoms B (stN (fun i => R.f (S'.ix i)) 1) := by
+    have hZ : SvZ C (LineOf (bodyL l)) 5 x0 y0 (PreV C s1.mem R.f S'.nn K x0 y0) s1.mem fs.atoms B (stN S'.ix R.f 1) := by
       have cw : ∀ q : W, q.toNat = 68719478368 ∨ q.toNat = 68719478408 ∨ q.toNat = 68719479176 ∨ q.toNat = 68719478376 → s1.mem q = s.mem q := fun q hq => o q fun c => by unfold HdW at c; omega
       have x5 := rkxoA_nat (r := 5) (by omega)
       have a5 := align8_toNat (rkxoA 5)
@@ -124,10 +127,10 @@ theorem PreE.run (h : PreE R S K s0 s S' slot B P nn ty I fs x0 y0) (hF : ∀ s,
         by rw [cw _ (.inr (.inr (.inl rfl)))]; exact hzE.x0, by rw [cw _ (.inr (.inl rfl))]; exact hzE.y0, PreV.at hzE.pv hy hx o, by rw [cw _ (.inr (.inr (.inr rfl)))]; exact hzE.nn⟩
       rw [cw _ (.inr (.inr (.inl rfl)))]
       exact (ld32_congr (a := rkxoA 5) (by omega) (o _ fun c => by unfold HdW at c; omega)).trans hzE.sv.bd
-    exact h.bs.start (s' := s1) (st' := stN (fun i => R.f (S'.ix i)) 1) (by rw [f1]; exact .refl _) (fun q hq => o q fun c => hq (by unfold HdW at c; unfold StW RkW; omega)) (by decide) (by decide)
-      ((o _ (by unfold HdW; decide)).trans h.nie) ((o _ (by unfold HdW; decide)).trans h.nnm) ((o _ (by unfold HdW; decide)).trans h.nlv) (ol 0 (by decide)) (fun i i1 i2 => (ol i i2).trans (h.l1 i i1 i2)) hT (stN_names _ _) rfl rfl
+    exact h.bs.start (s' := s1) (st' := stN S'.ix R.f 1) (by rw [f1]; exact .refl _) (fun q hq => o q fun c => hq (by unfold HdW at c; unfold StW RkW; omega)) (by decide) (by decide)
+      ((o _ (by unfold HdW; decide)).trans h.nie) ((o _ (by unfold HdW; decide)).trans h.nnm) ((o _ (by unfold HdW; decide)).trans h.nlv) (ol 0 (by decide)) ⟨fun i hi => (ox i hi).trans (h.l1.x i hi), fun i i1 i2 => (ol i i2).trans (h.l1.l i i1 i2)⟩ hT (stN_names _ _ _) rfl rfl
       PreV.keep (tlo := 69793218560) ⟨Nat.le_refl _, by decide⟩ (Gd := Trc (Smre S' 1) (bodyL l)) Trc.step Trc.line hZ (by rw [o _ (by unfold HdW; decide), h.rel]; exact Nat.le_refl _) hg ⟨[], .nil _, rfl⟩
-  have endK : HdOk l → ∀ s1, SameF s.ffi s1.ffi → (∀ q, ¬ HdW q → s1.mem q = s.mem q) → ∀ S4 l' st p s' n, n ≠ 0 → parseLines st l' n = parseLines (stN (fun i => R.f (S'.ix i)) 1) (bodyL l) 1 → (s'.mem 68719484776 = 0 → l' = []) →
+  have endK : HdOk l → ∀ s1, SameF s.ffi s1.ffi → (∀ q, ¬ HdW q → s1.mem q = s.mem q) → ∀ S4 l' st p s' n, n ≠ 0 → parseLines st l' n = parseLines (stN S'.ix R.f 1) (bodyL l) 1 → (s'.mem 68719484776 = 0 → l' = []) →
       RdE (R.inp S' K x0 y0 (bodyL l) (St.mem s1)) S4 l' st p s' → Q 0 s' :=
     fun ho s1 f1 o S4 l' st p s' n hn e el ⟨slot, B, P, nn, ty, I, fs, NE, NL, h4⟩ => hK s1 S4 l' st p s' slot B P nn ty I fs NE NL f1 o ho ⟨n, hn, e⟩ el h4
   dsimp only [Nm.l_fe_file, Nm.s_fe_file]
@@ -142,7 +145,7 @@ theorem PreE.run (h : PreE R S K s0 s S' slot B P nn ty I fs x0 y0) (hF : ∀ s,
   have ln : l.length ≠ 0 := fun c' => c (by rw [c']; rfl)
   rw [Fd_header R.hctx]
   have H : HTx C 69793218560 (l.length + 1024) l.length s.dec := ⟨hr, Nat.le_refl _, by rw [pn]; omega, by omega, hz⟩
-  refine wp_retS (wp_call ((H.header R.hctx hA R.hP R.hX).imp (fun w s1 ⟨⟨f1, o⟩, T, e, e8', r1, aT, r2⟩ => ?_) fun _ _ _ x => wp_throw x))
+  refine wp_retS (wp_call ((H.header R.hctx hA hE).imp (fun w s1 ⟨⟨f1, o⟩, T, e, e8', r1, aT, r2⟩ => ?_) fun _ _ _ x => wp_throw x))
   have f1 : s1.ffi = s.ffi := f1
   have o : ∀ q, ¬ HdW q → s1.mem q = s.mem q := o
   have aT : At (Bt s.mem 69793218560) T e := aT
@@ -181,7 +184,7 @@ theorem PreE.run (h : PreE R S K s0 s S' slot B P nn ty I fs x0 y0) (hF : ∀ s,
   dsimp only [Nm.l_fe_run, Nm.s_fe_run]
   refine wp_retS (wp_call (wp.imp (Q := Q) ?_ (fun _ _ h => wp_pure h) fun _ _ _ x => wp_throw x))
   show wp (Nd.goLine C (69793218560 + nw k)) Q X s1.dec.dec
-  refine rd_all (out := parseLines (stN (fun i => R.f (S'.ix i)) 1) (bodyL l) 1) (indOk hF) (endK ho s1 (by rw [f1]; exact .refl _) o) (n := 1) (by decide) (fun c => ?_) (by rw [hb]) ⟨_, _, _, _, _, _, _, _, _, h1.at (s0 := s1.dec.dec) rfl rfl⟩
+  refine rd_all (out := parseLines (stN S'.ix R.f 1) (bodyL l) 1) (indOk (hE 14)) (endK ho s1 (by rw [f1]; exact .refl _) o) (n := 1) (by decide) (fun c => ?_) (by rw [hb]) ⟨_, _, _, _, _, _, _, _, _, h1.at (s0 := s1.dec.dec) rfl rfl⟩
   have := congrArg BitVec.toNat c
   rw [ep] at this; omega
 end

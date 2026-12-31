@@ -65,7 +65,7 @@ def BkW (q : W) : Prop := RcS q ∨ IdW q
 
 /-- **An expression, looked up in the text's own table.** -/
 theorem exPlain_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {a : Nat} (ha : a < 100000000000000) (hn : (s.mem 68719483136).toNat ≤ 1000000000) (hm : s.mem 68719479168 = 0) {Q : W → St σ → Prop}
-    (hK : ∀ w, a < (s.mem 68719483136).toNat → ld32 C s.mem (108447924224 + nw a <<< (2 : Nat)) = some w → Q w s) : wp (Nm.l_fe_expr_of C (nw a)) Q X s := by
+    (hK : ∀ w, a < (s.mem 68719483136).toNat → ld32 C s.mem (108447924224 + nw a <<< (2 : Nat)) = some w → w ≠ 0 → Q w s) : wp (Nm.l_fe_expr_of C (nw a)) Q X s := by
   dsimp only [Nm.l_fe_expr_of, Nm.s_fe_expr_of]
   refine wp_ev (glb hA s.mem 68719479168 (by decide) (by decide) (by decide)) ?_
   rw [hm]
@@ -75,10 +75,12 @@ theorem exPlain_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {a :
     opn; exact bad_call hA hP _
   have la : a < (s.mem 68719483136).toNat := by rw [BitVec.le_def, nw64 (k := a) (by omega)] at c1; exact Nat.not_le.mp c1
   obtain ⟨w, hw⟩ := tab_ex hA s.mem 108447924224 (by decide) (show a < 1000000000 by omega)
-  refine wp_ev hw ?_
+  refine wp_ev hw (wp_ite (fun _ => ?_) fun w0 => ?_)
+  · refine wp_ev (glb hA s.mem 68719483496 (by decide) (by decide) (by decide)) ?_
+    opn; exact bad_call hA hP _
   opn
   refine wp_ite (fun c => absurd c (by decide)) fun _ => ?_
-  exact wp_pure (wp_pure (hK w la hw))
+  exact wp_pure (wp_pure (hK w la hw w0))
 
 /-- What the reader of a block is given, outside of the main loop. -/
 theorem row_ibK (hX : ∀ v s, X (nm [69, 114, 114]) v s) (h : Bs R S s slot B P nn ty I fs NE NL st.exprs lt) (cnt : s.mem 68719483144 = nw S.N) (hN : S.N ≤ 268435456) (hm : s.mem 68719479168 = 0)
@@ -104,20 +106,18 @@ theorem row_ibK (hX : ∀ v s, X (nm [69, 114, 114]) v s) (h : Bs R S s slot B P
     obtain rfl : w = _ := Option.some.inj (hu.rd.symm.trans b1)
     rw [nw64 (by omega)]; omega
   · have e1 : s1.mem 68719483136 = s.mem 68719483136 := hf.same _ fun c => absurd (num _ c) (by decide)
-    refine exPlain_wp hA (hX 15) hi (by rw [e1, h.ex.cnt, nw64 (by omega)]; exact lim) ((hf.same _ fun c => absurd (num _ c) (by decide)).trans hm) fun w b1 b2 => ?_
+    refine exPlain_wp hA (hX 15) hi (by rw [e1, h.ex.cnt, nw64 (by omega)]; exact lim) ((hf.same _ fun c => absurd (num _ c) (by decide)).trans hm) fun w b1 b2 w0 => ?_
     rw [e1, h.ex.cnt, nw64 (by omega)] at b1
-    obtain ⟨g, hg, h2⟩ := h.ex.ex
-    obtain ⟨w', d1, d2, -⟩ := h2 _ b1
     have e := xiA_nat (i := i) (by omega); have al := align8_toNat (xiA i)
     have b2 : ld32 C s1.mem (xiA i) = some w := b2
-    obtain rfl : w = w' := Option.some.inj (b2.symm.trans ((ld32_congr (by omega) (hf.same _ fun c => by have := num _ c; omega)).trans d1))
-    have b3 : st.expr i = .ok (g i) := by unfold StateD.expr; rw [hg.get? b1]; rfl
+    obtain ⟨-, t, d1, d2, -⟩ := h.ex.at (by omega) ((ld32_congr (by omega) (hf.same _ fun c => by have := num _ c; omega)).symm.trans b2) w0
+    have b3 : st.expr i = .ok t := by unfold StateD.expr; rw [d1]; rfl
     obtain ⟨_, _, _, _, r, -⟩ := d2.view
     exact hK w s1 ⟨_, d2, b3⟩ r.hi trivial rfl fun _ _ => rfl
 
 set_option maxRecDepth 8000 in
 /-- **A saved record is read as a block.** -/
-theorem row_ind_wp {T : Tbs} (hX : ∀ v s, X (nm [69, 114, 114]) v s) (h : Bs R S s slot B P nn ty I fs NE NL st.exprs lt) (cnt : s.mem 68719483144 = nw S.N) (hN : S.N ≤ 268435456) (hi : IdR st.names S.N fun i => R.f (S.ix i)) (hm : s.mem 68719479168 = 0)
+theorem row_ind_wp {T : Tbs} (hX : ∀ v s, X (nm [69, 114, 114]) v s) (h : Bs R S s slot B P nn ty I fs NE NL st.exprs lt) (cnt : s.mem 68719483144 = nw S.N) (hN : S.N ≤ 268435456) (hi : IdN st.names S.N S.ix R.f) (hm : s.mem 68719479168 = 0)
     (ph : s.mem 68719478344 = 1) (nt : (s.mem 68719478392).toNat ≤ 134217728) (hT : Cov st T) {a : Nat} {l : List UInt8} (a1 : 313264177152 ≤ a) (a2 : a + l.length + 80 ≤ 335007449088) (z : Bt s.mem (nw a) (l.length + 1) = 0) {d : DeclRec} (hl : LnAt s.mem (nw a) l (.decl d))
     {p : List ConstantInfo} (hp : bkA T d p = true) {Q : W → St σ → Prop}
     (hK : ∀ r s' ts cs rs N, s'.ffi = s.ffi → (∀ q, ¬ (BkW q ∨ RcN q) → s'.mem q = s.mem q) → (s'.mem 68719478392).toNat ≤ 134217728 → SrcBlk C R.f S.nn s'.mem fs.atoms B ts cs rs N → (ts ++ cs ++ rs).map noCaps = p.map noCaps → Q r s') :
@@ -129,7 +129,8 @@ theorem row_ind_wp {T : Tbs} (hX : ∀ v s, X (nm [69, 114, 114]) v s) (h : Bs R
     have lu := hu.lt
     rw [cnt, nw64 (by omega)] at lu
     obtain ⟨b1, b2⟩ := h.ix u (by omega)
-    exact ⟨_, Option.some.inj (hu.rd.symm.trans b1), b2, by unfold StateD.name; rw [hi.get? lu]; rfl⟩⟩
+    have b3 := Option.some.inj (hu.rd.symm.trans b1)
+    exact ⟨_, b3, b2, by unfold StateD.name; rw [hi.get? lu fun c => hu.nz (by rw [b3, c]; rfl)]; rfl⟩⟩
   have num : ∀ q, BkW q → q.toNat = 68719483392 ∨ (132070244352 ≤ q.toNat ∧ q.toNat < 134217728000) ∨ (292057776128 ≤ q.toNat ∧ q.toNat < 295279001600 ∧ ¬ (293399953408 ≤ q.toNat ∧ q.toNat < 293668388864)) := fun q c => by
     rcases c with c | c
     · have := c.num; omega

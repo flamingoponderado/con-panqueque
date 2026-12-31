@@ -152,10 +152,18 @@ memory. The program then first rewrites each line with sorted members and withou
 
 **The theorems cover this run.** `InMem` leaves the switch open, and the conclusion is about the file `b` itself,
 not about the rewritten text. The proof shows that each rewritten line is a JSON text of the same value but for
-the order of the members (`respell_wp` in [`CanLn.lean`](../ConPanqueque/Lift/Checker/CanLn.lean)), and
+the order of the members, with `-0` as `0` and plain characters without escapes (`respell_wp` in [`CanLn.lean`](../ConPanqueque/Lift/Checker/CanLn.lean)), and
 that con-leche's reader does not see that order (`lineRecord_jp` in
 [`JsPerm.lean`](../ConPanqueque/Lift/Checker/JsPerm.lean), `Rsp.parse` in `CanLn.lean`).
 The runtime's decision to start again is not trusted: whatever the switch is, acceptance implies the statement.
+
+**Indices in any order.** The names, levels and expressions of a file may be numbered in any order and with gaps, as
+in con-leche. The program keeps a table from each kind of index to its own numbers, in which 0 says that the
+index has not been defined. `NmRd`, `LvRd` and `ExRd` ([`NmRd.lean`](../ConPanqueque/Lift/Checker/NmRd.lean),
+[`RdSt.lean`](../ConPanqueque/Lift/Checker/RdSt.lean)) say that these tables agree with con-leche's at every
+index, so a record with an undefined index is never read as something else. The tables are finite: a name's
+index must be below 239999999, a level's below 2^27 and an expression's below 10^9. A file that defines a larger
+index is declined.
 
 ## What the runtime decides before and after a run
 
@@ -169,6 +177,10 @@ decisions is trusted for "accepted"; a wrong one can only cost a verdict or time
   difference, the runtime starts the program again, from the beginning, with the whole file.
 - **The spelling.** Every input under 16 KiB, and one up to 1 MiB whose start does not look as `lean4export` writes
   it, is re-spelled in the first run already.
+- **Declined for a large index.** The program stops at an index that is too big for its tables with the code of a
+  form error or of an exceeded capacity. The runtime then looks at the line, and says "declined" if the index that
+  the line defines is too big (`big_index` in [`ffi.c`](../pancake/nm/rt/ffi.c)). An index that is used and was
+  never defined is an error of the file, which is rejected.
 - **Rejection without a run.** An input that is no UTF-8 text, or has half a surrogate pair in a string or a byte
   array that is not made of lower-case hexadecimal digits, is rejected before the program starts. The theorems say
   nothing about rejections.
