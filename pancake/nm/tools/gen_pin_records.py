@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""Generate pins/pins.ndjson: con-leche's pin dumps as one export stream.  (Supersedes gen_pins_text.py,
-which knows only the eight Nat operations and hardcodes the dump list.)
+"""Generate pins/natop.src.ndjson: con-leche's pin dumps (its pins/*.json) as one export stream, from which
+tools/gen_pins.py makes pins/pins.ndjson.
 
-The program reads this text at startup through its own (proved) front end, like the built-in
-prelude, and `decodePins` (ConPanqueque/Prelude/Pins.lean) turns the parsed records into
-con-leche's `NatOpPinSet`s.  Nothing proves the data equals con-leche's `natOpPinSets`: as in
-con-ron's capstone, the theorem holds at whatever pin list the text decodes to.
-scripts/CheckPinDumps.lean checks the equality by running con-leche's parser and `decodePins`.
+Nothing proves the data equals con-leche's `natOpPinSets`, and nothing depends on it: the program checks every
+certificate that it uses.
 
 Layout: the names, levels and expressions of every pin (shared across all blobs), then per pin set,
 newest toolchain first (the order of con-leche's `#load_natop_pins`, read from
@@ -21,21 +18,22 @@ Nat.xor, Nat.shiftLeft, Nat.shiftRight, String, String.ofList, Char.ofNat.  `Nat
 field for the last one (con-leche's `pinlessOps`; the dumps hold `Sort 0`): in every file its `pin`
 record carries the same expression as the String.ofList slot's `pin` record of the same set (the same
 placeholder where that one is cut).  The program checks that the two agree, since its heap layout has
-one cell per slot; the decoder drops the value.  Run from the repository root:
-    python3 scripts/gen_pin_records.py
-
-It also writes pins/pins.ndjson.1 .. .5: the same pin sets cut down to the operations an input defines (LEVELS).
+one cell per slot.  Needs the submodule deps/con-leche:
+    python3 tools/gen_pin_records.py
 """
 import json
+import os
 import re
 
-_SRC = open('deps/con-leche/ConLeche/Kernel/NatOpPins.lean', encoding='utf-8').read()
-DUMPS = ['deps/con-leche/pins/' + f for f in
+NM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+LECHE = os.path.join(NM, '../../deps/con-leche/')
+_SRC = open(LECHE + 'ConLeche/Kernel/NatOpPins.lean', encoding='utf-8').read()
+DUMPS = [LECHE + 'pins/' + f for f in
          re.findall(r'include_str "\.\./\.\./pins/([^"/]*)"', _SRC[_SRC.index('\n#load_natop_pins\n'):])]
 assert DUMPS
 OPS = ['Nat.div', 'Nat.mod', 'Nat.gcd', 'Nat.land', 'Nat.lor', 'Nat.xor', 'Nat.shiftLeft', 'Nat.shiftRight',
        'String', 'String.ofList', 'Char.ofNat']
-OUT = 'pins/pins.ndjson'
+OUT = os.path.join(NM, 'pins/natop.src.ndjson')
 
 lines, names, levels, exprs = [], {}, {}, {}
 
@@ -159,16 +157,7 @@ def blob(b):
     return g
 
 
-# The nested partial files, smallest first: file k covers LEVELS[0..k].  An operation a file leaves out keeps
-# its place in the pin set, with a closed string literal as its pin and no proofs: the checker consults an
-# operation's pins only when it checks that operation's definition, and the runtime (input_pin_level,
-# pancake/ffi_checker.c) picks a file covering every operation the input names.
-# String's certificates mention Nat.land and Nat.lor, so an input with String needs the whole file anyway; the
-# runtime must also take the whole file for an input that names `String`, `String.ofList` or `Char.ofNat`.
-LEVELS = [['Nat.shiftLeft', 'Nat.shiftRight'], ['Nat.div'], ['Nat.mod'], ['Nat.gcd'], ['Nat.land']]
-
-
-def generate(keep, out):
+def generate(out):
     reset()
     records = []  # (role, type expression index, level parameter)
     for path in DUMPS:
@@ -184,10 +173,8 @@ def generate(keep, out):
             if op == 'Char.ofNat':
                 pins[op] = pins['String.ofList']
             else:
-                pins[op] = blob(ops[op]['pin']) if op in keep else tc
+                pins[op] = blob(ops[op]['pin'])
             records.append(('pin', pins[op], None))
-            if op not in keep:
-                continue
             o = ops[op]
             for p in o['proofs']:
                 records.append(('proof', blob(p), None))
@@ -205,6 +192,4 @@ def generate(keep, out):
     print(out, len(lines), 'lines,', len(records), 'records,', sum(len(l.encode()) + 1 for l in lines), 'bytes')
 
 
-generate(OPS, OUT)
-for k in range(len(LEVELS)):
-    generate(sum(LEVELS[:k + 1], []), OUT + '.%d' % (k + 1))
+generate(OUT)
