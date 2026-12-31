@@ -26,6 +26,7 @@ fun prep() {
   fe_init();
   nm_init();
   xo_init();
+  sc_init();
   pin_tabs();
   pin_load();   // the pins, src/74_pin3_aux.pk
   rk_main();

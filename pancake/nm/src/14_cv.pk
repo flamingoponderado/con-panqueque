@@ -746,6 +746,13 @@ fun cv_lazy(a, b, ty) {
 fun nm_check(err, ty, vl, kind) {
   nm_boundary();
   st G_SS, SSB; st G_CHEAP, 0; st G_ATT, ATTMAX; st G_ATC, 0; st G_ATS, 512; st G_FUEL, NOFUEL; st G_LSPN, 0; st G_SIPN, 0;
+  // first on shared terms (61_sc.pk); what that does not settle is done here
+  { var so = 0; var er = 0; //#C sc_try
+    try so = sc_try(ty, vl, kind) catch Err => er { so = 0; //#C sc_throw
+    }
+    st G_SS, SSB; st G_CHEAP, 0;
+    if so { //#C sc_ok
+      return 0; } };
   var fr = fr_root(0);
   var t = infer(ty, fr, 1);
   var u = ensure_sort(t);

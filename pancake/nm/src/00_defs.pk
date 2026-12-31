@@ -49,6 +49,7 @@ exception Err : 1;      // a check failed (value = code, see E_*); caught by the
 #define N_STR 10
 #define N_BYTES 11
 #define N_PROJ 12
+#define N_FV2 14
 #define NF_LP 1
 #define NF_OK 2
 #define OVF 0x8000000000000000
