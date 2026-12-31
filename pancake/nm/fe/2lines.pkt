@@ -236,9 +236,7 @@ fun fe_name_intern(pre, a, len) {
   return id;
 }
 // i is an index that is not the next one: it must be free.  c = the counter's cell, t = the map, lim = its end.
-// The program's own streams have their names in order.
 fun fe_newix(p, c, t, i, lim) {
-  if (ld64 FE_AUX) != 0 { return fe_bad(p); }
   if i >=+ lim { throw Err E_CAP; }
   var n = ld64 c;
   if i <+ n {

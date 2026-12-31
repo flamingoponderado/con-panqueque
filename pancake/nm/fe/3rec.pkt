@@ -8,6 +8,7 @@
 //   PT_*                 pin tables (74_pin3_aux.pk)
 #define PINB    (GLOB + 216 * GIB)
 #define PN_WID  (PINB + 0x10000)
+#define FE_AUX  (GLOB + 0x820)     // 1 while a stream of the program's own is read (for main's message only)
 #define FE_WTN0 (GLOB + 0x828)     // number of watch entries (FE_WTN is 0 once they are interned)
 #define G_AUXLEN (GLOB + 0x800)     // length of the operations' pins at AUXT (rt/ffi.c)
 #define PK_PHASE (GLOB + 0x648)   // = FE_PHASE (70_rk_base.pk, defined after this file)

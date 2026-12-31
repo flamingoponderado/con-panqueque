@@ -106,7 +106,6 @@
 #define FE_RW_MODE (GLOB + 0x1A40)   // rewriter: 0 projection body, 1 drop variables
 #define FE_RW_I    (GLOB + 0x1A48)
 #define FE_RW_T    (GLOB + 0x1A50)
-#define FE_AUX     (GLOB + 0x820)    // 1 while a stream of the program's own is read
 #define FE_END     (GLOB + 0x1A58)   // INB + input length
 #define FE_WTN     (GLOB + 0x1A60)   // watch entries
 #define FE_CUR     (GLOB + 0x1A68)   // start of the line being read by the slow path
