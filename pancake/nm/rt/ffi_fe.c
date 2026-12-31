@@ -149,7 +149,7 @@ static void fe_dump(const char *path) {
 }
 void fe_exit_hook(void) {
   if (getenv("NM_FE_DUMP")) fe_dump(getenv("NM_FE_DUMP"));
-  static const char *lab[] = {"exprs", "names+1", "levels+1", "records", "checked", "trusted", "failed", "hc_hits",
+  static const char *lab[] = {"exprs", "names+1", "levels+1", "records", "checked", "trusted", "index_skew", "hc_hits",
     "derived_nodes", "psets", "pset_unions", "ok_walk_nodes", "blobs+1", "I_frontdoor", "I_nm", "I_trusted",
     "I_all", "inductives", "special", "lines", "nodes_made", "deferred"};
   uint64_t *s = (uint64_t *)FE_ST;

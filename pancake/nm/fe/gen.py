@@ -13,6 +13,7 @@ these forms, expanded here (everything else is copied through and then read by t
                              without a leading zero at q into v and advances q, else FAIL
   @NUMW(v, q, w, FAIL)       the same, w = the eight bytes at q (an expression)
   @SKIPNUM(q, FAIL)          the same, value not computed
+  @XNEXT(i)                  a statement line: the export expression index i is taken (FE_NIE, FE_SKEW)
   @N("text")                 len, w0, w1 of a text of at most 16 bytes (three arguments)
 Text escapes: \\" \\\\ \\n.   Options: NUM=loop|swar|tree (default tree); LOOP=call (default: the tail-call chain).
 """
@@ -143,9 +144,15 @@ def process(src):
         m = re.match(r'^(\s*)@SKIPNUM\(\s*(\w+)\s*,\s*(.*)\)\s*$', line)
         if m:
             out += num(None, m.group(2), m.group(3).strip(), m.group(1), skip=True); continue
+        m = re.match(r'^(\s*)@XNEXT\((\w+)\)\s*$', line)
+        if m:
+            d, i = m.group(1), m.group(2)
+            out += [f'{d}{{ var h = ld64 FE_NIE;', f'{d}  if {i} == h {{ st FE_NIE, {i} + 1; }}',
+                    f'{d}  else {{ if {i} >+ h {{ st FE_SKEW, (ld64 FE_SKEW) + h - {i}; st FE_NIE, {i} + 1; }}',
+                    f'{d}    else {{ st FE_SKEW, (ld64 FE_SKEW) + 1; }} }} }};']; continue
         line = re.sub(r'@W\(' + STR + r'\)', lambda k: str(w64(unesc(k.group(1)))), line)
         line = re.sub(r'@N\(' + STR + r'\)', lambda k: (lambda b: f'{len(b)}, {w64(b[:8])}, {w64(b[8:16])}')(unesc(k.group(1))), line)
-        if re.search(r'@(LIT|CHK|NUM|NUMW|SKIPNUM|W|N)\b', line.split('//')[0]): sys.exit('gen.py: unexpanded form: ' + line)
+        if re.search(r'@(LIT|CHK|NUM|NUMW|SKIPNUM|XNEXT|W|N)\b', line.split('//')[0]): sys.exit('gen.py: unexpanded form: ' + line)
         out.append(line)
     return '\n'.join(out)
 

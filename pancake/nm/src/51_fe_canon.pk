@@ -3,7 +3,9 @@
 // runtime then runs the program once more with G_RESPELL = 1, and the whole input is re-spelled
 // before anything else is done: every line is read as a JSON value (RFC 8259, numbers without fraction
 // and exponent, as in con-leche's grammar) and written again with the keys of its objects sorted
-// bytewise and without white space; strings and numbers are copied as they are.
+// bytewise and without white space.  A string that is plain ASCII is written without escapes (so keys and
+// spellings are lean4export's), the number -0 is written 0, and the last line gets its end of line if it has
+// none; other strings and numbers are copied as they are.
 // What is proved (ConPanqueque/Lift/Checker/Can*.lean): the new text is, line by line, a text of the same
 // value but for the order of the members, so con-leche's reader reads the same records from both; and the
 // memory is afterwards as if the runtime had given the new text.
@@ -29,6 +31,32 @@ fun can_str(p) {
   if (ld8 p) != 34 { return fe_bad(p); }
   fe_jstr(p + 1, CAN_S);
   return ld64 FE_Q;
+}
+// the string at p is written; returns the place after it
+fun can_pstr(p) {
+  if (ld8 p) != 34 { return fe_bad(p); }
+  var n = fe_jstr(p + 1, CAN_S); var q = ld64 FE_Q;
+  var i = n;
+  if (q - p) != (n + 2) {   // there are escapes (or characters beyond ASCII): can it do without?
+    i = 0;
+    while i <+ n {
+      var c = ld32 (CAN_S + (i << 2));
+      if c <+ 32 { break; }
+      if c >+ 126 { break; }
+      if c == 34 { break; }
+      if c == 92 { break; }
+      i = i + 1;
+    }
+    if i == n {
+      can_out(34);
+      i = 0;
+      while i <+ n { can_out(ld32 (CAN_S + (i << 2))); i = i + 1; }
+      can_out(34);
+      return q;
+    }
+  }
+  can_cp(p, q);
+  return q;
 }
 // the place after the number, true, false or null at p
 fun can_tok(p) {
@@ -101,7 +129,7 @@ fun can_mem(p, depth) {
   q = fe_ws(q + 1);
   q = can_val(q, depth);
   var a = ld64 G_CANS; var b = ld64 G_CANO;
-  can_cp(p, k); can_out(58); can_cp(a, b);
+  can_pstr(p); can_out(58); can_cp(a, b);
   st G_CANS, b;
   return q;
 }
@@ -145,8 +173,10 @@ fun can_val(p, depth) {
   var c = ld8 p; var q = 0;
   if c == 123 { q = can_obj(p, depth + 1); return q; }
   if c == 91 { q = can_arr(p, depth + 1); return q; }
-  if c == 34 { q = can_str(p); } else { q = can_tok(p); }
   st G_CANS, ld64 G_CANO;
+  if c == 34 { q = can_pstr(p); return q; }
+  q = can_tok(p);
+  if c == 45 { if (ld8 (p + 1)) == 48 { p = p + 1; } }   // -0
   can_cp(p, q);
   return q;
 }
@@ -172,8 +202,9 @@ fun fe_respell() {
     o = ld64 G_CANO;
     if p <+ e {
       if (ld8 p) != 10 { return fe_bad(p); }
-      st8 o, 10; o = o + 1; p = p + 1;
+      p = p + 1;
     }
+    st8 o, 10; o = o + 1;   // (the last line may have come without its end)
     st FE_NIE, (ld64 FE_NIE) + 1;   // (lines so far, for the message)
   }
   st8 o, 0;   // the end of the new text

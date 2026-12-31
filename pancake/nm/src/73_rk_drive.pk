@@ -143,15 +143,16 @@ fun aux_read(p, len, nn) {
   st FE_AUX, 1;
   st RK_N, 0; st RK_NN, 0; st RK_NE, 0; st RK_XN, 0; st RK_LF, RKL; st32 RKXO, 0;
   st FE_END, p + len; st FE_REL, p; st FE_META, 1; st FE_PHASE, 1;
-  st FE_NIE, 0; st FE_NNM, nn; st FE_NLV, 1;
+  st FE_NIE, 0; st FE_NNM, nn; st FE_NLV, 1; st FE_SKEW, 0;
   fe_run(p);
   if (ld64 RK_STOP) != 0 { throw Err E_INTERNAL; }   // the program's own texts are read to their ends
   return 0;
 }
 fun aux_end() {
   { var i = 1; var n = ld64 FE_NLV; while i <+ n { st32 FE_LL1 + (i << 2), 0; i = i + 1; } };
+  { var i = 0; var n = ld64 FE_NIE; while i <+ n { st32 FE_XI + (i << 2), 0; i = i + 1; } };
   st FE_END, INB + (ld64 G_INLEN); st FE_REL, INB; st FE_META, 0;
-  st FE_NIE, 0; st FE_NNM, 1; st FE_NLV, 1;
+  st FE_NIE, 0; st FE_NNM, 1; st FE_NLV, 1; st FE_SKEW, 0;
   st FE_HITS, 0; st FE_NREC, 0; st FE_AUX, 0;
   return 0;
 }

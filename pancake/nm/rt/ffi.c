@@ -494,6 +494,7 @@ static int hopeless_input(void) {
 static int other_spelling(void) {
   static const char *const w[] = {"{\"inductive\":{\"types\"", "{\"def\":{\"name\"", "{\"thm\":{\"name\"", "{\"axiom\":{\"name\"", "{\"opaque\":{\"name\""};
   unsigned long n = in_size < 16384 ? in_size : 16384;
+  if (in_size && ((const char *)INB)[in_size - 1] != '\n') return 1;   /* the last line has no end */
   if (in_size > (1UL << 20)) return 0;
   if (in_size < RESPELL_ALL) return 1;   /* so short that re-spelling costs less than a second run would */
   for (size_t i = 0; i < sizeof w / sizeof *w; i++) if (memmem((void *)INB, n, w[i], strlen(w[i]))) return 1;

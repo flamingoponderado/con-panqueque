@@ -1,13 +1,13 @@
 // nm-pancake M0: main.  Reads the export mapped at INB, checks / installs its records, prints
 // statistics (STAT 100: the cells FE_ST.., labelled by the exit hook in rt/ffi_fe.c) and the verdict.
 fun fe_lineno() {
-  var n = (ld64 FE_NIE) + ((ld64 FE_NNM) - 1) + ((ld64 FE_NLV) - 1) + (ld64 FE_NREC) + (ld64 FE_META);
+  var n = (ld64 FE_NIE) + ((ld64 FE_NNM) - 1) + ((ld64 FE_NLV) - 1) + (ld64 FE_SKEW) + (ld64 FE_NREC) + (ld64 FE_META);
   if (ld64 FE_INREC) == 0 { n = n + 1; }
   return n;
 }
 fun fe_stats() {
   @instr(0, 0, FE_I_ALL, 8);
-  st FE_NLINES, (ld64 FE_NIE) + ((ld64 FE_NNM) - 1) + ((ld64 FE_NLV) - 1) + (ld64 FE_NREC) + (ld64 FE_META);
+  st FE_NLINES, (ld64 FE_NIE) + ((ld64 FE_NNM) - 1) + ((ld64 FE_NLV) - 1) + (ld64 FE_SKEW) + (ld64 FE_NREC) + (ld64 FE_META);
   st FE_NNODES, (ld64 FE_NIE) - (ld64 FE_HITS);
   @stat(GLOB, 100, FE_ST, FE_STN * 8);
   // bignum store: next id, pool limbs, .., operations through bg_binop, their instructions (03_big.pk)
