@@ -49,3 +49,6 @@ jobs:
 
       - name: Every Lean file has been built
         run: python3 scripts/check_lean_files.py --built
+
+      - name: The main theorems use only the three standard axioms
+        run: python3 scripts/check_axioms.py
