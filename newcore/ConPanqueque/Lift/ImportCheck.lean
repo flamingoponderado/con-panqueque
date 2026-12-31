@@ -1,12 +1,13 @@
 import ConPanqueque.Lift.Import
 import ConPanqueque.Lift.Trial.Nm
 
-/-! Checks, for the program text `$NM_PNK`, the hypothesis `parsed.map declToHOL = declsNm inl` of the theorems about the
+/-! Checks, for the program text (`build/nm.pnk`, or `$NM_PNK`), the hypothesis `parsed.map declToHOL = declsNm inl` of the theorems about the
 machine code, by evaluation: `Nm.prog` and `Nm.exns` are evaluated as they stand in the compiled module, and compared with
 what the compiler's parser gives for the text, exception by exception and function by function (name, parameters, body), in
 order; every shape must be one word and no function exported.  Fails if anything differs.  Prints the number of functions, and
 how many are marked `inline` (`inl` in the theorem).
 
+`lake build` runs it on `build/nm.pnk`, the text that `scripts/lift.sh` generated the program from.  For another text:
     NM_PNK=FILE.pnk lake lean ConPanqueque/Lift/ImportCheck.lean -/
 
 open Lean Meta Flapjack Flapjack.Pancake.PanLang ConPanqueque.Lift ConPanqueque.Lift.Import
@@ -21,7 +22,7 @@ def txt (p : ProgHOL 64) : Except String String :=
   if (s.splitOn "UNSUPPORTED").length = 1 then .ok s else .error "a form the lift does not have"
 
 unsafe def checkText : MetaM Unit := do
-  let some f ← IO.getEnv "NM_PNK" | throwError "NM_PNK is not set"
+  let f := (← IO.getEnv "NM_PNK").getD "build/nm.pnk"
   let ds ← match Flapjack.Parser.parseTopDecs (BitVec.ofInt 64) (← IO.FS.readFile f) with
     | .error e => throwError "parse errors: {e.length}"
     | .ok ds => pure (ds.map (declToHOL (width := 64)))

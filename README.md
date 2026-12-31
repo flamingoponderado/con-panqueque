@@ -195,6 +195,8 @@ nothing here derives from it.
 
 ## Layout
 
+`lake build` in the root builds every Lean file, of both checkers; see [Building the proofs](#building-the-proofs).
+
 The new core:
 
 - `pancake/nm/`: the checker's program, its C runtime and its Makefile.
@@ -216,6 +218,26 @@ its x86-64 Pancake compiler `x64main` (this needs `elan`), and links an x86-64 b
 that revision uses its own Lean version, v4.36.0, separate from the proofs', and `make COMPILER=cake` uses CakeML's own compiler
 release instead (checked against its SHA-256). Other targets are not set up.
 
+## Building the proofs
+
+```sh
+git submodule update --init
+lake exe cache get     # Mathlib, compiled
+lake build             # every Lean file: the port, then the new core
+```
+
+This takes long (the new core alone about 50 minutes on 16 cores). The parts can be built alone:
+
+| target | what |
+|---|---|
+| `lake build ConPanqueque` | the con-leche port without its code table |
+| `lake build ConPanquequeCode` | the port's code table and end theorems |
+| `lake build ConPanquequeAll` | every module of the port |
+| `lake build newcore` | everything of the new core |
+| `lake build Scripts` | `scripts/*.lean`; this also writes the port's program text |
+
+`scripts/check_lean_files.py` checks that no Lean file is left out of `lake build`.
+
 ## The new core: building and running
 
 ```sh
@@ -226,23 +248,17 @@ scripts/arena-run.sh FILE.ndjson     # checks a file with eight processes (PNK_J
 This does not need the proofs or the submodules. It exits with 0 (accepted), 1 (rejected), 2 (declined) or 3 (abnormal stop,
 no verdict). [pancake/nm/README.md](pancake/nm/README.md) has the details and the timings.
 
-The proofs are a package of their own (`git submodule update --init` first). Two of its files are generated from the program
-text, and a check compares them with it:
-
-```sh
-cd newcore
-ulimit -s unlimited
-scripts/lift.sh        # writes Lift/Trial/Nm.lean and NmLift.lean
-lake build             # ends with the axioms of the two end theorems
-NM_PNK=build/nm.pnk lake lean ConPanqueque/Lift/ImportCheck.lean   # "the same: 751 functions"
-```
+The proofs are a package of their own, `newcore/`, because they need other versions of con-leche and Flapjack than the
+port's. Two of its files are generated from the program text, and a check compares them with it
+([`ImportCheck.lean`](newcore/ConPanqueque/Lift/ImportCheck.lean)). `lake build newcore` in the root, or
+`newcore/scripts/build.sh`, does all of this.
 
 ## The con-leche port: building and running
 
 ```sh
 git submodule update --init
-lake build            # the Lean side
-make -C pancake test  # the Pancake toolchain check
+lake build ConPanqueque ConPanquequeCode   # the Lean side
+make -C pancake test                       # the Pancake toolchain check
 ```
 
 The checker is the Pancake program `mainBody3` (`ConPanqueque/Start/Main4.lean`), the program the theorem
@@ -251,7 +267,7 @@ the same program; Flapjack's `x64main` compiles it; `pancake/ffi_checker.c` is t
 memory mapped at a fixed address).
 
 ```sh
-lake build                          # the proofs must build first
+lake build ConPanquequeAll          # the proofs must build first
 lake env lean scripts/Emit.lean     # writes pancake/checker.pnk
 make -C pancake checker             # x64main + cc -> pancake/build/checker
 pancake/build/checker < deps/con-leche/tests/e2e/wide_ok.ndjson
