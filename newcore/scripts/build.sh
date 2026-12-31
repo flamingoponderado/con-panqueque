@@ -1,6 +1,7 @@
 #!/bin/bash
 # newcore/scripts/build.sh: everything of this package.  Makes the two generated files if the program or their
 # generator has changed (lift.sh), then `lake build`.  Called by `lake build` in the directory above.
+# With --generate it only makes the two files.
 set -e
 cd "$(dirname "$0")/.."
 ulimit -s unlimited 2>/dev/null || true
@@ -17,4 +18,4 @@ if [ ! -f $T/Nm.lean ] || [ ! -f $T/NmLift.lean ] || [ "$(cat build/lift.stamp 2
   scripts/lift.sh
   echo "$stamp" > build/lift.stamp
 fi
-exec lake build
+[ "$1" = --generate ] || exec lake build
