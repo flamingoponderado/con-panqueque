@@ -6,7 +6,8 @@
 
 The files are those that git tracks here (not the submodules'), but for the Lake files, and the generated ones.  The
 modules are what Lake itself lists for the default targets of the two packages; the root's default targets must have
-`all` among them, the target that builds the second package.  Prints what is missing; exit code 1 then.
+`all` among them, the target that builds the second package.  Lake can list newcore's modules only when the generated
+files are there, so they are made first if they are missing.  Prints what is missing; exit code 1 then.
 """
 import json, os, subprocess, sys, tempfile, tomllib
 
@@ -31,8 +32,10 @@ def config(package):
 
 def main():
     built = "--built" in sys.argv[1:]
+    if not all(os.path.exists(os.path.join(ROOT, f)) for f in GENERATED):
+        subprocess.run([os.path.join(ROOT, "newcore/scripts/build.sh"), "--generate"], check=True)
     files = set(run(["git", "ls-files", "*.lean"], ROOT).split()) | set(GENERATED)
-    files = {f for f in files if os.path.basename(f) != "lakefile.lean" and os.path.exists(os.path.join(ROOT, f))}
+    files = {f for f in files if os.path.basename(f) != "lakefile.lean"}
     covered = {}  # file -> its compiled form
     for package in PACKAGES:
         c = config(package)
