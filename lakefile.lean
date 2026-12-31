@@ -14,7 +14,7 @@ package «con-panqueque» where
 require «con-leche» from "deps" / "con-leche"
 require Flapjack from "deps" / "flapjack"
 
-/-- The two Lean files that `scripts/generate.sh` makes from the program's text, `Lift/Trial/Nm.lean` and
+/-- The two Lean files that `scripts/generate.sh` makes from the program's text, `Lift/Checker/Nm.lean` and
 `NmLift.lean`.  The libraries wait for them.  The generator needs Flapjack's parser, which is built first. -/
 target generated pkg : Unit := do
   let mut parser := #[]
@@ -32,7 +32,7 @@ library_facet afterGenerated lib : Unit := do
   discard (← lib.extraDep.fetch).await
   lib.elabArts.fetch
 
-/-- The end theorems (`ConPanqueque/Lift/Trial/MachModel.lean`) and what they need. -/
+/-- The end theorems (`ConPanqueque/Lift/Checker/MachModel.lean`) and what they need. -/
 lean_lib ConPanqueque where
   extraDepTargets := #[`generated]
   defaultFacets := #[`lean_lib.afterGenerated]

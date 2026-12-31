@@ -1,5 +1,5 @@
 #!/bin/bash
-# scripts/generate.sh: write the two generated Lean files, ConPanqueque/Lift/Trial/Nm.lean and NmLift.lean, from the
+# scripts/generate.sh: write the two generated Lean files, ConPanqueque/Lift/Checker/Nm.lean and NmLift.lean, from the
 # text of the checker's program (pancake/nm/src), if the program or the generator has changed.  `lake build` runs it
 # (the target `generated`).  The text is parsed by the compiler's own parser.  The files are not trusted:
 # ConPanqueque/Lift/ImportCheck.lean compares them with the text, build/nm.pnk.
@@ -12,7 +12,7 @@ fi
 mkdir -p build
 (cd pancake/nm && python3 tools/pp.py ../../build/nm.pnk $(ls src/*.pk | LC_ALL=C sort))
 stamp=$(cat build/nm.pnk ConPanqueque/Lift/Import.lean scripts/generate.sh lake-manifest.json lean-toolchain | sha256sum)
-T=ConPanqueque/Lift/Trial
+T=ConPanqueque/Lift/Checker
 if [ -f $T/Nm.lean ] && [ -f $T/NmLift.lean ] && [ "$(cat build/generated.stamp 2>/dev/null)" = "$stamp" ]; then
   exit 0
 fi
