@@ -57,6 +57,11 @@ theorem MR.mark {X : NM.Val} (h : Met v0 x X fs) (hf : NM.assoc x fs.c.t.w = non
   .one (c := .mark x X) ((runs_guard h).bind (g := fun _ _ => NM.L2.putW2 x x) (Runs.mk0 0 [NM.L2.absOrg fs] fun _ _ _ t => by
     show NM.L2.putW2 x x fs t = _; unfold NM.L2.putW2; exact ite_eq_left hf))
 
+/-- A closure is evaluated: the stores grow, and its origins may be recorded. -/
+theorem MR.org {e : ConLeche.Expr} {i : NM.Inst} {l : List NM.Val}
+    (h : ∀ env, NM.L2.CtOK env fs → NM.L2.Inv fs → NM.L2.LaterO fs fs1 (NM.orgsOf e ⟨i, l⟩) ∧ NM.Reach env (NM.L2.rows2 fs) (absV fs v0) (.thunk e i l)) : MR ops St v0 fs fs1 :=
+  .one (c := .org fs1 e i l) (Runs.mk0 0 [NM.L2.absOrg fs1] fun _ _ _ t => by show NM.L2.org2 v0 fs1 e i l fs t = _; unfold NM.L2.org2; exact ite_eq_left h)
+
 /-- A value is reduced by the general engine. -/
 theorem MR.red {X : NM.Val} (h : Met v0 x X fs) (h' : Runs (wnR ops St x) fs r fs1) : MR ops St v0 fs fs1 :=
   .one (c := .red x X) ((runs_guard h).bind (g := fun i _ => whnf2 ops (St i.1) i.2 x >>= fun _ => (Pure.pure () : K Unit))
@@ -241,6 +246,20 @@ theorem m_fits_wp (hK : KindRd L T nn) (h : EPre L T nn ty b s I fs) {v : Nat} (
 
 /-! ### The contracts -/
 
+theorem Fd_mstep {σ : Type} {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a : W) : Fd (σ := σ) C Nm.prog (nm [109, 95, 115, 116, 101, 112]) [a] = Nm.l_m_step C a := by unfold Fd; rw [Nm.F_m_step h]; rfl
+
+/-- A head that unfolds. -/
+theorem unfRow_of_head {fs : NM.L2.State} {v : Nat} (h : NM.L2.unfHead2 fs v ≠ none) : NM.L2.unfRow fs (rowD fs (NM.L2.headArgs2 fs v).1) = true := by
+  unfold NM.L2.unfHead2 at h
+  cases hr : rowD fs (NM.L2.headArgs2 fs v).1 with
+  | const c ls =>
+    rw [hr] at h
+    by_cases q : (fs.ct c).kind = 2 ∧ (fs.ct c).nlps = (fs.atoms.lvls ls).length
+    · unfold NM.L2.unfRow; simp [q.1, q.2]
+    · exact absurd (ite_eq_right q) h
+  | _ => rw [hr] at h; exact absurd rfl h
+
+
 /-- **What `m_whnf` does**: the model follows it, and the machine's rules lead from the value to the result. -/
 def MwAt (L : LvlSvc σ C ops X) (T : RestSvc σ L.A) (Sx : Nat → NM.L2.Steps) (nn : Nat) (N : Nat) : Prop :=
   ∀ (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : NM.L2.State) (v : Nat), s.clock < N → EPre L T nn ty b s I fs → WedV fs v → FitsV fs (rowD fs v) →
@@ -252,6 +271,12 @@ def WgAt (L : LvlSvc σ C ops X) (T : RestSvc σ L.A) (Sx : Nat → NM.L2.Steps)
   ∀ (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : NM.L2.State) (v : Nat), s.clock < N → EPre L T nn ty b s I fs → VOK fs v →
     wp (Nm.l_whnf_g C (I.V v)) (fun x s' => ERes L T nn ty b s.mem s.ffi I fs
       (fun r fs' I' => (Runs (wnR ops Sx v) fs r fs' ∧ NM.L2.FixW fs' r) ∧ VOK fs' r ∧ x = I'.V r) s') X s
+
+/-- **What `m_step` does**, at a value whose head unfolds: the model's step of conversion. -/
+def StAt (L : LvlSvc σ C ops X) (T : RestSvc σ L.A) (Sx : Nat → NM.L2.Steps) (nn : Nat) (N : Nat) : Prop :=
+  ∀ (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : NM.L2.State) (v : Nat), s.clock < N → EPre L T nn ty b s I fs → VOK fs v → NM.L2.unfHead2 fs v ≠ none →
+    wp (Nm.l_m_step C (I.V v)) (fun x s' => ERes L T nn ty b s.mem s.ffi I fs
+      (fun r fs' I' => Runs (fun i => NM.L2.stepM2 ops (Sx i.1) i.2 v) fs r fs' ∧ VOK fs' r ∧ x = I'.V r) s') X s
 
 /-- `whnf`, with a fixed point as its result. -/
 def WfAt (L : LvlSvc σ C ops X) (T : RestSvc σ L.A) (Sx : Nat → NM.L2.Steps) (nn : Nat) (N : Nat) : Prop :=

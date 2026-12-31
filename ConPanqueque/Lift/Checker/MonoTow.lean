@@ -142,9 +142,10 @@ theorem lzArms_up {Sb Sb' : Sub} (hSb : SubUp Sb Sb') {A A' : Arms} (hA : ArmsUp
     exact appRuleP2_up ops hk (fun a b => headOk2_up cmp hpj a b) (fun h => headTy2_up (hP hn).1 (hI hn) h) hcv (hK hn).2.2 a b
   · exact fun _ _ => Up.refl _
 
-theorem unfoldM2_up {S S' : Steps} (hS : StepsUp S S') {n n' : Nat} (hn : n ≤ n') (v : Nat) : unfoldM2 ops S n v ≼ unfoldM2 ops S' n' v := by
-  have h := (knot_up ops hS n n' hn).1
-  unfold unfoldM2; up [hS.unf, hS.delta, h]
+theorem stepM2_up {S S' : Steps} (hS : StepsUp S S') {n n' : Nat} (hn : n ≤ n') (v : Nat) : stepM2 ops S n v ≼ stepM2 ops S' n' v := by
+  obtain ⟨h1, h2, h3⟩ := knot_up ops hS n n' hn
+  have h4 := machU_le h3 v
+  unfold stepM2; up [hS.unf, hS.delta v, h1, h2 true, h4]
 
 theorem lazyArm_up {S S' : Steps} (hS : StepsUp S S') {k k' : Nat} (hk : k ≤ k') {L L' : LzArms} (hL : LzUp L L') {n n' : Nat} (hn : n ≤ n')
     {cv cv' lz lz' fin fin' : Nat → Nat → Option Nat → K Bool} {cu cu' ap ap' : Nat → Nat → K Bool} {pj pj' : Nat → Nat → Nat → Nat → K Bool} (hcv : ∀ a b A, cv a b A ≼ cv' a b A) (hlz : ∀ a b A, lz a b A ≼ lz' a b A)
@@ -154,7 +155,7 @@ theorem lazyArm_up {S S' : Steps} (hS : StepsUp S S') {k k' : Nat} (hk : k ≤ k
   unfold lazyArm
   refine lazyStep2_up cmp (fun a b => convPi2_up ops hk hcv a b) (fun a b T => lamRule2_up ops hk hcv hcu h3 h1 a b T) hfin (fun a b T => ?_) a b T
   refine lazyRest2_up (fun a b => natRule2_up li hcv a b) (fun a b => natClosed2_up (hS.lit h3) a b) (h2 true) hlz (fun a b T => ?_) a b T
-  refine deltaPhase2_up (fun a b T => ?_) (fun a b => oneSided2_up hL.str (h2 false) a b) (fun v => kbind_le (unfoldM2_up ops hS hn v) (h2 true)) h3 hap hlz a b T
+  refine deltaPhase2_up (fun a b T => ?_) (fun a b => oneSided2_up hL.str (h2 false) a b) (stepM2_up ops hS hn) h3 hap hlz a b T
   exact stuck2_up (fun a b => headOk2_up cmp hpj a b) (h2 false) hfin hcv a b T
 
 theorem finArm_up {S S' : Steps} (hS : StepsUp S S') {k k' : Nat} (hk : k ≤ k') {L L' : LzArms} (hL : LzUp L L') {n n' : Nat} (hn : n ≤ n')
@@ -165,7 +166,7 @@ theorem finArm_up {S S' : Steps} (hS : StepsUp S S') {k k' : Nat} (hk : k ≤ k'
 
 theorem projArm_up {S S' : Steps} (hS : StepsUp S S') {n n' : Nat} (hn : n ≤ n') {cv cv' : Nat → Nat → Option Nat → K Bool} {ap ap' : Nat → Nat → K Bool} (hcv : ∀ a b A, cv a b A ≼ cv' a b A)
     (hap : ∀ a b, ap a b ≼ ap' a b) (s i a b : Nat) : projArm ops S n cv ap s i a b ≼ projArm ops S' n' cv' ap' s i a b :=
-  projRule2_up ((knot_up ops hS n n' hn).2.1 true) (unfoldM2_up ops hS hn) hap hS.proj hcv s i a b
+  projRule2_up ((knot_up ops hS n n' hn).2.1 true) (stepM2_up ops hS hn) hap hS.proj hcv s i a b
 
 structure CvaUp (C C' : CvArms) : Prop where
   same : ∀ {n n'}, n ≤ n' → ∀ {cu cu' : Nat → Nat → K Bool}, (∀ a b, cu a b ≼ cu' a b) → ∀ a b, C.same n cu a b ≼ C'.same n' cu' a b

@@ -76,7 +76,7 @@ theorem eval_closed (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : MIni (lvlSvc
   rw [← ea] at hr1 hm0
   have hu : ∀ k, uses (absN fs1.atoms fs1.nodes a) k = false := by rw [ea]; exact hc.2
   have hp : (absN fs1.atoms fs1.nodes a).hasLevelParam = false := by rw [ea]; exact hc.1
-  refine wp_popS (wp_call ((eval_mc (Sx := Sx) H h1 ha1 e3 hr1 (by unfold instFor; rw [hp]; rfl) (fun k hk => by rw [hu k] at hk; exact nomatch hk) fun k hk => by rw [hm0 k] at hk; exact nomatch hk).imp ?_ fun _ _ _ x => wp_throw x))
+  refine wp_popS (wp_call ((eval_mc (wr := false) (Sx := Sx) H h1 ha1 e3 hr1 (by unfold instFor; rw [hp]; rfl) (fun k hk => by rw [hu k] at hk; exact nomatch hk) fun k hk => by rw [hm0 k] at hk; exact nomatch hk).imp ?_ fun _ _ _ x => wp_throw x))
   intro w s2 hw
   refine wp_pure (hk w s2 ?_)
   rw [ea] at hw

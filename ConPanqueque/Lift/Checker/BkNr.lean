@@ -181,8 +181,8 @@ theorem Kx.backB (x : Kx V G g0 s) {R : ∀ (g : State) (s : St σ), Bst G g s �
     ∃ y : Kx V G g0 s', (∀ k, x.Le k NoW y) ∧ (∀ p ∈ L, y.D p.1 p.2) ∧ (∀ m, y.P m → P m) ∧ y.top = x.top ∧ R y.g s' y.Q := by
   obtain ⟨g', sg, Q', hq, h1, h2, h3⟩ := h
   have hm : ∀ q, BvW q → s'.mem q = s.mem q := fun q q1 => h1.mem q q1.nqu (fun x => by unfold BvW at q1; unfold BuW at x; omega) q1.g
-  refine ⟨⟨g', _, _, Q', x.top, x.qp.seq hq, fun t ht => ?_, (hm _ (by unfold BvW; decide)).trans x.topE, x.t8, x.tl, x.th⟩,
-    fun k => ⟨h1.mono fun q hq => .inr (.inr (.inl hq)), fun _ p => p.1, Nat.le_refl _, fun q q1 _ => hm q (.arn q1), fun q q1 _ => hm q q1.bk⟩, h3, fun _ p => p.2, rfl, h2⟩
+  refine ⟨⟨g', _, _, Q', x.top, x.qp.seq hq, fun t ht => ?_, (hm _ (by unfold BvW; decide)).trans x.topE, x.t8, x.tl, x.th, x.gh, x.sea.move h1.den fun a ha => hm a ha.bv⟩,
+    fun k => ⟨h1.mono fun q hq => .inr (.inr (.inl hq)), fun _ p => p.1, Nat.le_refl _, fun q q1 _ => hm q (.arn q1), fun q q1 _ => hm q q1.bk, fun _ => rfl⟩, h3, fun _ p => p.2, rfl, h2⟩
   refine (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => hm a ?_
   have := mOwn ht ha
   unfold BvW; omega

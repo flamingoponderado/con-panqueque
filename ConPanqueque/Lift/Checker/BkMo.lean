@@ -29,8 +29,8 @@ variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g0 : State} {s s' 
 theorem Kx.scrB (x : Kx V G g0 s) (hφ : SameF s.ffi s'.ffi) (hm : ∀ q, ¬ BuW q → s'.mem q = s.mem q) : ∃ y : Kx V G g0 s', (∀ k, x.Le k NoW y) ∧ y.top = x.top ∧ y.P = x.P := by
   obtain ⟨Q', q1, -, -⟩ := x.Q.scr (Z := BuW) hφ hm fun q hq => .inl (by unfold BuW at hq; unfold RkW; omega)
   have hv : ∀ q, BvW q → s'.mem q = s.mem q := fun q h => hm q fun c => by unfold BvW at h; unfold BuW at c; omega
-  refine ⟨⟨x.g, x.sg, x.P, Q', x.top, x.qp, fun t ht => (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => hv a ?_, (hv _ (by unfold BvW; decide)).trans x.topE, x.t8, x.tl, x.th⟩,
-    fun k => ⟨q1.mono fun q hq => .inr (.inr (.inl hq)), fun _ p => p, Nat.le_refl _, fun q h _ => hv q (.arn h), fun q h _ => hv q h.bk⟩, rfl, rfl⟩
+  refine ⟨⟨x.g, x.sg, x.P, Q', x.top, x.qp, fun t ht => (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => hv a ?_, (hv _ (by unfold BvW; decide)).trans x.topE, x.t8, x.tl, x.th, x.gh, x.sea.move q1.den fun a ha => hv a ha.bv⟩,
+    fun k => ⟨q1.mono fun q hq => .inr (.inr (.inl hq)), fun _ p => p, Nat.le_refl _, fun q h _ => hv q (.arn h), fun q h _ => hv q h.bk, fun _ => rfl⟩, rfl, rfl⟩
   have := mOwn ht ha
   unfold BvW; omega
 

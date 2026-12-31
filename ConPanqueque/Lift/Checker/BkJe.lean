@@ -206,7 +206,7 @@ theorem Kx.k53 (x : Kx V G g0 s) (hS : x.S0) {names : List Name} (him : x.Mem na
   generalize hL : leafW.getAppArgs = L at *
   generalize hA : maj.getAppArgs = A at *
   generalize hnp : Ms[c].nPc = np at *
-  have own : ∀ {s2 : St σ} {y : Kx V G g0 s2}, x.Le x.top NoW y → ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292058824704 ∧ q.toNat % 8 = 0 → ld64 C s2.mem q = some (s.mem q) := fun l q h => (Kx.dm ‹_› _ _ h).trans (congrArg some (l.ps _ (by unfold Pst; omega) id))
+  have own : ∀ {s2 : St σ} {y : Kx V G g0 s2}, x.Le x.top NoW y → ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776696 ∧ q.toNat % 8 = 0 → ld64 C s2.mem q = some (s.mem q) := fun l q h => (Kx.dm ‹_› _ _ ⟨h.1, by omega, h.2.2⟩).trans (congrArg some (l.ps _ (by unfold Pst; omega) id))
   refine wp_ev (own l7 292057776472 (by decide)) (wp_ev ((t1 20 (by decide) (by decide)).trans u6) (wp_popS ?_))
   have t8 := y7.t8
   refine wp_call ((y7.dec.room1 (n := L.length) hc1).imp (fun q7 s8 ⟨y8, a1, a2, a3⟩ => wp_popS ?_) fun _ _ _ q => wp_throw q)

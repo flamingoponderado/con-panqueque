@@ -234,7 +234,8 @@ theorem whnf_knot5 {M : Nat} (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114])
       PrepAt (lvlSvc hctx hD hX slot S) T Pm nn N ∧ CertsAt (lvlSvc hctx hD hX slot S) T Ce nn N)
     (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N → LitAt (lvlSvc hctx hD hX slot S) T Sx nn N)
     (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WfAt (lvlSvc hctx hD hX slot S) T Sx nn N → WgAt (lvlSvc hctx hD hX slot S) T Sx nn N → MwAt (lvlSvc hctx hD hX slot S) T Sx nn N) :
-    ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧ WnAt (lvlSvc hctx hD hX slot S) T Sx nn N :=
+    ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧ WfAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧
+      WgAt (lvlSvc hctx hD hX slot S) T Sx nn N :=
   whnf_knot4 hX1 hV hSx hSp hSu hSd hSb hT hLit (fun N hN h1 h2 => ⟨(hI N hN h1 h2).1,
     case3At_lvl hcmp hX1 hV hT (Wh := fun i => whnf2 (lvlOps slot) (Sx i.1) i.2) hO
       (walk_wp hctx (lvlOps_ok slot) (lvlInst_ok slot) hV (fun _ _ _ N => eval_lvl hctx hD hX slot S N) hT.ind (instAt_lvl hctx hD hX hX1 slot S _) h2 fun _ _ => rfl),

@@ -54,7 +54,7 @@ noncomputable def towM : LzM where
   Lt i v := lit2 litOps (towWh slot cmp i) v
   Wc := towWc slot cmp true
   Wf := towWc slot cmp false
-  Um i v := unfoldM2 (lvlOps slot) (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp i.1) i.2 v
+  Um i v := stepM2 (lvlOps slot) (towSx (lvlOps slot) (lvlInst slot) litOps lvlLo cmp i.1) i.2 v
   Ap i := appRuleP2 (lvlOps slot) i.1 (headOk2 cmp (towPj slot cmp i)) (headTy2 (towP slot cmp i) (towIv slot cmp i)) (towC slot cmp i) (towWh slot cmp i)
   Os i := oneSided2 (str2 litOps) (towWc slot cmp false i)
   Se i := seta2 cmp (towC slot cmp i) (towWh slot cmp i) (towIv slot cmp i)

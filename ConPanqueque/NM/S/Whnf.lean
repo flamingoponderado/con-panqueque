@@ -334,22 +334,24 @@ theorem machineS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
         refine Triple.bind hred fun e2 ⟨h6, h7⟩ => ?_
         exact (ihH d e2 h7).mono fun r ⟨h8, h9⟩ => ⟨h6.trans h8, h9⟩
 
-/-- **`unfold(v)` as conversion calls it** (`12_red.pk`, `unfold`; `cv_lazy` of `14_cv.pk`):
-the machine's δ step, the text `whnfS` has inline: the memo `red` is read; at a miss the origins of the stored value's evaluation are recorded,
-`apply_all` runs and `red` is written.  It fails where the head is not an unfoldable
-definition (`cv_lazy` calls it at an unfoldable side only). -/
-def unfoldMS (P : Policy) (O : OracleS St) (env : Env) (n : Nat) (v : Val) : M St Val :=
+/-- **`m_step(v)`** (`12_red_m.pk`), as conversion calls it at an unfoldable side: the memo `red`, else what the head machine
+makes of `v` in one step (the policy says what; the machine's rules must derive it), reduced by `whnf_core`.  Where the policy says
+nothing, `v` is unfolded once and reduced.  It fails where the head is not an unfoldable definition. -/
+def stepMS (P : Policy) (O : OracleS St) (env : Env) (n : Nat) (v : Val) : M St Val :=
   match deltaStep env v with
   | none => M.fail
   | some (body, args) =>
     memo (getRed v) (putRed P v)
-      (putOrgs P (orgsDelta env v) >>= fun _ => applyAllS P O env n body args)
+      (machS P env (whnfS P O env n) v >>= fun o =>
+        match o with
+        | none => (putOrgs P (orgsDelta env v) >>= fun _ => applyAllS P O env n body args) >>= fun r => whnfCoreS P O env n true r
+        | some r => whnfCoreS P O env n true r)
 
-theorem unfoldMS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
+theorem stepMS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
     (hO : ∀ d, O.Sound m d (St.Inv env m.M)) (n d : Nat) :
-    RedFnS m d (St.Inv env m.M) (unfoldMS P O env n) := by
+    RedFnS m d (St.Inv env m.M) (stepMS P O env n) := by
   intro v hv
-  unfold unfoldMS
+  unfold stepMS
   split
   · exact Triple.fail
   rename_i body args hd
@@ -357,10 +359,15 @@ theorem unfoldMS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
     (Q := fun d r => RedAt m.M d v.rb r.rb ∧ r.GoodAt env d) (getRed_spec v)
     (fun r hr => putRed_spec hr) (fun r hr => (redRow_iff hv).mp hr)
     (fun r hr => (redRow_iff hv).mpr hr) (fun d' hv' => ?_) hv
-  obtain ⟨h3, h4, h5⟩ := deltaStep_sound m hv' hd
-  refine Triple.bind (putOrgs_spec (d := d') (orgsDelta_good m.wf v)) fun _ _ => ?_
-  exact ((machineS_sound m hin hO n d').1 body args h4 h5).mono
-    fun e2 ⟨h6, h7⟩ => ⟨h3.cond.trans h6, h7⟩
+  refine Triple.bind (machS_sound m hin (fun d => (machineS_sound m hin hO n d).2.2) hv') fun o ho => ?_
+  cases o with
+  | none =>
+    obtain ⟨h3, h4, h5⟩ := deltaStep_sound m hv' hd
+    refine Triple.bind (Triple.bind (putOrgs_spec (d := d') (orgsDelta_good m.wf v)) fun _ _ => (machineS_sound m hin hO n d').1 body args h4 h5) fun r ⟨h6, h7⟩ => ?_
+    exact ((machineS_sound m hin hO n d').2.1 true r h7).mono fun e ⟨h8, h9⟩ => ⟨(h3.cond.trans h6).trans h8, h9⟩
+  | some r =>
+    obtain ⟨h1, h2⟩ := ho r rfl
+    exact ((machineS_sound m hin hO n d').2.1 true r h2).mono fun e ⟨h3, h4⟩ => ⟨h1.trans h3, h4⟩
 
 end NM
 

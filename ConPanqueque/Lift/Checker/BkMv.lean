@@ -120,9 +120,9 @@ structure Kx.Ci (x : Kx V (R.gx env) g0 s) (pl : Nat) (B : BlE) (iw : W) : Prop 
 theorem Kx.Ci.move {x : Kx V (R.gx env) g0 s} {pl : Nat} {B : BlE} {iw : W} (h : x.Ci pl B iw) {y : Kx V (R.gx env) g0 s'} {k : Nat} {Z : W → Prop} (l : x.Le k Z y) (hZ : ∀ q, Z q → ScZ q) : y.Ci pl B iw := by
   have zt : ∀ q, Z q → ¬ TbA q := fun q hq c => by have := hZ q hq; unfold ScZ at this; unfold TbA at c; omega
   have lt : x.Lt k Z (fun _ => False) y := l.lt zt
-  have ps : ∀ q : W, 292057776128 ≤ q.toNat → q.toNat < 294075236352 → s'.mem q = s.mem q := fun q h1 h2 => l.ps q (by unfold Pst; omega) fun hq => by have := hZ q hq; unfold ScZ at this; omega
-  refine ⟨h.of.move l, l.tab h.tab fun q hq => ⟨zt q hq, fun c => ?_⟩, l.im h.im fun q hq c => ?_, (ps _ (by decide) (by decide)).trans h.pl, h.ctl.move' lt h.tab.ncl, l.s0 (fun q => absurd (hZ _ q) (by unfold ScZ; decide)) h.s0,
-    h.nmb.lt' h.tab lt fun _ q => q.elim, h.xt.le h.tab l fun q hq => ⟨fun c => ?_, fun c => ?_, zt q hq⟩, h.nme.keep (by rw [List.length_map]; exact h.len) fun q h1 h2 => ps q (by omega) h2, h.len, ?_⟩
+  have ps : ∀ q : W, 292057776128 ≤ q.toNat → q.toNat < 294075236352 → (q.toNat < 292057776696 ∨ 292058824704 ≤ q.toNat) → s'.mem q = s.mem q := fun q h1 h2 h3 => l.ps q (by unfold Pst; omega) fun hq => by have := hZ q hq; unfold ScZ at this; omega
+  refine ⟨h.of.move l, l.tab h.tab fun q hq => ⟨zt q hq, fun c => ?_⟩, l.im h.im fun q hq c => ?_, (ps _ (by decide) (by decide) (by decide)).trans h.pl, h.ctl.move' lt h.tab.ncl, l.s0 (fun q => absurd (hZ _ q) (by unfold ScZ; decide)) h.s0,
+    h.nmb.lt' h.tab lt fun _ q => q.elim, h.xt.le h.tab l fun q hq => ⟨fun c => ?_, fun c => ?_, zt q hq⟩, h.nme.keep (by rw [List.length_map]; exact h.len) fun q h1 h2 => ps q (by omega) h2 (by omega), h.len, ?_⟩
   · have hq := hZ q hq; rcases c with rfl | rfl | rfl | rfl | rfl <;> (revert hq; unfold ScZ; decide)
   · have hq := hZ q hq; have := ownIm c; unfold ScZ at hq; omega
   · have hq := hZ q hq; unfold ScZ at hq
@@ -132,7 +132,7 @@ theorem Kx.Ci.move {x : Kx V (R.gx env) g0 s} {pl : Nat} {B : BlE} {iw : W} (h :
     · omega
   · have hq := hZ q hq; subst c; revert hq; unfold ScZ; decide
   · obtain ⟨ts, cs, rs, N, e, h1⟩ := h.src
-    exact ⟨ts, cs, rs, N, e, h1.keep (fun _ _ => l.den) fun q h1 h2 => ps q h1 (by omega)⟩
+    exact ⟨ts, cs, rs, N, e, h1.keep4 (fun _ _ => l.den) (fun q h1 h2 => ps q h1 (by omega) (by omega)) fun q h4 h1 h2 _ => Memo.ld32_congr h4 (ps _ (by have := align8_toNat q; omega) (by have := align8_toNat q; omega) (by have := align8_toNat q; omega))⟩
 
 /-- At the declared types the shape with telescopes is the block's shape. -/
 theorem BlE.shc_decl (B : BlE) (ns : List Nat) : B.shc ns (B.tys.map (·.ty)) = B.shp ns := by

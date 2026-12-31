@@ -702,7 +702,7 @@ theorem lazyStepS_eq {σ : Type} (pk : NM.M σ Nat) (rc : Expr → Frame → NM.
       else if kindV a = 5 ∧ kindV b = 5 then lamRuleS rc cv cu wh ap a b A
       else if kindV a = 2 ∧ kindV b = 2 then pure false
       else lazyRestS cv loop wc nat
-        (deltaPhaseS pk env loop stuck app wh wc wcf unf) a b A := by
+        (deltaPhaseS pk env loop stuck app wh wcf unf) a b A := by
   unfold lazyStepS
   by_cases h : a = b
   · rw [if_pos h, if_pos h]
@@ -926,22 +926,27 @@ theorem unfHead2_spec {s : State} (hI : Inv s) (hct : CtOK env s) {v : Nat} {X :
   · generalize absV s (headArgs2 s v).1 = H at hk
     cases H <;> cases r <;> first | rfl | exact absurd rfl hk3 | exact absurd hk.symm hk3
 
-/-- **`unfold(v)`** as conversion calls it (`12_red.pk`): the column `red`, else the
-δ step and `apply_all`, and the write of `red`. -/
-noncomputable def unfoldM2 (ops : AtomOps) (S : Steps) (n v : Nat) : K Nat :=
+/-- **`m_step(v)`** as conversion calls it (`12_red_m.pk`): the column `red`, else a step of the head machine
+(without a hint: the head unfolded once) and `whnf_core`, and the write of `red`. -/
+noncomputable def stepM2 (ops : AtomOps) (S : Steps) (n v : Nat) : K Nat :=
   S.unf v >>= fun u =>
     match u with
     | false => K.fail .internal
     | true =>
       memo2 (getRed2 v) (putRed2 v)
-        (S.delta v >>= fun p => applyAll2 ops S n p.1 p.2)
+        (machU2 (whnf2 ops S n) v >>= fun o =>
+          match o with
+          | none => (S.delta v >>= fun p => applyAll2 ops S n p.1 p.2) >>= fun r => whnfCore2 ops S n true r
+          | some r => whnfCore2 ops S n true r)
 
-/-- **`unfold` in conversion is L1's `unfoldMS`.** -/
-theorem sim_unfoldM {ops : AtomOps} {S : Steps} {O : OracleS St} (hS : S.OK env tr O) {n : Nat}
-    (hap : ApSim env tr (applyAll2 ops S n) (applyAllS (Policy.trace tr) O env n)) :
-    RedSim env tr (unfoldM2 ops S n) (unfoldMS (Policy.trace tr) O env n) := by
+/-- **`m_step` in conversion is L1's `stepMS`.** -/
+theorem sim_stepM {ops : AtomOps} {S : Steps} {O : OracleS St} (hS : S.OK env tr O) {n : Nat}
+    (hap : ApSim env tr (applyAll2 ops S n) (applyAllS (Policy.trace tr) O env n))
+    (hwh : RedSim env tr (whnf2 ops S n) (whnfS (Policy.trace tr) O env n))
+    (hwc : RedSim env tr (whnfCore2 ops S n true) (whnfCoreS (Policy.trace tr) O env n true)) :
+    RedSim env tr (stepM2 ops S n) (stepMS (Policy.trace tr) O env n) := by
   intro v X
-  unfold unfoldM2 unfoldMS
+  unfold stepM2 stepMS
   refine Sim.bindL (hS.unf v X) fun u => ?_
   refine Sim.fix fun s1 hI1 ⟨hu, s0, hI0, hv0, hle⟩ => ?_
   have hv1 := hv0.mono hI0.wf hle
@@ -951,27 +956,31 @@ theorem sim_unfoldM {ops : AtomOps} {S : Steps} {O : OracleS St} (hS : S.OK env 
     subst hu
     exact Sim.fail
   | some p =>
-    obtain ⟨B, Args⟩ := p
     rw [hd] at hu
     subst hu
     dsimp only
+    obtain ⟨B, Args⟩ := p
     have hdelta : Sim env tr (fun s => VR s v X)
         (S.delta v >>= fun p => applyAll2 ops S n p.1 p.2)
         (putOrgs (Policy.trace tr) (orgsDelta env X) >>= fun _ =>
           applyAllS (Policy.trace tr) O env n B Args) VR := by
       refine Sim.bind (hS.delta v X B Args hd) fun p _ => ?_
       exact (hap p.1 p.2 B Args).pre fun s hI h => h.1
-    exact (sim_memo sim_getRed hdelta fun r R => sim_putRed.pre (by
+    have hstep : Sim env tr (fun s => VR s v X)
+        (machU2 (whnf2 ops S n) v >>= fun o => match o with | none => (S.delta v >>= fun p => applyAll2 ops S n p.1 p.2) >>= fun r => whnfCore2 ops S n true r | some r => whnfCore2 ops S n true r)
+        (machS (Policy.trace tr) env (whnfS (Policy.trace tr) O env n) X >>= fun o =>
+          match o with | none => (putOrgs (Policy.trace tr) (orgsDelta env X) >>= fun _ => applyAllS (Policy.trace tr) O env n B Args) >>= fun r => whnfCoreS (Policy.trace tr) O env n true r | some r => whnfCoreS (Policy.trace tr) O env n true r) VR := by
+      refine Sim.bind (sim_machU fun v X => (hwh v X).weaken (fun _ _ h => h) fun _ _ _ _ _ => trivial) fun o o' => ?_
+      refine Sim.fix fun s2 hI2 ⟨⟨ho, hval⟩, s0', hI0', hv0', hle'⟩ => ?_
+      subst ho
+      cases o with
+      | none =>
+        have hv2 := hv0'.mono hI0'.wf hle'
+        exact (Sim.bind hdelta fun r R => (hwc r R).pre fun s _ h => h.1).pre (by rintro s hI rfl; exact hv2)
+      | some r => exact (hwc r _).pre (by rintro s hI rfl; exact ⟨hval r rfl, rfl⟩)
+    exact (sim_memo sim_getRed hstep fun r R => sim_putRed.pre (by
       rintro s hI ⟨h1, h2⟩; exact ⟨h1, h2, by rw [hd]; rfl⟩)).pre (by
         rintro s hI rfl; exact hv1)
-
-/-- `whnf_core(unfold(v))`. -/
-theorem sim_unfw {unf2 wc2 : Nat → K Nat} {unfS wcS : Val → NM.M St Val}
-    (hunf : RedSim env tr unf2 unfS) (hwc : RedSim env tr wc2 wcS) :
-    RedSim env tr (fun v => unf2 v >>= wc2) (unfoldS unfS wcS) := by
-  intro v X
-  unfold unfoldS
-  exact Sim.bind (hunf v X) fun r R => (hwc r R).pre fun s _ h => h.1
 
 /-- A string literal, by tag. -/
 def strLitV : Val → Bool
@@ -1149,15 +1158,15 @@ def deltaPhase2 (stuck2 : Nat → Nat → Option Nat → K Bool) (os2 : Nat → 
 /-- **The δ phase is L1's `deltaPhaseS`.** -/
 theorem sim_deltaPhase {stuck2 loop2 : Nat → Nat → Option Nat → K Bool}
     {os2 : Nat → Nat → K (Option Nat)} {unfw2 wh2 : Nat → K Nat} {app2 : Nat → Nat → K Bool}
-    {loopS stuckS : CvS St} {appS : Val → Val → NM.M St Bool} {whS wcS wcfS unfS : Val → NM.M St Val}
+    {loopS stuckS : CvS St} {appS : Val → Val → NM.M St Bool} {whS wcfS unfS : Val → NM.M St Val}
     (hstuck : TCvSim env tr stuck2 stuckS)
     (hos : ∀ s u X Y, Sim env tr (fun st => VR st s X ∧ VR st u Y) (os2 s u)
       (oneSidedS env wcfS X Y) OptR)
-    (hunfw : RedSim env tr unfw2 (unfoldS unfS wcS)) (hwh : RedSim env tr wh2 whS)
+    (hunfw : RedSim env tr unfw2 unfS) (hwh : RedSim env tr wh2 whS)
     (happ : CvSim env tr app2 appS)
     (hloop : TCvSim env tr loop2 loopS) :
     TCvSim env tr (deltaPhase2 stuck2 os2 unfw2 wh2 app2 loop2)
-      (deltaPhaseS (pickS (Policy.trace tr)) env loopS stuckS appS whS wcS wcfS unfS) := by
+      (deltaPhaseS (pickS (Policy.trace tr)) env loopS stuckS appS whS wcfS unfS) := by
   intro a b A X Y T
   unfold deltaPhase2 deltaPhaseS
   refine Sim.readLT fun s0 hI0 ⟨ha, hb, hA⟩ hct _ => ?_
@@ -1603,7 +1612,7 @@ noncomputable def lazyArm (ops : AtomOps) (S : Steps) (li : LitOps) (cmp : LvlCm
       (deltaPhase2
         (stuck2 (headOk2 cmp pj2) (whnfCore2 ops S n false) fin2 cv2)
         (oneSided2 L.str (whnfCore2 ops S n false))
-        (fun v => unfoldM2 ops S n v >>= whnfCore2 ops S n true) (whnf2 ops S n) app2 lz2))
+        (stepM2 ops S n) (whnf2 ops S n) app2 lz2))
 
 /-- **The last rules of `cv_lazy`** at a level. -/
 noncomputable def finArm (ops : AtomOps) (S : Steps) (k : Nat) (L : LzArms) (n : Nat)
@@ -1615,7 +1624,7 @@ noncomputable def finArm (ops : AtomOps) (S : Steps) (k : Nat) (L : LzArms) (n :
 noncomputable def projArm (ops : AtomOps) (S : Steps) (n : Nat)
     (cv2 : Nat → Nat → Option Nat → K Bool) (app2 : Nat → Nat → K Bool) :
     Nat → Nat → Nat → Nat → K Bool :=
-  projRule2 (whnfCore2 ops S n true) (unfoldM2 ops S n) app2 S.proj cv2
+  projRule2 (whnfCore2 ops S n true) (stepM2 ops S n) app2 S.proj cv2
 
 section ArmsOK
 variable {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {S : Steps}
@@ -1649,7 +1658,7 @@ theorem lazyArm_ok {li : LitOps} (hli : li.OK) {cmp : LvlCmp}
       (sim_deltaPhase
         (sim_stuck (sim_headOk hcmp hpj) (hwc false).red hfin hcv)
         (sim_oneSided (hL.str _) (hwc false).red)
-        (sim_unfw (sim_unfoldM hS hap) (hwc true).red) hwhr happ hlz)) a b A X Y T
+        (sim_stepM hS hap hwhr (hwc true).red) hwhr happ hlz)) a b A X Y T
 
 theorem finArm_ok {L : LzArms} (hL : L.OK env tr O) (k n : Nat)
     (cv2 : Nat → Nat → Option Nat → K Bool) (cu2 : Nat → Nat → K Bool)
@@ -1668,10 +1677,10 @@ theorem projArm_ok (n : Nat) (cv2 : Nat → Nat → Option Nat → K Bool) (app2
     (hcv : TCvSim env tr cv2 (convTS (Policy.trace tr) O env n))
     (happ : CvSim env tr app2 (appS (Policy.trace tr) O env n)) :
     PjSim env tr (projArm ops S n cv2 app2) (projS (Policy.trace tr) O env (n + 1)) := by
-  obtain ⟨hap, hwc, -⟩ := knot_simF hops hk hS n
+  obtain ⟨hap, hwc, hwh⟩ := knot_simF hops hk hS n
   intro sn i a b N X Y
   rw [projS]
-  exact sim_projRule (hwc true).red (sim_unfoldM hS hap) happ hS.proj hcv sn i a b N X Y
+  exact sim_projRule (hwc true).red (sim_stepM hS hap hwh.red (hwc true).red) happ hS.proj hcv sn i a b N X Y
 end ArmsOK
 
 end
@@ -1683,7 +1692,7 @@ end NM.L2
 #print axioms NM.L2.sim_natRule
 #print axioms NM.L2.sim_natClosed
 #print axioms NM.L2.sim_lazyStep
-#print axioms NM.L2.sim_unfoldM
+#print axioms NM.L2.sim_stepM
 #print axioms NM.L2.sim_oneSided
 #print axioms NM.L2.sim_deltaPhase
 #print axioms NM.L2.sim_headOk

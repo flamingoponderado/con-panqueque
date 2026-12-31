@@ -1,6 +1,6 @@
 import ConPanqueque.Lift.Checker.Entry
 import ConPanqueque.Lift.Checker.Tabs
-import ConPanqueque.Lift.Checker.McWhnf
+import ConPanqueque.Lift.Checker.McStep
 
 /-!
 # the engine on its tables
@@ -67,7 +67,7 @@ theorem mcE_tb (h : DomAll C) (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]
 
 /-- The machine, on its tables. -/
 theorem mAt_tb (h : DomAll C) (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (l : List (Nat × Nat)) (ch : W) (c : Lsp) :
-    MAt (lvlSvc hctx h.domL hX slot S) (((tb C h.domL S Lp Rl nn slot cmp ch []).withSip l).withLsp c) cmp nn := fun _ _ wf wg => mwAt_of (mcE_tb h hcmp hX1 l ch c) wf wg
+    MAt (lvlSvc hctx h.domL hX slot S) (((tb C h.domL S Lp Rl nn slot cmp ch []).withSip l).withLsp c) cmp nn := fun _ wh wf wg => ⟨mwAt_of (mcE_tb h hcmp hX1 l ch c) wf wg, stAt_of (mcE_tb h hcmp hX1 l ch c) (fun _ => rfl) wh wf wg⟩
 
 /-- **The engine**, on its tables. -/
 theorem engine_ok (h : DomAll C) (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hXp : ∀ s, X (nm [69, 114, 114]) 11 s) (N : Nat) :

@@ -143,7 +143,7 @@ theorem Kx.genRules (x : Kx V G g0 s) (hA : x.GnA Ms sl ty nP el PB cls) (hT : x
     rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, nw_toNat (by omega), Nat.shiftLeft_eq]; omega
   refine v.call (v.dec.lvParams (ns := B.rcs[r].lps) (fun j hj => p6 j hj) (fun j hj => ⟨by rw [pat j hj]; omega, by have := align8_toNat (292326211584 + po <<< (2 : Nat) + nw j <<< (2 : Nat)); have := pat j hj; unfold Pst; omega⟩) (by omega)) fun rl s3 e ve hrl => wp_popS (wp_seqS ?_)
   have xe : x.Le x.top GnZ e := xv.then ve.no
-  have me : ∀ a : W, a.toNat % 4 = 0 → 292057776128 ≤ a.toNat ∧ a.toNat < 295279001600 → ld32 C s3.mem a = ld32 C m2 a := fun a h4 hp => ve.half h4 hp fun _ q => q.elim
+  have me : ∀ a : W, a.toNat % 4 = 0 → 292058824704 ≤ a.toNat ∧ a.toNat < 295279001600 → ld32 C s3.mem a = ld32 C m2 a := fun a h4 hp => ve.half h4 (.inl hp) fun _ q => q.elim
   refine wp_count (a := 0) (b := 4) (n := n) (by omega) (fun i vs s5 => i ≤ n ∧ vs = [nw i, rl, nw o, ccN (cB Ms c + i), nw n, nw c, nw r, recof] ∧ ∃ z : Kx V G g0 s5, e.Le e.top GlZ z ∧ (∀ i, i < o → ld32 C s5.mem (glN i) = ld32 C s3.mem (glN i)) ∧
       ∀ j, j < i → ∃ w E, ld32 C s5.mem (glN (o + j)) = some w ∧ z.D w E ∧ RlC PB Ms nP (Ni (cB Ms c + j)).1 (rhE (fun r => (B.rcD r).nm) f ((B.rcD r).lps.map .param) PV) (B.rcD r).lps (Y (cB Ms c + j)) E)
     (fun i vs s2 ⟨h, q, _⟩ => by subst q; exact ⟨h, rfl, rfl⟩) ?_ ?_ (i0 := 0) ⟨Nat.zero_le _, rfl, e, .refl _, fun _ _ => rfl, fun _ h => absurd h (Nat.not_lt_zero _)⟩

@@ -94,7 +94,7 @@ def Kx.IhM (x : Kx V G g0 s) (Ms : List TargetMajor) (js : List Nat) (nP : Nat) 
       ∀ t, t < Ms.length → (∃ w, ld32 C s.mem (ad4 recof t) = some w ∧ (w ≠ 0 → ∃ r, x.Nm (w - 1) r ∧ rf t = some r)) ∧ (283467841536 ≤ (ad4 recof t).toNat ∧ (ad4 recof t).toNat % 4 = 0 ∧ (ad4 recof t).toNat < x.top) ∧ hd t = (rf t).map fun r => (Expr.const r rl).mkAppN PV
 
 theorem Kx.IhM.no {x : Kx V G g0 s} {y : Kx V G g0 s'} {recof rlvls : W} {lam : Bool} {hd : Nat → Option Expr} (h : x.IhM Ms js nP recof rlvls lam hd) (hl : x.Le x.top NoW y) : y.IhM Ms js nP recof rlvls lam hd := by
-  have c : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776800 → s'.mem q = s.mem q := fun q hq => hl.ps _ (by unfold Pst; omega) id
+  have c : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776696 → s'.mem q = s.mem q := fun q hq => hl.ps _ (by unfold Pst; omega) id
   cases lam with
   | false => exact h
   | true =>
@@ -244,7 +244,7 @@ theorem Kx.genIhs (x : Kx V G g0 s) {x0 : Kx V G g0 s0} (h : x0.GnS Ms js ty nP 
         have udd := u.dec.le_dec (k := 0) (Z := NoW)
         refine u.dec.call (u.dec.dec.const (udd.nm b4) (udd.lvs m2)) fun w s6 v v1 v2 => ?_
         have uv : u.Le u.top NoW v := ud0.trans v1 (Nat.le_refl _)
-        have c : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776800 → s6.mem q = s5.dec.mem q := fun q hq => v1.ps _ (by unfold Pst; omega) id
+        have c : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776696 → s6.mem q = s5.dec.mem q := fun q hq => v1.ps _ (by unfold Pst; omega) id
         refine wp_ev ((v.dm _ _ (by decide)).trans (congrArg some (c _ (by decide)))) (wp_ev ((v.dm _ _ (by decide)).trans (congrArg some ((c _ (by decide)).trans m3))) (wp_popS (wp_seqS ?_)))
         rw [Fd_xo_apps' G.hctx]
         refine v.call (v.dec.apps ((v.le_dec (k := 0) (Z := NoW)).den v2) ((v.le_dec (k := v.top) (Z := NoW)).ts (v1.ts m5 (Nat.le_refl _)) (Nat.le_refl _)) m4) fun w' s7 a a1' a2' => wp_pure ?_

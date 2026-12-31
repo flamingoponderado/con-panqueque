@@ -60,8 +60,8 @@ theorem Kx.backG (x : Kx V G g0 s) {Z : W → Prop} {R : ∀ (g : State) (s : St
       · exact q2 (.inr (.inr (.inl a)))
       · exact q2 (.inr (.inr (.inr a)))
       · exact a q1) q1.g
-  refine ⟨⟨g', _, _, Q', x.top, x.qp.seq hq, fun t ht => ?_, (hm _ (by unfold BvW; decide) (by decide)).trans x.topE, x.t8, x.tl, x.th⟩,
-    fun k => ⟨h1.mono fun q hq => ?_, fun _ p => p.1, Nat.le_refl _, fun q q1 _ => hm q (.arn q1) (by unfold Arn at q1; omega), fun q q1 _ => hm q q1.bk (by unfold Pst at q1; omega)⟩, h3, fun _ p => p.2, rfl⟩
+  refine ⟨⟨g', _, _, Q', x.top, x.qp.seq hq, fun t ht => ?_, (hm _ (by unfold BvW; decide) (by decide)).trans x.topE, x.t8, x.tl, x.th, x.gh, x.sea.move h1.den fun a ha => hm a ha.bv (by unfold SeA at ha; omega)⟩,
+    fun k => ⟨h1.mono fun q hq => ?_, fun _ p => p.1, Nat.le_refl _, fun q q1 _ => hm q (.arn q1) (by unfold Arn at q1; omega), fun q q1 _ => hm q q1.bk (by unfold Pst at q1; omega), fun _ => rfl⟩, h3, fun _ p => p.2, rfl⟩
   · rcases List.mem_cons.1 ht with rfl | ht
     · exact hR _ _ _ h2
     · refine (x.tab t (.tail _ ht)).imp fun _ q => q.frame (mLay G.hA t (.tail _ ht)) fun a ha => ?_

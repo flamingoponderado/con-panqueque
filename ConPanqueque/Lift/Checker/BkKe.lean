@@ -230,7 +230,7 @@ theorem Kx.recPins (x : Kx V G g0 s) (h : x.Phs pl B ns F cv p cap es) (hN : x.N
   refine wp_retS (wp_seqS (wp_call ((x.dec.pinsLps (l0.ltN (Z := NoW) (S := fun _ => False) |>.tab hT (fun _ q => q.elim) fun _ q => q.elim) h.nt0 (h.eT _ (List.getElem_mem h.nt0)) ⟨h.lps.nms, h.lps.lsv, h.lps.ptr, h.lps.nlp⟩ ⟨h.elm.lg, h.elm.el, h.elm.no⟩ (f := fun r => (B.rcD r).lps) (fun i hi => hC i hi)).imp (fun _ s1 ⟨y1, u1, P1⟩ => wp_pure ?_) fun _ _ _ q => wp_throw q)))
   have x1 : x.Le x.top NoW y1 := l0.trans u1 (Nat.le_refl _)
   have x1d := x1.trans (y1.le_dec (k := x.top) (Z := NoW)) (Nat.le_refl _)
-  have cel : ∀ {s2 : St σ} {y : Kx V G g0 s2}, x.Le x.top NoW y → ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292058824704 → s2.mem q = s.mem q := fun l q hq => l.ps _ (by unfold Pst; omega) id
+  have cel : ∀ {s2 : St σ} {y : Kx V G g0 s2}, x.Le x.top NoW y → ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776696 → s2.mem q = s.mem q := fun l q hq => l.ps _ (by unfold Pst; omega) id
   show wp _ _ _ _
   refine wp_call ((y1.dec.pinsOwn (names := B.names) (x1d.nt hN) (x1d.mem (h.im.mem h.f1) noImW) hnr hnt (List.length_map _) ((cel x1d _ (by decide)).trans hT.nt) ((cel x1d _ (by decide)).trans hT.nr) (hR.keep hnr x1d fun _ q => q.elim) hTl (fun r hr => x1d.nmX (hX r hr))).imp (fun w s2 ⟨y2, u2, hw, P2, P3⟩ => wp_popS (wp_seqS ?_)) fun _ _ _ q => wp_throw q)
   subst hw
@@ -241,7 +241,7 @@ theorem Kx.recPins (x : Kx V G g0 s) (h : x.Phs pl B ns F cv p cap es) (hN : x.N
   have x3d := x3.trans (y3.le_dec (k := x.top) (Z := NoW)) (Nat.le_refl _)
   refine wp_call ((y3.dec.pinsDup (x3d.im h.im noImW) h7 hnr ((cel x3d _ (by decide)).trans hT.nr) (hR.keep hnr x3d fun _ q => q.elim) (nms := fun r => (B.rcD r).nm) (fun r hr => x3d.nm ((hX r hr).nm hN))).imp (fun _ s4 ⟨y4, F', u4, i1, i2, i3, i4⟩ => wp_pure ?_) fun _ _ _ q => wp_throw q)
   have x4 : x.Le x.top ImW y4 := x3d.no.trans (u4.mono (k' := x.top) x3.top fun _ q => q) (Nat.le_refl _)
-  have cel4 : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292058824704 → s4.mem q = s.mem q := fun q hq => x4.ps _ (by unfold Pst; omega) fun z => by have := ownIm z; omega
+  have cel4 : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776696 → s4.mem q = s.mem q := fun q hq => x4.ps _ (by unfold Pst; omega) fun z => by have := ownIm z; omega
   show wp _ _ _ _
   have hgn : gpo B.gm B.cts.length B.tys.length ≤ B.cts.length := gpo_le
   refine wp_ev ((y4.dm _ _ (by decide)).trans (congrArg some ((cel4 _ (by decide)).trans hT.nc))) (wp_ev ((y4.dm _ _ (by decide)).trans (congrArg some ((cel4 _ (by decide)).trans h.na))) (wp_ite (fun _ => wp_throw (G.hE _ _)) fun q => ?_))

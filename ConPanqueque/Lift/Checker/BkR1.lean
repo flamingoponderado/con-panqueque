@@ -50,27 +50,6 @@ theorem memF_new {ns : List Name} {i : Nat} (hi : i < ns.length) (h : (ns.take i
       cases (ns.take i).findIdx? (· == n) <;> rfl
   · rw [ite_eq_right ht, ite_eq_right ht, ite_eq_right fun q => ht q.2]
 
-/-- **A loop that counts from `i` to `n`.** -/
-theorem wp_count {n a b : Nat} (hn : n < 2 ^ 32) (I : Nat → List W → St σ → Prop) {body : List W → PM σ SR} {Q : SR → St σ → Prop} {L : List W} {s : St σ}
-    (hc : ∀ i vs s, I i vs s → i ≤ n ∧ vs.getD a 0 = nw i ∧ vs.getD b 0 = nw n) (step : ∀ i vs s, i < n → I i vs s → wp (body vs) (loopQ (I (i + 1)) Q) X s.dec) (fin : ∀ vs s, I n vs s → Q (.norm vs) s) {i0 : Nat} (h0 : I i0 L s) :
-    wp (PM.while (fun x1 _ => some (if x1.getD a 0 < x1.getD b 0 then 1 else 0)) body L) Q X s := by
-  refine wp_while (fun vs s => ∃ i, I i vs s) ?_ ⟨i0, h0⟩
-  rintro vs s2 ⟨i, h⟩
-  obtain ⟨h1, h2, h3⟩ := hc i vs s2 h
-  refine ⟨_, rfl, fun q => ?_, fun q => ?_⟩
-  · rw [h2, h3] at q
-    have hge : ¬ i < n := fun h => if1.1 q ((nw_ltI (by omega) hn).2 h)
-    obtain rfl : i = n := by omega
-    exact fin vs s2 h
-  · rw [h2, h3] at q
-    have hlt : i < n := Classical.byContradiction fun h => q (if1.2 fun h' => h ((nw_ltI (by omega) hn).1 h'))
-    refine (step i vs s2 hlt h).imp (fun r s3 h => ?_) fun _ _ _ h => h
-    cases r with
-    | norm vs => exact ⟨i + 1, h⟩
-    | cont vs => exact ⟨i + 1, h⟩
-    | brk vs => exact h
-    | retv w => exact h
-
 section
 universe w
 variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g0 : State} {s s' : St σ}

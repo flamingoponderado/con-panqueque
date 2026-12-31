@@ -36,10 +36,12 @@ def machEv (P : Policy) : M St MEv := fun st => .ok (P.ev st.clk) (P.f st)
 def MCmd.run (P : Policy) (wh : Val → M St Val) : MCmd → M St Unit
   | .mark K => putW P K K
   | .red X => wh X >>= fun _ => pure ()
+  | .org e i l => putOrgs P (orgsOf e ⟨i, l⟩)
 
 def MCmd.val : MCmd → Val
   | .mark K => K
   | .red X => X
+  | .org e i l => .thunk e i l
 
 def machRunS (P : Policy) (env : Env) (wh : Val → M St Val) (v : Val) : List MCmd → M St Unit
   | [] => pure ()
@@ -88,6 +90,7 @@ theorem machRunS_spec (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ) {wh 
     cases c with
     | mark K => exact putW_spec ⟨hc.toGood, fun d' hb => ⟨redAt_refl _ _ _, ⟨hc.toGood, hb⟩⟩⟩
     | red X => exact Triple.bind (hwh d X hc) fun _ _ => Triple.pure trivial
+    | org e i l => exact putOrgs_spec (orgsOf_good (EvOk.of_thunk hc))
 
 /-- **Whatever the machine is said to have done, what is accepted is sound.** -/
 theorem machS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ) {wh : Val → M St Val}

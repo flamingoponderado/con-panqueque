@@ -47,12 +47,13 @@ def Kx.Sty (x : Kx V G g0 s) (a : W) : Prop := (Arn a ∧ a.toNat < x.top) ∨ (
 
 theorem Kx.Sty.kpa {x : Kx V G g0 s} {a : W} (h : x.Sty a) : KpA a := by
   rcases h with ⟨h, -⟩ | ⟨h1, h2, h3⟩ | h
-  · exact .bv (.arn h) fun x => by have := ownXO x; unfold Arn at h; omega
+  · exact .bv (.arn h) (fun x => by have := ownXO x; unfold Arn at h; omega) fun x => by unfold SeA at x; unfold Arn at h; omega
   · refine ⟨h1, h2, fun q => h3 ?_⟩
-    rcases q with q | q
+    rcases q with q | q | q
     · exact .inl ((MemoT.of G (T := tXO) (.head _)).num a q)
     · exact .inr (.inl (.inl q))
-  · unfold PoW at h; exact .bv (by unfold BvW; omega) fun x => by have := ownXO x; omega
+    · exact .inl q.bv
+  · unfold PoW at h; exact .bv (by unfold BvW; omega) (fun x => by have := ownXO x; omega) fun x => by unfold SeA at x; omega
 
 /-- **The telescope is in place.** -/
 structure QB (x : Kx V G g0 s) (q : QCtx) (T : Nat → Expr) (p lpp nlp : W) (Lp : List W) : Prop where
@@ -61,6 +62,7 @@ structure QB (x : Kx V G g0 s) (q : QCtx) (T : Nat → Expr) (p lpp nlp : W) (Lp
   s0 : S0R x.g s x.Q
   lp : LpR lpp nlp Lp x.g s x.Q
   st : ∀ i, i < Lp.length → x.Sty (align8 (ad4 lpp i))
+  se : x.gh = (q, T)
 
 variable {q : QCtx} {T : Nat → Expr} {p lpp nlp : W} {Lp : List W}
 
@@ -68,7 +70,7 @@ theorem QB.move {x : Kx V G g0 s} (h : QB x q T p lpp nlp Lp) {k : Nat} {Z : W �
   have ps : ∀ a, QbW a → s'.mem a = s.mem a := fun a ha => hl.ps a ha.pst fun z => hZ a z ha
   have ar : ∀ a, Arn a → a.toNat < x.top → s'.mem a = s.mem a := fun a a1 a2 => hl.ar a a1 (Nat.lt_of_lt_of_le a2 hk)
   have pt := h.pt
-  refine ⟨h.tl.move hl.q fun a ha => ?_, Nat.le_trans h.pt hl.top, ?_, ⟨(ps _ (.inr (.inr (.inl rfl)))).trans h.lp.p, (ps _ (.inr (.inr (.inr (.inl rfl))))).trans h.lp.n, ⟨⟨h.lp.arr.ids.1, fun i hi => ?_⟩, h.lp.arr.len, h.lp.arr.al, h.lp.arr.ln, h.lp.arr.st⟩, h.lp.kp⟩, fun i hi => ?_⟩
+  refine ⟨h.tl.move hl.q fun a ha => ?_, Nat.le_trans h.pt hl.top, ?_, ⟨(ps _ (.inr (.inr (.inl rfl)))).trans h.lp.p, (ps _ (.inr (.inr (.inr (.inl rfl))))).trans h.lp.n, ⟨⟨h.lp.arr.ids.1, fun i hi => ?_⟩, h.lp.arr.len, h.lp.arr.al, h.lp.arr.ln, h.lp.arr.st⟩, h.lp.kp⟩, fun i hi => ?_, (hl.se fun z => hZ _ z (.inl rfl)).trans h.se⟩
   · have pl := h.tl.pl
     rcases ha with rfl | rfl | ha | ha
     · exact ps _ (.inl rfl)
@@ -92,9 +94,9 @@ theorem QB.no {x : Kx V G g0 s} (h : QB x q T p lpp nlp Lp) {k : Nat} {y : Kx V 
 
 /-- **The terms are closed**: from the context `cx` to the walks of `q_close`. -/
 theorem Kx.toQ {x : Kx V G g0 s} (h : QB x q T p lpp nlp Lp) {cx : Nat → Option Expr} {d : Nat} (ha : x.Add cx d fun _ => False) {L : List (W × Expr)} (hL : ∀ r ∈ L, x.D r.1 r.2) :
-    Qlt V q T p cx d lpp nlp Lp x.Q (fun _ => True) L s := by
+    Qlt V (Sea q T) q T p cx d lpp nlp Lp x.Q (fun _ => True) L s := by
   obtain ⟨f, f1, f2⟩ := ha.memo
-  refine ⟨x.g, [], x.Q, .nil fun _ => trivial, .refl _, ⟨⟨h.tl, ⟨ha.xd, ha.dl, ha.no, fun i hi => ?_⟩, h.s0, h.lp⟩, (fun _ h => nomatch h), f, f1, fun K hK => ?_⟩, hL⟩
+  refine ⟨x.g, [], x.Q, .nil fun _ => trivial, .refl _, ⟨⟨h.tl, ⟨ha.xd, ha.dl, ha.no, fun i hi => ?_⟩, h.s0, h.lp, by have := x.sea; rw [h.se] at this; exact this⟩, (fun _ h => nomatch h), f, f1, fun K hK => ?_⟩, hL⟩
   · obtain ⟨w, h1, h2, h3⟩ := ha.cell i hi
     exact ⟨w, h1, h2, fun T hT => (h3 T hT).1⟩
   · obtain ⟨N, t, k1, k2, -⟩ := f2 K hK
@@ -103,17 +105,17 @@ theorem Kx.toQ {x : Kx V G g0 s} (h : QB x q T p lpp nlp Lp) {cx : Nat → Optio
     unfold WkΨ; rw [this]; trivial
 
 /-- **Back from the walks of a query.** -/
-theorem Kx.ofQ (x : Kx V G g0 s) {cx : Nat → Option Expr} {d : Nat} {L : List (W × Expr)} (h : Qlt V q T p cx d lpp nlp Lp x.Q (fun _ => True) L s') (hp : p.toNat + 8 * q.nq ≤ x.top) (hs : ∀ i, i < Lp.length → x.Sty (align8 (ad4 lpp i))) :
+theorem Kx.ofQ (x : Kx V G g0 s) {cx : Nat → Option Expr} {d : Nat} {L : List (W × Expr)} (h : Qlt V (Sea q T) q T p cx d lpp nlp Lp x.Q (fun _ => True) L s') (hp : p.toNat + 8 * q.nq ≤ x.top) (hs : ∀ i, i < Lp.length → x.Sty (align8 (ad4 lpp i))) (hg : x.gh = (q, T)) :
     ∃ y : Kx V G g0 s', (∀ k, x.Le k NoW y) ∧ y.top = x.top ∧ QB y q T p lpp nlp Lp ∧ CxR cx d y.g s' y.Q ∧ ∀ r ∈ L, y.D r.1 r.2 := by
   obtain ⟨g', sg, Q', hq, h1, ⟨h2, -, f, h3, -⟩, h4⟩ := h
-  have hm : ∀ a, BvW a → ¬ TbW tXO a → s'.mem a = s.mem a := fun a a1 a2 => h1.mem a a1.nqu (fun x => x.elim a2 fun x => x.nbv a1) a1.g
+  have hm : ∀ a, BvW a → ¬ TbW tXO a → ¬ SeA a → s'.mem a = s.mem a := fun a a1 a2 a3 => h1.mem a a1.nqu (fun x => x.elim a2 fun x => x.elim (fun x => x.nbv a1) a3) a1.g
   have nx : ∀ a, TbW tXO a → ¬ Arn a ∧ ¬ Pst a := fun a ha => by have := ownXO ha; unfold Arn Pst; omega
   let y : Kx V G g0 s' := ⟨g', _, _, Q', x.top, x.qp.seq hq, fun t ht => by
       rcases List.mem_cons.1 ht with rfl | ht'
       · exact ⟨f, h3⟩
       · refine (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => ?_
         have a1 := mOwn ht ha
-        refine hm a (by unfold BvW; omega) fun z => ?_
+        refine hm a (by unfold BvW; omega) (fun z => ?_) fun z => by unfold SeA at z; omega
         have := ownXO z
         have : (68719482496 ≤ a.toNat ∧ a.toNat < 68719482560) ∨ (68719482624 ≤ a.toNat ∧ a.toNat < 68719482688) ∨ (226561622016 ≤ a.toNat ∧ a.toNat < 227098492928) ∨ (227232710656 ≤ a.toNat ∧ a.toNat < 227769581568) := by
           unfold T64.Own at ha
@@ -125,11 +127,12 @@ theorem Kx.ofQ (x : Kx V G g0 s) {cx : Nat → Option Expr} {d : Nat} {L : List 
             have a1 : (68719482624 : W).toNat = 68719482624 := rfl
             have a2 : (227232710656 : W).toNat = 227232710656 := rfl
             dsimp only at ha; omega
-        omega, (hm _ (by unfold BvW; decide) fun z => by have := ownXO z; revert this; decide).trans x.topE, x.t8, x.tl, x.th⟩
-  refine ⟨y, fun k => ⟨h1.mono fun a ha => ?_, fun _ p => p.1, Nat.le_refl _, fun a a1 _ => hm a (.arn a1) fun z => (nx a z).1 a1, fun a a1 _ => hm a a1.bk fun z => (nx a z).2 a1⟩, rfl, ⟨h2.tl, hp, h2.s0, h2.lp, hs⟩, h2.cx, h4⟩
-  rcases ha with ha | ha
+        omega, (hm _ (by unfold BvW; decide) (fun z => by have := ownXO z; revert this; decide) (by unfold SeA; decide)).trans x.topE, x.t8, x.tl, x.th, (q, T), h2.se⟩
+  refine ⟨y, fun k => ⟨h1.mono fun a ha => ?_, fun _ p => p.1, Nat.le_refl _, fun a a1 _ => hm a (.arn a1) (fun z => (nx a z).1 a1) fun z => by unfold SeA at z; unfold Arn at a1; omega, fun a a1 _ => hm a a1.bk (fun z => (nx a z).2 a1) a1.nse, fun _ => hg.symm⟩, rfl, ⟨h2.tl, hp, h2.s0, h2.lp, hs, rfl⟩, h2.cx, h4⟩
+  rcases ha with ha | ha | ha
   · exact .inl ((MemoT.of G (T := tXO) (.head _)).num a ha)
   · exact .inr (.inl (.inl ha))
+  · exact .inl ha.bv
 
 /-! ### The queries -/
 
@@ -225,7 +228,7 @@ theorem Kx.qInfer (x : Kx V G g0 s) (Y : Gy G) (h : QB x q T p lpp nlp Lp) {e : 
   have hz := (h.no xz (Nat.le_refl _)).no (z.le_dec (k := z.top)) (Nat.le_refl _)
   have az : z.dec.Add cx d fun _ => False := z4.move z.dec (fun _ _ h => h) fun _ _ => rfl
   refine wp_call ((q_close_wp az.cov (z.dec.toQ hz az (L := [(e, E)]) (one_mem (xz.den hd))) (.head _)).imp (fun a s3 ⟨rs, rt, c1, c2, c3, c4, ⟨c5, c7⟩, c6⟩ => ?_) fun _ _ _ q => wp_throw q)
-  obtain ⟨u, u1, ut, u2, u3, u4⟩ := z.dec.ofQ c6 hz.pt hz.st
+  obtain ⟨u, u1, ut, u2, u3, u4⟩ := z.dec.ofQ c6 hz.pt hz.st hz.se
   refine wp_popS ?_
   have xu : x.Le x.top NoW u.dec := (xz.trans (z.le_dec.trans (u1 _) (Nat.le_refl z.top)) xz.top).trans u.le_dec (Nat.le_refl _)
   have hu := u2.no (u.le_dec (k := u.top)) (Nat.le_refl _)
@@ -256,7 +259,7 @@ theorem Kx.qType (x : Kx V G g0 s) (Y : Gy G) (h : QB x q T p lpp nlp Lp) {e : W
   refine wp_call ((q1.dec.lam (.tail _ (.head _)) (.head _)).imp (fun b s3 q2 => ?_) fun _ _ _ q => wp_throw q)
   refine wp_popS (wp_call ((q_close_wp z4.cov q2.dec (.head _)).imp (fun a s4 ⟨rs, rt, c1, c2, c3, c4, ⟨c5, c7⟩, c6⟩ => ?_) fun _ _ _ q => wp_throw q))
   obtain ⟨re, rfl, c3'⟩ := qAbs_lam0 c3
-  obtain ⟨u, u1, ut, u2, u3, u4⟩ := z.ofQ c6 hz.pt hz.st
+  obtain ⟨u, u1, ut, u2, u3, u4⟩ := z.ofQ c6 hz.pt hz.st hz.se
   refine wp_popS ?_
   have xu : x.Le x.top NoW u.dec := (xz.trans (u1 z.top) xz.top).trans u.le_dec (Nat.le_refl _)
   have hu := u2.no (u.le_dec (k := u.top)) (Nat.le_refl _)
@@ -292,7 +295,7 @@ theorem Kx.qTwo (x : Kx V G g0 s) (Y : Gy G) (h : QB x q T p lpp nlp Lp) {a b md
   refine wp_call ((q_close_wp z4.cov q1.dec (.head _)).imp (fun a2 s4 ⟨rs, rt, c1, c2, c3, c4, ⟨c5, c7⟩, c6⟩ => ?_) fun _ _ _ q => wp_throw q)
   refine wp_popS (wp_call ((q_close_wp z4.cov c6.dec (.tail _ (.tail _ (.head _)))).imp (fun b2 s5 ⟨rs', rt', e1, e2, e3, e4, ⟨e5, _⟩, e6⟩ => ?_) fun _ _ _ q => wp_throw q))
   obtain rfl := c1.uniq e1 (c2.trans e2.symm)
-  obtain ⟨u, u1, ut, u2, u3, u4⟩ := z.ofQ e6 hz.pt hz.st
+  obtain ⟨u, u1, ut, u2, u3, u4⟩ := z.ofQ e6 hz.pt hz.st hz.se
   refine wp_popS ?_
   have xu : x.Le x.top NoW u.dec := (xz.trans (u1 z.top) xz.top).trans u.le_dec (Nat.le_refl _)
   have hu := u2.no (u.le_dec (k := u.top)) (Nat.le_refl _)

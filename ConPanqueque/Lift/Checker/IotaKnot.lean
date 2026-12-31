@@ -39,7 +39,8 @@ theorem whnf_knot3 {M : Nat} (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX 
       PrepAt (lvlSvc hctx hD hX slot S) T Pm nn N ∧ Case3At (lvlSvc hctx hD hX slot S) T O nn N ∧ CertsAt (lvlSvc hctx hD hX slot S) T Ce nn N)
     (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N → LitAt (lvlSvc hctx hD hX slot S) T Sx nn N)
     (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WfAt (lvlSvc hctx hD hX slot S) T Sx nn N → WgAt (lvlSvc hctx hD hX slot S) T Sx nn N → MwAt (lvlSvc hctx hD hX slot S) T Sx nn N) :
-    ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧ WnAt (lvlSvc hctx hD hX slot S) T Sx nn N :=
+    ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧ WfAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧
+      WgAt (lvlSvc hctx hD hX slot S) T Sx nn N :=
   whnf_knot2 hctx (lvlOps_ok slot) (lvlInst_ok slot) hV hE hSx hSp hSu hSd hCt hDf (instAt_lvl hctx hD hX hX1 slot S _) hLit
     (fun N hN h1 h2 => iota_wp hctx (lvlOps_ok slot) (lvlInst_ok slot) hV hE hSb hCt hRc hCr (instAt_lvl hctx hD hX hX1 slot S _) (parAt_lvl hctx hD hX slot S)
       (llAt_lvl hctx hD hX slot S) rfl h1 (hI N hN h1 h2).1 (hI N hN h1 h2).2.1 (hI N hN h1 h2).2.2) hLi hMw

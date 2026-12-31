@@ -145,7 +145,7 @@ theorem memoM_le {α : Type} (g : K (Option α)) (p : α → K Unit) {c c' : K (
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply memoM_le)
 
 theorem hrun_le {g g' : Nat → K Nat} (h : ∀ v, g v ≼ g' v) (v : Nat) (c : HCmd) : c.run g v ≼ c.run g' v := by
-  cases c <;> unfold HCmd.run <;> up [h]
+  cases c <;> unfold HCmd.run <;> first | exact Up.refl _ | up [h]
 
 theorem machRun_le {g g' : Nat → K Nat} (h : ∀ v, g v ≼ g' v) (v : Nat) : ∀ cs, machRun2 g v cs ≼ machRun2 g' v cs
   | [] => Up.refl _
@@ -156,6 +156,13 @@ theorem machRun_le {g g' : Nat → K Nat} (h : ∀ v, g v ≼ g' v) (v : Nat) : 
 theorem mach_le {g g' : Nat → K Nat} (h : ∀ v, g v ≼ g' v) (v : Nat) : mach2 g v ≼ mach2 g' v := by
   have := machRun_le h v
   unfold mach2
+  refine kbind_le (Up.refl _) fun x => ?_
+  split
+  · exact Up.refl _
+  · exact kbind_le (machRun_le h v _) fun _ => Up.refl _
+
+theorem machU_le {g g' : Nat → K Nat} (h : ∀ v, g v ≼ g' v) (v : Nat) : machU2 g v ≼ machU2 g' v := by
+  unfold machU2
   refine kbind_le (Up.refl _) fun x => ?_
   split
   · exact Up.refl _

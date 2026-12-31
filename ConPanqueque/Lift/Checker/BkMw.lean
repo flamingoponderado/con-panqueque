@@ -34,9 +34,10 @@ variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g0 : State} {s s' 
 theorem Kx.cnt (x : Kx V G g0 s) (hφ : s'.ffi = s.ffi) (hm : ∀ q, q ≠ 68719483168 → s'.mem q = s.mem q) : ∃ y : Kx V G g0 s', (∀ k Z, x.Le k Z y) ∧ y.top = x.top := by
   have ne : ∀ {q : W}, q.toNat ≠ 68719483168 → q ≠ 68719483168 := fun h e => h (by rw [e]; rfl)
   refine ⟨{ x with Q := { x.Q with S := { x.Q.S with fe := s'.mem }, inv := x.Q.inv.prs (by rw [hφ]; exact .refl _) fun q hq => hm q fun c => hq (by subst c; unfold Prs; decide) },
-                   tab := fun t ht => (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => hm a (ne (by have := mOwn ht ha; omega)), topE := (hm _ (by decide)).trans x.topE }, fun k Z => ?_, rfl⟩
+                   tab := fun t ht => (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => hm a (ne (by have := mOwn ht ha; omega)), topE := (hm _ (by decide)).trans x.topE,
+                   sea := x.sea.move (fun w t h => den_mem (fun q q1 q2 => hm q (ne (by omega))) h) fun a ha => hm a (ne (by unfold SeA at ha; omega)) }, fun k Z => ?_, rfl⟩
   refine ⟨⟨by rw [hφ]; exact .refl _, rfl, fun _ _ h => h, fun w t h => den_mem (fun q q1 q2 => hm q (ne (by omega))) h, fun _ h => ⟨h, rfl⟩, fun q _ hq _ => hm q fun c => hq (.inr (.inr (.inr (.inl (by rw [c]; rfl))))),
-    Nat.le_refl _, fun _ _ => rfl, fun _ _ => rfl, fun _ h => ⟨h, rfl⟩, fun _ h => ⟨h, rfl⟩⟩, fun _ h => h, Nat.le_refl _, fun q hq _ => hm q (ne (by unfold Arn at hq; omega)), fun q hq _ => hm q (ne (by unfold Pst at hq; omega))⟩
+    Nat.le_refl _, fun _ _ => rfl, fun _ _ => rfl, fun _ h => ⟨h, rfl⟩, fun _ h => ⟨h, rfl⟩⟩, fun _ h => h, Nat.le_refl _, fun q hq _ => hm q (ne (by unfold Arn at hq; omega)), fun q hq _ => hm q (ne (by unfold Pst at hq; omega)), fun _ => rfl⟩
 end
 
 section

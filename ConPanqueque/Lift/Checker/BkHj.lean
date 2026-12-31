@@ -304,7 +304,7 @@ theorem Kx.slSnoc (x : Kx V G g0 s) {lo n : Nat} {p : W} {sl : List ClassSlot} (
   have ht := x.th
   have e := soA_nat (p := p) (i := sl.length) (by omega) (by omega)
   obtain ⟨y, l1, l2, -⟩ := x.pln (s' := ⟨m7, s.clock, s.ffi⟩) (Z := fun q => p.toNat ≤ q.toNat ∧ q.toNat < lo) (k := p.toNat) (.refl _) (fun q hq => hm q (by omega)) (fun q hq => by unfold Pln Cel BvW; omega) fun q hq _ => by omega
-  have L : x.Le p.toNat NoW y := { l1 with ps := fun q q1 _ => l1.ps q q1 fun e => by unfold Pst at q1; omega }
+  have L : x.Le p.toNat NoW y := { l1 with ps := fun q q1 _ => l1.ps q q1 fun e => by unfold Pst at q1; omega, se := fun _ => l1.se fun e => by have hs : (292057776656 : W).toNat = 292057776656 := rfl; omega }
   have F : x.Frd (fun a => p.toNat ≤ a ∧ a < lo) (⟨m7, s.clock, s.ffi⟩ : St σ) := fun a a4 a1 a2 a3 => by
     have := align8_toNat a
     exact ld32_congr a4 (hm _ (by omega))

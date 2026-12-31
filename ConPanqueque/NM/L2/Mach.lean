@@ -27,6 +27,16 @@ structure Later (s s' : State) : Prop where
 theorem Later.trans {a b c : State} (h1 : Later a b) (h2 : Later b c) : Later a c :=
   ⟨h1.le.trans h2.le, h2.wf, h2.cok, h2.inj, h2.t.trans h1.t, h2.org.trans h1.org, h2.cov⟩
 
+/-- `s'` is a later state of the stores, with the same tables and new origins from the list `L` only: what `eval` does. -/
+structure LaterO (s s' : State) (L : List OrgE) : Prop where
+  le : s.Le s'
+  wf : s'.WF
+  cok : s'.COK
+  inj : s'.atoms.Inj
+  t : s'.c.t = s.c.t
+  org : ∃ more, s'.c.org = more ++ s.c.org ∧ ∀ p ∈ more, absO s' p ∈ L
+  cov : RCov s'
+
 /-- The rows of the column `w`, as values. -/
 def rows2 (s : State) (x y : Val) : Prop := ∃ p ∈ s.c.t.w, absV s p.1 = x ∧ absV s p.2 = y
 
@@ -41,10 +51,16 @@ noncomputable def move2 (s' : State) : K Unit := fun s _ =>
 def Met (v k : Nat) (K : Val) (s : State) : Prop :=
   VR s k K ∧ ∀ env, CtOK env s → Inv s → Reach env (rows2 s) (absV s v) K
 
+open Classical in
+/-- The closure `e`, `i`, `l`, met on the way from `v`, is evaluated; one policy point. -/
+noncomputable def org2 (v : Nat) (s' : State) (e : Expr) (i : Inst) (l : List Val) : K Unit := fun s _ =>
+  if ∀ env, CtOK env s → Inv s → LaterO s s' (orgsOf e ⟨i, l⟩) ∧ Reach env (rows2 s) (absV s v) (.thunk e i l) then .ok () s' [absOrg s'] else .err .internal
+
 noncomputable def HCmd.run (wh : Nat → K Nat) (v : Nat) : HCmd → K Unit
   | .move s' => move2 s'
   | .mark k K => guard2K (Met v k K) >>= fun _ => putW2 k k
   | .red x X => guard2K (Met v x X) >>= fun _ => wh x >>= fun _ => pure ()
+  | .org s' e i l => org2 v s' e i l
 
 noncomputable def machRun2 (wh : Nat → K Nat) (v : Nat) : List HCmd → K Unit
   | [] => pure ()
@@ -89,6 +105,50 @@ theorem sim_move {pre : State → Prop} {s' : State} :
   · rw [ite_eq_left hg]
     have g := hg env hT.ct hI
     exact fun _ => ⟨hI.grow g.le g.wf g.cok g.inj g.t g.cov, g.le, (), t, rfl, hT.grow hI g.le g.t g.org, rfl, trivial⟩
+  · rw [ite_eq_right hg]; trivial
+
+theorem sim_org {v : Nat} {X : Val} {s' : State} {e : Expr} {i : Inst} {l : List Val} :
+    Sim env tr (fun s => VR s v X) (org2 v s' e i l)
+      (guardS (fun st => Reach env (rowsW st) X (.thunk e i l)) >>= fun _ => putOrgs (Policy.trace tr) (orgsOf e ⟨i, l⟩)) fun _ _ _ => True := by
+  intro hh s t hI hp hT
+  unfold org2
+  by_cases hg : ∀ env, CtOK env s → Inv s → LaterO s s' (orgsOf e ⟨i, l⟩) ∧ Reach env (rows2 s) (absV s v) (.thunk e i l)
+  · rw [ite_eq_left hg]
+    obtain ⟨g, hr⟩ := hg env hT.ct hI
+    intro hag
+    have hr' : Reach env (rowsW t) X (.thunk e i l) := by
+      have := hr.mono fun x y h => rows2_rel hT h
+      rwa [hp.2] at this
+    have hI' := hI.grow g.le g.wf g.cok g.inj g.t g.cov
+    obtain ⟨more, hmore, hin⟩ := g.org
+    have hsub : ∀ p ∈ absOrg s', p ∈ t.org ++ orgsOf e ⟨i, l⟩ := by
+      intro p hp
+      unfold absOrg at hp
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+      rw [hmore] at hq
+      rcases List.mem_append.mp (List.mem_reverse.mp hq) with hq | hq
+      · exact List.mem_append_right _ (hin q hq)
+      · refine List.mem_append_left _ ?_
+        rw [hT.org, absO_le hI.wf g.le (hI.cok.org q hq)]
+        exact List.mem_map.mpr ⟨q, List.mem_reverse.mpr hq, rfl⟩
+    refine ⟨hI', g.le, (), { t with clk := t.clk + 1, org := absOrg s' }, ?_, ?_, rfl, trivial⟩
+    · show M.bind (guardS _) _ t = _
+      unfold M.bind guardS
+      rw [ite_eq_left hr']
+      show Out.ok () ((Policy.trace tr).f { t with org := t.org ++ orgsOf e ⟨i, l⟩ }) = _
+      rw [trace_f (st := { t with org := t.org ++ orgsOf e ⟨i, l⟩ }) (agree_one hag) hsub]
+    · refine ⟨?_, ?_, ?_, rfl, ?_, ?_, hT.ct.mono hI.wf g.le, (hT.ty.grow hI.wf hI.ty g.le g.t).st rfl rfl rfl⟩
+      · rw [g.t, absP_le hI.wf g.le hI.wcc]; exact hT.wcc
+      · rw [g.t, absP_le hI.wf g.le hI.w]; exact hT.w
+      · rw [g.t, absP_le hI.wf g.le hI.red]; exact hT.red
+      · rw [g.t]
+        intro p hp
+        rw [absV_le' hI.wf g.le (hI.red p hp).1.2]
+        exact hT.dred p hp
+      · rw [g.t]
+        intro p hp
+        rw [absV_le' hI.wf g.le (hI.unf p hp).1.2, absV_le' hI.wf g.le (hI.unf p hp).2.2]
+        exact hT.unf p hp
   · rw [ite_eq_right hg]; trivial
 
 theorem sim_hintP {pre : State → Prop} :
@@ -209,6 +269,14 @@ theorem sim_machRun (hwh : ∀ v X, Sim env tr (fun s => VR s v X) (wh2 v) (whS 
       refine Sim.bind (Sim.keepV ((hwh x Y).pre fun s _ h => by subst h; exact hm.1) hv1) fun _ _ => ?_
       exact Sim.pure fun s _ h => h.1
 
+    | org s' e i l =>
+      show Sim env tr _ (org2 v s' e i l >>= fun _ => machRun2 wh2 v cs)
+        (guardS (fun st => Reach env (rowsW st) X (.thunk e i l)) >>= fun _ => putOrgs (Policy.trace tr) (orgsOf e ⟨i, l⟩) >>= fun _ =>
+          machRunS (Policy.trace tr) env whS X (cs.filterMap HCmd.ev)) _
+      refine Sim.eqS (M.bind_assoc _ _ _).symm ?_
+      refine Sim.bind sim_org fun _ _ => ?_
+      exact (sim_machRun hwh cs).pre fun s _ ⟨_, s0, hI0, hv0, hle⟩ => hv0.mono hI0.wf hle
+
 /-- **A run of the head machine on the flat stores is one of the first layer.** -/
 theorem sim_mach (hwh : ∀ v X, Sim env tr (fun s => VR s v X) (wh2 v) (whS X) fun _ _ _ => True) :
     Sim env tr (fun s => VR s v X) (mach2 wh2 v) (machS (Policy.trace tr) env whS X)
@@ -228,5 +296,36 @@ theorem sim_mach (hwh : ∀ v X, Sim env tr (fun s => VR s v X) (wh2 v) (whS X) 
       rwa [hv.1.2] at this
     · exact Sim.pure fun s _ h => ⟨⟨by rw [Option.map_some, h.1.1.2], fun r' hr => by cases hr; exact h.1.1.1⟩,
         fun r' hr => by cases hr; exact h.1.2.1⟩
+
+/-! ## One step of conversion -/
+
+/-- What the result of a step must satisfy: the machine's rules derive it; it need not be a normal form. -/
+def DoneU (v r : Nat) (Y : Val) (s : State) : Prop :=
+  VR s r Y ∧ ∀ env, CtOK env s → Inv s → MRed env (rows2 s) (absV s v) Y
+
+/-- **A step of the head machine from `v`** (`m_srun` of `12_red_m.pk`). -/
+noncomputable def machU2 (wh : Nat → K Nat) (v : Nat) : K (Option Nat) :=
+  K.hint >>= fun h =>
+    match h with
+    | none => pure none
+    | some (cs, r, Y) => machRun2 wh v cs >>= fun _ => guard2K (DoneU v r Y) >>= fun _ => pure (some r)
+
+/-- **A step on the flat stores is a run of the first layer.** -/
+theorem sim_machU (hwh : ∀ v X, Sim env tr (fun s => VR s v X) (wh2 v) (whS X) fun _ _ _ => True) :
+    Sim env tr (fun s => VR s v X) (machU2 wh2 v) (machS (Policy.trace tr) env whS X) OptR := by
+  unfold machU2 machS
+  refine Sim.bind sim_hint fun h e => ?_
+  refine Sim.fix fun s1 hI1 ⟨he, s0, hI0, hv0, hle⟩ => ?_
+  subst he
+  have hv1 := hv0.mono hI0.wf hle
+  cases h with
+  | none => exact Sim.pure fun s _ _ => ⟨rfl, fun _ h => nomatch h⟩
+  | some p =>
+    obtain ⟨cs, r, Y⟩ := p
+    refine Sim.bind ((sim_machRun hwh cs).pre fun s _ h => by subst h; exact hv1) fun _ _ => ?_
+    refine Sim.bind (R := fun s _ _ => DoneU v r Y s) (sim_chk fun s t hI hv hT hd => ?_) fun _ _ => ?_
+    · have := (hd.2 env hT.ct hI).mono fun x y h => rows2_rel hT h
+      rwa [hv.1.2] at this
+    · exact Sim.pure fun s _ h => ⟨by rw [Option.map_some, h.1.1.2], fun r' hr => by cases hr; exact h.1.1.1⟩
 
 end NM.L2

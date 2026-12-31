@@ -29,8 +29,8 @@ theorem Fd_nmrules (hctx : CtxOK C Nm.prog Nm.exns) (a b c d e : W) : Fd (σ := 
 theorem Kx.ofChk (x : Kx V G g0 s) (hφ : SameF s.ffi s'.ffi) (hs : ChkStep s.mem s'.mem) (hF : FrS C s'.mem x.Q.fs.atoms x.Q.B G.env) : ∃ y : Kx V G g0 s', (∀ k, x.Le k NoW y) ∧ y.top = x.top := by
   obtain ⟨Q', q1, -⟩ := x.Q.chk hφ hs hF
   have hm : ∀ q, BvW q → s'.mem q = s.mem q := fun q q1' => q1.mem q q1'.nqu (fun x => x.nbv q1') q1'.g
-  refine ⟨⟨x.g, x.sg, x.P, Q', x.top, x.qp, fun t ht => ?_, (hm _ (by unfold BvW; decide)).trans x.topE, x.t8, x.tl, x.th⟩,
-    fun k => ⟨q1.mono fun q hq => .inr (.inl (.inl hq)), fun _ p => p, Nat.le_refl _, fun q q1 _ => hm q (.arn q1), fun q q1 _ => hm q q1.bk⟩, rfl⟩
+  refine ⟨⟨x.g, x.sg, x.P, Q', x.top, x.qp, fun t ht => ?_, (hm _ (by unfold BvW; decide)).trans x.topE, x.t8, x.tl, x.th, x.gh, x.sea.move q1.den fun a ha => hm a ha.bv⟩,
+    fun k => ⟨q1.mono fun q hq => .inr (.inl (.inl hq)), fun _ p => p, Nat.le_refl _, fun q q1 _ => hm q (.arn q1), fun q q1 _ => hm q q1.bk, fun _ => rfl⟩, rfl⟩
   refine (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => hm a ?_
   have := mOwn ht ha
   unfold BvW; omega

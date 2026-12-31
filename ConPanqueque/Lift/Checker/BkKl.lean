@@ -43,7 +43,7 @@ structure Kx.CpS (x : Kx V G g0 s) (PB : List Expr) : Prop where
   cp : x.Ts (s.mem 292057776504) (PB.mapIdx fun j d => d.abstractRange 0 j)
 
 theorem Kx.CpS.no {x : Kx V G g0 s} {y : Kx V G g0 s'} {PB : List Expr} (h : x.CpS PB) (hl : x.Le x.top NoW y) : y.CpS PB := by
-  have c : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776800 → s'.mem q = s.mem q := fun q hq => hl.ps _ (by unfold Pst; omega) id
+  have c : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776696 → s'.mem q = s.mem q := fun q hq => hl.ps _ (by unfold Pst; omega) id
   exact ⟨(c _ (by decide)).trans h.rp, h.lt, by rw [c _ (by decide)]; exact hl.ts h.cp (Nat.le_refl _)⟩
 
 /-- Room for two entries more than a word counts. -/

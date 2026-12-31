@@ -123,7 +123,7 @@ fun m_close_w(n, e) {
     if r { var v = m_rb(r); f = fr_make_c(f, 0xFFFFFFFFFFFFFFFF, 1, 1, v); }
     else { f = fr_make_c(f, 0xFFFFFFFFFFFFFFFE, 1, 2, 0); }
   }
-  var v = eval(n, f);
+  var v = evalw(n, f);
   return v;
 }
 // the value of node n under e
@@ -131,9 +131,9 @@ fun m_close(n, e) {
   if (NTAG(n)) == N_BVAR { var r = m_look(NA(n), e); var v = m_rb(r); return v; }
   var m = NMW(n);
   if m >+ NMWTOP { m = NMWM(m); if m & OVF { var v = m_close_w(n, e); return v; } }
-  if e >=+ F0 { var v = eval(n, e); return v; }
+  if e >=+ F0 { var v = evalw(n, e); return v; }
   var inst = m_inst(e);
-  if m == 0 { var f = fr_root(inst); var v = eval(n, f); return v; }
+  if m == 0 { var f = fr_root(inst); var v = evalw(n, f); return v; }
   // the chunks that the node reaches into, and what is below them
   var src = 0; var k = 0;
   { var c = e;
@@ -157,7 +157,7 @@ fun m_close(n, e) {
   }
   var f = fr_make_n(src, n, b, k);
   st G_SS, b;
-  var v = eval(n, f);
+  var v = evalw(n, f);
   return v;
 }
 // read back: the value of a reference
@@ -1206,6 +1206,139 @@ fun m_run(hk, n, e) {
   while tr { var p = MADR(tr); st32 p, r; tr = ld32 (p + 4); }
   return r;
 }
+// may a single step evaluate the major of the recursor n?  Not where it may be a proof, or where the major is
+// looked at before its reduction (K, one rule)
+fun m_free(n) {
+  if (CFLAGS(n)) & CF_ISK { return 0; }
+  if (CNRULES(n)) <=+ 1 { return 0; }
+  var cj = RCTOR(CRULES(n));
+  if (CKIND(cj)) != K_CTOR { return 0; }
+  var ind = CINDUCT(cj);
+  if (CKIND(ind)) != K_IND { return 0; }
+  return ((CFLAGS(ind)) & CF_NEVERZ) != 0;
+}
+// The machine for one step of conversion, on a head and arguments as in m_run: the head is reduced up to the next definition
+// that is not an abbreviation.  A step passes SRMAX abbreviations at most, none after an evaluated reference: the unfolding of a
+// structural recursion has nothing but abbreviations, and one step would run it to its end.  The result is a reference that
+// need not be in weak-head normal form.  The cases of a node behind the application, and of an evaluated reference, are the
+// text of m_run (and its proofs).
+#define SRMAX 16
+fun m_srun(hk, n, e) {
+  var base = ld64 G_SS;
+  if hk >>> 4 { base = base - ((hk >>> 4) << 2); hk = hk & 15; }
+  var tr = 0;
+  var r = SRMAX;   // until there is a result: how many abbreviations may still be unfolded
+  while 1 {
+    if hk == 0 {
+      var q = n << 4;
+      var t = ld8 (q + 12);
+      if t == N_APP { n = m_args(n, e); q = n << 4; t = ld8 (q + 12); }
+      if t == N_LAM {
+        if (ld64 G_SS) == base {
+          r = m_new(16); var p = MADR(r); st32 p, 1; st32 p + 4, n; st32 p + 8, e; st32 p + 12, 0;
+          break;
+        }
+        e = m_beta(n, e, base);
+        n = ld64 G_MX;
+        continue;
+      }
+      if t == N_BVAR {
+        n = m_look(ld32 q, e);
+        // the closure of a lambda that is applied is entered at once (and is its own weak head normal form: kind 1)
+        if ISCELL(n) { if (ld64 G_SS) != base {
+          var p = MADR(n); var k = ld32 p;
+          if KEVAL(k) { var x = ld32 (p + 12); if ISCELL(x) { p = MADR(x); k = ld32 p; } }
+          if (k == 0) | (k == 1) | (k == 4) { var a = ld32 (p + 4); if (NTAG(a)) == N_LAM { n = a; e = ld32 (p + 8); st32 p, 1; continue; } }
+        } }
+        hk = 1; continue;
+      }
+      if t == N_CONST {
+        var ls = ld32 (q + 4);
+        if ls { var inst = m_inst(e); ls = lsinst(ls, inst); }
+        n = ld32 q; e = ls; hk = 2;
+        continue;
+      }
+      if t == N_APP {
+        var a = m_ref(ld32 (q + 4), e);
+        var sp = ld64 G_SS;
+        if sp >=+ SSEND { throw Err E_CAP; }
+        st32 sp, a; st G_SS, sp + 4;
+        n = ld32 q;
+        continue;
+      }
+      if t == N_LET {
+        var a = m_ref(ld32 (q + 4), e);
+        var sp = ld64 G_SS;
+        var c = m_new(16);
+        var p = MADR(c);
+        var inst = m_inst(e);
+        st32 p, inst; st32 p + 4, 1; st32 p + 8, e; st32 p + 12, a;
+        n = ld32 (q + 8); e = c;
+        continue;
+      }
+      if t == N_PROJ {
+        n = m_proj(n, e);
+        if n == 0 { r = m_projst(ld64 G_MX, base); break; }
+        hk = 1;
+        continue;
+      }
+      n = m_ref(n, e);
+      if ISCELL(n) { n = m_rb(n); }
+      hk = 1;
+      continue;
+    }
+    if hk == 1 {
+      // what is not evaluated is entered
+      if ISCELL(n) {
+        var p = MADR(n); var k = ld32 p;
+        if k == 5 { n = ld32 (p + 12); continue; }
+        if (k == 0) | (k == 4) { n = ld32 (p + 4); e = ld32 (p + 8); hk = 0; continue; }
+      } else { if n <+ VEND {
+        var k = VTAG(n);
+        if k == V_THUNK { n = n << 5; e = ld32 (n + 4); n = ld32 n; hk = 0; continue; }
+        if k == V_APP { m_push((VA(n)) << 2, VNARGS(n)); n = VHEAD(n); continue; }
+        if k == V_CONST { n = n << 5; e = ld32 (n + 4); n = ld32 n; hk = 2; continue; }
+      } }
+      r = m_force(n);
+      if (ld64 G_SS) == base { break; }
+      if ISLITR(r) { throw Err E_INTERNAL; }
+      if r <+ VEND {
+        if (VTAG(r)) == V_LAM { n = VA(r); e = VB(r); hk = 0; continue; }
+        var h = head_of(r);
+        if (VTAG(h)) != V_CONST { r = m_general(r, base); break; }
+        var k = nargs_of(r);
+        if k { m_push((VA(r)) << 2, k); }
+        n = VA(h); e = VB(h); hk = 2;
+        continue;
+      }
+      var p = MADR(r);
+      n = ld32 (p + 4); e = ld32 (p + 8); hk = 0;
+      if (ld32 p) == 2 { m_push(p + 20, ld32 (p + 16)); hk = 2; }
+      continue;
+    }
+    // a constant
+    var sp = ld64 G_SS;
+    var na = (sp - base) >>> 2;
+    var k = CKIND(n);
+    if k == K_DEFN { if ((CFLAGS(n)) & CF_REGULAR) == 0 { if (r - 1) <+ SRMAX { if (CNLPS(n)) == (LLLEN(e)) { if NATOP(n) { } else {
+      r = r - 1;
+      var x = CLPS(n);
+      n = CVAL(n); hk = 0;
+      if e { x = inst_mk(x, e); e = m_new(16); var p = MADR(e); st32 p, x; st32 p + 4, 0; st32 p + 8, 0; }
+      continue;
+    } } } } }
+    if k == K_REC { var mi = CMI(n); if na >+ mi { var fr = m_free(n); if fr {
+      var ap = (sp - 4) - (mi << 2);
+      var f = ld32 ap;
+      if ISLITR(f) { } else { f = m_force(f); }
+      var x = m_iota(n, e, mi, f);
+      if x { n = ld64 G_MX; e = x; hk = 0; continue; }
+    } } }
+    r = m_obj(n, e, base);
+    break;
+  }
+  return r;
+}
 // weak-head normal form of the closed value v by the machine; the caller has looked at its memo cell
 // the projection h (a value) applied to the references above b
 fun m_whp(h, b) {
@@ -1260,6 +1393,34 @@ fun m_wref(v) {
     if de == 0 { st32 (k << 5) + 28, k; }
   } } }
   return k;
+}
+// v, whose head is an unfoldable definition: its unfolding, reduced up to the next definition at the head
+fun m_step(v) {
+  var r = VRED(v);
+  if r { return r; }
+  var b = ld64 G_SS;
+  var md = ld64 G_MD;
+  if md == 0 { if ((ld64 G_MP) >+ MLIM) | ((ld64 G_MEP) == 0) { m_start(); } }
+  st G_MD, 1;
+  var mo = ld64 G_MO; st G_MO, VVD(v);
+  var h = v; var n = 0;
+  if (VTAG(v)) == V_APP {
+    h = VHEAD(v); n = VNARGS(v); var a = (VA(v)) << 2;
+    if (b + (n << 2)) >+ SSEND { throw Err E_CAP; }
+    var sp = b; var j = n;
+    while j { j = j - 1; st32 sp, ld32 (a + (j << 2)); sp = sp + 4; }
+    st G_SS, sp;
+  }
+  var c = VA(h); var e = VB(h);
+  var x = CLPS(c);
+  if e { x = inst_mk(x, e); e = m_new(16); var p = MADR(e); st32 p, x; st32 p + 4, 0; st32 p + 8, 0; }
+  var k = m_srun(n << 4, CVAL(c), e);
+  st G_MO, mo;
+  r = m_rb(k);
+  st G_MD, md;
+  r = whnf_core(r);
+  st32 (v << 4) + 12, r;
+  return r;
 }
 fun m_whnf(v) {
   var k = m_wref(v);

@@ -41,14 +41,15 @@ theorem Mv.intern {fs fs' : State} {r : VRec} {v : Nat} (hwf : fs.WF) (hc : fs.C
   have hc' := NM.L2.internV_c h
   exact .plain hle hwf' (hc.mono hwf hle hc') (fun q => by rw [ha]; exact q) (by rw [hc']) (by rw [hc']) (NM.L2.internV_plain hk h)
 
-/-- **`eval`**, under a frame that covers the node. -/
-theorem Mv.eval {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {n f v : Nat} {fs fs' : State} {fr : FRec} (h : Evals ops false n f fs v fs') (hf : fs.frames[f]? = some fr)
-    (hcv : ∀ env, CtOK env fs → Inv fs → CovF fs n f) : Mv fs fs' := fun env hct hI => by
+/-- **`eval`**, either copy, under a frame that covers the node. -/
+theorem laterO_eval {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {wr : Bool} {n f v : Nat} {fs fs' : State} {fr : FRec} (h : Evals ops wr n f fs v fs') (hf : fs.frames[f]? = some fr)
+    (hcv : ∀ env, CtOK env fs → Inv fs → CovF fs n f) {env : ConLeche.Env} (hct : CtOK env fs) (hI : Inv fs) :
+    NM.L2.LaterO fs fs' (NM.orgsOf (absN fs.atoms fs.nodes n) (absF fs f)) := by
   obtain ⟨K, h⟩ := h
   have h := h K (Nat.le_refl _)
   obtain ⟨a1, a2, a3, -, -, -, a7⟩ := NM.L2.eval_sim hops hI.wf hI.cok hf h
-  obtain ⟨more, o1, o2, -⟩ := a7.org
-  exact ⟨a1, a2, a3, a7.inj hk hI.inj, a7.t, by rw [o1, o2 rfl]; rfl, NM.L2.eval_rcov hops hI.wf hI.cok hI.cov hf (hcv env hct hI) h⟩
+  obtain ⟨more, o1, -, o3⟩ := a7.org
+  exact ⟨a1, a2, a3, a7.inj hk hI.inj, a7.t, ⟨more, o1, fun p hp => o3 p hp _ (.refl _)⟩, NM.L2.eval_rcov hops hI.wf hI.cok hI.cov hf (hcv env hct hI) h⟩
 
 /-! ## What the machine meets -/
 

@@ -584,22 +584,20 @@ theorem whnf_knot {M : Nat} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV
     (hSx : ∀ k, (Sx k).core = NM.L2.core2 ops (Sb k) k) (hSp : ∀ k, (Sx k).proj = NM.L2.proj2 (Sb k)) (hCt : CtRd L T nn) (hLit : ProjLitAt L T Sb nn)
     (hI : ∀ N, N < M → WhAt L T Sx nn N → WnAt L T Sx nn N → IotaAt L T Sx Sb nn N) (hLi : ∀ N, N < M → WhAt L T Sx nn N → WnAt L T Sx nn N → LitAt L T Sx nn N)
     (hUn : ∀ N, N < M → WhAt L T Sx nn N → WnAt L T Sx nn N → UnfAt L T Sx nn N)
-    (hMw : ∀ N, N < M → WhAt L T Sx nn N → WfAt L T Sx nn N → WgAt L T Sx nn N → MwAt L T Sx nn N) : ∀ N, N ≤ M → WhAt L T Sx nn N ∧ WnAt L T Sx nn N := by
+    (hMw : ∀ N, N < M → WhAt L T Sx nn N → WfAt L T Sx nn N → WgAt L T Sx nn N → MwAt L T Sx nn N) : ∀ N, N ≤ M → WhAt L T Sx nn N ∧ WfAt L T Sx nn N ∧ WgAt L T Sx nn N := by
   have hPj := proj_wp hCt hLit
-  have key : ∀ N, N ≤ M → WhAt L T Sx nn N ∧ WfAt L T Sx nn N ∧ WgAt L T Sx nn N := by
-    intro N
-    induction N with
-    | zero => exact fun _ => ⟨fun _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _), fun _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _), fun _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _)⟩
-    | succ N ih =>
-      intro hM
-      have hN : N < M := hM
-      obtain ⟨h1, h2, h3⟩ := ih (Nat.le_of_lt hN)
-      have h2n := h2.wn
-      have hC : CoreAt L T Sx nn (N + 1) := fun ty b s I fs v hl h hv =>
-        core_step_wp hctx hops hV hE hSx hCt.kind hPj h1 (hI N hN h1 h2n) (Nat.le_of_lt_succ hl) h hv
-      exact ⟨whnf_core_wp hctx hV hC, fun ty b s I fs v hl h hv => whnf_wp hctx hV h3 (hMw N hN h1 h2 h3) hCt.kind (Nat.le_of_lt_succ hl) h hv, fun ty b s I fs v hl h hv =>
-        whnf_g_wp hctx hops hV hE hSp hPj h1 h2 hCt.kind (hLi N hN h1 h2n) (hUn N hN h1 h2n) (Nat.le_of_lt_succ hl) h hv⟩
-  exact fun N hN => ⟨(key N hN).1, (key N hN).2.1.wn⟩
+  intro N
+  induction N with
+  | zero => exact fun _ => ⟨fun _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _), fun _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _), fun _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _)⟩
+  | succ N ih =>
+    intro hM
+    have hN : N < M := hM
+    obtain ⟨h1, h2, h3⟩ := ih (Nat.le_of_lt hN)
+    have h2n := h2.wn
+    have hC : CoreAt L T Sx nn (N + 1) := fun ty b s I fs v hl h hv =>
+      core_step_wp hctx hops hV hE hSx hCt.kind hPj h1 (hI N hN h1 h2n) (Nat.le_of_lt_succ hl) h hv
+    exact ⟨whnf_core_wp hctx hV hC, fun ty b s I fs v hl h hv => whnf_wp hctx hV h3 (hMw N hN h1 h2 h3) hCt.kind (Nat.le_of_lt_succ hl) h hv, fun ty b s I fs v hl h hv =>
+      whnf_g_wp hctx hops hV hE hSp hPj h1 h2 hCt.kind (hLi N hN h1 h2n) (hUn N hN h1 h2n) (Nat.le_of_lt_succ hl) h hv⟩
 
 end
 end ConPanqueque.Lift.Stores

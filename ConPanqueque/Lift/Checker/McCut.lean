@@ -55,6 +55,8 @@ cut_def runBody := Nm.s_m_run at k m k m m i
 cut_def runNode := runBody at m a
 cut_def runRef := runBody at k m a
 cut_def runConst := runBody at k k
+-- a reference that is not a constant's
+cut_def refRest := runRef at k
 -- a node
 cut_def nodeApp1 := runNode at k m m a
 cut_def nodeR1 := runNode at k m k
@@ -80,4 +82,6 @@ cut_def constObj := constR2 at k
 -- the unfolding of a definition
 cut_def defNat := constDef at k m
 cut_def defR1 := constDef at k k
+-- the unfolding itself
+cut_def defDelta := defR1 at k k k k k k a k k k
 end ConPanqueque.Lift.Stores

@@ -104,8 +104,8 @@ theorem Kx.ctx (x : Kx V G g0 s) (Y : Gy G) {n k : Nat} {a b md out : W} {A B : 
   have hh := x.th
   refine (x.Q.ctx V Y (md := md) ha hb h1 h2 hn (by omega) o2 (by omega)).imp (fun r s7 ⟨g', Q', sg, ls, q, q1, q2, q3, q4, q5, q6⟩ => ?_) fun _ _ _ x => x
   have hm : ∀ q, BvW q → ¬ Arn q → s7.mem q = s.mem q := fun q a1 a2 => q1.mem q a1.nqu a2 a1.g
-  refine ⟨⟨g', _, _, Q', x.top, x.qp.seq q6, fun t ht => (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => ?_, (hm _ (by unfold BvW; decide) (by unfold Arn; decide)).trans x.topE, x.t8, x.tl, x.th⟩,
-    ls.map Q'.fs.atoms.lvl, ls.map nw, q, ⟨q1.mono fun q hq => .inl (.arn hq), fun _ p => p.1, Nat.le_refl _, fun q a1 a2 => q4.rest q a1.g fun j hj e => ?_, fun q a1 _ => hm q a1.bk fun a2 => by unfold Pst at a1; unfold Arn at a2; omega⟩,
+  refine ⟨⟨g', _, _, Q', x.top, x.qp.seq q6, fun t ht => (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => ?_, (hm _ (by unfold BvW; decide) (by unfold Arn; decide)).trans x.topE, x.t8, x.tl, x.th, x.gh, x.sea.move q1.den fun a ha => hm a ha.bv fun a2 => by unfold SeA at ha; unfold Arn at a2; omega⟩,
+    ls.map Q'.fs.atoms.lvl, ls.map nw, q, ⟨q1.mono fun q hq => .inl (.arn hq), fun _ p => p.1, Nat.le_refl _, fun q a1 a2 => q4.rest q a1.g fun j hj e => ?_, fun q a1 _ => hm q a1.bk fun a2 => by unfold Pst at a1; unfold Arn at a2; omega, fun _ => rfl⟩,
     q2, rfl, by rw [List.length_map, q3], by rw [List.length_map, q3], fun j hj => ?_, fun j hj hj' => ?_, fun _ p => p⟩
   · have := ad4_toNat (p := out) (i := j) (by omega)
     have := align8_toNat (ad4 out j)

@@ -116,7 +116,7 @@ theorem Kx.row128 (x : Kx V G g0 s) {a : W} (h8 : a.toNat % 8 = 0) (hlo : 283467
     ∃ y : Kx V G g0 (⟨m7, s.clock, s.ffi⟩ : St σ), x.Le a.toNat NoW y ∧ y.top = x.top ∧ x.Frd (fun b => a.toNat ≤ b ∧ b < a.toNat + 128) (⟨m7, s.clock, s.ffi⟩ : St σ) := by
   have ht := x.th
   obtain ⟨y, l1, l2, -⟩ := x.pln (s' := ⟨m7, s.clock, s.ffi⟩) (Z := fun q => a.toNat ≤ q.toNat ∧ q.toNat < a.toNat + 128) (k := a.toNat) (.refl _) (fun q hq => hm q (by omega)) (fun q hq => by unfold Pln Cel BvW; omega) fun q hq _ => hq.1
-  refine ⟨y, { l1 with ps := fun q q1 _ => l1.ps q q1 fun e => by unfold Pst at q1; omega }, l2, fun b b4 b1 b2 b3 => ?_⟩
+  refine ⟨y, { l1 with ps := fun q q1 _ => l1.ps q q1 fun e => by unfold Pst at q1; omega, se := fun _ => l1.se fun e => by have hs : (292057776656 : W).toNat = 292057776656 := rfl; omega }, l2, fun b b4 b1 b2 b3 => ?_⟩
   have := align8_toNat b
   exact ld32_congr b4 (hm _ (by omega))
 

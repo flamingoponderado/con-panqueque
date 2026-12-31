@@ -115,11 +115,6 @@ theorem Kx.callR (x : Kx V G g0 s) {Φ : W → Prop} {α : Type} {f : PM σ W} {
     (hk : ∀ w s' (y : Kx V G g0 s'), (∀ k Z, x.Le k Z y) → y.top = x.top → s'.mem = s.mem → Φ w → wp (κ w) Q X s') : wp (PM.call f κ PM.throw) Q X s :=
   wp_call (h.imp (fun w s' ⟨h1, h2, h3⟩ => hk w s' (x.still h2 h3) (fun _ _ => x.le_still h2 h3) rfl h2 h1) fun _ _ _ q => wp_throw q)
 
-theorem if1 {p : Prop} [Decidable p] : ((if p then (1 : W) else 0) = 0 ↔ ¬ p) := by
-  by_cases h : p
-  · rw [ite_eq_left h]; exact ⟨fun e => absurd e (by decide), fun e => absurd h e⟩
-  · rw [ite_eq_right h]; exact ⟨fun _ => h, fun _ => rfl⟩
-
 /-- **`xo_fn`**: the head of a spine. -/
 theorem Kx.fn (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : wp (Nm.l_xo_fn C N) (x.Rd fun w => x.D w t.getAppFn) X s := by
   dsimp only [Nm.l_xo_fn, Nm.s_xo_fn]

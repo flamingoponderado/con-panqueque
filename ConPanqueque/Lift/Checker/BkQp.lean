@@ -71,6 +71,7 @@ structure Kx.Tl (x : Kx V G g0 s) (p : W) (cap : Nat) (es : List QE) : Prop wher
   pl : p.toNat % 8 = 0 ∧ 283467841536 ≤ p.toNat ∧ p.toNat + 8 * (cap + 1) ≤ x.top
   le : es.length ≤ cap
   ent : ∀ j (hj : j < es.length), ∃ w l, ld32 C s.mem (pr8 p j) = some w ∧ ld32 C s.mem (pr8 p j + 4) = some l ∧ x.D w es[j].ty ∧ x.Ls l es[j].ls
+  se : x.gh = (qC es, qT es)
 
 /-- The words of the array's cells. -/
 def TlC (q : W) : Prop := q = 292057776656 ∨ q = 292057776664
@@ -79,7 +80,7 @@ theorem Kx.Tl.moveA {x : Kx V G g0 s} {p : W} {cap : Nat} {es : List QE} (h : x.
   obtain ⟨p1, p2, p3⟩ := h.pl
   have hx := x.th
   have hle := h.le
-  refine ⟨(hl.ps _ (by unfold Pst; decide) fun z => hZ _ z (.inl rfl)).trans h.nq, (hl.ps _ (by unfold Pst; decide) fun z => hZ _ z (.inr rfl)).trans h.qb, ⟨p1, p2, Nat.le_trans p3 hl.top⟩, hle, fun j hj => ?_⟩
+  refine ⟨(hl.ps _ (by unfold Pst; decide) fun z => hZ _ z (.inl rfl)).trans h.nq, (hl.ps _ (by unfold Pst; decide) fun z => hZ _ z (.inr rfl)).trans h.qb, ⟨p1, p2, Nat.le_trans p3 hl.top⟩, hle, fun j hj => ?_, (hl.se fun z => hZ _ z (.inl rfl)).trans h.se⟩
   obtain ⟨w, l, h1, h2, h3, h4⟩ := h.ent j hj
   obtain ⟨a1, a2⟩ := pr8_nat (p := p) (j := j) (by omega) (by omega)
   have st : ∀ a : W, a.toNat % 4 = 0 → p.toNat ≤ a.toNat → a.toNat < p.toNat + 8 * (cap + 1) → ld32 C s'.mem a = ld32 C s.mem a := fun a b1 b2 b3 => by
@@ -102,7 +103,7 @@ theorem Kx.Tl.toQB {x : Kx V G g0 s} {p : W} {cap : Nat} {es : List QE} (h : x.T
   obtain ⟨p1, p2, p3⟩ := h.pl
   have hx := x.th
   have hle := h.le
-  refine ⟨⟨h.nq, h.qb, ⟨p1, p2, by show _ + 8 * es.length ≤ _; omega⟩, fun j hj => ?_, ?_, fun q => (qC_pos q).1⟩, by show _ + 8 * es.length ≤ _; omega, hs, hl, hy⟩
+  refine ⟨⟨h.nq, h.qb, ⟨p1, p2, by show _ + 8 * es.length ≤ _; omega⟩, fun j hj => ?_, ?_, fun q => (qC_pos q).1⟩, by show _ + 8 * es.length ≤ _; omega, hs, hl, hy, h.se⟩
   · have hj : j < es.length := hj
     obtain ⟨w, l, h1, h2, h3, i, rfl, h4, h5, -⟩ := h.ent j hj
     have := nls_lt x.Q
@@ -127,10 +128,14 @@ theorem Kx.qInit (x : Kx V G g0 s) {cap : Nat} (hc : cap < 2 ^ 30) : wp (Nm.l_q_
   obtain ⟨o1, z, z1, z2, -⟩ := y.st64 (Z := TlC) (k := y.top) (a := 292057776664) (v := p) (by decide) (by unfold Pln Cel BvW; decide) (by unfold Arn; decide) fun _ => .inr rfl
   refine wp_upd o1 ?_
   obtain ⟨o2, u, u1, u2, -⟩ := z.st64 (Z := TlC) (k := z.top) (a := 292057776656) (v := 0) (by decide) (by unfold Pln Cel BvW; decide) (by unfold Arn; decide) fun _ => .inl rfl
-  refine wp_upd o2 (wp_pure ⟨u, p, (xy.no.trans z1 xy.top).trans u1 (Nat.le_trans xy.top z1.top), ⟨upd1_self (upd1 s2.mem 292057776664 p) 292057776656 0, ?_, ?_, Nat.zero_le _, fun j hj => absurd hj (Nat.not_lt_zero _)⟩, y2⟩)
-  · exact (upd1_ne (a := 292057776656) (upd1 s2.mem 292057776664 p) 0 (show (292057776664 : W) ≠ 292057776656 by decide)).trans (upd1_self s2.mem 292057776664 p)
+  refine wp_upd o2 ?_
+  obtain ⟨o3, v, v1, v2, v3⟩ := u.seal0 (qC []) (qT [])
+  refine wp_upd o3 (wp_pure ⟨v, p, ((xy.no.trans z1 xy.top).trans u1 (Nat.le_trans xy.top z1.top)).trans ((v1 x.top).mono (Nat.le_refl _) fun _ => .inl) (Nat.le_refl _), ⟨?_, ?_, ?_, Nat.zero_le _, fun j hj => absurd hj (Nat.not_lt_zero _), v3⟩, y2⟩)
+  · exact (upd1_ne (a := 292057776696) (upd1 (upd1 s2.mem 292057776664 p) 292057776656 0) 0 (show (292057776656 : W) ≠ 292057776696 by decide)).trans (upd1_self (upd1 s2.mem 292057776664 p) 292057776656 0)
+  · refine (upd1_ne (a := 292057776696) (upd1 (upd1 s2.mem 292057776664 p) 292057776656 0) 0 (show (292057776664 : W) ≠ 292057776696 by decide)).trans ?_
+    exact (upd1_ne (a := 292057776656) (upd1 s2.mem 292057776664 p) 0 (show (292057776664 : W) ≠ 292057776656 by decide)).trans (upd1_self s2.mem 292057776664 p)
   · have := x.t8; have := x.tl
-    exact ⟨by omega, by omega, by rw [u2, z2]; omega⟩
+    exact ⟨by omega, by omega, by rw [v2, u2, z2]; omega⟩
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 2000000 in
@@ -175,12 +180,17 @@ theorem Kx.qPush {r0 : St σ} (x0 : Kx V G g0 r0) {p : W} {cap : Nat} {es : List
   refine wp_call ((z.dec.tput hzi (hz.nm (xz.nm h1)) (t := 8) (by decide) (by decide) (v := nw (es.length + 1)) (by rw [nw_toNat (by omega)]; omega)).imp (fun _ s3 ⟨u, u1, u2, u3⟩ => wp_pure ?_) fun _ _ _ q => wp_throw q)
   show wp (PM.upd (fun x_1 => ConPanqueque.Lift.st64 C x_1 292057776656 (nw es.length + 1)) _) _ _ _
   rw [es1]
-  obtain ⟨o1, v, v1, v2, -⟩ := u.st64 (Z := TlC) (k := p.toNat + 8 * (cap + 1)) (a := 292057776656) (v := nw (es.length + 1)) (by decide) (by unfold Pln Cel BvW; decide) (by unfold Arn; decide) fun _ => .inl rfl
+  obtain ⟨o1, v0, v10, v20, -⟩ := u.st64 (Z := TlC) (k := p.toNat + 8 * (cap + 1)) (a := 292057776656) (v := nw (es.length + 1)) (by decide) (by unfold Pln Cel BvW; decide) (by unfold Arn; decide) fun _ => .inl rfl
   refine wp_upd o1 (wp_pure ?_)
   have zu : z.Le (p.toNat + 8 * (cap + 1)) ImW u := (z.le_dec (Z := ImW)).trans (u1 _) (Nat.le_refl _)
   have im1 : ∀ q, ImW q → ¬ TlC q := fun q hq ht => by
     have := ownIm hq
     rcases ht with rfl | rfl <;> revert this <;> decide
+  have ugh : u.gh = (qC es, qT es) := (zu.se fun q => im1 _ q (.inl rfl)).trans ((xz.se id).trans h.se)
+  obtain ⟨v, v1, v2, v3⟩ : ∃ v : Kx V G g0 (⟨upd1 s3.mem 292057776656 (nw (es.length + 1)), s3.clock, s3.ffi⟩ : St σ), u.Le (p.toNat + 8 * (cap + 1)) TlC v ∧ v.top = u.top ∧ v.gh = (qC (es ++ [e]), qT (es ++ [e])) := by
+    have a1 : Sea (qC es) (qT es) u.g s3 u.Q := by have := u.sea; rw [ugh] at this; exact this
+    have a2 : Sea (qC (es ++ [e])) (qT (es ++ [e])) v0.g _ v0.Q := (a1.push (by show (es ++ [e]).length = _; rw [List.length_append]; rfl)).move v10.q.den fun a ha => upd1_ne _ _ fun c => by subst c; revert ha; unfold SeA; decide
+    exact ⟨v0.wg a2, v10.trans (v0.le_wg a2 (.inl rfl)) (Nat.le_refl _), v20, rfl⟩
   have xv : x.Le (p.toNat + 8 * es.length) (fun q => TlC q ∨ ImW q) v := (xz.no.trans (zu.mono (by omega) fun _ => .inr) (Nat.le_refl _)).trans (v1.mono (by omega) fun _ => .inl) (Nat.le_refl _)
   have tl8 : ∀ a : W, TlC a → ¬ Arn a := fun a h => by rcases h with rfl | rfl <;> (unfold Arn; decide)
   have rd : ∀ a : W, a.toNat % 4 = 0 → p.toNat ≤ a.toNat → a.toNat < p.toNat + 8 * (cap + 1) → ld32 C (upd1 s3.mem 292057776656 (nw (es.length + 1))) a = ld32 C m2 a := fun a b1 b2 b3 => by
@@ -189,7 +199,7 @@ theorem Kx.qPush {r0 : St σ} (x0 : Kx V G g0 r0) {p : W} {cap : Nat} {es : List
   have ne : ∀ {j : Nat}, j < es.length → pr8 p j ≠ pr8 p es.length ∧ pr8 p j ≠ pr8 p es.length + 4 ∧ pr8 p j + 4 ≠ pr8 p es.length ∧ pr8 p j + 4 ≠ pr8 p es.length + 4 := fun {j} hj => by
     obtain ⟨b1, b2⟩ := pr8_nat (p := p) (j := j) (by omega) (by omega)
     refine ⟨fun q => ?_, fun q => ?_, fun q => ?_, fun q => ?_⟩ <;> (have := congrArg BitVec.toNat q; omega)
-  refine ⟨v, xv.mono (by omega) (fun _ h => h), by rw [v2, u2]; exact z2.trans y2, ⟨?_, ?_, ⟨p1, p2, ?_⟩, by rw [List.length_append]; exact hc, fun j hj => ?_⟩, v1.im u3 fun q hq h => im1 q h hq, fun q q1 q2 => ?_⟩
+  refine ⟨v, xv.mono (by omega) (fun _ h => h), by rw [v2, u2]; exact z2.trans y2, ⟨?_, ?_, ⟨p1, p2, ?_⟩, by rw [List.length_append]; exact hc, fun j hj => ?_, v3⟩, v1.im u3 fun q hq h => im1 q h hq, fun q q1 q2 => ?_⟩
   rotate_right
   · have g1 := align8_toNat (pr8 p es.length)
     have g2 := align8_toNat (pr8 p es.length + 4)

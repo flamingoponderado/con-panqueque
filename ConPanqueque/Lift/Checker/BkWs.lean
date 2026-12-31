@@ -123,7 +123,7 @@ theorem Kx.Le.lz {k : Nat} {Z : W → Prop} {x : Kx V G g0 s} {y : Kx V G g0 s'}
   exact ⟨j, h1, (h.q.ls j h2).1, (h.q.ls j h2).2.trans h3⟩
 
 /-- Words that stay. -/
-theorem Kx.Le.half {k : Nat} {Z : W → Prop} {x : Kx V G g0 s} {y : Kx V G g0 s'} (h : x.Le k Z y) {a : W} (h4 : a.toNat % 4 = 0) (hp : 292057776128 ≤ a.toNat ∧ a.toNat < 295279001600) (hZ : ∀ q, Z q → ¬ (q.toNat ≤ a.toNat ∧ a.toNat < q.toNat + 8)) : ld32 C s'.mem a = ld32 C s.mem a := by
+theorem Kx.Le.half {k : Nat} {Z : W → Prop} {x : Kx V G g0 s} {y : Kx V G g0 s'} (h : x.Le k Z y) {a : W} (h4 : a.toNat % 4 = 0) (hp : 292058824704 ≤ a.toNat ∧ a.toNat < 295279001600 ∨ 292057776128 ≤ a.toNat ∧ a.toNat < 292057776696) (hZ : ∀ q, Z q → ¬ (q.toNat ≤ a.toNat ∧ a.toNat < q.toNat + 8)) : ld32 C s'.mem a = ld32 C s.mem a := by
   have := align8_toNat a
   exact ld32_congr h4 (h.ps _ (by unfold Pst; omega) fun q => hZ _ q (by omega))
 

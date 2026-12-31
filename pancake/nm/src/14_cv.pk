@@ -248,8 +248,8 @@ fun cv_proj(s, i, a, b) {
       if rka <+ rkb { ga = 0; }
       if rkb <+ rka { gb = 0; }
     }
-    if ga { a = unfold(a); }
-    if gb { b = unfold(b); }
+    if ga { a = m_step(a); }
+    if gb { b = m_step(b); }
   }
   var x = reduce_proj_core(s, i, a);
   if x {
@@ -531,7 +531,7 @@ fun one_sided(s, u) {
 fun cv_low(a, z, rk) {
   var k = 6;
   while k {
-    var x = unfold(a); a = whnf_core(x);
+    a = m_step(a);
     if a == z { return 1; }
     var u = unfoldable(a);
     if u == 0 { return 0; }
@@ -649,14 +649,14 @@ fun cv_lazy(a, b, ty) {
       var b2 = one_sided(b, a);
       if b2 { b = b2; } else {
         // against a constant without arguments (true, True) nothing is compared on the way: all the way at once
-        if tb == V_CONST { a = whnf(a); } else { var x = unfold(a); a = whnf_core(x); }
+        if tb == V_CONST { a = whnf(a); } else { a = m_step(a); }
       }
       continue;
     }
     if ua == 0 {
       var a2 = one_sided(a, b);
       if a2 { a = a2; } else {
-        if ta == V_CONST { b = whnf(b); } else { var x = unfold(b); b = whnf_core(x); }
+        if ta == V_CONST { b = whnf(b); } else { b = m_step(b); }
       }
       continue;
     }
@@ -668,15 +668,15 @@ fun cv_lazy(a, b, ty) {
       if rka >+ rkb { if ta == V_CONST { var r = cv_low(b, a, rka); if r { return 1; } } }
       else { if tb == V_CONST { var r = cv_low(a, b, rkb); if r { return 1; } } }
     } }
-    if rka >+ rkb { var x = unfold(a); a = whnf_core(x); continue; }
-    if rka <+ rkb { var x = unfold(b); b = whnf_core(x); continue; }
+    if rka >+ rkb { a = m_step(a); continue; }
+    if rka <+ rkb { b = m_step(b); continue; }
     if ua == ub { if (ta == V_APP) & (tb == V_APP) { if (VNARGS(a)) == (VNARGS(b)) {
       var ok = cv_ctorarg(a, b);
       var no = ok >>> 1;
       if ok {
         // a branch on a constructor that both sides have: the unfoldings first
-        var x = unfold(a); var x1 = whnf_core(x);
-        var y = unfold(b); var y1 = whnf_core(y);
+        var x1 = m_step(a);
+        var y1 = m_step(b);
         if x1 == y1 { return 1; }
         ok = 0;
       }
@@ -705,8 +705,8 @@ fun cv_lazy(a, b, ty) {
       } else { ok = app_rule(a, b); } } }
       if ok { return 1; }
     } } }
-    var x = unfold(a); a = whnf_core(x);
-    var y = unfold(b); b = whnf_core(y);
+    a = m_step(a);
+    b = m_step(b);
   }
   // the stuck phase
   var ta = VTAG(a); var tb = VTAG(b);

@@ -98,11 +98,11 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
 theorem eval_env (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : MIni (lvlSvc hctx hD hX slot S) T nn N v0 ty b s I fs) {a f : Nat} {fr : FRec} (ha : a < fs.nodes.size) (hf : fs.frames[f]? = some fr)
     {i : NM.Inst} {l : List NM.Val} (hr : Rea v0 fs (clo (absN fs.atoms fs.nodes a) i l)) (hi : instFor (absN fs.atoms fs.nodes a) i = instFor (absN fs.atoms fs.nodes a) (fs.atoms.inst fr.inst))
     (hs : ∀ k, SV fs (absN fs.atoms fs.nodes a) (NM.slot l k) k (fr.slots.getD k 0)) :
-    wp (Nm.l_eval C (I.N a) (I.F f)) (MRes (lvlSvc hctx hD hX slot S) T Sx nn v0 b ty s I fs b (ValR (clo (absN fs.atoms fs.nodes a) i l))) X s := by
+    wp (Nm.l_evalw C (I.N a) (I.F f)) (MRes (lvlSvc hctx hD hX slot S) T Sx nn v0 b ty s I fs b (ValR (clo (absN fs.atoms fs.nodes a) i l))) X s := by
   have hwf := h.wf
   have e : ∀ k, NM.slot (absF fs f).slots k = absV fs (fr.slots.getD k 0) := fun k => by
     rw [slot_absF hwf hf]; unfold NM.L2.frLookup; rw [NM.L2.kidsF_of hf]; first | rfl | simp [List.getD_eq_getElem?_getD]
-  refine eval_mc H h ha hf hr (by rw [hi, NM.L2.absF_of hf]) (fun k hk => ?_) fun k hk hu => ?_
+  refine eval_mc (wr := true) H h ha hf hr (by rw [hi, NM.L2.absF_of hf]) (fun k hk => ?_) fun k hk hu => ?_
   · rw [e]
     rcases hs k with ⟨-, h2, h3, -⟩ | ⟨h1, h2⟩
     · exact ⟨fun q => absurd q h2, h3⟩

@@ -26,15 +26,13 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
 set_option maxHeartbeats 1000000 in
 theorem lzBoth_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) (nu : unfHead2 fs u ≠ none) (nv : unfHead2 fs v ≠ none)
     {Q : SR → St σ → Prop} (o : Out hctx hD hX slot S T cmp M nn N ty b s I fs A wt Re 10 Q)
-    (hR : ∀ a2 b2 fs1 fs2 r fs', Runs (fun k => M.Uw k u) fs a2 fs1 → Runs (fun k => M.Uw k v) fs1 b2 fs2 → Runs (fun k => M.Lz k a2 b2 A) fs2 r fs' → Runs Re fs r fs') {x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x11 : W} :
+    (hR : ∀ a2 b2 fs1 fs2 r fs', Runs (fun k => M.Um k u) fs a2 fs1 → Runs (fun k => M.Um k v) fs1 b2 fs2 → Runs (fun k => M.Lz k a2 b2 A) fs2 r fs' → Runs Re fs r fs') {x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x11 : W} :
     wp (lzBoth C [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, 0, x11, I.V u, I.V v, wt]) Q X s := by
   unfold lzBoth
-  refine H.unfC hN h hu nu rfl fun s1 e1 fs1 I1 ty1 c1 st1 v1 r1 => wp_popS (wp_seqS (H.wc.call c1 st1.pre v1 rfl fun s2 a2 fs2 I2 ty2 c2 st2 v2 r2 => wp_pure ?_))
-  have st2 := st1.trans st2
+  refine wp_seqS (H.unfC hN h hu nu rfl fun s2 a2 fs2 I2 ty2 c2 st2 v2 r2 => wp_pure ?_)
   have hv2 := vokUp st2.le hv
-  refine H.unfC c2 st2.pre hv2 (by rw [unfHead2_le h.wf st2.le hv]; exact nv) (st2.ext.V v hv.2).symm fun s3 e2 fs3 I3 ty3 c3 st3 v3 r3 => wp_popS (H.wc.call c3 st3.pre v3 rfl fun s4 b2 fs4 I4 ty4 c4 st4 v4 r4 => wp_pure ?_)
-  have st34 := st3.trans st4
-  refine (o.cont s4 a2 b2 fs4 I4 ty4 c4 (st2.trans st34) (vokUp st34.le v2) v4 (fun r fs' hr => hR a2 b2 fs2 fs4 r fs' (r1.bind r2) (r3.bind r4) hr) _ ?_ ?_).2
+  refine H.unfC c2 st2.pre hv2 (by rw [unfHead2_le h.wf st2.le hv]; exact nv) (st2.ext.V v hv.2).symm fun s4 b2 fs4 I4 ty4 c4 st34 v4 r4 => wp_pure ?_
+  refine (o.cont s4 a2 b2 fs4 I4 ty4 c4 (st2.trans st34) (vokUp st34.le v2) v4 (fun r fs' hr => hR a2 b2 fs2 fs4 r fs' r2 r4 hr) _ ?_ ?_).2
   · rfl
   show [_, _, _] = [_, _, _]
   rw [st34.ext.V a2 v2.2]
@@ -147,17 +145,15 @@ set_option maxHeartbeats 2000000 in
 /-- Both sides, unfolded once where the arguments are constructors. -/
 theorem lzMeet_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) (nu : unfHead2 fs u ≠ none) (nv : unfHead2 fs v ≠ none) (hne : u ≠ v)
     {R : List W} (e2 : R.getD 12 0 = I.V u) (e3 : R.getD 13 0 = I.V v) (w : W) {Q : SR → St σ → Prop}
-    (hQ : ∀ s' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => NM.L2.meet2 (M.Uw k) u v) fs true fs' → Q (.retv 1) s') :
-    wp (lzMeet C w R) (midQ (fun vs s' => ∃ (y0 : W) (fs' : State) (I' : IdMap) (ty' : Gh), vs = y0 :: 0 :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => NM.L2.meet2 (M.Uw k) u v) fs false fs') Q) X s := by
+    (hQ : ∀ s' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => NM.L2.meet2 (M.Um k) u v) fs true fs' → Q (.retv 1) s') :
+    wp (lzMeet C w R) (midQ (fun vs s' => ∃ (y0 : W) (fs' : State) (I' : IdMap) (ty' : Gh), vs = y0 :: 0 :: R ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => NM.L2.meet2 (M.Um k) u v) fs false fs') Q) X s := by
   unfold lzMeet
   refine wp_ite (fun q => wp_pure ⟨_, fs, I, ty, by rw [q], hN, .refl h, runs_meet_no hne⟩) fun _ => ?_
-  refine H.unfC hN h hu nu e2 fun s1 e1 fs1 I1 ty1 c1 st1 v1 r1 => wp_popS (H.wc.call c1 st1.pre v1 rfl fun s2 a2 fs2 I2 ty2 c2 st2 v2 r2 => wp_popS ?_)
-  have st2 := st1.trans st2
+  refine H.unfC hN h hu nu e2 fun s2 a2 fs2 I2 ty2 c2 st2 v2 r2 => wp_popS ?_
   have hv2 := vokUp st2.le hv
-  refine H.unfC c2 st2.pre hv2 (by rw [unfHead2_le h.wf st2.le hv]; exact nv) (e3.trans (st2.ext.V v hv.2).symm) fun s3 e2 fs3 I3 ty3 c3 st3 v3 r3 => wp_popS (H.wc.call c3 st3.pre v3 rfl fun s4 b2 fs4 I4 ty4 c4 st4 v4 r4 => ?_)
-  have st34 := st3.trans st4
+  refine H.unfC c2 st2.pre hv2 (by rw [unfHead2_le h.wf st2.le hv]; exact nv) (e3.trans (st2.ext.V v hv.2).symm) fun s4 b2 fs4 I4 ty4 c4 st34 v4 r4 => ?_
   have st := st2.trans st34
-  have run : Runs (fun k => NM.L2.meet2 (M.Uw k) u v) fs (decide (a2 = b2)) fs4 := runs_meet 1 1 (runs_un_one (r1.bind r2)) (runs_un_one (r3.bind r4))
+  have run : Runs (fun k => NM.L2.meet2 (M.Um k) u v) fs (decide (a2 = b2)) fs4 := runs_meet 1 1 (runs_un_one r2) (runs_un_one r4)
   rw [← st34.ext.V a2 v2.2]
   refine wp_ite (fun q => ?_) fun q => ?_
   · rw [decide_eq_true (st34.pre.V_inj (vokUp st34.le v2) v4 q)] at run
@@ -166,12 +162,12 @@ theorem lzMeet_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock
     exact wp_pure ⟨_, fs4, I4, ty4, rfl, c4, st, run⟩
 
 /-- The outcome of the test at the same head. -/
-def HdR (M : LzM) (ca cb u v : Nat) (fs : State) (r : Bool) (fs' : State) : Prop := ∃ fsm, Runs (fun k => NM.L2.meet2 (M.Uw k) u v) fs false fsm ∧ Runs (tryR M.At ca cb u v) fsm r fs'
+def HdR (M : LzM) (ca cb u v : Nat) (fs : State) (r : Bool) (fs' : State) : Prop := ∃ fsm, Runs (fun k => NM.L2.meet2 (M.Um k) u v) fs false fsm ∧ Runs (tryR M.At ca cb u v) fsm r fs'
 
 set_option maxHeartbeats 2000000 in
 theorem lzHead_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} {ru rv : VRec} (hu : VOK fs u) (hv : VOK fs v) (hne : u ≠ v)
     (hru : fs.vals[u]? = some ru) (hrv : fs.vals[v]? = some rv) {ca cb : Nat} (hca : ca < 2 ^ 27) (hcb : cb < 2 ^ 27) (hka : (fs.ct ca).kind = 2) (nu : unfHead2 fs u ≠ none) (nv : unfHead2 fs v ≠ none) {Q : SR → St σ → Prop}
-    (hQ1 : ∀ s' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => NM.L2.meet2 (M.Uw k) u v) fs true fs' → Q (.retv 1) s')
+    (hQ1 : ∀ s' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => NM.L2.meet2 (M.Um k) u v) fs true fs' → Q (.retv 1) s')
     (hQ : ∀ s' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → HdR M ca cb u v fs true fs' → Q (.retv 1) s') {x0 x1 x4 x5 x6 x7 x11 : W} :
     wp (lzHead C [x0, x1, nw cb, nw ca, x4, x5, x6, x7, tagW rv, tagW ru, 0, x11, I.V u, I.V v, wt]) (midQ (fun vs s' => ∃ fs' I' ty', vs = [x0, x1, nw cb, nw ca, x4, x5, x6, x7, tagW rv, tagW ru, 0, x11, I'.V u, I'.V v, wt] ∧ s'.clock ≤ N ∧
       EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ HdR M ca cb u v fs false fs') Q) X s := by
@@ -237,17 +233,17 @@ theorem rk_lt {ra rb : Option Nat} (ha : ∀ r, ra = some r → r < 184467440737
 set_option maxHeartbeats 2000000 in
 /-- The lower side, unfolded a few times, against the higher one. -/
 theorem lzLow_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) (hne : u ≠ v) (nu : unfHead2 fs u ≠ none) (nv : unfHead2 fs v ≠ none) {ra rb : W} (hr : ra ≠ rb)
-    {Q : SR → St σ → Prop} (hQ : ∀ s' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => NM.L2.meet2 (M.Uw k) u v) fs true fs' → Q (.retv 1) s') {x0 x1 x2 x3 x4 x5 x6 x7 x9 : W} :
+    {Q : SR → St σ → Prop} (hQ : ∀ s' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => NM.L2.meet2 (M.Um k) u v) fs true fs' → Q (.retv 1) s') {x0 x1 x2 x3 x4 x5 x6 x7 x9 : W} :
     wp (lzLow C ra rb [x0, x1, x2, x3, x4, x5, x6, x7, 0, x9, I.V u, I.V v, wt]) (midQ (fun vs s' => ∃ x9 fs' I' ty', vs = [rb, ra, x0, x1, x2, x3, x4, x5, x6, x7, 0, x9, I'.V u, I'.V v, wt] ∧ s'.clock ≤ N ∧
-      EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => NM.L2.meet2 (M.Uw k) u v) fs false fs') Q) X s := by
+      EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => NM.L2.meet2 (M.Um k) u v) fs false fs') Q) X s := by
   have no : ∀ x9', midQ (fun vs s' => ∃ x9 fs' I' ty', vs = [rb, ra, x0, x1, x2, x3, x4, x5, x6, x7, 0, x9, I'.V u, I'.V v, wt] ∧ s'.clock ≤ N ∧
-      EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => NM.L2.meet2 (M.Uw k) u v) fs false fs') Q (.norm [rb, ra, x0, x1, x2, x3, x4, x5, x6, x7, 0, x9', I.V u, I.V v, wt]) s := fun x9' => ⟨x9', fs, I, ty, rfl, hN, .refl h, runs_meet_no hne⟩
+      EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => NM.L2.meet2 (M.Um k) u v) fs false fs') Q (.norm [rb, ra, x0, x1, x2, x3, x4, x5, x6, x7, 0, x9', I.V u, I.V v, wt]) s := fun x9' => ⟨x9', fs, I, ty, rfl, hN, .refl h, runs_meet_no hne⟩
   unfold lzLow
   refine wp_ite (fun _ => wp_ite (fun _ => wp_ite (fun _ => wp_ite (fun _ => ?_) fun _ => wp_pure (no 1)) fun _ => wp_ite (fun _ => ?_) fun _ => wp_pure (no 1)) fun q => absurd (Decidable.not_not.mp q) hr) fun _ => wp_pure (no x9)
   · refine wp_callC (N := N) hN (fun _ => cv_low_wp (s := s.dec) H (Nat.le_trans (Nat.sub_le _ _) hN) h.dec hv hu nv (Ne.symm hne) ra) ?_
     rintro _ s1 c1 ⟨r, fs1, I1, ty1, ⟨⟨m, b2, r1, e⟩, rfl⟩, st1⟩
     have st1 : EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty1 s1 I1 fs1 := st1
-    have run := runs_meet (Uw := M.Uw) (u := u) 0 m runs_un_zero r1.runs
+    have run := runs_meet (Uw := M.Um) (u := u) 0 m runs_un_zero r1.runs
     rw [show decide (u = b2) = r from e ▸ decide_eq_decide.mpr eq_comm] at run
     cases r with
     | true => exact wp_ite (fun q => absurd q (show (1 : W) ≠ 0 by decide)) fun _ => wp_pure (hQ s1 fs1 I1 ty1 c1 st1 run)
@@ -255,7 +251,7 @@ theorem lzLow_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock 
   · refine wp_callC (N := N) hN (fun _ => cv_low_wp (s := s.dec) H (Nat.le_trans (Nat.sub_le _ _) hN) h.dec hu hv nu hne rb) ?_
     rintro _ s1 c1 ⟨r, fs1, I1, ty1, ⟨⟨m, a2, r1, e⟩, rfl⟩, st1⟩
     have st1 : EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty1 s1 I1 fs1 := st1
-    have run := runs_meet (Uw := M.Uw) (v := v) m 0 r1.runs runs_un_zero
+    have run := runs_meet (Uw := M.Um) (v := v) m 0 r1.runs runs_un_zero
     rw [← e] at run
     cases r with
     | true => exact wp_ite (fun q => absurd q (show (1 : W) ≠ 0 by decide)) fun _ => wp_pure (hQ s1 fs1 I1 ty1 c1 st1 run)
@@ -265,15 +261,14 @@ set_option maxHeartbeats 2000000 in
 /-- Different ranks: the higher one unfolds. -/
 theorem lzHigh_ne (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) (nu : unfHead2 fs u ≠ none) (nv : unfHead2 fs v ≠ none)
     {ra rb : Option Nat} {ca cb : Nat} (g1 : rkW rb < rkW ra ↔ rankGt ra rb = true) (g2 : rkW ra < rkW rb ↔ rankGt rb ra = true) (hr : rkW ra ≠ rkW rb)
-    {Q : SR → St σ → Prop} (o : Out hctx hD hX slot S T cmp M nn N ty b s I fs A wt (dlB M.Uw M.At M.Lz ra rb ca cb u v A) 10 Q) {x2 x3 x4 x5 x6 x7 x8 x9 x11 : W} :
+    {Q : SR → St σ → Prop} (o : Out hctx hD hX slot S T cmp M nn N ty b s I fs A wt (dlB M.Um M.At M.Lz ra rb ca cb u v A) 10 Q) {x2 x3 x4 x5 x6 x7 x8 x9 x11 : W} :
     wp (lzHigh C [rkW rb, rkW ra, x2, x3, x4, x5, x6, x7, x8, x9, 0, x11, I.V u, I.V v, wt]) Q X s := by
   have o1 := o.pop
   unfold lzHigh
   by_cases q : rkW rb < rkW ra
   · refine wp_seqS (wp_ite (fun _ => ?_) fun q' => absurd q q')
-    refine H.unfC hN h hu nu rfl fun s1 e1 fs1 I1 ty1 c1 st1 v1 r1 => wp_popS (wp_seqS (H.wc.call c1 st1.pre v1 rfl fun s2 a2 fs2 I2 ty2 c2 st2 v2 r2 => wp_pure (wp_pure ?_)))
-    have st2 := st1.trans st2
-    refine (o.cont s2 a2 v fs2 I2 ty2 c2 st2 v2 (vokUp st2.le hv) (fun r fs' hr => runs_dl_gtA (g1.mp q) (r1.bind r2) hr) _ ?_ ?_).1
+    refine wp_seqS (H.unfC hN h hu nu rfl fun s2 a2 fs2 I2 ty2 c2 st2 v2 r2 => wp_pure (wp_pure ?_))
+    refine (o.cont s2 a2 v fs2 I2 ty2 c2 st2 v2 (vokUp st2.le hv) (fun r fs' hr => runs_dl_gtA (g1.mp q) r2 hr) _ ?_ ?_).1
     · rfl
     show [_, _, _] = [_, _, _]
     rw [st2.ext.V v hv.2]
@@ -282,9 +277,8 @@ theorem lzHigh_ne (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock
     rw [BitVec.lt_def] at q ⊢
     exact Nat.lt_of_le_of_ne (Nat.le_of_not_lt q) fun e => hr (BitVec.eq_of_toNat_eq e)
   refine wp_seqS (wp_ite (fun _ => ?_) fun q2 => absurd q' q2)
-  refine H.unfC hN h hv nv rfl fun s1 e1 fs1 I1 ty1 c1 st1 v1 r1 => wp_popS (wp_seqS (H.wc.call c1 st1.pre v1 rfl fun s2 a2 fs2 I2 ty2 c2 st2 v2 r2 => wp_pure (wp_pure ?_)))
-  have st2 := st1.trans st2
-  refine (o.cont s2 u a2 fs2 I2 ty2 c2 st2 (vokUp st2.le hu) v2 (fun r fs' hr => runs_dl_gtB (fun e => q (g1.mpr e)) (g2.mp q') (r1.bind r2) hr) _ ?_ ?_).1
+  refine wp_seqS (H.unfC hN h hv nv rfl fun s2 a2 fs2 I2 ty2 c2 st2 v2 r2 => wp_pure (wp_pure ?_))
+  refine (o.cont s2 u a2 fs2 I2 ty2 c2 st2 (vokUp st2.le hu) v2 (fun r fs' hr => runs_dl_gtB (fun e => q (g1.mpr e)) (g2.mp q') r2 hr) _ ?_ ?_).1
   · rfl
   show [_, _, _] = [_, _, _]
   rw [st2.ext.V u hu.2]
@@ -305,7 +299,7 @@ theorem lzRank_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock
   have nv' : unfHead2 fs v ≠ none := by rw [nv]; exact Option.some_ne_none _
   unfold lzRank
   refine wp_ev (a := wa) (by exact w1) (wp_ev (a := rkW (fs.ct ca).rank) (by exact a1) (wp_ev (a := wb) (by exact w2) (wp_ev (a := rkW (fs.ct cb).rank) (by exact b1) (wp_popS ?_))))
-  have meet : ∀ s' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => NM.L2.meet2 (M.Uw k) u v) fs true fs' → popQ (fun vs => vs.tail.tail) Q (.retv 1) s' :=
+  have meet : ∀ s' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => NM.L2.meet2 (M.Um k) u v) fs true fs' → popQ (fun vs => vs.tail.tail) Q (.retv 1) s' :=
     fun s1 fs1 I1 ty1 c1 st1 r1 => o2.ret s1 true fs1 I1 ty1 c1 st1 (runs_dl_meet nu nv r1)
   by_cases hr : rkW (fs.ct ca).rank = rkW (fs.ct cb).rank
   · -- the same rank
@@ -322,7 +316,7 @@ theorem lzRank_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock
       fun s1 fs1 I1 ty1 c1 st1 ⟨fsm, m1, r1⟩ => o2.ret s1 true fs1 I1 ty1 c1 st1 (runs_dl_miss nu nv m1 (runs_dl_yes p1 p2 r1))) ?_
     rintro _ s1 ⟨fs1, I1, ty1, rfl, c1, st1, fsm, m1, r1⟩
     exact lzBoth_wp H c1 st1.pre (vokUp st1.le hu) (vokUp st1.le hv) (by rw [unfHead2_le h.wf st1.le hu]; exact nu') (by rw [unfHead2_le h.wf st1.le hv]; exact nv')
-      (Re := fun k => M.Uw k u >>= fun a₂ => M.Uw k v >>= fun b₂ => M.Lz k a₂ b₂ A)
+      (Re := fun k => M.Um k u >>= fun a₂ => M.Um k v >>= fun b₂ => M.Lz k a₂ b₂ A)
       (o2.step st1 fun r fs2 hr => runs_dl_miss nu nv m1 (runs_dl_both p1 p2 r1 hr)) fun a2 b2 fs1 fs2 r fs' h1 h2 h3 => h1.bind (h2.bind h3)
   · refine wp_seqI _ (lzLow_wp H hN h hu hv hne nu' nv' hr (Q := popQ (fun vs => vs.tail.tail) Q) meet) ?_
     rintro _ s1 ⟨x9, fs1, I1, ty1, rfl, c1, st1, m1⟩
@@ -338,7 +332,6 @@ theorem lzOne_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock 
     wp (lzOne C [ub, ua, x2, x3, x4, x5, tagW rv, tagW ru, 0, x9, I.V u, I.V v, wt]) Q X s := by
   have nz : ∀ {c : Nat}, 0 < c → c < 2 ^ 27 → nw c ≠ 0 := fun a b e => by have := nw_inj (b := 0) (by omega) (by decide) e; omega
   have o1 := o.pop
-  have o2 := o1.pop
   unfold lzOne
   rcases hb with ⟨nv, rfl⟩ | ⟨cb, nv, rfl, c1, c2, c3⟩
   · -- the right side does not
@@ -364,9 +357,9 @@ theorem lzOne_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock 
         · rfl
         show [_, _, _] = [_, _, _]
         rw [st3'.ext.V v hv.2]
-      refine H.unfC c1 st1.pre hu1 (by rw [unfHead2_le h.wf st1.le hu, nu]; exact Option.some_ne_none _) eu fun s2 e2 fs2 I2 ty2 c2 st2 v2 r2 => wp_popS (H.wc.call c2 st2.pre v2 rfl fun s3 a2 fs3 I3 ty3 c3 st3 v3 r3 => wp_pure (wp_pure (X := X) ?_))
-      have st3' := st1.trans (st2.trans st3)
-      refine (o2.cont s3 a2 v fs3 I3 ty3 c3 st3' v3 (vokUp st3'.le hv) (fun r fs' hr => runs_dl_L2 nu nv r1 (runs_go_one (r2.bind r3)) hr) _ ?_ ?_).1
+      refine H.unfC c1 st1.pre hu1 (by rw [unfHead2_le h.wf st1.le hu, nu]; exact Option.some_ne_none _) eu fun s3 a2 fs3 I3 ty3 c3 st3 v3 r3 => wp_pure (wp_pure (X := X) ?_)
+      have st3' := st1.trans st3
+      refine (o1.cont s3 a2 v fs3 I3 ty3 c3 st3' v3 (vokUp st3'.le hv) (fun r fs' hr => runs_dl_L2 nu nv r1 (runs_go_one r3) hr) _ ?_ ?_).1
       · rfl
       show [_, _, _] = [_, _, _]
       rw [st3'.ext.V v hv.2]
@@ -390,9 +383,9 @@ theorem lzOne_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock 
         · rfl
         show [_, _, _] = [_, _, _]
         rw [st3'.ext.V u hu.2]
-      refine H.unfC c1 st1.pre hv1 (by rw [unfHead2_le h.wf st1.le hv, nv]; exact Option.some_ne_none _) ev fun s2 e2 fs2 I2 ty2 c2 st2 v2 r2 => wp_popS (H.wc.call c2 st2.pre v2 rfl fun s3 a2 fs3 I3 ty3 c3 st3 v3 r3 => wp_pure (wp_pure (X := X) ?_))
-      have st3' := st1.trans (st2.trans st3)
-      refine (o2.cont s3 u a2 fs3 I3 ty3 c3 st3' (vokUp st3'.le hu) v3 (fun r fs' hr => runs_dl_R2 nu nv r1 (runs_go_one (r2.bind r3)) hr) _ ?_ ?_).1
+      refine H.unfC c1 st1.pre hv1 (by rw [unfHead2_le h.wf st1.le hv, nv]; exact Option.some_ne_none _) ev fun s3 a2 fs3 I3 ty3 c3 st3 v3 r3 => wp_pure (wp_pure (X := X) ?_)
+      have st3' := st1.trans st3
+      refine (o1.cont s3 u a2 fs3 I3 ty3 c3 st3' (vokUp st3'.le hu) v3 (fun r fs' hr => runs_dl_R2 nu nv r1 (runs_go_one r3) hr) _ ?_ ?_).1
       · rfl
       show [_, _, _] = [_, _, _]
       rw [st3'.ext.V u hu.2]

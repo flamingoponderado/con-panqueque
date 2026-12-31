@@ -44,8 +44,7 @@ def Mr (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := more2 (extMor
 def Sk (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := stuck2 (headOk2 cmp (M.Pj k)) (M.Wf k) (M.Fi k) (M.Cv k)
 /-- The last rules. -/
 def Fa (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := end2 (M.Ap k) (M.Lam ops k) (M.Mr ops k)
-def Uw (k : Nat × Nat) (v : Nat) : K Nat := M.Um k v >>= M.Wc k
-def Dl (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := deltaPhase2 (M.Sk cmp k) (M.Os k) (M.Uw k) (M.Wh k) (M.At k) (M.Lz k)
+def Dl (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := deltaPhase2 (M.Sk cmp k) (M.Os k) (M.Um k) (M.Wh k) (M.At k) (M.Lz k)
 noncomputable def Nr (k : Nat × Nat) : Nat → Nat → K (Option Bool) := natRule2 litOps (M.Cv k)
 def Nc (k : Nat × Nat) : Nat → Nat → K (Option Nat) := natClosed2 (M.Lt k)
 noncomputable def Re (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := lazyRest2 (M.Nr k) (M.Nc k) (M.Wc k) (M.Lz k) (M.Dl cmp k)

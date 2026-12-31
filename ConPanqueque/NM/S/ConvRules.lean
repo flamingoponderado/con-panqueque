@@ -755,20 +755,6 @@ theorem natRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv : 
 
 /-! ## δ -/
 
-/-- **`whnf_core(unfold(v))`** (`14_cv.pk`: `var x = unfold(a); a = whnf_core(x);`).  `unf` is
-the machine's δ step (`unfoldMS`: the memo `red`, the budget tick, the origins of the stored
-value's evaluation, `apply_all`); the rule is proved for every reduction. -/
-def unfoldS (unf : Val → M σ Val) (wc : Val → M σ Val) (v : Val) : M σ Val :=
-  unf v >>= fun r => wc r
-
-theorem unfoldS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
-    {unf : Val → M σ Val} {wc : Val → M σ Val} (hunf : RedFnS m d I unf)
-    (hwc : RedFnS m d I wc) : RedFnS m d I (unfoldS unf wc) := by
-  intro v hv
-  unfold unfoldS
-  refine Triple.bind (hunf v hv) fun r' hr' => ?_
-  exact (hwc r' hr'.2).mono fun r hr => ⟨hr'.1.trans hr.1, hr.2⟩
-
 /-- A side is unfolded as many times as is told. -/
 def unfoldNS (uw : Val → M σ Val) : Nat → Val → M σ Val
   | 0, v => pure v
@@ -936,7 +922,7 @@ theorem stuckStepS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
 where both do, they may meet (`meetS`); at one constant on both sides the arguments are compared
 before the unfolding. -/
 def deltaPhaseS (pk : M σ Nat) (env : Env) (loop stuck : CvS σ) (app : Val → Val → M σ Bool)
-    (wh wc wcf unf : Val → M σ Val) (a b : Val) (A : Option Val) : M σ Bool :=
+    (wh wcf unf : Val → M σ Val) (a b : Val) (A : Option Val) : M σ Bool :=
   match unfoldable env a, unfoldable env b with
   | none, none => stuck a b A
   | some _, none => do
@@ -944,41 +930,40 @@ def deltaPhaseS (pk : M σ Nat) (env : Env) (loop stuck : CvS σ) (app : Val →
     match o with
     | some b₂ => loop a b₂ A
     | none => do
-      let a₂ ← goS pk (unfoldS unf wc) wh a
+      let a₂ ← goS pk unf wh a
       loop a₂ b A
   | none, some _ => do
     let o ← oneSidedS env wcf a b
     match o with
     | some a₂ => loop a₂ b A
     | none => do
-      let b₂ ← goS pk (unfoldS unf wc) wh b
+      let b₂ ← goS pk unf wh b
       loop a b₂ A
   | some (ra, _, ca), some (rb, _, cb) =>
-    orElseS (meetS pk (unfoldS unf wc) a b)
+    orElseS (meetS pk unf a b)
       (if rankGt ra rb then do
-        let a₂ ← unfoldS unf wc a
+        let a₂ ← unf a
         loop a₂ b A
       else if rankGt rb ra then do
-        let b₂ ← unfoldS unf wc b
+        let b₂ ← unf b
         loop a b₂ A
       else
         orElseS (if ca = cb then app a b else pure false)
           (do
-            let a₂ ← unfoldS unf wc a
-            let b₂ ← unfoldS unf wc b
+            let a₂ ← unf a
+            let b₂ ← unf b
             loop a₂ b₂ A))
 
 theorem deltaPhaseS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     {pk : M σ Nat} (hpk : Triple I pk fun _ => True) {loop stuck : CvS σ}
-    {app : Val → Val → M σ Bool} {wh wc wcf unf : Val → M σ Val}
+    {app : Val → Val → M σ Bool} {wh wcf unf : Val → M σ Val}
     (hloop : TCvFnS m d I loop) (hstuck : TCvFnS m d I stuck)
     (happ : ∀ a b, a.GoodAt env d → b.GoodAt env d →
       Triple I (app a b) fun r => r = true → ConvAt m.M d a.rb b.rb)
-    (hwh : RedFnS m d I wh) (hwc : RedFnS m d I wc) (hwcf : RedFnS m d I wcf)
-    (hunf0 : RedFnS m d I unf) :
-    TCvFnS m d I (deltaPhaseS pk env loop stuck app wh wc wcf unf) := by
+    (hwh : RedFnS m d I wh) (hwcf : RedFnS m d I wcf)
+    (hunf : RedFnS m d I unf) :
+    TCvFnS m d I (deltaPhaseS pk env loop stuck app wh wcf unf) := by
   intro a b A ha hb hA
-  have hunf := unfoldS_sound (env := env) m hunf0 hwc
   have hgo := goS_sound m hpk hunf hwh
   have left : ∀ {f : Val → M σ Val}, RedFnS m d I f → Triple I (f a >>= fun a₂ => loop a₂ b A)
       fun r => r = true → TcAt m.M d a.rb b.rb (A.map Val.rb) := fun hf => by
@@ -1074,7 +1059,7 @@ def lazyStepS (pk : M σ Nat) (rc : Expr → Frame → M σ Unit)
           | some b₂ => do
             let b₃ ← wc b₂
             loop a b₃ A
-          | none => deltaPhaseS pk env loop stuck app wh wc wcf unf a b A
+          | none => deltaPhaseS pk env loop stuck app wh wcf unf a b A
 
 theorem lazyStepS_sound {env : Env} (m : EnvModel V env) (_hin : ∀ φ, RulesInputs m φ)
     {I : σ → Prop} {pk : M σ Nat} (hpk : Triple I pk fun _ => True)
@@ -1129,7 +1114,7 @@ theorem lazyStepS_sound {env : Env} (m : EnvModel V env) (_hin : ∀ φ, RulesIn
             refine Triple.bind (hwc b₂ hG1) fun b₃ h₃ => ?_
             exact (hloop a b₃ A ha h₃.2 hA).mono fun r hr h =>
               TcAt.red (redAt_refl _ _ _) (hr1.trans h₃.1) (hr h)
-          · exact deltaPhaseS_sound m hpk hloop hstuck happ (hwh d) hwc hwcf hunf a b A ha hb hA
+          · exact deltaPhaseS_sound m hpk hloop hstuck happ (hwh d) hwcf hunf a b A ha hb hA
 
 end NM
 

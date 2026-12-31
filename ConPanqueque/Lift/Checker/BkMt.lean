@@ -47,8 +47,8 @@ theorem Kx.pack (x : Kx V G g0 s) {ts cs rs : List ConstantInfo} {N : Nat} (hs :
     refine ⟨g1.sf, a2.ext.name, g1.nms, g1.den (by omega), fun j hj => ⟨Nat.lt_of_lt_of_le hj a2.ext.nl, a2.ext.lvl j hj⟩, fun q q1 q2 q3 => g1.out q (fun c => q1 (.inr (.inl (.inl (show LvA q from .inr (.inl c.ls)))))) fun c => q2 (.inl (by unfold BvW; omega)), Nat.le_refl _, fun _ _ => rfl, fun n hn => ?_,
       fun j hj => ⟨Nat.lt_of_lt_of_le hj a2.ext.nls, a2.ext.lvls j hj⟩, fun j hj => ⟨Nat.lt_of_lt_of_le hj a2.ext.nin, a2.ext.inst j hj⟩⟩
     exact NM.L2.absN_ext x.Q.inv.wf.nodes a2.ext (fun _ _ h => h) n _ (Array.getElem?_eq_getElem (by rw [x.Q.inv.sz]; exact hn))
-  refine ⟨⟨x.g, x.sg, x.P, Q', x.top, x.qp, fun t ht => (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => ?_, (hv _ (by unfold BvW; decide) (by unfold ScZ; decide)).trans x.topE, x.t8, x.tl, x.th⟩,
-    fun k => ⟨q1, fun _ p => p, Nat.le_refl _, fun q h _ => hv q (.arn h) (by unfold Arn at h; unfold ScZ; omega), fun q h h' => hv q h.bk h'⟩, rfl, by unfold Kx.PbK; show PbAt C P'.nm a.name _ _ _ _ _; rw [a2.ext.name]; exact g2⟩
+  refine ⟨⟨x.g, x.sg, x.P, Q', x.top, x.qp, fun t ht => (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => ?_, (hv _ (by unfold BvW; decide) (by unfold ScZ; decide)).trans x.topE, x.t8, x.tl, x.th, x.gh, x.sea.move q1.den fun a ha => hv a ha.bv (by unfold SeA at ha; unfold ScZ; omega)⟩,
+    fun k => ⟨q1, fun _ p => p, Nat.le_refl _, fun q h _ => hv q (.arn h) (by unfold Arn at h; unfold ScZ; omega), fun q h h' => hv q h.bk h', fun _ => rfl⟩, rfl, by unfold Kx.PbK; show PbAt C P'.nm a.name _ _ _ _ _; rw [a2.ext.name]; exact g2⟩
   have := mOwn ht ha
   exact hv a (by unfold BvW; omega) (by unfold ScZ; omega)
 

@@ -192,7 +192,8 @@ theorem whnf_tower {M : Nat} (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114])
       LitAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N)
     (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → WfAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → WgAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → MwAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N) :
     ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N ∧
-      WnAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N :=
+      WfAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N ∧
+      WgAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N :=
   whnf_knot7 (li := li) (Sb := towSb (lvlOps slot) (lvlInst slot) li lo cmp) (O := towO (lvlOps slot) (lvlInst slot) li lo cmp)
     (Pm := fun i => prepareMajor2 li (towO (lvlOps slot) (lvlInst slot) li lo cmp i) (whnfCore2 (lvlOps slot) (towSx (lvlOps slot) (lvlInst slot) li lo cmp i.1) i.2 true)
       (whnf2 (lvlOps slot) (towSx (lvlOps slot) (lvlInst slot) li lo cmp i.1) i.2))
