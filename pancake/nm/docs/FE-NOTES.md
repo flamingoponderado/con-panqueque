@@ -31,6 +31,7 @@ record, `NMFE fail ...` per failure), `NM_FE_DUMP=file` (dump every installed co
   number; 0 means that the index is not defined. The next index in order is the fast case; `fe_newix` handles
   the others for names and levels, and fills the gap below a new highest index with zeros
   (`FE_XI` is zero from the start). An index that is taken already is refused.
+  A definition of an index beyond the tables is reported as "declined" (`big_index` in `rt/ffi.c`).
 - The line functions form a tail-call chain (`fe_line -> fe_app -> fe_line`); the hot path has no
   returning call.
 - Numbers: 8 bytes loaded at once, digit count by a branch tree, value by three multiplications.
