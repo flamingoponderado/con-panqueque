@@ -40,19 +40,20 @@ milliseconds, medians, best run in brackets:
 |---|---|---|---|
 | reachability | 404 (398) | 500 (496) | 5 |
 | init | 829 (808) | 1683 (1665) | 5 |
-| std | 1357 (1346) | 2705 (2702) | 5 |
-| con-leche | 2390 (2373) | 2841 (2841) | 5 |
-| cedar (both decline it) | 1624 (1608) | 1947 (1942) | 5 |
-| navier-stokes-euler | 3872 (3855) | 7708 (7658) | 5 |
-| cslib | 6359 (6342) | 12838 (12817) | 5 |
+| std | 1357 (1346) | 2705 (2702) | 3 |
+| con-leche | 2390 (2373) | 2841 (2841) | 3 |
+| cedar (both decline it) | 1624 (1608) | 1947 (1942) | 3 |
+| navier-stokes-euler | 3872 (3855) | 7708 (7658) | 3 |
+| cslib | 6359 (6342) | 12838 (12817) | 3 |
 | Mathlib | 15945 (15831) | 36325 (36295) | 3 |
 
 On the arena's 492 small inputs (7 rounds) it is ahead on every one, by median and by best run. The geometric
 mean of the ratio of the times is 0.66. The closest are `gf3-matrix-product` (0.93) and `nested-name-capture` (0.90).
 Most of the small inputs take 2 to 5 ms, and there the time to start a program counts most.
 
-This is wall time with eight processes against one thread. In processor time the comparison is less favourable:
-the processes together use more of it than one process would.
+This is wall time with eight processes against one thread. **With one process this program is slower than doppio**
+on large inputs: in single runs on the same machine it took 4.9 s for std and 20.9 s for cslib. Eight processes also
+use more processor time in total than one (user and system: 8.0 against 4.9 s on std, 33.9 against 20.9 s on cslib).
 
 The program throws away its evaluated values and frames between two declarations once there are more than
 31,250 values or 156,250 words of frames. These limits were chosen by measuring. Compared with limits four

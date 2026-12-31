@@ -298,8 +298,8 @@ decisions is trusted for "accepted"; a wrong one can only cost a verdict or time
   the file (`pins/pins-*.ndjson`); one under 64 KiB gets the statements without the proofs (`pins/pins-light.ndjson`).
   `Loaded` allows any text here. If such a run ends with "declined" and the certificates could have made a
   difference, the runtime starts the program again, from the beginning, with the whole file.
-- **The spelling.** An input under 16 KiB that is visibly not spelled as `lean4export` spells it is
-  re-spelled in the first run already.
+- **The spelling.** Every input under 16 KiB, and one up to 1 MiB whose start does not look as `lean4export` writes
+  it, is re-spelled in the first run already.
 - **Rejection without a run.** An input that is no UTF-8 text, or has half a surrogate pair in a string or a byte
   array that is not made of lower-case hexadecimal digits, is rejected before the program starts. The theorems say
   nothing about rejections.
