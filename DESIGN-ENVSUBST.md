@@ -74,7 +74,7 @@ the Pancake constant factor (about 2.3× con-ron), plus:
 
 ## What has to hold (proof plan)
 
-1. **Expr level** (con-leche's mirror style) — **done** (`scratch/EnvInfer.lean`, axioms
+1. **Expr level** (con-leche's mirror style) — **done** (axioms
    `propext`, `Classical.choice`, `Quot.sound`):
    * `inferEnv_sound`: `inferEnv (pureFns F) env d t vs = ok T` implies
      `∃ G, inferTypeCore G d (t.instantiateList vs) = ok T`;
