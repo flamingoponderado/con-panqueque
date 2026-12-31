@@ -12,4 +12,6 @@ fi
 T=ConPanqueque/Lift/Trial
 LAKE_ARTIFACT_CACHE=false lake build Flapjack.Parser Flapjack.Pancake.PanLang.Decl Flapjack.Pancake.PanLang.Prog
 lake env lean --run ConPanqueque/Lift/Import.lean "$f" $T/Nm.lean ConPanqueque.Lift.Nm
-sed -i '12a set_option maxErrors 1000\nset_option maxHeartbeats 0' $T/NmLift.lean
+# two options after line 12 (not with `sed -i`, which macOS spells differently)
+{ head -n 12 $T/NmLift.lean; echo 'set_option maxErrors 1000'; echo 'set_option maxHeartbeats 0'; tail -n +13 $T/NmLift.lean; } > build/NmLift.tmp
+mv build/NmLift.tmp $T/NmLift.lean
