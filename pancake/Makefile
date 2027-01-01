@@ -10,6 +10,7 @@ checker_pool:
 # the runtime's regression tests
 test: checker_pool
 	python3 nm/tests/big_index.py $(B)/nm
+	python3 nm/tests/heap_words.py $(B)/nm
 
 clean:
 	rm -rf $(B)

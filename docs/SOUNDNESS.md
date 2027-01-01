@@ -74,6 +74,11 @@ When `main` starts:
 
 - The code, the bitmaps and the registers are as the compiler's theorem asks (`panInstalled`). The heap is
   the addresses from 1 GiB less one page to 312 GiB (335007449088), and at least 2040 bytes of stack follow it.
+- The first five words of the heap are part of `panInstalled`: the addresses where the bitmaps begin, where
+  they end, where the room behind them ends, where the code ends, and where the room behind it ends. The
+  compiler's start-up code does not write them for Pancake programs; the runtime does (`heap_words` in
+  [`ffi.c`](../pancake/nm/rt/ffi.c)). [`heap_words.py`](../pancake/nm/tests/heap_words.py), part of
+  `make -C pancake test`, compares them with the symbols of the executable.
 - The memory is as `InMem` ([`RunMain.lean`](../ConPanqueque/Lift/Checker/RunMain.lean)) says:
   - the input's bytes are at 65 GiB, followed by a zero byte, and its length is in the cell at 64 GiB. The
     length is at most 17112759296 bytes;
