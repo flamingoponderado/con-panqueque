@@ -142,7 +142,7 @@ theorem Stp.ops {m m' : W → W} {g g' : Gs} (h : Stp m m' g g') (ho : Opn m g.D
 /-! ## Words that mean nothing by themselves -/
 
 /-- Parameters, budget, the scratch stack, the numbers at which the hash tables grow. -/
-def Qt (k : Nat) : Prop := (68720001024 ≤ k ∧ k < 68720001080) ∨ k = 68720001096 ∨ k = 68720001128 ∨ k = 68720001160 ∨ k = 68720001168 ∨ k = 68719477760 ∨ (143881404416 ≤ k ∧ k < 148176371712)
+def Qt (k : Nat) : Prop := (68720001024 ≤ k ∧ k < 68720001080) ∨ k = 68720001096 ∨ k = 68720001112 ∨ k = 68720001128 ∨ k = 68720001160 ∨ k = 68720001168 ∨ k = 68719477760 ∨ (143881404416 ≤ k ∧ k < 148176371712)
 
 section
 variable {p : Pm} {m m' : W → W} {g : Gs}
