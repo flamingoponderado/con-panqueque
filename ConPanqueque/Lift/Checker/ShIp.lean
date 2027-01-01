@@ -51,19 +51,19 @@ theorem Hw.of {n t fl rg : Nat} {E : Expr} (ht : t < 256) (hfl : fl < 256) (hr :
 
 theorem Inv.hw (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n : Nat} {E : Expr} (hn : g.D n = some E) : ∃ w, ld32 p.C m (nw n <<< (4 : Nat) + 12) = some w ∧ Hw n E w := by
   obtain ⟨t, fl, h1, h2, h3, -, h4, -, h5⟩ := h.hd hC hn
-  exact ⟨_, h1, Hw.of h2 h3 rfl h5 h4⟩
+  exact ⟨_, h1, Hw.of h2 h3 rfl h5 fun a => (h4 a).1⟩
 
 /-- What `I` has to do. -/
-def InOk (p : Pm) (R : (W → W) → Gs → Prop) (φ : HolFfiState σ) (N : Nat) (X : MlS → W → St σ → Prop) (f : Expr → Nat → Expr) (Bd : Expr → Nat → Prop) (q : Nat → W) (lv : W) (I : W → W → W → List W → W → W → PM σ SR) : Prop :=
-  ∀ (s : St σ) (g : Gs) (k n : Nat) (E : Expr) (h : W) (x : List W), At p R φ N s g → k < 65520 → g.D n = some E → Bd E k → Hw n E h → k + 1 ≤ NM.rng E → wp (I (q k) (kk k) lv x (nw n) h) (Pt p R φ N g (f E k) x) X s
+def InOk (p : Pm) (R : (W → W) → Gs → Prop) (φ : HolFfiState σ) (N : Nat) (X : MlS → W → St σ → Prop) (f : Expr → Nat → Expr) (Bd : Expr → Nat → Prop) (L : Nat) (q : Nat → W) (lv : W) (I : W → W → W → List W → W → W → PM σ SR) : Prop :=
+  ∀ (s : St σ) (g : Gs) (k n : Nat) (E : Expr) (h : W) (x : List W), At p R φ N s g → k < 65520 → g.D n = some E → Bd E k → n < L → Hw n E h → k + 1 ≤ NM.rng E → wp (I (q k) (kk k) lv x (nw n) h) (Pt p R φ N g (f E k) x) X s
 
 /-- What `O` has to do. -/
-def OutOk (p : Pm) (R : (W → W) → Gs → Prop) (φ : HolFfiState σ) (N : Nat) (X : MlS → W → St σ → Prop) (f : Expr → Nat → Expr) (Bd : Expr → Nat → Prop) (lv : W) (O : W → List W → W → W → PM σ SR) : Prop :=
-  ∀ (s : St σ) (g : Gs) (k n : Nat) (E : Expr) (h : W) (x : List W), At p R φ N s g → k < 65520 → g.D n = some E → Bd E k → Hw n E h → E.looseBVarsBounded k = true → wp (O lv x (nw n) h) (Pt p R φ N g (f E k) x) X s
+def OutOk (p : Pm) (R : (W → W) → Gs → Prop) (φ : HolFfiState σ) (N : Nat) (X : MlS → W → St σ → Prop) (f : Expr → Nat → Expr) (Bd : Expr → Nat → Prop) (L : Nat) (lv : W) (O : W → List W → W → W → PM σ SR) : Prop :=
+  ∀ (s : St σ) (g : Gs) (k n : Nat) (E : Expr) (h : W) (x : List W), At p R φ N s g → k < 65520 → g.D n = some E → Bd E k → n < L → Hw n E h → E.looseBVarsBounded k = true → wp (O lv x (nw n) h) (Pt p R φ N g (f E k) x) X s
 
 theorem ptB_ok (hC : Dm p.C) {f : Expr → Nat → Expr} {Bd : Expr → Nat → Prop} {q : Nat → W} {lv : W} {I : W → W → W → List W → W → W → PM σ SR} {O : W → List W → W → W → PM σ SR}
-    (hI : InOk p R φ N X f Bd q lv I) (hO : OutOk p R φ N X f Bd lv O) : PartOk p R φ N X f Bd q lv (ptB p.C I O) := by
-  intro s g k n E adr x K Q hA hk ha hn hb hK
+    {L : Nat} (hI : InOk p R φ N X f Bd L q lv I) (hO : OutOk p R φ N X f Bd L lv O) : PartOk p R φ N X f Bd L q lv (ptB p.C I O) := by
+  intro s g k n E adr x K Q hA hk ha hn hb hL hK
   obtain ⟨h, h1, h2⟩ := hA.inv.hw hC hn
   refine wp_ev ha (wp_ev h1 (wp_popS (wp_seqS ?_)))
   have fin : ∀ r s', Pt p R φ N g (f E k) x r s' → seqQ K (popQ List.tail (retQ Q)) X r s' := by
@@ -71,7 +71,7 @@ theorem ptB_ok (hC : Dm p.C) {f : Expr → Nat → Expr} {Bd : Expr → Nat → 
     · obtain ⟨w, rfl, h⟩ := h
       exact (hK w s' h).imp (fun r s' hr => by cases r <;> first | exact hr | exact hr.elim) fun _ _ _ x => x
     all_goals exact h.elim
-  refine wp_ite (fun c => (hI s g k n E h x hA hk hn hb h2 ((h2.k k (by omega)).1 c)).imp fin fun _ _ _ x => x) fun c => (hO s g k n E h x hA hk hn hb h2 (bounded_of_rng (by omega) ?_)).imp fin fun _ _ _ x => x
+  refine wp_ite (fun c => (hI s g k n E h x hA hk hn hb hL h2 ((h2.k k (by omega)).1 c)).imp fin fun _ _ _ x => x) fun c => (hO s g k n E h x hA hk hn hb hL h2 (bounded_of_rng (by omega) ?_)).imp fin fun _ _ _ x => x
   have := mt (h2.k k (by omega)).2 c; omega
 
 /-! ## The terms that go in -/
@@ -137,9 +137,9 @@ theorem sc_ip_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ 
   | ind N ih =>
     intro s g k e E hA he hk hr hb
     rw [sc_ip_eq hctx]
-    refine plP_wp (q := qq q0) (lv := 0) hY hS hR hφ (ins_hom v n) (bd_dn n) (fun k => ?_) (ptB_ok hY.dm ?_ ?_) ⟨?_, ?_⟩ rfl hA he hk hr hb
+    refine plP_wp (q := qq q0) (lv := 0) hY hS hR hφ (ins_hom v n) (bd_dn n) (fun k => ?_) (ptB_ok hY.dm ?_ ?_) ⟨?_, ?_⟩ rfl hA he hk hr hb (M := 2 ^ 32) (hA.inv.rows.lt32 he)
     · unfold qq; rw [show (4 : W) = nw 4 from rfl, nw_add]; congr 1
-    · intro s g k e E h x hA hk he hb hw hr
+    · intro s g k e E h x hA hk he hb _ hw hr
       unfold ipI
       refine wp_ite (fun c => ?_) fun c => wp_popS ?_
       · obtain ⟨i, rfl⟩ := hw.t.1 c
@@ -150,7 +150,7 @@ theorem sc_ip_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ 
         rw [ins_bvar (by omega) hb]; exact h4
       · refine wp_callN (Q' := Ans p R φ N g (ins v n E k)) hA.clk (fun hc => ?_) fun w s' _ h => wp_pure ⟨w, rfl, h⟩
         exact (ih s.dec.clock hc s.dec g k e E ⟨hA.inv, hA.r, hA.ffi, Nat.le_refl _⟩ he hk hr hb).imp (fun w s' h => h.le (Nat.le_of_lt hc)) fun _ _ _ x => x
-    · intro s g k e E h x hA hk he hb hw hr
+    · intro s g k e E h x hA hk he hb _ hw hr
       exact wp_pure ⟨_, rfl, g, e, rfl, by rw [ins_self hr]; exact he, hA, Up.refl _⟩
     · intro s g k e i y tl K hA he hi hk hb
       simp only [Expr.looseBVarsBounded, decide_eq_true_eq] at hb

@@ -123,10 +123,10 @@ noncomputable def plP (C : Ctx) (B : W → W → W → W → List W → (List W 
 /-- The word `K` of the program. -/
 @[irreducible] def kk (k : Nat) : W := nw (65536 * (k + 1))
 
-/-- **A part is done rightly.** -/
-def PartOk (p : Pm) (R : (W → W) → Gs → Prop) (φ : HolFfiState σ) (N : Nat) (X : MlS → W → St σ → Prop) (f : Expr → Nat → Expr) (Bd : Expr → Nat → Prop) (q : Nat → W) (lv : W)
+/-- **A part (its number is below `L`) is done rightly.** -/
+def PartOk (p : Pm) (R : (W → W) → Gs → Prop) (φ : HolFfiState σ) (N : Nat) (X : MlS → W → St σ → Prop) (f : Expr → Nat → Expr) (Bd : Expr → Nat → Prop) (L : Nat) (q : Nat → W) (lv : W)
     (B : W → W → W → W → List W → (List W → PM σ SR) → PM σ SR) : Prop :=
-  ∀ (s : St σ) (g : Gs) (k n : Nat) (E : Expr) (adr : W) (x : List W) (K : List W → PM σ SR) (Q : W → St σ → Prop), At p R φ N s g → k < 65520 → ld32 p.C s.mem adr = some (nw n) → g.D n = some E → Bd E k →
+  ∀ (s : St σ) (g : Gs) (k n : Nat) (E : Expr) (adr : W) (x : List W) (K : List W → PM σ SR) (Q : W → St σ → Prop), At p R φ N s g → k < 65520 → ld32 p.C s.mem adr = some (nw n) → g.D n = some E → Bd E k → n < L →
     (∀ w s', Ans p R φ N g (f E k) w s' → wp (K (w :: x)) (retQ Q) X s') → wp (B (q k) (kk k) lv adr x K) (retQ Q) X s
 
 /-- **A loose variable is looked up rightly**, anything else goes on. -/
@@ -135,8 +135,8 @@ structure LeafOk (p : Pm) (R : (W → W) → Gs → Prop) (φ : HolFfiState σ) 
   other : ∀ (s : St σ) (t : W) (x : List W) (K : List W → PM σ SR) (Q : W → St σ → Prop), t ≠ 1 → wp (K (t :: x)) (retQ Q) X s → wp (L (t :: x) K) (retQ Q) X s
 
 theorem plP_wp (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relName) {f : Expr → Nat → Expr} (hH : Hom f) {Bd : Expr → Nat → Prop} (hD : Dn Bd) {q : Nat → W} {lv dq : W} (hq : ∀ k, q k + dq = q (k + 1))
-    {B : W → W → W → W → List W → (List W → PM σ SR) → PM σ SR} {L : List W → (List W → PM σ SR) → PM σ SR} (hB : PartOk p R φ N X f Bd q lv B) (hL : LeafOk p R φ N X f Bd q L) {tl : List W} (hl : tl.getD 0 0 = lv)
-    {s : St σ} {g : Gs} (hA : At p R φ N s g) {n k : Nat} {E : Expr} (hn : g.D n = some E) (hk : k < 65520) (hr : k + 1 ≤ NM.rng E) (hb : Bd E k) :
+    {B : W → W → W → W → List W → (List W → PM σ SR) → PM σ SR} {L : List W → (List W → PM σ SR) → PM σ SR} {M : Nat} (hB : PartOk p R φ N X f Bd M q lv B) (hL : LeafOk p R φ N X f Bd q L) {tl : List W} (hl : tl.getD 0 0 = lv)
+    {s : St σ} {g : Gs} (hA : At p R φ N s g) {n k : Nat} {E : Expr} (hn : g.D n = some E) (hk : k < 65520) (hr : k + 1 ≤ NM.rng E) (hb : Bd E k) (hM : n < M) :
     wp (plP p.C B L dq (nw n) (q k) (kk k) tl) (Ans p R φ N g (f E k)) X s := by
   have hC := hY.dm
   have hk1 : kk k + 65536 = kk (k + 1) := by unfold kk; rw [show (65536 : W) = nw 65536 from rfl, nw_add]; congr 1
@@ -151,16 +151,16 @@ theorem plP_wp (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relN
     refine wp_ev e1 (wp_retS (wp_seqS ?_))
     exact wp_neg (by decide) (wp_pure (hL.var s g k n i _ _ _ hA hn (by simp only [NM.rng] at hr; omega) hk hb))
   | app F Y =>
-    obtain ⟨e1, a, b, c, a1, a2, a3, d1, d2, d3, -, -⟩ := hA.inv.rdApp hC hn
+    obtain ⟨e1, a, b, c, a1, a2, a3, d1, d2, d3, lt, -⟩ := hA.inv.rdApp hC hn
     obtain ⟨b1, b2⟩ := hD.app hb
     rw [hl, hH.app]
     refine wp_ev e1 (wp_retS (wp_seqS (wp_pos rfl (wp_ret_seq ?_))))
-    refine hB s g k a F _ _ _ _ hA (by omega) a1 d1 b1 ?_
+    refine hB s g k a F _ _ _ _ hA (by omega) a1 d1 b1 (by omega) ?_
     rintro _ s1 ⟨g1, x, rfl, x1, x2, x3⟩
-    obtain ⟨-, a', b', c', -, a2', -, -, d2', -⟩ := x2.inv.rdApp hC (x3.D _ _ hn)
+    obtain ⟨-, a', b', c', -, a2', -, -, d2', -, -, lt'⟩ := x2.inv.rdApp hC (x3.D _ _ hn)
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     rw [show tl.getD 0 0 = lv from hl]
-    refine hB s1 g1 k b' Y _ _ _ _ x2 (by omega) a2' d2' b2 ?_
+    refine hB s1 g1 k b' Y _ _ _ _ x2 (by omega) a2' d2' b2 (by omega) ?_
     rintro _ s2 ⟨g2, y, rfl, y1, y2, y3⟩
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     have x1' := y3.D _ _ x1
@@ -175,7 +175,7 @@ theorem plP_wp (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relN
     refine wp_ite (fun c => big (.inl ((nw_le (by omega) (by omega)).1 c))) fun _ => wp_ite (fun c => big (.inr ((nw_le (by omega) (by omega)).1 c))) fun _ => ?_
     exact wp_mk hR y2 (sc_mka_wp hY hS y2.dec.inv (ok y2.dec) x1' y1) fin
   | proj sn i E =>
-    obtain ⟨e1, -, a, b, a1, a2, a3, d1, d2, d3, -⟩ := hA.inv.rdProj hC hn
+    obtain ⟨e1, -, a, b, a1, a2, a3, d1, d2, d3, lt⟩ := hA.inv.rdProj hC hn
     have b1 := hD.proj hb
     refine wp_ev e1 ?_
     refine wp_retS ?_
@@ -185,14 +185,14 @@ theorem plP_wp (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relN
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     rw [hl]
     refine wp_ite (fun _ => wp_throw (hY.ex _ _ g hA.inv (ok hA))) fun _ => wp_seqS (wp_pos rfl (wp_ret_seq ?_))
-    refine hB s g k b E _ _ _ _ hA (by omega) a2 d3 b1 ?_
+    refine hB s g k b E _ _ _ _ hA (by omega) a2 d3 b1 (by omega) ?_
     rintro _ s1 ⟨g1, x, rfl, x1, x2, x3⟩
     obtain ⟨-, i32, a', b', a1', -, a3', d1', d2', -⟩ := x2.inv.rdProj hC (x3.D _ _ hn)
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     refine wp_ev a1' (wp_ev a3' (wp_mk hR x2 (e := .proj sn i (f E k)) ?_ fun w s' h => wp_pure (h.up x3)))
     rw [d2']; exact mkProj_wp hY hS x2.dec.inv (ok x2.dec) d1' i32 x1
   | lam T Bo =>
-    obtain ⟨e1, a, b, a1, a2, d1, d2, -, -⟩ := hA.inv.rdLam hC hn
+    obtain ⟨e1, a, b, a1, a2, d1, d2, lt, -⟩ := hA.inv.rdLam hC hn
     obtain ⟨b1, b2⟩ := hD.lam hb
     refine wp_ev e1 ?_
     refine wp_retS ?_
@@ -204,19 +204,19 @@ theorem plP_wp (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relN
     refine wp_ite (fun _ => wp_throw (hY.ex _ _ g hA.inv (ok hA))) fun c => wp_seqS (wp_neg (nw_ne (by decide) (by decide) (by decide)) (wp_pure ?_))
     simp only [seqQ, List.getD_cons_zero, List.getD_cons_succ]
     rw [hl]
-    refine hB s g k a T _ _ _ _ hA (by omega) a1 d1 b1 ?_
+    refine hB s g k a T _ _ _ _ hA (by omega) a1 d1 b1 (by omega) ?_
     rintro _ s1 ⟨g1, x, rfl, x1, x2, x3⟩
-    obtain ⟨-, a', b', -, a2', -, d2', -⟩ := x2.inv.rdLam hC (x3.D _ _ hn)
+    obtain ⟨-, a', b', -, a2', -, d2', -, lt'⟩ := x2.inv.rdLam hC (x3.D _ _ hn)
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     refine wp_seqS (wp_neg (nw_ne (by decide) (by decide) (by decide)) (wp_pure ?_))
     simp only [seqQ, List.getD_cons_zero, List.getD_cons_succ]
     rw [hl, hq, hk1]
-    refine hB s1 g1 (k + 1) b' Bo _ _ _ _ x2 (hcap c) a2' d2' b2 ?_
+    refine hB s1 g1 (k + 1) b' Bo _ _ _ _ x2 (hcap c) a2' d2' b2 (by omega) ?_
     rintro _ s2 ⟨g2, y, rfl, y1, y2, y3⟩
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     exact wp_mk hR y2 (mkLam_wp hY hS y2.dec.inv (ok y2.dec) (y3.D _ _ x1) y1) fun w s' h => wp_pure (h.up (x3.trans y3))
   | forallE T Bo =>
-    obtain ⟨e1, a, b, a1, a2, d1, d2, -, -⟩ := hA.inv.rdPi hC hn
+    obtain ⟨e1, a, b, a1, a2, d1, d2, lt, -⟩ := hA.inv.rdPi hC hn
     obtain ⟨b1, b2⟩ := hD.pi hb
     refine wp_ev e1 ?_
     refine wp_retS ?_
@@ -228,19 +228,19 @@ theorem plP_wp (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relN
     refine wp_ite (fun _ => wp_throw (hY.ex _ _ g hA.inv (ok hA))) fun c => wp_seqS (wp_neg (nw_ne (by decide) (by decide) (by decide)) (wp_pure ?_))
     simp only [seqQ, List.getD_cons_zero, List.getD_cons_succ]
     rw [hl]
-    refine hB s g k a T _ _ _ _ hA (by omega) a1 d1 b1 ?_
+    refine hB s g k a T _ _ _ _ hA (by omega) a1 d1 b1 (by omega) ?_
     rintro _ s1 ⟨g1, x, rfl, x1, x2, x3⟩
-    obtain ⟨-, a', b', -, a2', -, d2', -⟩ := x2.inv.rdPi hC (x3.D _ _ hn)
+    obtain ⟨-, a', b', -, a2', -, d2', -, lt'⟩ := x2.inv.rdPi hC (x3.D _ _ hn)
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     refine wp_seqS (wp_neg (nw_ne (by decide) (by decide) (by decide)) (wp_pure ?_))
     simp only [seqQ, List.getD_cons_zero, List.getD_cons_succ]
     rw [hl, hq, hk1]
-    refine hB s1 g1 (k + 1) b' Bo _ _ _ _ x2 (hcap c) a2' d2' b2 ?_
+    refine hB s1 g1 (k + 1) b' Bo _ _ _ _ x2 (hcap c) a2' d2' b2 (by omega) ?_
     rintro _ s2 ⟨g2, y, rfl, y1, y2, y3⟩
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     exact wp_mk hR y2 (mkPi_wp hY hS y2.dec.inv (ok y2.dec) (y3.D _ _ x1) y1) fun w s' h => wp_pure (h.up (x3.trans y3))
   | letE T V Bo =>
-    obtain ⟨e1, a, b, c0, a1, a2, a3, d1, d2, d3, -⟩ := hA.inv.rdLet hC hn
+    obtain ⟨e1, a, b, c0, a1, a2, a3, d1, d2, d3, lt, -⟩ := hA.inv.rdLet hC hn
     obtain ⟨b1, b2, b3⟩ := hD.letE hb
     refine wp_ev e1 ?_
     refine wp_retS ?_
@@ -252,18 +252,18 @@ theorem plP_wp (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relN
     refine wp_ite (fun _ => wp_throw (hY.ex _ _ g hA.inv (ok hA))) fun c => wp_seqS (wp_neg (nw_ne (by decide) (by decide) (by decide)) (wp_pure ?_))
     simp only [seqQ, List.getD_cons_zero, List.getD_cons_succ]
     rw [hl]
-    refine hB s g k a T _ _ _ _ hA (by omega) a1 d1 b1 ?_
+    refine hB s g k a T _ _ _ _ hA (by omega) a1 d1 b1 (by omega) ?_
     rintro _ s1 ⟨g1, x, rfl, x1, x2, x3⟩
-    obtain ⟨-, a', b', c', -, a2', -, -, d2', -⟩ := x2.inv.rdLet hC (x3.D _ _ hn)
+    obtain ⟨-, a', b', c', -, a2', -, -, d2', -, -, lt', -⟩ := x2.inv.rdLet hC (x3.D _ _ hn)
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     rw [hl]
     refine wp_seqS (wp_pos rfl (wp_ret_seq ?_))
-    refine hB s1 g1 k b' V _ _ _ _ x2 (by omega) a2' d2' b2 ?_
+    refine hB s1 g1 k b' V _ _ _ _ x2 (by omega) a2' d2' b2 (by omega) ?_
     rintro _ s2 ⟨g2, y, rfl, y1, y2, y3⟩
-    obtain ⟨-, a'', b'', c'', -, -, a3', -, -, d3', -⟩ := y2.inv.rdLet hC (y3.D _ _ (x3.D _ _ hn))
+    obtain ⟨-, a'', b'', c'', -, -, a3', -, -, d3', -, -, lt''⟩ := y2.inv.rdLet hC (y3.D _ _ (x3.D _ _ hn))
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     rw [hl, hq, hk1]
-    refine hB s2 g2 (k + 1) c'' Bo _ _ _ _ y2 (hcap c) a3' d3' b3 ?_
+    refine hB s2 g2 (k + 1) c'' Bo _ _ _ _ y2 (hcap c) a3' d3' b3 (by omega) ?_
     rintro _ s3 ⟨g3, z, rfl, z1, z2, z3⟩
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     exact wp_mk hR z2 (mkLet_wp hY hS z2.dec.inv (ok z2.dec) (z3.D _ _ (y3.D _ _ x1)) (z3.D _ _ y1) z1) fun w s' h => wp_pure (h.up ((x3.trans y3).trans z3))

@@ -257,7 +257,7 @@ structure Rows (m : W → W) (D : Nat → Option Expr) (A : Atoms) (B sk sn : Na
   hB : N0 < B ∧ B ≤ N1
   hk : N1 < sk ∧ sk ≤ N3
   hn : N3 < sn ∧ sn ≤ NE
-  row : ∀ n e, D n = some e → ∃ a b c t fl rg, Rw m n a b c t fl rg ∧ Rd D A n t a b c e ∧ rg = NM.rng e ∧ (n < N1 → fl % 2 = 0 → e.hasLevelParam = false) ∧ (N1 ≤ n → fl = 0)
+  row : ∀ n e, D n = some e → ∃ a b c t fl rg, Rw m n a b c t fl rg ∧ Rd D A n t a b c e ∧ rg = NM.rng e ∧ (n < N1 → (fl % 2 = 0 ↔ e.hasLevelParam = false)) ∧ (N1 ≤ n → fl = 0)
   /-- a term of the last range has a free variable, one of the others has none -/
   fv : ∀ n e, D n = some e → (N3 < n ↔ e.hasFvar = true)
 

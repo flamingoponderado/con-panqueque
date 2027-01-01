@@ -18,7 +18,7 @@ variable {p : Pm} {m : W → W} {g : Gs} {n : Nat}
 
 /-- **The word with the kind, the flags and the range.** -/
 theorem Inv.hd (hC : Dm p.C) (h : Inv p m g) {e : Expr} (hn : g.D n = some e) :
-    ∃ t fl, ld32 p.C m (nw n <<< (4 : Nat) + 12) = some (nw (t + 256 * fl + 65536 * NM.rng e)) ∧ t < 256 ∧ fl < 256 ∧ ld8 p.C m (nw n <<< (4 : Nat) + 12) = some (nw t) ∧ (n < N1 → fl % 2 = 0 → e.hasLevelParam = false) ∧ (N1 ≤ n → fl = 0) ∧
+    ∃ t fl, ld32 p.C m (nw n <<< (4 : Nat) + 12) = some (nw (t + 256 * fl + 65536 * NM.rng e)) ∧ t < 256 ∧ fl < 256 ∧ ld8 p.C m (nw n <<< (4 : Nat) + 12) = some (nw t) ∧ (n < N1 → (fl % 2 = 0 ↔ e.hasLevelParam = false)) ∧ (N1 ≤ n → fl = 0) ∧
       (t = 1 ↔ ∃ i, e = .bvar i) := by
   obtain ⟨a, b, c, t, fl, rg, w, r, hg, h1, h2⟩ := h.rows.row n e hn
   have q := (h.rows.Rng hn).ad

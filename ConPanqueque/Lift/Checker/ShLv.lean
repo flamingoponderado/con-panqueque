@@ -17,7 +17,7 @@ def Lvz (R : (W → W) → Gs → Prop) (i : Nat) (I : NM.Inst) : Prop := ∀ m 
 section
 variable {p : Pm} {m : W → W} {g : Gs}
 
-theorem Inv.rdFl (hC : Dm p.C) (h : Inv p m g) {n : Nat} {e : Expr} (hn : g.D n = some e) : ∃ fl, fl < 256 ∧ ld8 p.C m (nw n <<< (4 : Nat) + 13) = some (nw fl) ∧ (n < N1 → fl % 2 = 0 → e.hasLevelParam = false) ∧ (N1 ≤ n → fl = 0) := by
+theorem Inv.rdFl (hC : Dm p.C) (h : Inv p m g) {n : Nat} {e : Expr} (hn : g.D n = some e) : ∃ fl, fl < 256 ∧ ld8 p.C m (nw n <<< (4 : Nat) + 13) = some (nw fl) ∧ (n < N1 → (fl % 2 = 0 ↔ e.hasLevelParam = false)) ∧ (N1 ≤ n → fl = 0) := by
   obtain ⟨a, b, c, t, fl, rg, w, r, hg, h1, h2⟩ := h.rows.row n e hn
   exact ⟨fl, w.fl, w.rdF hC (h.rows.Rng hn), h1, h2⟩
 
@@ -250,7 +250,7 @@ theorem sc_lg_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ 
     unfold lgP
     obtain ⟨fl, f1, f2, f3, -⟩ := hA.inv.rdFl hC he
     refine wp_ev f2 (wp_ite (fun c => wp_pure ⟨g, e, rfl, ?_, hA, Up.refl _⟩) fun _ => ?_)
-    · rw [lf_none (f3 e1 ((nw_bit0 f1).1 c))]; exact he
+    · rw [lf_none ((f3 e1).1 ((nw_bit0 f1).1 c))]; exact he
     obtain ⟨t, t256, ht, t3, t2, -⟩ := hA.inv.rdTg hC he
     have n3 : nw t = 3 ↔ t = 3 := nw_iff (b := 3) (by omega) (by decide)
     have n2 : nw t = 2 ↔ t = 2 := nw_iff (b := 2) (by omega) (by decide)
@@ -290,7 +290,7 @@ theorem sc_instlv_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc
     rw [ok.inst0]; show g.D e = some (E.instantiateLevelParams [] []); rw [Expr.instantiateLevelParams_nil]; exact he
   obtain ⟨fl, f1, f2, f3, -⟩ := hA.inv.rdFl hC he
   refine wp_ev f2 (wp_ite (fun c => wp_pure ⟨g, e, rfl, ?_, hA, Up.refl _⟩) fun _ => ?_)
-  · rw [lf_none (f3 e1 ((nw_bit0 f1).1 c))]; exact he
+  · rw [lf_none ((f3 e1).1 ((nw_bit0 f1).1 c))]; exact he
   rw [ek]
   refine wp_retS (scl_get_wp hY hR.clw.clo hA (by omega) he fun w s1 h1 hw => wp_ite (fun c => ?_) fun c => wp_pure ?_)
   · refine wp_upd (st64_nw hC (k := 68720001032) _ (by decide) (by decide) (by decide)) (wp_popS ?_)
