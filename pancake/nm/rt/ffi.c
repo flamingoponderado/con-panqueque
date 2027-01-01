@@ -41,6 +41,7 @@ void *cml_heap, *cml_stack, *cml_stackend;
 #else
 extern void *cml_heap, *cml_stack, *cml_stackend;
 extern char cake_codebuffer_begin, cake_codebuffer_end;
+extern char cake_bitmaps, cake_bitmaps_buffer_begin, cake_bitmaps_buffer_end;   /* (cake_bitmaps: nm_start.S) */
 #endif
 extern void cml_main(void);
 void fe_exit_hook(void) __attribute__((weak));
@@ -709,11 +710,26 @@ static int pin_map(int need) {
 #define PIN_LIGHT "-light"
 #define SMALL_IN 65536
 
+/* The first five words of the heap, as the compiler's theorem asks for them (panInstalled): where the bitmaps and the
+   code end and where the room behind them ends.  cake_main reads them; the compiler's start-up code for Pancake
+   programs does not write them.  tests/heap_words.py checks them in the running program */
+static void heap_words(void **h) {
+#ifndef PNK_C
+  h[0] = &cake_bitmaps;
+  h[1] = &cake_bitmaps_buffer_begin;
+  h[2] = &cake_bitmaps_buffer_end;
+  h[3] = &cake_codebuffer_begin;
+  h[4] = &cake_codebuffer_end;
+#else
+  (void)h;
+#endif
+}
+
 int main(int argc, char **argv) {
   main_argv = argv;
   unsigned long end = MEM_END_DEFAULT;
   /* What the compiler's theorem asks for: the program's memory is the heap that is handed to it, and the
-     stack follows it.  The first page is for the words that cake_main writes at the start of the heap. */
+     stack follows it.  The first page is for the words that cake_main reads at the start of the heap (heap_words). */
   unsigned long stack = (getenv("PNK_STACK_MIB") ? strtoul(getenv("PNK_STACK_MIB"), 0, 10) : 4096) << 20, lo0 = MEM_LO - 4096;
   stack += 256UL << 10;   /* (see the huge pages below) */
   char *m = mmap((void *)lo0, end - lo0 + stack, PROT_READ | PROT_WRITE,
@@ -787,6 +803,7 @@ int main(int argc, char **argv) {
   if (getenv("NM_ISTAT")) perf_init();   /* the instruction split (two reads of the counter per record) only on request */
   pool_stat("start");
   cml_heap = m; cml_stack = (void *)end; cml_stackend = (void *)(end + stack);
+  heap_words((void **)m);
   cml_main();
   return 4;
 }
