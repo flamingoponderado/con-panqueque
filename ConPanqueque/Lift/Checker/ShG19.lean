@@ -69,7 +69,7 @@ theorem case_defn {s : St σ} {c : Nat} {us : List Level} {cv : ConstantVal} {va
     have q : nw (ConstantInfo.defnInfo cv val hint).toConstantVal.levelParams.length = nw (g.A.lvls ls).length := Classical.not_not.1 q
     have : cv.levelParams.length < 2 ^ 64 := by
       obtain ⟨_, -, -, h3, -⟩ := K.hT.ln _ _ hA.inv _ _ (hw.gen _ hc).choose_spec.choose_spec.choose_spec.choose_spec.2.1
-      have : cv.levelParams.length < 2 ^ 29 := Nat.lt_of_le_of_lt (Nat.le_add_left _ _) h3
+      have : cv.levelParams.length < 2 ^ 28 := Nat.lt_of_le_of_lt (Nat.le_add_left _ _) h3
       omega
     rw [eus]; exact ((nw_iff this (by omega)).1 q).symm
   clear r2 L1 L2 l1 l2 eus g3 hw q

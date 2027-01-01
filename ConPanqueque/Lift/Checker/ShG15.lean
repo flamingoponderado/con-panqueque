@@ -180,7 +180,7 @@ theorem step_certs (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg
       refine wp_ev (ld_top K hG hA.r) (wp_ev hw.ix (wp_ev g1 (wp_ev o2 (wp_ite (fun _ => wp_throw (bad hA)) fun q => ?_))))
       have g2 : Lvl.NmL p.C s.mem g.A cl cvj.levelParams := g2
       have o2 : ld32 p.C s.mem (91268055040 + nw cl <<< (4 : Nat) + 4) = some (nw cvj.levelParams.length) := o2
-      have o3 : o + cvj.levelParams.length < 2 ^ 29 := o3
+      have o3 : o + cvj.levelParams.length < 2 ^ 28 := o3
       obtain ⟨Ql, hQl⟩ := K.hT.lp
       obtain ⟨e1, e2⟩ := hQl _ _ hA.inv cj w _ _ hj hct hw
       have cl32 : cl < 2 ^ 32 := by have := g2.1; have := (K.hS.ok _ _ hA.inv).2.2.1; omega

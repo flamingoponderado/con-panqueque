@@ -69,7 +69,7 @@ theorem den_lo (hz : ld8 C m ((2147483648 : W) <<< (4 : Nat) + 12) = some 0) {N 
   subst this
   cases v; omega
 
-theorem dm_of (hA : DomAll C) : Dm C := fun k h1 h2 h3 => hA.reg.glob _ (by rw [nw64 (by omega)]; exact h1) (by rw [nw64 (by omega)]; exact h2) (by rw [nw64 (by omega)]; exact h3)
+theorem dm_of (hA : DomAll C) : Dm C := fun k h1 h2 h3 => hA _ (by rw [nw64 (by omega)]; exact h1) (by rw [nw64 (by omega)]; exact h2) (by rw [nw64 (by omega)]; exact h3)
 
 /-- **The rows of the permanent terms.** -/
 theorem perm_of (hA : DomAll C) {I : IdMap} {nn : Nat} {nodes : Array NEnt} {env : Env} {ps : Nat → List W} {np : Nat} (hN : NodeRep C m I nn nodes) (hO : NodesOK A nodes) (hhi : ∀ n, n < nn → (I.N n).toNat < B)
@@ -138,9 +138,9 @@ theorem perm_of (hA : DomAll C) {I : IdMap} {nn : Nat} {nodes : Array NEnt} {env
         exact ⟨this, q2⟩
       have nw32 : ∀ {x y : Nat}, x < 2 ^ 32 → y < 2 ^ 32 → nw x = nw y → x = y := fun h1 h2 e => (nw_iff (by omega) (by omega)).1 e
       cases v with
-      | bvar e1 h => obtain rfl := nw32 wa h e1; exact .bvar
-      | sort e1 h h' => obtain rfl := nw32 wa h e1; exact .sort h'
-      | const e1 e2 h h' h3 => obtain rfl := nw32 wa (by omega) e1; obtain rfl := nw32 wb h' e2; exact .const h h3
+      | bvar e1 i1 => obtain rfl := nw32 wa i1 e1; exact .bvar
+      | sort e1 i1 i2 => obtain rfl := nw32 wa i1 e1; exact .sort i2
+      | const e1 e2 i1 i2 i3 => obtain rfl := nw32 wa (by omega) e1; obtain rfl := nw32 wb i2 e2; exact .const i1 i3
       | app o1 o2 d1 d2 =>
         simp only [Expr.hasFvar, Bool.or_eq_false_iff] at hf
         obtain ⟨x1, x2⟩ := ch wa d1 o1 hf.1; obtain ⟨y1, y2⟩ := ch wb d2 o2 hf.2
@@ -193,11 +193,11 @@ theorem perm_of (hA : DomAll C) {I : IdMap} {nn : Nat} {nodes : Array NEnt} {env
         · obtain ⟨z, q⟩ := l1 (.inr rfl); rw [q]; exact .big
         · obtain ⟨z, q⟩ := l2 rfl; rw [q]; exact .str
         · obtain ⟨z, q⟩ := l3 rfl; rw [q]; exact .bytes
-      | proj e1 e2 h h' o1 d1 =>
+      | proj e1 e2 i1 i2 o1 d1 =>
         simp only [Expr.hasFvar] at hf
-        obtain rfl := nw32 wa (by omega) e1; obtain rfl := nw32 wc h' e2
+        obtain rfl := nw32 wa (by omega) e1; obtain rfl := nw32 wc i2 e2
         obtain ⟨x1, x2⟩ := ch wb d1 o1 hf
-        exact .proj h x1 x2
+        exact .proj i1 x1 x2
       | fvar => simp [Expr.hasFvar] at hf
     · obtain ⟨v, v1, v2⟩ := w.rdG hC hr
       obtain ⟨v', v3, v4⟩ := hi.rng
@@ -209,7 +209,7 @@ theorem perm_of (hA : DomAll C) {I : IdMap} {nn : Nat} {nodes : Array NEnt} {env
       have e2 := flw_lp e.hasLevelParam o e.hasFvar
       rw [← e1] at e2
       have e3 : (nw fl &&& 1 : W) = nw (fl % 2) := by
-        have := nw_and (x := fl) (k := 1) (by have := w.fl; omega)
+        have := nw_and (n := fl) (k := 1) (by have := w.fl; omega)
         exact this
       rw [e3] at e2
       cases q : e.hasLevelParam with

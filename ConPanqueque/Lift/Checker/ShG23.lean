@@ -106,7 +106,7 @@ theorem run_exitF {s : St σ} {e dl want : W} {sn c : Nat} (hw : want = nw (c + 
   obtain ⟨lo', -, ln1, ln2, -⟩ := K.hT.ln _ _ hA.inv _ _ tq
   have ev92 : nw v92 = nw ql := Option.some.inj (s92.symm.trans t92)
   rw [ev92] at sln
-  have ln2 : tb.levelParams.length < 2 ^ 29 := Nat.lt_of_le_of_lt (Nat.le_add_left _ _) ln2
+  have ln2 : tb.levelParams.length < 2 ^ 28 := Nat.lt_of_le_of_lt (Nat.le_add_left _ _) ln2
   obtain rfl : ln = tb.levelParams.length := un sln ln1 (by omega) (by omega)
   obtain rfl : a = v80 := (nw_iff (by omega) (by omega)).1 q1
   have q2 : ((nw (t + 16384) - nw sp) >>> (3 : Nat) : W) = nw tb.numParams + nw tb.numFields := q2

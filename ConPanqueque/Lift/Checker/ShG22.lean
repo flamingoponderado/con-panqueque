@@ -93,7 +93,7 @@ theorem case_rec {s : St σ} {c : Nat} {us : List Level} {cv : ConstantVal} {mI 
   refine wp_ev r2 (wp_ev L1 (wp_ev hw.ix (wp_ev g3 (wp_seqS (wp_ite (fun _ => wp_pure (hB _ _ _ _ _ (run0 h1 hM))) fun q => wp_pure ?_)))))
   have hu : us.length = cv.levelParams.length := by
     obtain ⟨_, -, -, h3, -⟩ := K.hT.ln _ _ h1.inv _ _ g2'
-    have h3 : cv.levelParams.length < 2 ^ 29 := Nat.lt_of_le_of_lt (Nat.le_add_left _ _) h3
+    have h3 : cv.levelParams.length < 2 ^ 28 := Nat.lt_of_le_of_lt (Nat.le_add_left _ _) h3
     have q : nw (g.A.lvls ls).length = nw cv.levelParams.length := Classical.not_not.1 q
     rw [eus]; exact (nw_iff (by omega) (by omega)).1 q
   clear q r2 L1 L2 l1 l2 eus g3 g2'
@@ -231,12 +231,12 @@ theorem case_rec {s : St σ} {c : Nat} {us : List Level} {cv : ConstantVal} {mI 
     obtain ⟨_, _, _, _, -, gj2, gj3, -⟩ := hw'.gen _ hcj8
     obtain ⟨_, _, _, _, -, gi2, gi3, -⟩ := hwi.gen _ hind
     obtain ⟨f, lr, _, rf, f33, rl2, -, rlm⟩ := (hrl _ _ h8.inv n8).fire
-    have len29 : ∀ {q ps}, Lvl.NmL p.C s8.mem g8.A q ps → ps.length < 2 ^ 29 := fun h => by
+    have len29 : ∀ {q ps}, Lvl.NmL p.C s8.mem g8.A q ps → ps.length < 2 ^ 28 := fun h => by
       obtain ⟨_, -, -, h3, -⟩ := K.hT.ln _ _ h8.inv _ _ h; exact Nat.lt_of_le_of_lt (Nat.le_add_left _ _) h3
-    have gi2 : cvT.levelParams.length < 2 ^ 29 := len29 gi2
-    have gj2 : cvj.levelParams.length < 2 ^ 29 := len29 gj2
+    have gi2 : cvT.levelParams.length < 2 ^ 28 := len29 gi2
+    have gj2 : cvj.levelParams.length < 2 ^ 28 := len29 gj2
     -- as many levels as the family has
-    have last : ∀ k2 : Nat, k2 < 2 ^ 29 → k2 = (recFireComparands rl cnP cv.levelParams us cvj.levelParams (as.take mI) rP).1.length →
+    have last : ∀ k2 : Nat, k2 < 2 ^ 28 → k2 = (recFireComparands rl cnP cv.levelParams us cvj.levelParams (as.take mI) rP).1.length →
         wp (run_34 p.C [nw k2, nw ti, fl &&& 8, nw i, nw rP, nw rl.nfields, nw cnP, 1, nw (r0 + rules.length), nw (r0 + k), nw cj, nw mh, nw mj, nw m2, nw sp + nw mI <<< (3 : Nat), nw mI, a0, nw c, a2, 0, nw x, z, nw d.hi, nw top, nw sp, nw (t + 16384), nw t, nw t, e, dl, want]) (popQ (fun vs => vs.tail.tail) (seqQ (run_49 p.C) (popQ (fun vs => vs.tail.tail) (popQ (fun vs => vs.tail.tail.tail) (popQ (fun vs => vs.tail.tail.tail) (popQ List.tail (popQ List.tail (popQ List.tail (popQ (fun vs => vs.tail.tail) (popQ List.tail Q)))))))) X)) X s8 := by
       intro k2 k29 hk2
       delta run_34

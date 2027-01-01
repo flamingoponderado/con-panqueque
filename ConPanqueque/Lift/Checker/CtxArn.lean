@@ -47,7 +47,7 @@ theorem EPre.arena (hA : DomAll C) {l : List (Nat × Nat)} {c : Lsp} (h : EPre (
     have q := cxA hc
     exact ld32_congr (by omega) (ct _ (by have := align8_toNat (98784247808 + nw c <<< (2 : Nat) : W); unfold AreaCt; omega))
   refine h.front (S' := { S with fe := s'.mem }) (Lp' := Lp) (Rl' := Rl) (ct' := fs.ct) (cfg' := fs.cfg) (a' := fs.atoms) (envN_of hA) hφ
-    (fun q q1 _ _ => hm q fun x => q1 x.g) (NodeRep.frame hp.evm.nod (fun n hn => hM.idr.N_lt n hn) rfl fun q hq => hm q fun x => by unfold Arn at x; unfold AreaN at hq; omega) (.refl _) ?_ (fun c hc => by
+    (fun q q1 _ _ => hm q fun x => q1 x.g.c) (NodeRep.frame hp.evm.nod (fun n hn => hM.idr.N_lt n hn) rfl fun q hq => hm q fun x => by unfold Arn at x; unfold AreaN at hq; omega) (.refl _) ?_ (fun c hc => by
       obtain ⟨w, w1, q⟩ := hct.keep (m' := s'.mem) (I' := I) rfl (.refl _) ct c hc
       exact ⟨w, w1, { q with pool := by rw [show poolE { S with fe := s'.mem } = poolE S from congrArg BitVec.toNat ((hm _ (by unfold Arn; decide)).trans (hcfg.fe _ (by unfold AreaGc; decide)))]; exact q.pool }⟩)
     ⟨cfg_step hcfg.toCfgTab hφ (.refl _) hL (hL.arn hm) fun q q1 q2 => hm q fun x => by unfold Arn at x; omega, fun _ _ => rfl⟩ hmo ?_
