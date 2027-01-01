@@ -36,7 +36,7 @@ theorem Inv.walk (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) (φ : Mng) {m' : W 
       h.facts.congr hC fun k hk => by unfold TbW at hk; exact e k (by omega) (by omega) (by omega),
       h.opn.congr h.rows (e _ (by decide) (by decide) (by decide)) (fun j h1 h2 => e j (by omega) (by omega) (by omega)) hc,
       h.log.congr hL, h.gch.congr fun k h1 h2 => e k (by omega) (by omega) (by omega), h.lch.congr fun k h1 h2 => e k (by omega) (by omega) (by omega)⟩,
-    ⟨Le.refl _, Atoms.Ext.refl _, Nat.le_succ _, hw, rfl, fun q => q.congr h.opn h.rows hc, e _ (by decide) (by decide) (by decide), fun k h1 _ h2 => e k (by omega) (by omega) (by omega)⟩⟩
+    ⟨Le.refl _, Atoms.Ext.refl _, Nat.le_succ _, hw, rfl, fun n T hn => rd_col hc (h.rows.Rng hn) (.inr (.inl rfl)), e _ (by decide) (by decide) (by decide), fun k h1 _ h2 => e k (by omega) (by omega) (by omega)⟩⟩
   · have hx : g.gn + 1 < x := hx
     show (if x = g.gn + 1 then _ else _) = none
     rw [if_neg (by omega)]; exact h.walks.new x (by omega)

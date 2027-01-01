@@ -40,7 +40,7 @@ theorem Stq.sto {m m' : W → W} {g g' : Gs} (h : Stq m m' g g') : Sto m m' g g'
 theorem Sto.trans {m m' m'' : W → W} {g g' g'' : Gs} (h : Sto m m' g g') (h' : Sto m' m'' g' g'') : Sto m m'' g g'' :=
   ⟨h.D.trans h'.D, h.A.trans h'.A, h'.top.trans h.top, fun k hk => (h'.par k hk).trans (h.par k hk), fun k h1 h2 => (h'.all k h1 h2).trans (h.all k h1 h2), h'.gn'.trans h.gn', h'.wk'.trans h.wk'⟩
 /-- Opened and closed again. -/
-theorem Sto.stq {m m' : W → W} {g g' : Gs} (h : Sto m m' g g') (ho : g'.op = g.op) (hs : OpnS m g.op → OpnS m' g.op) : Stq m m' g g' :=
+theorem Sto.stq {m m' : W → W} {g g' : Gs} (h : Sto m m' g g') (ho : g'.op = g.op) (hs : ∀ n T, g.D n = some (.fvar n T) → rd m' (col n + 4) = rd m (col n + 4)) : Stq m m' g g' :=
   ⟨⟨h.D, h.A, by rw [h.gn']; exact Nat.le_refl _, fun _ _ => by rw [h.wk'], ho, hs, h.top, fun k h1 _ h2 => h.all k h1 h2⟩, h.par, h.all, h.gn', h.wk'⟩
 
 /-- A cell is written; the place of a variable has to be right. -/
@@ -126,10 +126,9 @@ theorem Inv.put (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {n o w : Nat} {e : E
   obtain ⟨i1, i2⟩ := h.putG hP hC hn hw hl fun c T hT => by have := hnv c; rw [hT] at this; exact nomatch this
   have hr := h.rows.Rng hn; unfold Rng at hr
   have ho := hw.ho
-  refine ⟨i1, i2.stq rfl fun q i k hi => ?_⟩
-  obtain ⟨-, T, hT⟩ := h.opn.at_ i k hi
+  refine ⟨i1, i2.stq rfl fun k T hT => ?_⟩
   have hrk := h.rows.Rng hT; unfold Rng at hrk
-  rw [rd_ne _ (by unfold col; omega) (by unfold col; omega) (by unfold col; omega) (by unfold col; omega) fun c => ?_]; exact q i _ hi
+  refine rd_ne _ (by unfold col; omega) (by unfold col; omega) (by unfold col; omega) (by unfold col; omega) fun c => ?_
   have : k = n ∧ o = 4 := by unfold col at c; omega
   obtain ⟨rfl, c4⟩ := this
   rw [hn] at hT; cases hT; exact nomatch hnv c4

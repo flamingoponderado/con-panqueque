@@ -180,7 +180,7 @@ theorem walk_go (hY : Hyp p X) (hR : Cla R) (hφ : DropOk φ relName) {s : St σ
     ∀ k, k < 2 ^ 64 → k ≠ 68720001024 → k ≠ 68720001104 → s'.mem (nw k) = m1 (nw k)) hA.clk (fun _ => sc_walk_wp (s := St.dec { s with mem := m1 }) hY i1 (hφ.same hA.ffi) (mng f)) fun _ s2 hc2 ⟨i2, a2, f2, e2, o2⟩ => wp_pure ?_)
   have hst : ∀ m g', Stq s2.mem m (g.walk (mng f)) g' → Sta s.mem m g g' := fun m g' h => (a1.trans a2).trans h.sta
   refine (hK s2 (g.walk (mng f)) (fun m g' => Stq s2.mem m (g.walk (mng f)) g') (fun _ _ _ _ h1 h2 => h1.trans h2) ⟨i2, Stq.refl _ _, by rw [f2]; exact hA.ffi, hc2⟩
-    (fun m g' h => ⟨by rw [h.par _ (.inl rfl)]; exact e2, by rw [h.wk']; exact if_pos rfl⟩) (fun m g' h => ⟨hst m g' h, fun k h1 h2 => ?_, h.op, (hst m g' h).ops⟩) ⟨Le.refl _, Atoms.Ext.refl _⟩).imp ?_ fun _ _ _ x => x
+    (fun m g' h => ⟨by rw [h.par _ (.inl rfl)]; exact e2, by rw [h.wk']; exact if_pos rfl⟩) (fun m g' h => ⟨hst m g' h, fun k h1 h2 => ?_, h.op, (hst m g' h).ops hA.inv.opn⟩) ⟨Le.refl _, Atoms.Ext.refl _⟩).imp ?_ fun _ _ _ x => x
   · rw [h.par k h1]; exact o2 k (by unfold Par at h1; omega) h2 (by unfold Par at h1; omega)
   · rintro _ s3 ⟨w, rfl, g3, r, rfl, h1, h2, h3⟩
     exact hQ _ _ ⟨g3, r, rfl, h1, ⟨h2.inv, hR _ _ _ _ hA.r (hst _ _ h2.r), h2.ffi, h2.clk⟩, ⟨h3.D, h3.A⟩⟩

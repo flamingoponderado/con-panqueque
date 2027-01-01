@@ -18,14 +18,14 @@ open ConLeche ConLeche.Sem ConLeche.SetModel ConLeche.Model ConLeche.Model.Rules
 /-- The top of the scratch stack. -/
 def ssp (m : W → W) : Nat := (m (nw 68719477760)).toNat
 
-/-- **A step**: terms, atoms and walks are only added; the same variables are open; the scratch stack is as it was up to its top. -/
+/-- **A step**: terms, atoms and walks are only added; the same variables are open, at the same places; the scratch stack is as it was up to its top. -/
 structure Stp (m m' : W → W) (g g' : Gs) : Prop where
   D : Le g.D g'.D
   A : g.A.Ext g'.A
   gn : g.gn ≤ g'.gn
   wk : ∀ x, x ≤ g.gn → g'.wk x = g.wk x
   op : g'.op = g.op
-  ops : OpnS m g.op → OpnS m' g.op
+  pl : ∀ n T, g.D n = some (.fvar n T) → rd m' (col n + 4) = rd m (col n + 4)
   top : m' (nw 68719477760) = m (nw 68719477760)
   ss : ∀ k, 143881404416 ≤ k → k < ssp m → k < 148176371712 → m' (nw k) = m (nw k)
 
@@ -42,12 +42,12 @@ structure Stq (m m' : W → W) (g g' : Gs) : Prop extends Stp m m' g g' where
 section
 variable {m m' m'' : W → W} {g g' g'' : Gs}
 
-theorem Stp.refl (m : W → W) (g : Gs) : Stp m m g g := ⟨Le.refl _, Atoms.Ext.refl _, Nat.le_refl _, fun _ _ => rfl, rfl, id, rfl, fun _ _ _ _ => rfl⟩
+theorem Stp.refl (m : W → W) (g : Gs) : Stp m m g g := ⟨Le.refl _, Atoms.Ext.refl _, Nat.le_refl _, fun _ _ => rfl, rfl, fun _ _ _ => rfl, rfl, fun _ _ _ _ => rfl⟩
 theorem Stq.refl (m : W → W) (g : Gs) : Stq m m g g := ⟨Stp.refl m g, fun _ _ => rfl, fun _ _ _ => rfl, rfl, rfl⟩
 
 theorem Stp.trans (h : Stp m m' g g') (h' : Stp m' m'' g' g'') : Stp m m'' g g'' :=
   ⟨h.D.trans h'.D, h.A.trans h'.A, Nat.le_trans h.gn h'.gn, fun x hx => (h'.wk x (Nat.le_trans hx h.gn)).trans (h.wk x hx), h'.op.trans h.op,
-    fun q => by have := h'.ops (by rw [h.op]; exact h.ops q); rwa [h.op] at this, h'.top.trans h.top,
+    fun n T hn => (h'.pl n T (h.D _ _ hn)).trans (h.pl n T hn), h'.top.trans h.top,
     fun k h1 h2 h3 => (h'.ss k h1 (by unfold ssp at *; rw [h.top]; exact h2) h3).trans (h.ss k h1 h2 h3)⟩
 
 theorem Stq.trans (h : Stq m m' g g') (h' : Stq m' m'' g' g'') : Stq m m'' g g'' :=
@@ -126,6 +126,11 @@ theorem Facts.congr (hC : Dm C) (h : Facts C env m D A) (e : ∀ k, TbW k → m'
   · have := own_tb (d := 68720001536) (p := 235419992064) (cap := 26) (by decide) (by decide) ha; unfold TbW; omega
 end
 
+/-- The open variables stay open. -/
+theorem Stp.ops {m m' : W → W} {g g' : Gs} (h : Stp m m' g g') (ho : Opn m g.D g.op) (q : OpnS m g.op) : OpnS m' g.op := fun i n hi => by
+  obtain ⟨-, T, hT⟩ := ho.at_ i n hi
+  rw [h.pl n T hT]; exact q i n hi
+
 /-! ## Words that mean nothing by themselves -/
 
 /-- Parameters, budget, the scratch stack, the numbers at which the hash tables grow. -/
@@ -168,14 +173,14 @@ theorem Inv.hash (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) (e : ∀ k, k < 2 ^
 
 /-- Such a change is a quiet step, if the parameters and the stack are not touched. -/
 theorem Stq.of_eq (h : Inv p m g) (e : ∀ k, k < 2 ^ 64 → (Par k ∨ k = 68719477760 ∨ (143881404416 ≤ k ∧ k < 148176371712) ∨ (col N0 ≤ k ∧ k < col NE)) → m' (nw k) = m (nw k)) : Stq m m' g g :=
-  ⟨⟨Le.refl _, Atoms.Ext.refl _, Nat.le_refl _, fun _ _ => rfl, rfl, fun q => q.congr h.opn h.rows fun j h1 h2 => e j (by unfold col at h2; omega) (.inr (.inr (.inr ⟨h1, h2⟩))),
+  ⟨⟨Le.refl _, Atoms.Ext.refl _, Nat.le_refl _, fun _ _ => rfl, rfl, fun n T hn => rd_col (fun j h1 h2 => e j (by unfold col at h2; omega) (.inr (.inr (.inr ⟨h1, h2⟩)))) (h.rows.Rng hn) (.inr (.inl rfl)),
     e _ (by decide) (.inr (.inl rfl)), fun k h1 _ h2 => e k (by omega) (.inr (.inr (.inl ⟨h1, h2⟩)))⟩,
     fun k hk => e k (by unfold Par at hk; omega) (.inl hk), fun k h1 h2 => e k (by omega) (.inr (.inr (.inl ⟨h1, h2⟩))), rfl, rfl⟩
 
 /-- The parameters of the walks may be set. -/
 theorem Inv.par (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) (e : ∀ k, k < 2 ^ 64 → ¬ Par k → m' (nw k) = m (nw k)) : Inv p m' g ∧ Sta m m' g g :=
   ⟨h.quiet hP hC fun k hk hn => e k hk fun c => hn (by unfold Par at c; unfold Qt; omega),
-    ⟨⟨Le.refl _, Atoms.Ext.refl _, Nat.le_refl _, fun _ _ => rfl, rfl, fun q => q.congr h.opn h.rows fun j h1 h2 => e j (by unfold col at h2; omega) (by unfold col at h1; unfold Par; omega),
+    ⟨⟨Le.refl _, Atoms.Ext.refl _, Nat.le_refl _, fun _ _ => rfl, rfl, fun n T hn => rd_col (fun j h1 h2 => e j (by unfold col at h2; omega) (by unfold col at h1; unfold Par; omega)) (h.rows.Rng hn) (.inr (.inl rfl)),
       e _ (by decide) (by unfold Par; omega), fun k h1 _ h2 => e k (by omega) (by unfold Par; omega)⟩, fun k h1 h2 => e k (by omega) (by unfold Par; omega)⟩⟩
 end
 
@@ -257,12 +262,9 @@ theorem Inv.push (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {n a b c t rg sk' s
     · rw [ite_eq_right (by omega), show 214748366848 + 16 * n + 4 - 4 = 214748366848 + 16 * n by omega, c0]; rfl
     · rw [ite_eq_left (by omega), c8]; rfl
     · rw [ite_eq_right (by omega), show 214748366848 + 16 * n + 12 - 4 = 214748366848 + 16 * n + 8 by omega, c8]; rfl
-  have hops : OpnS m g.op → OpnS m' g.op := fun q i k hi => by
-    obtain ⟨-, T', hT'⟩ := h.opn.at_ i k hi
-    rw [hcl k _ hT' 4 (.inr (.inl rfl))]; exact q i k hi
   refine ⟨⟨hP _ _ _ h.old fun k hk hn => o k hk ?_ ?_ ?_ ?_ ?_ ?_, h.perm.trans hD, hR, ?_, ?_, ⟨fun i x hi => ?_, fun i h1 h2 => ?_⟩, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_⟩, h.log.congr hL,
     (h.gch.congr fun k h1 h2 => o k (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)).mono hD, h.lch.congr fun k h1 h2 => o k (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)⟩,
-    ⟨⟨hD, Atoms.Ext.refl _, Nat.le_refl _, fun _ _ => rfl, rfl, hops, o _ (by decide) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), fun k h1 _ h2 => o k (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)⟩,
+    ⟨⟨hD, Atoms.Ext.refl _, Nat.le_refl _, fun _ _ => rfl, rfl, fun n T hn => hcl n _ hn 4 (.inr (.inl rfl)), o _ (by decide) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), fun k h1 _ h2 => o k (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)⟩,
       fun k hk => by unfold Par at hk; exact o k (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), fun k h1 h2 => o k (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), rfl, rfl⟩⟩
   · unfold OwnK at hn; omega
   · unfold OwnK at hn; omega

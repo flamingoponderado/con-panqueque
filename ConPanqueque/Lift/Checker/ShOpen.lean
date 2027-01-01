@@ -148,7 +148,7 @@ theorem sc_open_wp (hY : Hyp p X) (hS : Svc σ p) (hφ : DropOk φ relName) {s :
     obtain ⟨i3, s3, o3⟩ := h2.inv.opened hY.fr hC d2 c1 (by omega)
     refine wp_upd (st32_w hC _ (by omega) (by omega) (by omega)) (wp_upd (st32_w hC _ (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega)) (wp_upd (st64_nw hC (k := 68720001120) _ (by decide) (by decide) (by decide)) (wp_pure ?_)))
     refine ⟨{ g2 with op := g2.op ++ [v] }, v, rfl, d2, ⟨i3, h2.r.sto.trans s3, h2.ffi, h2.clk⟩, by show g2.op ++ [v] = _; rw [h2.r.op], fun q => ?_⟩
-    have := o3 (by rw [h2.r.op]; exact h2.r.ops q)
+    have := o3 (by rw [h2.r.op]; exact h2.r.ops hA.inv.opn q)
     exact ⟨this.1, by rw [← h2.r.op]; exact this.2⟩
   refine wp_ite (fun _ => wp_pure (go v1 _ g1 _ _ d1 h2)) fun _ => mk h2 (u1.D _ _ hd) hlt fun v2 s3 g3 d3 h3 _ => wp_pure (go v2 s3 g3 _ _ d3 h3)
 end
