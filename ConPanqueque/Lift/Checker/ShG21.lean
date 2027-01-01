@@ -27,16 +27,17 @@ theorem At.retop (K : Kx p φ X) {s : St σ} (hA : At p (Rn m0 g0 T d s.mem g) �
   obtain ⟨a1, a2, a3, a4, a5⟩ := f c E hc
   have b := r.dk c E hc
   have e2 : ∀ k, k < d.hi → d.lo ≤ k ∨ k = c → m' (nw k) = s.mem (nw k) := fun k k1 k2 => e k (by omega) (by omega) (by omega)
-  refine ⟨a1, a2, a3, a4, ?_⟩
+  have tp' : ssp m' = T' := hn.r.top
+  refine ⟨a1, a2, ⟨a3.1, by rw [tp']; omega⟩, a4, ?_⟩
   show Ent _ _ _ _ (m' (nw c)) E
   rw [e2 c b.2.2 (.inr rfl)]
-  exact a5.tr (Le.refl _) (Atoms.Ext.refl _) rfl (Nat.le_refl _) (fun c E h => (r.dk c E h).2.2) fun k k1 k2 => ⟨rfl, fun _ => e2 k k2 (.inl k1)⟩
+  exact a5.tr (Le.refl _) (Atoms.Ext.refl _) rfl (Nat.le_refl _) (fun c E h => (r.dk c E h).2.2) (.inr (by rw [tp']; exact hh)) fun k k1 k2 => ⟨rfl, fun _ => e2 k k2 (.inl k1)⟩
 
 theorem ssp_nw (h : ssp m = T) : m (nw 68719477760) = nw T := by rw [← h]; exact nw_eq rfl
 
 /-- The rest of the state does not see it. -/
-theorem Mst.above (h : Mst p E t d lw x top sp n v I Y as m g) (r : ∀ c E, d.c c = some E → c < d.hi) (e : ∀ k, d.lo ≤ k → k < d.hi → m' (nw k) = m (nw k)) : Mst p E t d lw x top sp n v I Y as m' g :=
-  h.grow r rfl ⟨Nat.le_refl _, h.hi⟩ (fun _ _ => rfl) fun k k1 k2 _ => e k k1 k2
+theorem Mst.above (h : Mst p E t d lw x top sp n v I Y as m g) (r : ∀ c E, d.c c = some E → c < d.hi) (hT : ssp m' = ssp m ∨ d.hi ≤ ssp m') (e : ∀ k, d.lo ≤ k → k < d.hi → m' (nw k) = m (nw k)) : Mst p E t d lw x top sp n v I Y as m' g :=
+  h.grow r rfl ⟨Nat.le_refl _, h.hi⟩ (fun _ _ => rfl) hT fun k k1 k2 _ => e k k1 k2
 
 variable (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (ht : ssp m0 = t) (tk : 143881404416 ≤ t ∧ t % 8 = 0 ∧ t + 65536 ≤ 148176367616) (hE : Sb g0.op E)
 include K ht tk
@@ -49,7 +50,7 @@ theorem st32_up {s : St σ} (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s g
   have tp := hA.r.bs.top
   have ne : ∀ j, j < 2 ^ 64 → j ≠ k - k % 8 → w32 s.mem k (nw u) (nw j) = s.mem (nw j) := fun j h1 h2 => w32_ne _ (by omega) h1 h2
   have h3 := hA.retop (T' := t + 65536) (B := t + 65536) (m' := w32 s.mem k (nw u)) K (by omega) (fun j j1 j2 j3 => ne j j1 (by omega)) (by unfold ssp at tp ⊢; rw [ne _ (by decide) (by omega)]; exact tp) dh.2.2 dh.2.2
-  refine wp_upd (st32_w K.hY.dm _ k4 (by omega) (by omega)) (hK _ h3 (hM.above (fun c E h => (hA.r.dk c E h).2.2) fun j _ j2 => ne j (by omega) (by omega)) ?_ (fun j j1 j4 j2 => rd_ne _ (by omega) j1 k4 j4 j2) fun j j1 => ne j (by omega) (by omega))
+  refine wp_upd (st32_w K.hY.dm _ k4 (by omega) (by omega)) (hK _ h3 (hM.above (fun c E h => (hA.r.dk c E h).2.2) (.inr (by rw [h3.r.bs.top]; exact h3.r.dh.2.2)) fun j _ j2 => ne j (by omega) (by omega)) ?_ (fun j j1 j4 j2 => rd_ne _ (by omega) j1 k4 j4 j2) fun j j1 => ne j (by omega) (by omega))
   exact rd_w32_self k4 hu
 
 include ih hE
@@ -116,7 +117,7 @@ theorem rec_certs {s : St σ} {c i r mj mh mI rP cnP cnF cj : Nat} {us usj : Lis
     obtain ⟨h3, hM⟩ := nxt K ht tk hM h3
     delta run_35
     refine cell_st K (d' := d) (w := nw r3) (by omega) tk.2.2 h3 (k := sp + 8 * k) (by omega) (by omega) (by omega) rfl ⟨Nat.le_refl _, dh.2.2⟩ (fun _ _ => rfl) (.inr (.inr ⟨rfl, by rw [hak]; exact Option.some_ne_none _⟩)) (fun E' hE' => ?_) (ea (by omega)) fun s4 h4 a1 a2 _ =>
-      wp_pure ⟨k + 1, g3, by omega, ?_, h4, hM.above (fun c E h => (h3.r.dk c E h).2.2) fun j j1 j2 => a2 j (by omega) (by omega), u1.trans u3⟩
+      wp_pure ⟨k + 1, g3, by omega, ?_, h4, hM.above (fun c E h => (h3.r.dk c E h).2.2) (.inr (by rw [h4.r.bs.top]; exact h4.r.dh.2.2)) fun j j1 j2 => a2 j (by omega) (by omega), u1.trans u3⟩
     · rw [hak] at hE'; obtain rfl := Option.some.inj hE'
       exact ⟨(h3.r.dk _ _ hak).2.2, c4, .inl ⟨r3, rfl, hr3⟩⟩
     · show (nw k + 1) :: _ = _
@@ -170,7 +171,7 @@ theorem rec_certs {s : St σ} {c i r mj mh mI rP cnP cnF cj : Nat} {us usj : Lis
   rintro _ s3 - ⟨-, b2, b3, -, b4, b5, b6, b7⟩
   have h3 := h1.retop (T' := t + 65536) (B := t + 65536) (m' := s3.mem) K (by omega) (fun k k1 _ k3 => b6 k k1 (by omega)) (by have := h1.r.bs.top; unfold ssp at this ⊢; rw [b6 _ (by decide) (by omega)]; exact this) dh.2.2 dh.2.2
   have h3 : At p (Rn m0 g0 (t + 65536) d s3.mem g1) φ N s3 g1 := ⟨h3.inv, h3.r, b4, b5⟩
-  have hM3 := hM.above (m' := s3.mem) (fun c E h => (h1.r.dk c E h).2.2) fun j _ j2 => b6 j (by omega) (by omega)
+  have hM3 := hM.above (m' := s3.mem) (fun c E h => (h1.r.dk c E h).2.2) (.inr (by rw [h3.r.bs.top]; exact dh.2.2)) fun j _ j2 => b6 j (by omega) (by omega)
   have ag : Args s3.mem g1.D (t + 65536) (as.take m ++ M.getAppArgs) := by
     refine ⟨by omega, by omega, by rw [List.length_append, List.length_take]; omega, fun j hj => ?_⟩
     rw [← List.getElem?_eq_getElem hj]
@@ -194,7 +195,7 @@ theorem rec_certs {s : St σ} {c i r mj mh mI rP cnP cnF cj : Nat} {us usj : Lis
   have dks : ∀ c E, d.c c = some E → c < d.hi := fun c E h => (h3.r.dk c E h).2.2
   refine wp_upd (by show st64 _ _ 68719477760 (nw (t + 65536 + 4 * m) + (nw cnP + nw nf + 2) <<< (2 : Nat) &&& 18446744073709551608) = _; rw [er]; exact st64_nw hC (k := 68719477760) _ (by decide) (by decide) (by decide)) ?_
   have h4 : At p (Rn m0 g0 T' d ({ s3 with mem := upd1 s3.mem (nw 68719477760) (nw T') } : St σ).mem g1) φ N ({ s3 with mem := upd1 s3.mem (nw 68719477760) (nw T') } : St σ) g1 := h3.retop (T' := T') (B := t + 65536) K (by omega) (fun k k1 k2 _ => tu s3 (nw T') k k1 k2) (ts s3 T' (by omega)) dh.2.2 (by omega)
-  have hM4 : Mst p E t d 0 x top sp n v NM.Inst.id (.const (g.A.name c) us) as ({ s3 with mem := upd1 s3.mem (nw 68719477760) (nw T') } : St σ).mem g1 := hM3.above dks fun j _ j2 => tu s3 (nw T') j (by omega) (by omega)
+  have hM4 : Mst p E t d 0 x top sp n v NM.Inst.id (.const (g.A.name c) us) as ({ s3 with mem := upd1 s3.mem (nw 68719477760) (nw T') } : St σ).mem g1 := hM3.above dks (.inr (by rw [h4.r.bs.top]; exact h4.r.dh.2.2)) fun j _ j2 => tu s3 (nw T') j (by omega) (by omega)
   have ag4 : Args ({ s3 with mem := upd1 s3.mem (nw 68719477760) (nw T') } : St σ).mem g1.D (t + 65536) (as.take m ++ M.getAppArgs) := ag.cp fun k k1 k2 => tu s3 (nw T') k (by rw [List.length_append, List.length_take] at k2; omega) (by omega)
   generalize ({ s3 with mem := upd1 s3.mem (nw 68719477760) (nw T') } : St σ) = s4 at h4 hM4 ag4 ⊢
   clear h3 hM3 ag
@@ -215,7 +216,7 @@ theorem rec_certs {s : St σ} {c i r mj mh mI rP cnP cnF cj : Nat} {us usj : Lis
   have h5 := h5.sf
   refine wp_upd (by show st64 _ _ 68719477760 (nw (t + 65536)) = _; exact st64_nw hC (k := 68719477760) _ (by decide) (by decide) (by decide)) ?_
   have h6 : At p (Rn m0 g0 (t + 65536) d ({ s5 with mem := upd1 s5.mem (nw 68719477760) (nw (t + 65536)) } : St σ).mem g5) φ N ({ s5 with mem := upd1 s5.mem (nw 68719477760) (nw (t + 65536)) } : St σ) g5 := h5.retop (T' := t + 65536) (B := t + 65536) K (by omega) (fun k k1 k2 _ => tu s5 (nw (t + 65536)) k k1 k2) (ts s5 (t + 65536) (by omega)) dh.2.2 dh.2.2
-  have hM6 : Mst p E t d 0 x top sp n v NM.Inst.id (.const (g.A.name c) us) as ({ s5 with mem := upd1 s5.mem (nw 68719477760) (nw (t + 65536)) } : St σ).mem g5 := hM5.above dks fun j _ j2 => tu s5 (nw (t + 65536)) j (by omega) (by omega)
+  have hM6 : Mst p E t d 0 x top sp n v NM.Inst.id (.const (g.A.name c) us) as ({ s5 with mem := upd1 s5.mem (nw 68719477760) (nw (t + 65536)) } : St σ).mem g5 := hM5.above dks (.inr (by rw [h6.r.bs.top]; exact h6.r.dh.2.2)) fun j _ j2 => tu s5 (nw (t + 65536)) j (by omega) (by omega)
   generalize ({ s5 with mem := upd1 s5.mem (nw 68719477760) (nw (t + 65536)) } : St σ) = s6 at h6 hM6 ⊢
   refine wp_ite (fun _ => wp_pure (hB _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ⟨g5, d, 0, x, top, sp, dl, n, v, _, _, as, by rw [← hz], h6, hM6⟩)) fun q => wp_pure (hK s6 g5 h6 hM6 (u1.trans u5) ?_)
   rw [eus]; exact hw q

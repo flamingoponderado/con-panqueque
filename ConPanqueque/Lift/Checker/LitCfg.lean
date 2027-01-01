@@ -70,10 +70,29 @@ def AreaG (q : W) : Prop := (68719476784 ≤ q.toNat ∧ q.toNat < 68719477760) 
   q.toNat = 68719478144 ∨ (68719478160 ≤ q.toNat ∧ q.toNat < 68719479296) ∨ (68719479448 ≤ q.toNat ∧ q.toNat < 68719480832) ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719483008) ∨ (68719483072 ≤ q.toNat ∧ q.toNat < 68719483232) ∨
   (68719483240 ≤ q.toNat ∧ q.toNat < 68719483408) ∨ (68719483416 ≤ q.toNat ∧ q.toNat < 68719483904) ∨ (68719483968 ≤ q.toNat ∧ q.toNat < 68719484928) ∨
   (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 126701535232) ∨ (132070244352 ≤ q.toNat ∧ q.toNat < 138512695296) ∨
+  (172603998208 ≤ q.toNat ∧ q.toNat < 176901062656) ∨ (179048546304 ≤ q.toNat ∧ q.toNat < 181732900864) ∨ (224145702912 ≤ q.toNat ∧ q.toNat < 227903799296) ∨ (251524024320 ≤ q.toNat ∧ q.toNat < 265214230528) ∨ (273804165120 ≤ q.toNat ∧ q.toNat < 313532612608) ∨
+  (314606354432 ≤ q.toNat ∧ q.toNat < 317827579904) ∨
+  (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨ (34359738368 ≤ q.toNat ∧ q.toNat < 36507222016) ∨ (36775657472 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨
+  (98784247808 ≤ q.toNat ∧ q.toNat < 99321118720)
+
+/-- **The words of the core on shared terms** (`61_sc.pk`) that persist between two declarations: its cells, the tables of facts, the last terms made, the walks, the tables of the terms,
+the open variables, the log, the cells of the terms, and the rows of its own terms. -/
+def CoreW (k : Nat) : Prop := (68720001024 ≤ k ∧ k < 68720001600) ∨ (227903799296 ≤ k ∧ k < 237567475712) ∨ (240518168576 ≤ k ∧ k < 240786669568) ∨ (242665652224 ≤ k ∧ k < 251524024320) ∨ (36507222016 ≤ k ∧ k < 36775657472)
+
+/-- The memory of the front end **with the core's**: what the engine leaves as it is. -/
+def AreaGc (q : W) : Prop := (68719476784 ≤ q.toNat ∧ q.toNat < 68719477760) ∨ (68719476736 ≤ q.toNat ∧ q.toNat < 68719476752) ∨ (68719477944 ≤ q.toNat ∧ q.toNat < 68719478032) ∨
+  q.toNat = 68719478144 ∨ (68719478160 ≤ q.toNat ∧ q.toNat < 68719479296) ∨ (68719479448 ≤ q.toNat ∧ q.toNat < 68719480832) ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719483008) ∨ (68719483072 ≤ q.toNat ∧ q.toNat < 68719483232) ∨
+  (68719483240 ≤ q.toNat ∧ q.toNat < 68719483408) ∨ (68719483416 ≤ q.toNat ∧ q.toNat < 68719483904) ∨ (68719483968 ≤ q.toNat ∧ q.toNat < 68719484928) ∨
+  (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 126701535232) ∨ (132070244352 ≤ q.toNat ∧ q.toNat < 138512695296) ∨
   (172603998208 ≤ q.toNat ∧ q.toNat < 176901062656) ∨ (179048546304 ≤ q.toNat ∧ q.toNat < 181732900864) ∨ (224145702912 ≤ q.toNat ∧ q.toNat < 265214230528) ∨ (273804165120 ≤ q.toNat ∧ q.toNat < 313532612608) ∨
   (314606354432 ≤ q.toNat ∧ q.toNat < 317827579904) ∨
   (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨ (34359738368 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨
-  (98784247808 ≤ q.toNat ∧ q.toNat < 99321118720)
+  (98784247808 ≤ q.toNat ∧ q.toNat < 99321118720) ∨
+  (68720001024 ≤ q.toNat ∧ q.toNat < 68720001600)
+
+theorem AreaG.c {q : W} (h : AreaG q) : AreaGc q := by unfold AreaG at h; unfold AreaGc; omega
+theorem CoreW.c {q : W} (h : CoreW q.toNat) : AreaGc q := by unfold CoreW at h; unfold AreaGc; omega
+theorem AreaG.nc {q : W} (h : AreaG q) : ¬ CoreW q.toNat := by unfold AreaG at h; unfold CoreW; omega
 
 theorem CfgTab.keep {C : Ctx} {m m' : W → W} {φ φ' : HolFfiState σ} {a a' : Atoms} {cfg : LitCfg} {ct : NM.L2.CTab} (h : CfgTab C m φ a cfg ct) (hφ : SameF φ φ') (ha : a.Ext a')
     (e : ∀ q, AreaG q → m' q = m q) : CfgTab C m' φ' a' cfg ct := by
@@ -115,12 +134,12 @@ theorem CfgTab.keep {C : Ctx} {m m' : W → W} {φ φ' : HolFfiState σ} {a a' :
 
 /-- The configuration, and the memory `F` of the front end. -/
 structure CfgRep (C : Ctx) (F : W → W) (m : W → W) (φ : HolFfiState σ) (a : Atoms) (cfg : LitCfg) (ct : NM.L2.CTab) : Prop extends CfgTab C m φ a cfg ct where
-  fe : ∀ q, AreaG q → m q = F q
+  fe : ∀ q, AreaGc q → m q = F q
 
 theorem CfgRep.keep {C : Ctx} {F : W → W} {m m' : W → W} {φ φ' : HolFfiState σ} {a a' : Atoms} {cfg : LitCfg} {ct : NM.L2.CTab} (h : CfgRep C F m φ a cfg ct) (hφ : SameF φ φ') (ha : a.Ext a')
-    (e : ∀ q, AreaG q → m' q = m q) : CfgRep C F m' φ' a' cfg ct := ⟨h.toCfgTab.keep hφ ha e, fun q hq => (e q hq).trans (h.fe q hq)⟩
+    (e : ∀ q, AreaGc q → m' q = m q) : CfgRep C F m' φ' a' cfg ct := ⟨h.toCfgTab.keep hφ ha fun q hq => e q hq.c, fun q hq => (e q hq).trans (h.fe q hq)⟩
 
-theorem AreaG.sep {q : W} (h : AreaG q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q := by
+theorem AreaGc.sep {q : W} (h : AreaGc q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q := by
   have e1 : nFAR.d.toNat = 68719481856 := rfl
   have e2 : nFAR.p.toNat = 220924477440 := rfl
   have e3 : GFC.toNat = 68719477792 := rfl
@@ -129,7 +148,7 @@ theorem AreaG.sep {q : W} (h : AreaG q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ F
   have e7 : VN.toNat = 68719477768 := rfl
   have e8 : SPP.toNat = 68719477776 := rfl
   have e9 : FWP.toNat = 68719477784 := rfl
-  unfold AreaG at h
+  unfold AreaGc at h
   refine ⟨?_, ?_, fun q => by omega⟩
   · rintro ((c | c | c) | c | c | c | c | rfl | c)
     · rcases c with c | rfl | rfl | c | c | c <;> omega
@@ -156,13 +175,13 @@ def _root_.ConPanqueque.Lift.Stores.RestSvc.withCfg (T : RestSvc σ AtA) (C : Ct
   pool h := ⟨T.pool h.1, h.2⟩
 
 theorem leqFree_withCfg {C : Ctx} {F : W → W} {T : RestSvc σ AtA} (h : LeqFree T) : LeqFree (T.withCfg C F) := fun hj h1 h2 =>
-  ⟨h hj.1 h1 h2, hj.2.keep h1 (.refl _) fun q hq => h2 q fun c => by have := c.num; unfold AreaG at hq; omega⟩
+  ⟨h hj.1 h1 h2, hj.2.keep h1 (.refl _) fun q hq => h2 q fun c => by have := c.num; unfold AreaGc at hq; omega⟩
 
 theorem clsFree_withCfg {C : Ctx} {F : W → W} {T : RestSvc σ AtA} (h : ClsFree C T) (hd : ∀ a, AreaCt a → a.toNat % 8 = 0 → C.dom a = true) : ClsFree C (T.withCfg C F) where
   v hj hv hw hm := ⟨h.v hj.1 hv hw hm, hj.2.keep (.refl _) (.refl _) fun q hq => hm q fun c => by
     rcases c with c | c | c
-    · unfold AreaG at hq; omega
-    · unfold AreaG at hq; omega
+    · unfold AreaGc at hq; omega
+    · unfold AreaGc at hq; omega
     · exact hq.sep.2.2 c⟩
   c {g m m' φ I fs w x} hj hw hs := by
     have a2 := ctA hw (k := 2) (by decide)
@@ -170,7 +189,7 @@ theorem clsFree_withCfg {C : Ctx} {F : W → W} {T : RestSvc σ AtA} (h : ClsFre
     rw [show (2 : W).toNat = 2 from rfl] at a2
     obtain ⟨m2, e, -, h2, -⟩ := st8_frame (C := C) (m := m) (a := 94489280512 + w <<< (7 : Nat) + 2) x (hd _ (by unfold AreaCt; omega) (by omega))
     obtain rfl := Option.some.inj (hs.symm.trans e)
-    exact ⟨h.c hj.1 hw hs, hj.2.keep (.refl _) (.refl _) fun q hq => h2 q fun e => by unfold AreaG at hq; rw [e] at hq; omega⟩
+    exact ⟨h.c hj.1 hw hs, hj.2.keep (.refl _) (.refl _) fun q hq => h2 q fun e => by unfold AreaGc at hq; rw [e] at hq; omega⟩
 
 /-- The tables hold the configuration. -/
 def CfgIn (C : Ctx) (T : RestSvc σ AtA) : Prop := ∀ {g m φ I fs}, T.J g m φ I fs → CfgTab C m φ fs.atoms fs.cfg fs.ct

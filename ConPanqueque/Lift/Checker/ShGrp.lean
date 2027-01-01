@@ -19,6 +19,11 @@ structure Cg (R : (W → W) → Gs → Prop) (op : List Nat) (t : Nat) : Prop wh
   ss : ∀ m g, R m g → ssp m = t
   ok : t % 8 = 0 ∧ 143881404416 ≤ t ∧ t ≤ 148176367616
 
+theorem Cg.tp {R : (W → W) → Gs → Prop} {op : List Nat} {t : Nat} (h : Cg R op t) : ∀ m g, R m g → Tp m := fun m g hr => by
+  have := h.ok; unfold Tp; rw [h.ss _ _ hr]; omega
+theorem Cg.clu {R : (W → W) → Gs → Prop} {op : List Nat} {t : Nat} (h : Cg R op t) : Clu R := h.cl.clu h.tp
+theorem Cg.clt {S : Nat → Prop} {R : (W → W) → Gs → Prop} {op : List Nat} {t : Nat} (h : Cg R op t) : ClT S R := h.cl.clt h.tp
+
 theorem Cg.ssOk {R : (W → W) → Gs → Prop} {op : List Nat} {t : Nat} (h : Cg R op t) {m : W → W} {g : Gs} (hr : R m g) : SsOk m := by
   have := h.ok; unfold SsOk; rw [h.ss _ _ hr]; omega
 
@@ -128,7 +133,7 @@ structure Grp (p : Pm) (φ : HolFfiState σ) (X : MlS → W → St σ → Prop) 
   inf1 : ∀ R op t, Cg R op t → ∀ (s : St σ) (g : Gs) (e : Nat) (E : Expr) (f : Bool), At p R φ N s g → g.D e = some E → Sb op E → wp (Nm.l_sc_inf1 p.C (nw e) (fw f)) (Fc p R φ N g E (.ty f E ·)) X s
   sort : ∀ R op t, Cg R op t → ∀ (s : St σ) (g : Gs) (e : Nat) (E : Expr) (f : Bool), At p R φ N s g → g.D e = some E → Sb op E → wp (Nm.l_sc_sort p.C (nw e) (fw f)) (Srt p R φ N g fun l => Der p.env (.ty f E (.sort l))) X s
   ca : ∀ R op t, Cg R op t → ∀ (s : St σ) (g : Gs) (a d b n i : Nat) (A B : Expr) (v : Nat → Expr) (I : NM.Inst), At p R φ N s g → g.D a = some A → Sb op A → g.D d = some B → (∀ m g', R m g' → Arb m g'.D b n v) → (∀ j, j < n → Sb op (v j)) →
-    NM.rng B ≤ n → NM.rng B < 65535 → (∀ l ∈ B.fvarLeaves, l.1 ∈ op ∧ NM.rng l.2 = 0) → (i = 0 ∧ I = NM.Inst.id ∨ i ≠ 0 ∧ d < N1 ∧ i < g.A.nin ∧ I = g.A.inst i) → wp (Nm.l_sc_ca p.C (nw a) (nw d) (nw b) (nw n) (nw i)) (fun _ s' => ∃ g', At p R φ N s' g' ∧ Up g g' ∧ Der p.env (.chk A (inl I v n B 0))) X s
+    NM.rng B ≤ n → NM.rng B < 65535 → (∀ l ∈ B.fvarLeaves, l.1 ∈ op ∧ NM.rng l.2 = 0) → (i = 0 ∧ I = NM.Inst.id ∨ i ≠ 0 ∧ d < N1 ∧ i < g.A.nin ∧ I = g.A.inst i) → (i ≠ 0 → b + 4 * n ≤ t) → wp (Nm.l_sc_ca p.C (nw a) (nw d) (nw b) (nw n) (nw i)) (fun _ s' => ∃ g', At p R φ N s' g' ∧ Up g g' ∧ Der p.env (.chk A (inl I v n B 0))) X s
   guard : ∀ R op t, Cg R op t → ∀ (s : St σ) (g : Gs) (sn us i : Nat) (tb : ProjTable), At p R φ N s g → sn < 2 ^ 27 → p.env.findTable? (g.A.name sn) = some tb → us < g.A.nls → i < tb.numFields →
     wp (Nm.l_sc_guard p.C (nw sn) (nw us) (nw i)) (fun _ s' => ∃ g', At p R φ N s' g' ∧ Up g g' ∧ Der p.env (.guard (tb.entry i) (g.A.lvls us))) X s
   pty : ∀ R op t, Cg R op t → ∀ (s : St σ) (g : Gs) (e : Nat) (S : Name) (i : Nat) (U : Expr) (f : Bool), At p R φ N s g → g.D e = some (.proj S i U) → Sb op U → wp (Nm.l_sc_pty p.C (nw e) (fw f)) (Ptd p R φ N g t (.proj S i U) f) X s

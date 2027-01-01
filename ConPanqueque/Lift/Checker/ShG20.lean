@@ -27,7 +27,7 @@ theorem At.dcl {s : St σ} (hA : At p (Rn m0 g0 T d s.mem g) φ N s g) {vals : L
     At p (Rn m0 g0 T (dcl d vals) s.mem g) φ N s g := by
   have r := hA.r
   have dh := r.dh
-  have tr : ∀ w E, Ent s.mem g.D g.A d w E → Ent s.mem g.D g.A (Sh.dcl d vals) w E := fun w E h => h.tr (d := d) (d' := Sh.dcl d vals) (Le.refl _) (Atoms.Ext.refl _) rfl (Nat.le_add_right _ _) (fun c E h => (r.dk c E h).2.2) fun k _ k2 => ⟨dcl_lt k2, fun _ => rfl⟩
+  have tr : ∀ w E, Ent s.mem g.D g.A d w E → Ent s.mem g.D g.A (Sh.dcl d vals) w E := fun w E h => h.tr (d := d) (d' := Sh.dcl d vals) (Le.refl _) (Atoms.Ext.refl _) rfl (Nat.le_add_right _ _) (fun c E h => (r.dk c E h).2.2) (.inl rfl) fun k _ k2 => ⟨dcl_lt k2, fun _ => rfl⟩
   have cs : ∀ c E, (Sh.dcl d vals).c c = some E → (c < d.hi ∧ d.c c = some E) ∨ ∃ j, ∃ h : j < vals.length, c = d.hi + 8 * j ∧ E = vals[j] := fun c E hc => by
     by_cases q : d.hi ≤ c ∧ c < d.hi + 8 * vals.length ∧ c % 8 = 0
     · rw [show (Sh.dcl d vals).c c = vals[(c - d.hi) / 8]? from ite_eq_left q] at hc
@@ -44,7 +44,7 @@ theorem At.dcl {s : St σ} (hA : At p (Rn m0 g0 T d s.mem g) φ N s g) {vals : L
     · obtain ⟨a1, a2, a3, a4, a5⟩ := r.env c E h
       exact ⟨a1, a2, a3, a4, tr _ _ a5⟩
     · obtain ⟨b1, b2⟩ := hv j h
-      exact ⟨by omega, by omega, by omega, b1, tr _ _ b2⟩
+      exact ⟨by omega, by omega, by have := r.bs.top; omega, b1, tr _ _ b2⟩
 
 /-- A word above the cells is written. -/
 theorem raw_st (K : Kx p φ X) (h0 : 143881404416 ≤ ssp m0) (hT : T ≤ 148176367616) {s : St σ} (hA : At p (Rn m0 g0 T d s.mem g) φ N s g) {k : Nat} {w : W} (k8 : k % 8 = 0) (h1 : d.hi ≤ k) (h2 : k < T) {x : W} (hx : x = nw k) {K' : PM σ α} {Q : α → St σ → Prop}
@@ -177,7 +177,7 @@ theorem rec_end {s : St σ} {c i r mj mI rP cnP : Nat} {us : List Level} {lps : 
         exact Option.some.inj (hvj.symm.trans e)
       obtain ⟨-, -, -, b4, b5⟩ := hA.r.env _ _ (hM.ar j ja)
       rw [e, e3 j c]
-      exact ⟨b4, (leaves_mkAppN_inv hM.ls).2 _ (List.getElem_mem ja), b5.tr (Le.refl _) (Atoms.Ext.refl _) rfl (Nat.le_refl _) (fun c E h => (hA.r.dk c E h).2.2) fun k k2 k3 => ⟨rfl, fun _ => e2 k (by omega) (by omega)⟩⟩
+      exact ⟨b4, (leaves_mkAppN_inv hM.ls).2 _ (List.getElem_mem ja), b5.tr (Le.refl _) (Atoms.Ext.refl _) rfl (Nat.le_refl _) (fun c E h => (hA.r.dk c E h).2.2) (.inl (by rw [h1.r.bs.top, hA.r.bs.top])) fun k k2 k3 => ⟨rfl, fun _ => e2 k (by omega) (by omega)⟩⟩
     · have ja : cnP + (j - k') < M.getAppArgs.length := by omega
       have e : vals[j] = M.getAppArgs[cnP + (j - k')] := by
         have e : vals[j]? = some M.getAppArgs[cnP + (j - k')] := by rw [← hvals, List.getElem?_append_right (by rw [List.length_take]; omega), List.getElem?_drop, List.length_take, show min k' as.length = k' by omega, List.getElem?_eq_getElem ja]
@@ -187,18 +187,18 @@ theorem rec_end {s : St σ} {c i r mj mI rP cnP : Nat} {us : List Level} {lps : 
       rw [e, b1]
       exact ⟨hr0.2 _ (List.getElem_mem ja), LeavesSub.trans' (leaves_args _ (List.getElem_mem ja)) hMl, .inl ⟨b, rfl, by rw [b2, List.getElem?_eq_getElem ja]⟩⟩
   have hva0 : ∀ a ∈ vals, NM.rng a = 0 := fun a ha => by obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem ha; exact (hva j hj).1
-  have hM1 : Mst p E t d 0 x top sp n v NM.Inst.id (.const (g.A.name c) us) as s1.mem g := hM.grow (fun c E h => (hA.r.dk c E h).2.2) rfl ⟨Nat.le_refl _, hhi⟩ (fun _ _ => rfl) fun k _ k2 _ => e2 k (by omega) (by omega)
+  have hM1 : Mst p E t d 0 x top sp n v NM.Inst.id (.const (g.A.name c) us) as s1.mem g := hM.grow (fun c E h => (hA.r.dk c E h).2.2) rfl ⟨Nat.le_refl _, hhi⟩ (fun _ _ => rfl) (.inl (by rw [h1.r.bs.top, hA.r.bs.top])) fun k _ k2 _ => e2 k (by omega) (by omega)
   have h2 := h1.dcl (vals := vals) (by omega) tk.2.2 hhi.1 (by omega) fun j h => ⟨(hva j h).1, (hva j h).2.2⟩
   have dhi : (Sh.dcl d vals).hi = d.hi + 8 * (k' + nf) := by show d.hi + 8 * vals.length = _; rw [vl]
   delta run_45
   obtain ⟨b, b1, b2, b3, b4, b5⟩ := (hrl _ _ h2.inv rfl).body
   fds K.ctx
-  refine wp_ev b1 (wp_seqS (cA h2 (sc_instlv_wp K.ctx K.hY K.hS (Rn.clp (by omega) tk.2.2).cla.cls K.hφ h2.dec b3 b2 hi) fun s3 g3 xb h3 u3 hx => wp_pure ?_))
+  refine wp_ev b1 (wp_seqS (cA h2 (sc_instlv_wp K.ctx K.hY K.hS ((Rn.clp (by omega) tk.2.2).clt (Rn.tp ⟨by omega, by omega, tk.2.2⟩)) K.hφ h2.dec b3 b2 hi) fun s3 g3 xb h3 u3 hx => wp_pure ?_))
   delta run_44
   obtain ⟨w, w1, w2⟩ := h3.inv.hw hC hx
   refine wp_ev w1 (wp_ite (fun _ => wp_throw (bad h3)) fun q => wp_pure ?_)
   rw [hnf] at b4 b5 hx w2
-  obtain ⟨h3, hM3⟩ := nxt K ht tk (hM1.grow (d' := Sh.dcl d vals) (fun c E h => (hA.r.dk c E h).2.2) rfl ⟨by rw [dhi]; omega, by rw [dhi]; omega, by rw [dhi]; omega⟩ (fun _ h => dcl_lt h) fun _ _ _ _ => rfl) h3
+  obtain ⟨h3, hM3⟩ := nxt K ht tk (hM1.grow (d' := Sh.dcl d vals) (fun c E h => (hA.r.dk c E h).2.2) rfl ⟨by rw [dhi]; omega, by rw [dhi]; omega, by rw [dhi]; omega⟩ (fun _ h => dcl_lt h) (.inl rfl) fun _ _ _ _ => rfl) h3
   generalize hB : rl.rhs.lamBody (k' + nf) = B at b4 b5 hx w2
   have hq : NM.rng (lf (g.A.inst i) B) < 65535 := by
     have h1 := NM.rng_le (lf (g.A.inst i) B)

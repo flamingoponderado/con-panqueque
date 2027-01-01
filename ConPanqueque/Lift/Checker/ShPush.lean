@@ -211,8 +211,10 @@ theorem Rows.push {m m' : W → W} {D : Nat → Option Expr} {A : Atoms} {B sk s
     · omega
     · rw [put_ne c] at q; rcases h.rng i x q with r | r | r <;> omega
   · by_cases c : i = n
-    · rw [c, put_self]; exact Option.some_ne_none _
-    · rw [put_ne c]; exact h.all1 i q1 q2
+    · rw [c, put_self]; exact .inl (Option.some_ne_none _)
+    · rw [put_ne c]
+      exact (h.all1 i q1 q2).imp id fun ⟨a', b', c', t', fl', rg', w, q⟩ => ⟨a', b', c', t', fl', rg', w.congr (o _ (by omega) (by omega) (by omega) (by omega)) (o _ (by omega) (by omega) (by omega) (by omega)),
+        q.mono fun j hj e => by rw [put_ne (by omega)]; exact e⟩
   · by_cases c : i = n
     · rw [c, put_self]; exact Option.some_ne_none _
     · rw [put_ne c]; exact h.all2 i q1 (by omega)
@@ -270,7 +272,7 @@ theorem Inv.push (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {n a b c t rg sk' s
     · rw [ite_eq_right (by omega), show 214748366848 + 16 * n + 4 - 4 = 214748366848 + 16 * n by omega, c0]; rfl
     · rw [ite_eq_left (by omega), c8]; rfl
     · rw [ite_eq_right (by omega), show 214748366848 + 16 * n + 12 - 4 = 214748366848 + 16 * n + 8 by omega, c8]; rfl
-  refine ⟨⟨hP _ _ _ h.old fun k hk hn => o k hk ?_ ?_ ?_ ?_ ?_ ?_, h.perm.trans hD, hR, ?_, ?_, ⟨fun i x hi => ?_, fun i h1 h2 => ?_⟩, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_⟩, h.log.congr hL,
+  refine ⟨⟨hP _ _ _ h.old fun k hk hn => o k hk ?_ ?_ ?_ ?_ ?_ ?_, h.perm.trans hD, hR, ?_, ?_, ⟨fun i x hi => ?_, fun i h1 h2 h3 => ?_⟩, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_⟩, h.log.congr hL,
     (h.gch.congr fun k h1 h2 => o k (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)).mono hD, h.lch.congr fun k h1 h2 => o k (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)⟩,
     ⟨⟨hD, Atoms.Ext.refl _, Nat.le_refl _, fun _ _ => rfl, rfl, fun n T hn => hcl n _ hn 4 (.inr (.inl rfl)), o _ (by decide) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), fun k h1 _ h2 => o k (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)⟩,
       fun k hk => by unfold Par at hk; exact o k (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), fun k h1 h2 => o k (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), rfl, rfl⟩⟩
@@ -309,7 +311,7 @@ theorem Inv.push (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {n a b c t rg sk' s
       exact ((h.cells.at_ i x hi).congr (fun k hk => hk.congr h.log hL) (q 0 (.inl rfl)) (q 4 (.inr (.inl rfl))) (q 8 (.inr (.inr (.inl rfl)))) (q 12 (.inr (.inr (.inr rfl))))).mono hD
   · unfold col
     rw [o _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), o _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]
-    exact h.cells.zero i h1 h2
+    exact h.cells.zero i h1 h2 (by have h3 : put g.D n e i = none := h3; rwa [put_ne (by omega)] at h3)
   · show Hsh m' 244813135872 N1 sk' 68720001152
     rcases hn with ⟨q1, q2, q3, q4, q5, q6, q7⟩ | ⟨q1, q2, q3, q4, q5, q6, q7⟩
     · subst q5 q7 q2 q1

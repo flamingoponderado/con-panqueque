@@ -168,7 +168,7 @@ theorem step_guard (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg
     have hG' : ∀ {vs mc gc}, Cg (Nst s4.mem g4 T' vs mc gc) (op ++ vs) T' := fun {vs mc gc} => by rw [← hop]; exact Nst.cg ⟨by omega, by omega, by omega⟩
     have uI : g4.A.Ext g6.A := h6.r.A
     have hII := uI.inst I i1
-    refine wp_ev r2 (cA h6 (sc_instl_wp K.ctx K.hY K.hS hG'.cl.cla K.hφ h6.dec d1 (by omega) (h6.dec.r.arb ar (by omega) (by omega)) bD.2.1 bD.1 (Nat.lt_of_lt_of_le i1 uI.nin)) fun s7 g7 d h7 u7 e1 => wp_popS ?_)
+    refine wp_ev r2 (cA h6 (sc_instl_wp K.ctx K.hY K.hS hG'.cl hG'.tp K.hφ h6.dec d1 (by omega) (h6.dec.r.arb ar (by omega) (by omega)) (by rw [show ssp _ = _ from h6.dec.r.top]; omega) bD.2.1 bD.1 (Nat.lt_of_lt_of_le i1 uI.nin)) fun s7 g7 d h7 u7 e1 => wp_popS ?_)
     rw [hII] at e1
     have sD : Sb (op ++ vs) (inl (g4.A.inst I) v k D 0) := bD'.ins sv
     refine wp_sq (fun vs' s' => vs' = [nw d, nw k, nw x, nw t, nw (tb.numParams + i), nw tb.numParams, nw I, nw (i + 2 ^ 32 * key), nw c, nw res, nw sn, nw us, nw i] ∧ ∃ g', At p (Nst s4.mem g4 T' vs mc gc) φ N s' g' ∧ Up g7 g' ∧

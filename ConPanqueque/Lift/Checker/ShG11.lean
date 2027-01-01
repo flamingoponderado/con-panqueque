@@ -83,7 +83,7 @@ theorem step_inf1_rest (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG 
     obtain ⟨w, hw⟩ := row _ _ h1'.inv a h1
     have hci' : p.env.find? (g1.A.name a) = some ci := by rw [u1.A.name]; exact hci
     obtain ⟨_, ty, _, _, -, -, -, x4, ⟨y1, y2, y3, y4⟩, -⟩ := hw.gen _ hci'
-    refine wp_ev hw.ix (wp_ev x4 (wp_popS (cA h1' (sc_instlv_wp K.ctx K.hY K.hS hG.cl.cla.cls K.hφ h1'.dec y2 y1 i1) fun s2 g2 r h2' u2 e2 => ?_)))
+    refine wp_ev hw.ix (wp_ev x4 (wp_popS (cA h1' (sc_instlv_wp K.ctx K.hY K.hS hG.clt K.hφ h1'.dec y2 y1 i1) fun s2 g2 r h2' u2 e2 => ?_)))
     obtain ⟨v, v1, v2⟩ := h2'.inv.rdG hC e2
     refine wp_ev v1 (wp_ite (fun _ => wp_throw (bad h2')) fun q => wp_pure ⟨g2, r, rfl, ⟨_, e2, ?_, lvs0 (by unfold lf; rw [Expr.hasFvar_instantiateLevelParams]; exact y3), ?_⟩, h2', u1.trans u2⟩)
     · rw [i2, show lf (NM.Inst.mk' ci.toConstantVal.levelParams (g.A.lvls b)) ci.toConstantVal.type = _ from NM.Inst.mk'_inst _ hl]

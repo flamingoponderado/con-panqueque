@@ -42,13 +42,13 @@ theorem inst1_lf {b a : Expr} {l : Nat × Expr} (h : l ∈ (b.instantiate1 a).fv
 section
 variable {σ α : Type} {p : Pm} {φ : HolFfiState σ} {N : Nat} {X : MlS → W → St σ → Prop} {m0 mc : W → W} {g0 gc : Gs} {T t : Nat} {d d' : Den} {E : Expr} {lw : W} {x top sp n : Nat} {v : Nat → Expr} {I : NM.Inst} {Y : Expr} {as : List Expr} {m m' : W → W} {g g' : Gs}
 
-theorem Mst.grow (h : Mst p E t d lw x top sp n v I Y as m g) (hdk : ∀ c E, d.c c = some E → c < d.hi) (hlo : d'.lo = d.lo) (hhi : d.hi ≤ d'.hi ∧ d'.hi % 8 = 0 ∧ d'.hi ≤ t + 61456) (hc : ∀ k, k < d.hi → d'.c k = d.c k) (hm : ∀ k, d.lo ≤ k → k < d.hi → d.c k = none → m' (nw k) = m (nw k)) :
+theorem Mst.grow (h : Mst p E t d lw x top sp n v I Y as m g) (hdk : ∀ c E, d.c c = some E → c < d.hi) (hlo : d'.lo = d.lo) (hhi : d.hi ≤ d'.hi ∧ d'.hi % 8 = 0 ∧ d'.hi ≤ t + 61456) (hc : ∀ k, k < d.hi → d'.c k = d.c k) (hT : ssp m' = ssp m ∨ d.hi ≤ ssp m') (hm : ∀ k, d.lo ≤ k → k < d.hi → d.c k = none → m' (nw k) = m (nw k)) :
     Mst p E t d' lw x top sp n v I Y as m' g := by
   have := h.fr.lo
-  exact { h with lo := hlo.trans h.lo, hi := hhi.2, fr := h.fr.tr hlo hdk (fun k _ k2 => hc k k2), tp := by have := h.tp; omega, lv := h.lv.tr hhi.1 (by omega) fun k k1 k2 => ⟨hc k k2, hm k k1 k2⟩, ar := fun j hj => by rw [hc _ (hdk _ _ (h.ar j hj))]; exact h.ar j hj }
+  exact { h with lo := hlo.trans h.lo, hi := hhi.2, fr := h.fr.tr hlo hdk (fun k _ k2 => hc k k2), tp := by have := h.tp; omega, lv := h.lv.tr hhi.1 (by omega) hT fun k k1 k2 => ⟨hc k k2, hm k k1 k2⟩, ar := fun j hj => by rw [hc _ (hdk _ _ (h.ar j hj))]; exact h.ar j hj }
 
-theorem Ent.stp (hT : d.hi ≤ T) (hlo : 143881404416 ≤ d.lo) (r : Rn m0 g0 T d m g m' g') {w : W} {V : Expr} (h : Ent m g.D g.A d w V) : Ent m' g'.D g'.A d w V :=
-  h.tr r.up.D r.up.A rfl (Nat.le_refl _) (fun c E h => (r.dk c E h).2.2) fun k k1 k2 => ⟨rfl, fun q => r.cel k (by omega) (by omega) q⟩
+theorem Ent.stp (tp : ssp m = T) (hT : d.hi ≤ T) (hlo : 143881404416 ≤ d.lo) (r : Rn m0 g0 T d m g m' g') {w : W} {V : Expr} (h : Ent m g.D g.A d w V) : Ent m' g'.D g'.A d w V :=
+  h.tr r.up.D r.up.A rfl (Nat.le_refl _) (fun c E h => (r.dk c E h).2.2) (.inl (r.bs.top.trans tp.symm)) fun k k1 k2 => ⟨rfl, fun q => r.cel k (by omega) (by omega) q⟩
 
 variable (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (ht : ssp m0 = t) (tk : 143881404416 ≤ t ∧ t % 8 = 0 ∧ t + 65536 ≤ 148176367616) (hE : Sb g0.op E)
 include K ht tk
@@ -106,9 +106,9 @@ theorem bind_end {s : St σ} {a b c ot e dl want : W} {Q : SR → St σ → Prop
     refine wp_pure (hQ _ _ ⟨g, ⟨d.c, d.lo, d.hi + 8⟩, lw, x, d.hi, sp, dl, n, v, I, Y, as, ?_, h3, ⟨lo, ⟨by show (d.hi + 8) % 8 = 0; omega, by show d.hi + 8 ≤ _; omega⟩, hP.dx, hP.fr.tr rfl (fun c E h => (r.dk c E h).2.2) fun _ _ _ => rfl, by show d.hi ≤ d.hi + 8; omega, ?_, hP.rn, hP.sh, hP.ar, hP.rd, hP.ls⟩⟩)
     · show _ :: _ :: _ :: (nw d.hi + 8) :: _ = _
       rw [show (nw d.hi + 8 : W) = nw (d.hi + 8) from nw_add _ 8]; rfl
-    · rcases hP.lv with ⟨h, -⟩ | ⟨h0, i, h1, h2, h3, h4⟩
+    · rcases hP.lv with ⟨h, -⟩ | ⟨h0, i, h1, h2, hw3, h4⟩
       · exact absurd h q
-      · exact .inr ⟨h0, i, h1, h2, h3, w1.trans h3, ⟨no, by show d.hi < d.hi + 8; omega⟩, h4⟩
+      · exact .inr ⟨h0, i, h1, h2, hw3, w1.trans hw3, ⟨no, by show d.hi < d.hi + 8; omega, by rw [h3.r.bs.top]; have : d.hi + 8 ≤ t + 65536 := h3.r.dh.2.2; omega⟩, h4⟩
 
 /-- **The values are copied.** -/
 theorem copy_wp {s : St σ} {en tw e dl want : W} {Q : SR → St σ → Prop} (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s g) (hM : Mst p E t d lw x top sp n v I Y as s.mem g) (hr : d.hi + 8 * NM.rng Y ≤ t + 61432)
@@ -165,7 +165,7 @@ theorem copy_wp {s : St σ} {en tw e dl want : W} {Q : SR → St σ → Prop} (h
           delta run_6
           have cc : ∀ j, j ≠ d1.hi → (if j = d1.hi then some (v (rg - k - 1)) else d1.c j) = d1.c j := fun j hj => ite_eq_right hj
           refine cell_st K (d' := ⟨fun j => if j = d1.hi then some (v (rg - k - 1)) else d1.c j, d1.lo, d1.hi + 8⟩) (by omega) tk.2.2 hA (k := d1.hi) hM.hi.1 (by omega) (by omega) rfl ⟨by show d1.hi ≤ d1.hi + 8; omega, by show d1.hi + 8 ≤ _; omega⟩ cc (.inr (.inl (Nat.le_refl _)))
-            (fun E' hE' => ?_) rfl fun s3 h3 w1 w2 tr => wp_pure ⟨g2, _, k + 1, by omega, ?_, h3, hM.grow (fun c E h => (r.dk c E h).2.2) rfl ⟨by show d1.hi ≤ d1.hi + 8; omega, by show (d1.hi + 8) % 8 = 0; omega, by show d1.hi + 8 ≤ _; omega⟩ (fun k hk => cc k (by omega)) fun k k1 k2 _ => w2 k (by omega) (by omega), ?_, fun j hj => ?_, fun T V B hY => tr _ _ (hV T V B hY)⟩
+            (fun E' hE' => ?_) rfl fun s3 h3 w1 w2 tr => wp_pure ⟨g2, _, k + 1, by omega, ?_, h3, hM.grow (fun c E h => (r.dk c E h).2.2) rfl ⟨by show d1.hi ≤ d1.hi + 8; omega, by show (d1.hi + 8) % 8 = 0; omega, by show d1.hi + 8 ≤ _; omega⟩ (fun k hk => cc k (by omega)) (.inr (by rw [h3.r.bs.top]; have := h3.r.dh.2.2; exact Nat.le_trans (Nat.le_add_right _ 8) this)) fun k k1 k2 _ => w2 k (by omega) (by omega), ?_, fun j hj => ?_, fun T V B hY => tr _ _ (hV T V B hY)⟩
           · obtain rfl : v (rg - k - 1) = E' := by rw [show (⟨fun j => if j = d1.hi then some (v (rg - k - 1)) else d1.c j, d1.lo, d1.hi + 8⟩ : Den).c d1.hi = some (v (rg - k - 1)) from ite_eq_left rfl] at hE'; exact Option.some.inj hE'
             exact ⟨by show d1.hi < d1.hi + 8; omega, c4, hw⟩
           · show (nw (top - 8 * (rg - k)) + 8) :: _ :: _ :: _ :: _ :: _ :: _ :: (nw d1.hi + 8) :: _ = _
@@ -182,7 +182,7 @@ theorem copy_wp {s : St σ} {en tw e dl want : W} {Q : SR → St σ → Prop} (h
         refine wp_mk (rn_clo K ht tk) hA (e := .bvar (rg - k - 1)) (by show wp (Nm.l_sc_mk p.C 1 ((nw top - nw (top - 8 * (rg - k))) >>> (3 : Nat) - 1) 0 0) _ _ _; rw [ej]; exact mkBvar_wp K.hY K.hS hA.dec.inv (K.hφ.same hA.dec.ffi) (by omega)) ?_
         rintro _ s2 ⟨g2, b, rfl, hb', h2', u2⟩
         have l1 := hM.lo
-        have hV2 := fun T V B hY => (hV T V B hY).stp (by omega) (by omega) h2'.r
+        have hV2 := fun T V B hY => (hV T V B hY).stp hA.r.bs.top (by omega) (by omega) h2'.r
         obtain ⟨h2', hM2⟩ := nxt K ht tk hM h2'
         refine wp_pure ?_
         delta run_5
@@ -326,7 +326,7 @@ theorem case_bind {s : St σ} {tg : Nat} {e dl want : W} {Q : SR → St σ → P
   have rY : NM.rng (.letE T V B) = max (max (NM.rng T) (NM.rng V)) (NM.rng B - 1 + NM.rng B / 65535) := rfl
   have rn := hM.rn
   fds K.ctx
-  refine wp_ev r2 (wp_callN h1.clk (fun _ => sc_en_wp K.ctx K.hY K.hS (rn_cle K ht tk).clw K.hφ (fun _ _ h => h.env) h1.dec d2 hM.fr (by rcases L1 with h | ⟨h1, h2, h3⟩; exact .inl h; exact .inr ⟨h1, by omega, h3⟩) (by omega) L2) ?_)
+  refine wp_ev r2 (wp_callN h1.clk (fun _ => sc_en_wp K.ctx K.hY K.hS ((Rn.clp (by omega) tk.2.2).clu (Rn.tp ⟨by omega, by omega, tk.2.2⟩)) K.hφ (fun _ _ h => h.env) h1.dec d2 hM.fr (by rcases L1 with h | ⟨h1, h2, h3⟩; exact .inl h; exact .inr ⟨h1, by omega, h3⟩) (by omega) L2) ?_)
   rintro en s2 - ⟨g2, h2, u2, e2⟩
   obtain ⟨h2, hM⟩ := nxt K ht tk hM h2
   exact wp_pure (rest h2 hM fun T' V' B' h => by cases h; exact e2)

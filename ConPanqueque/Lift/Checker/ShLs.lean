@@ -65,8 +65,13 @@ theorem wp_nx (hR : Clo R) {α : Type} {m : PM σ W} {s : St σ} {g : Gs} {P : G
     (hk : ∀ w s' g', At p R φ N s' g' → Up g g' → P g' w → wp (k w) Q X s') : wp (PM.call m k PM.throw) Q X s := by
   refine wp_callN hA.clk (fun _ => h) fun w s' hc ⟨g', h1, h2, h3, h4⟩ => hk w s' g' ⟨h1, hR _ _ _ _ hA.r h2, hA.ffi.trans h3, hc⟩ h2.toStp.up h4
 
+/-- `lsinst` called. -/
+theorem wp_nu (hR : Clu R) {α : Type} {m : PM σ W} {s : St σ} {g : Gs} {P : Gs → W → Prop} (hA : At p R φ N s g) (h : wp m (Nu p s.dec g P) X s.dec) {k : W → PM σ α} {Q : α → St σ → Prop}
+    (hk : ∀ w s' g', At p R φ N s' g' → Up g g' → P g' w → wp (k w) Q X s') : wp (PM.call m k PM.throw) Q X s := by
+  refine wp_callN hA.clk (fun _ => h) fun w s' hc ⟨g', h1, h2, h3, h4⟩ => hk w s' g' ⟨h1, hR _ _ _ _ hA.r h2, hA.ffi.trans h3, hc⟩ h2.toStp.up h4
+
 /-- **`sc_ls`.** -/
-theorem sc_ls_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {l i : Nat} (hl : l < g.A.nls) (hi : i < g.A.nin) :
+theorem sc_ls_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clu R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {l i : Nat} (hl : l < g.A.nls) (hi : i < g.A.nin) :
     wp (Nm.l_sc_ls p.C (nw l) (nw i)) (fun w s' => ∃ g' r, w = nw r ∧ At p R φ N s' g' ∧ Up g g' ∧ r < g'.A.nls ∧ g'.A.lvls r = (g.A.lvls l).map fun x => x.subst (g.A.inst i).ps (g.A.inst i).us) X s := by
   have hC := hY.dm
   obtain ⟨ok, -, c2, c3⟩ := hS.ok _ _ hA.inv
@@ -83,7 +88,7 @@ theorem sc_ls_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ 
     refine wp_ev (a := nw r) ?_ (wp_pure ⟨g, r, rfl, hA, Up.refl _, h2, h3⟩)
     show ld64 p.C s.mem (lslot (mkey (nw l) (nw i)) + nw 8) = _
     rw [e1, nw_add, ← h1]; exact ld64_nw hC (by omega) (by omega) (by omega)
-  · refine wp_nx hR hA (hS.ls X s.dec g l i hY hA.dec.inv (hφ.same hA.dec.ffi) hl hi) ?_
+  · refine wp_nu hR hA (hS.ls X s.dec g l i hY hA.dec.inv (hR.tp _ _ hA.r) (hφ.same hA.dec.ffi) hl hi) ?_
     rintro _ s1 g1 h1 u1 ⟨r, rfl, r1, r2⟩
     have c2' := (hS.ok _ _ h1.inv).2.2.1
     have e8 : lslot (mkey (nw l) (nw i)) + 8 = nw (240786604032 + 16 * x + 8) := by rw [e1, show (8 : W) = nw 8 from rfl, nw_add]
@@ -96,7 +101,7 @@ theorem sc_ls_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ 
           if k = 240786604032 + 16 * x + 8 then nw r else if k = 240786604032 + 16 * x then nw (l + 2 ^ 32 * i) else s1.mem (nw k) := fun k hk => by rw [upd_nw _ _ (by omega) hk, upd_nw _ _ (by omega) hk]
       obtain ⟨i1, i2⟩ := h1.inv.lput (m' := upd1 (upd1 s1.mem (nw (240786604032 + 16 * x)) (nw (l + 2 ^ 32 * i))) (nw (240786604032 + 16 * x + 8)) (nw r)) hY.fr hC hx ⟨Nat.lt_of_lt_of_le hl u1.A.nls, by omega⟩ ⟨Nat.lt_of_lt_of_le hi u1.A.nin, by omega⟩ r1 (by rw [r2, u1.A.lvls l hl, u1.A.inst i hi])
         (by rw [ev _ (by omega), ite_eq_right (by omega), ite_eq_left rfl]) (by rw [ev _ (by omega), ite_eq_left rfl]) fun k h1 h2 h3 => by rw [ev k h1, ite_eq_right h3, ite_eq_right h2]
-      exact ⟨g1, r, rfl, ⟨i1, hR _ _ _ _ h1.r i2, h1.ffi, h1.clk⟩, u1, r1, r2⟩
+      exact ⟨g1, r, rfl, ⟨i1, hR _ _ _ _ h1.r i2.stw.stu, h1.ffi, h1.clk⟩, u1, r1, r2⟩
 end
 
 end ConPanqueque.Lift.Sh

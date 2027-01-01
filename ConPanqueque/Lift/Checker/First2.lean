@@ -267,7 +267,8 @@ theorem Boot.ndI (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) : ∃ cnt 
 
 /-- **The first invariant.** -/
 theorem Boot.finv (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h0 : Blank m0) (hr : RetOk φ instrName) (hd : DropOk φ relName) (hk : KpF φ) (hi : ∀ i j, name i = name j → i = j)
-    (hn : ∀ i, 1 ≤ i → i < 86 → name i = WNm.getD i .anonymous) (hj : ∃ v, name 0 = .num .anonymous v) (hroom : ∀ L : List Name, ∃ p, p ∉ L ∧ ∀ i, name i ≠ p) (cmp : LvlCmp) :
+    (hn : ∀ i, 1 ≤ i → i < 86 → name i = WNm.getD i .anonymous) (hj : ∃ v, name 0 = .num .anonymous v) (hroom : ∀ L : List Name, ∃ p, p ∉ L ∧ ∀ i, name i ≠ p) (cmp : LvlCmp)
+    (hco : Sh.CoreI C Env.empty s.mem (fsI name).atoms (2 ^ 31 + 1)) :
     FInv hctx hA hX (fun _ _ => 0) cmp (2 ^ 31 + 1) 86 Env.empty ⟨nl0, 0, s.mem⟩ (fun _ => 0) (fun _ => 0) 0 gh0 143881404416 s I0 (fsI name) (fsI name) [] lsp0 := by
   have z := h.z8 hA h0 (q := (2147483648 : W) <<< (4 : Nat) + 12) (.inl (by decide))
   have n0 : ∀ (n : Nat) (e : NM.L2.NEnt), (fsI name).nodes[n]? = some e → False := fun n e h => by
@@ -325,7 +326,8 @@ theorem Boot.finv (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : Do
       · exact ⟨_, h.tabs nXSC (by decide)⟩
       · exact ⟨_, h.tabs nXSB (by decide)⟩⟩
     rul := ⟨1, (ld64_at hA _ (by decide) (by decide) (by decide)).trans (congrArg some h.fe.c2), by decide, fun c _ q => absurd (show (0 : Nat) = 6 from q) (by decide), fun T tc np nf nl q => nomatch q⟩
-    cxn := by rw [h.fe.c1]; decide }
+    cxn := by rw [h.fe.c1]; decide
+    core := hco }
 
 /-- The constants of the reader before the first text. -/
 def RdC.zero (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (cmp : LvlCmp) (f : Nat → Name) (m : W → W) : RdC σ C X where
@@ -364,14 +366,15 @@ def smW : Sm := { K := Kw, nn := 86, ix := fun i => if i = 0 then 1 else 0, N :=
 
 /-- **The reader's invariant before the first text.** -/
 theorem Boot.bs (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h0 : Blank m0) (hr : RetOk φ instrName) (hd : DropOk φ relName) (hk : KpF φ) (hi : ∀ i j, name i = name j → i = j)
-    (hN : NmD Kw 86 name) (hroom : ∀ L : List Name, ∃ p, p ∉ L ∧ ∀ i, name i ≠ p) (cmp : LvlCmp) :
+    (hN : NmD Kw 86 name) (hroom : ∀ L : List Name, ∃ p, p ∉ L ∧ ∀ i, name i ≠ p) (cmp : LvlCmp)
+    (hco : Sh.CoreI C Env.empty s.mem (fsI name).atoms (2 ^ 31 + 1)) :
     Bs (RdC.zero hctx hA hE cmp name s.mem) smW s (fun _ _ => 0) (2 ^ 31 + 1) ⟨nl0, 0, s.mem⟩ 0 gh0 I0 (fsI name) 0 1 {} (IdTable.singleton .zero) := by
   have hn := wl_name hN (Nat.le_refl _) fun _ _ _ => rfl
   have nx : ∀ i, i < 268435456 → (nmxA i).toNat = 114890375168 + 4 * i := fun i hi => nmxA_nat (by omega)
   have lx : ∀ i, i < 134217728 → (ll1A i).toNat = 113816633344 + 4 * i := fun i hi => by
     unfold ll1A; rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Vals.nw_toNat (by omega), show (113816633344 : W).toNat = 113816633344 from rfl]; omega
   exact {
-    inv := h.finv hctx hA (hE 11) hE h0 hr hd hk hi hn hN.z0 hroom cmp
+    inv := h.finv hctx hA (hE 11) hE h0 hr hd hk hi hn hN.z0 hroom cmp hco
     name := rfl
     nl := rfl
     tab := h.fe.tab

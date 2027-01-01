@@ -173,7 +173,7 @@ theorem ChIn.withCls (h : ChIn C T) {ops : AtomOps} {io : InstOps} {cmp : LvlCmp
 theorem ChIn.withCfg {F : W → W} (h : ChIn C T) : ChIn C (T.withCfg C F) :=
   ⟨fun hj => h.get hj.1, fun hj h1 h2 h3 => ⟨h.put hj.1 h1 h2 h3, by
     obtain ⟨l, rfl⟩ := h2.tab
-    exact hj.2.keep h1 (.refl _) fun q hq => h2.out q fun c => by have := c.num; unfold Lit.AreaG at hq; omega⟩⟩
+    exact hj.2.keep h1 (.refl _) fun q hq => h2.out q fun c => by have := c.num; unfold Lit.AreaGc at hq; omega⟩⟩
 
 theorem ChIn.withLsp (h : ChIn C T) {c : Lsp} : ChIn C (T.withLsp c) :=
   ⟨fun hj => h.get hj.1, fun hj h1 h2 h3 => ⟨h.put hj.1 h1 h2 h3, hj.2.frame fun q hq => h2.out q fun c => c.sep.2.2.2.2.2.2.2.2.1 hq⟩⟩

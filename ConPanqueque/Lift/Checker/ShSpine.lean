@@ -269,9 +269,6 @@ theorem sc_app_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ
 
 /-! ## The rest of the state -/
 
-/-- `R` is closed under steps that keep what lies below the top of the scratch stack. -/
-def Clp (R : (W → W) → Gs → Prop) : Prop := ∀ m m' g g', R m g → Stp m m' g g' → R m' g'
-theorem Clp.cla (h : Clp R) : Cla R := fun m m' g g' h1 h2 => h m m' g g' h1 h2.toStp
 
 /-- The top of the scratch stack. -/
 def SsOk (m : W → W) : Prop := ssp m % 8 = 0 ∧ 143881404416 ≤ ssp m ∧ ssp m ≤ 148176371712
@@ -310,7 +307,7 @@ theorem sc_rb_wp {d : Den} (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS
   have hC := hY.dm
   show wp (PM.retS _) _ _ _
   simp only [Fd_sc_en hctx, Fd_sc_fo hctx]
-  refine wp_retS (wp_callN hA.clk (fun _ => sc_en_wp hctx hY hS hR.clw hφ hE hA.dec hx hF hL hr hl) ?_)
+  refine wp_retS (wp_callN hA.clk (fun _ => sc_en_wp hctx hY hS hR.clu hφ hE hA.dec hx hF hL hr hl) ?_)
   rintro w0 s1 _ ⟨g1, a2, a3, a1⟩
   refine wp_popS (wp_callN a2.clk (fun _ => sc_fo_wp hctx hY hS hφ hR hE a2.dec a1) ?_)
   rintro _ s2 _ ⟨g2, r, rfl, b1, b2, b3⟩

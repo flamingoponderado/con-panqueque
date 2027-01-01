@@ -248,10 +248,22 @@ theorem Rd.uniqA {D : Nat → Option Expr} {A : Atoms} {n n' a b c c' : Nat} {e 
 
 /-! ## All rows -/
 
+/-- **A row that the core does not read**: a variable of the front end's, or a part of it is not read. -/
+def Nrd (D : Nat → Option Expr) (t a b c : Nat) : Prop :=
+  t = 13 ∨ (4 ≤ t ∧ t ≤ 7 ∧ (a < N1 ∧ D a = none ∨ b < N1 ∧ D b = none)) ∨ (t = 7 ∧ c < N1 ∧ D c = none) ∨ (t = 12 ∧ b < N1 ∧ D b = none)
+
+theorem Nrd.mono {D D' : Nat → Option Expr} {t a b c : Nat} (h : Nrd D t a b c) (e : ∀ n, n < N1 → D n = none → D' n = none) : Nrd D' t a b c :=
+  h.imp id <| Or.imp (fun ⟨h1, h2, h3⟩ => ⟨h1, h2, h3.imp (fun ⟨x, y⟩ => ⟨x, e _ x y⟩) fun ⟨x, y⟩ => ⟨x, e _ x y⟩⟩) <| Or.imp (fun ⟨h1, x, y⟩ => ⟨h1, x, e _ x y⟩) fun ⟨h1, x, y⟩ => ⟨h1, x, e _ x y⟩
+
+theorem Rd.nnrd {D : Nat → Option Expr} {A : Atoms} {n t a b c : Nat} {e : Expr} (h : Rd D A n t a b c e) : ¬ Nrd D t a b c := by
+  unfold Nrd
+  cases h <;> simp_all
+
 /-- **The terms in memory.**  `B`: the next permanent number; `sk`, `sn`: the next ones of the other ranges. -/
 structure Rows (m : W → W) (D : Nat → Option Expr) (A : Atoms) (B sk sn : Nat) : Prop where
   rng : ∀ n e, D n = some e → (N0 < n ∧ n < B) ∨ (N1 < n ∧ n < sk) ∨ (N3 < n ∧ n < sn)
-  all1 : ∀ n, N0 < n → n < B → D n ≠ none
+  /-- a permanent row is a term, or it is not read -/
+  all1 : ∀ n, N0 < n → n < B → D n ≠ none ∨ ∃ a b c t fl rg, Rw m n a b c t fl rg ∧ Nrd D t a b c
   all2 : ∀ n, N1 < n → n < sk → D n ≠ none
   all3 : ∀ n, N3 < n → n < sn → D n ≠ none
   hB : N0 < B ∧ B ≤ N1
@@ -276,7 +288,7 @@ theorem ne0 (h : Rows m D A B sk sn) {n : Nat} {e : Expr} (hn : D n = some e) : 
 
 /-- The rows do not see other memory. -/
 theorem frame (h : Rows m D A B sk sn) (hA : A.Ext A') (e : ∀ k, 16 * N0 ≤ k → k < 16 * NE → m' (nw k) = m (nw k)) : Rows m' D A' B sk sn :=
-  ⟨h.rng, h.all1, h.all2, h.all3, h.hB, h.hk, h.hn, fun n x hn => by
+  ⟨h.rng, fun n h1 h2 => (h.all1 n h1 h2).imp id fun ⟨a, b, c, t, fl, rg, w, q⟩ => ⟨a, b, c, t, fl, rg, w.congr (e _ (by omega) (by have := h.hB; omega)) (e _ (by omega) (by have := h.hB; omega)), q⟩, h.all2, h.all3, h.hB, h.hk, h.hn, fun n x hn => by
       obtain ⟨a, b, c, t, fl, rg, h1, h2, h3⟩ := h.row n x hn
       have r := h.Rng hn; unfold Sh.Rng at r
       exact ⟨a, b, c, t, fl, rg, h1.congr (e _ (by omega) (by omega)) (e _ (by omega) (by omega)), h2.mono hA (Le.refl D), h3⟩, h.fv⟩

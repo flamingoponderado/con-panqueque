@@ -172,7 +172,7 @@ theorem FInv.installL (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s 
     nd := by
       obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd
       have hx := hq.more.ext
-      exact ⟨cnt, ps, n, P, sl, hn, q.move hA (fun q hq => by have := hq.num; exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)) (fun q q1 q2 => .inl (mn q q1 q2)) hnm ⟨hx.nl, hx.lvl⟩ ⟨hx.nls, hx.lvls⟩
+      exact ⟨cnt, ps, n, P, sl, hn, q.move hA (fun q hq => by have := hq.num; exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)) (fun q q1 q2 => .inl (mn q q1 (by omega))) hnm ⟨hx.nl, hx.lvl⟩ ⟨hx.nls, hx.lvls⟩
         (fun N t hd => mn' (hbk N t hd)) hF.dep.ok fun _ x => Expr.constsResolve_mono x⟩
     z := zz
     cano := h.cano.mem mn
@@ -181,6 +181,8 @@ theorem FInv.installL (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s 
     drop := h.drop.same hφ
     stat := h.stat.same hφ
     xo := h.xo.keep hA fun q hq => by unfold XoR at hq; exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
+    core := h.core.step (fun q hq => by unfold CoreW at hq; exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)) (NM.EnvLeT.push (L := [ci]) (Q := []) (fun x hx => by rw [List.mem_singleton.mp hx]; exact hfr) fun t ht => nomatch ht)
+      (.of hq.more.ext) (Nat.le_refl _) fun _ _ q => (Nd.den_mem mn q).keep hq.more.ext (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩
     rul := by
       refine ⟨r1, (ld64_congr' (o _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))).trans z1, z2, fun k k1 k2 => ?_, fun T tc np nf nl k1 k2 => ?_⟩
       · by_cases e : k = c

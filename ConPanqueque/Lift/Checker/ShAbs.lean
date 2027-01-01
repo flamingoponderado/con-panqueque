@@ -178,6 +178,7 @@ theorem Cla.clw {R : (W → W) → Gs → Prop} (h : Cla R) : Clw R := fun m m' 
 def ClS (S : Nat → Prop) (R : (W → W) → Gs → Prop) : Prop := ∀ m m' g g', R m g → Sta m m' g g' → (∀ k, Par k → ¬ S k → m' (nw k) = m (nw k)) → R m' g'
 theorem ClS.clw {S : Nat → Prop} {R : (W → W) → Gs → Prop} (h : ClS S R) : Clw R := fun m m' g g' h1 h2 => h m m' g g' h1 h2.toSta fun k hk _ => h2.par k hk
 theorem Cla.cls {S : Nat → Prop} {R : (W → W) → Gs → Prop} (h : Cla R) : ClS S R := fun m m' g g' h1 h2 _ => h m m' g g' h1 h2
+theorem ClT.cls {S : Nat → Prop} {R : (W → W) → Gs → Prop} (h : ClT S R) : ClS S R := fun m m' g g' h1 h2 h3 => h m m' g g' h1 h2.toStp h3
 /-- The parameters of the walk that puts in levels. -/
 def SLv (k : Nat) : Prop := k = 68720001024 ∨ k = 68720001032
 
@@ -192,6 +193,24 @@ theorem walk_go (hY : Hyp p X) {S : Nat → Prop} (hS0 : S 68720001024) (hR : Cl
     ∀ k, k < 2 ^ 64 → k ≠ 68720001024 → k ≠ 68720001104 → s'.mem (nw k) = m1 (nw k)) hA.clk (fun _ => sc_walk_wp (s := St.dec { s with mem := m1 }) hY i1 (hφ.same hA.ffi) (mng f)) fun _ s2 hc2 ⟨i2, a2, f2, e2, o2⟩ => wp_pure ?_)
   have hst : ∀ m g', Stw s2.mem m (g.walk (mng f)) g' → Sta s.mem m g g' := fun m g' h => (a1.trans a2).trans h.toSta
   refine (hK s2 (g.walk (mng f)) (fun m g' => Stw s2.mem m (g.walk (mng f)) g') (fun _ _ _ _ h1 h2 => h1.trans h2) ⟨i2, Stw.refl _ _, by rw [f2]; exact hA.ffi, hc2⟩
+    (fun m g' h => ⟨by rw [h.par _ (.inl rfl)]; exact e2, by rw [h.wk (g.gn + 1) (Nat.le_refl _)]; exact if_pos rfl⟩) (fun m g' h => ⟨hst m g' h, fun k h1 h2 => ?_, h.op, (hst m g' h).ops hA.inv.opn⟩) ⟨Le.refl _, Atoms.Ext.refl _⟩).imp ?_ fun _ _ _ x => x
+  · rw [h.par k h1]; exact o2 k (by unfold Par at h1; omega) h2 (by unfold Par at h1; omega)
+  · rintro _ s3 ⟨w, rfl, g3, r, rfl, h1, h2, h3⟩
+    refine hQ _ _ ⟨g3, r, rfl, h1, ⟨h2.inv, hR _ _ _ _ hA.r (hst _ _ h2.r) (fun k hk hn => ?_), h2.ffi, h2.clk⟩, ⟨h3.D, h3.A⟩⟩
+    have k0 : k ≠ 68720001024 := fun c => hn (by rw [c]; exact hS0)
+    rw [h2.r.par k hk, o2 k (by unfold Par at hk; omega) k0 (by unfold Par at hk; omega)]; exact hm k (by unfold Par at hk; omega) fun c => hn c.2
+
+/-- The same for a walk that may use the scratch stack above the top. -/
+theorem walk_gu (hY : Hyp p X) {S : Nat → Prop} (hS0 : S 68720001024) (hR : ClT S R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {m1 : W → W} (hm : ∀ k, k < 2 ^ 64 → ¬ (Par k ∧ S k) → m1 (nw k) = s.mem (nw k)) (f : Expr → Nat → Expr) {e : Expr} {Q : SR → St σ → Prop} {x : List W} {K : List W → PM σ SR}
+    (hQ : ∀ w s', Ans p R φ N g e w s' → Q (.retv w) s')
+    (hK : ∀ (s2 : St σ) (g2 : Gs) (R2 : (W → W) → Gs → Prop), Clu R2 → At p R2 φ N s2 g2 → Wkg R2 (g.gn + 1) f → (∀ m g', R2 m g' → Stp s.mem m g g' ∧ (∀ k, Par k → k ≠ 68720001024 → m (nw k) = m1 (nw k)) ∧ g'.op = g.op ∧ (OpnS s.mem g.op → OpnS m g.op)) → Up g g2 →
+      wp (K x) (fun r s' => ∃ w, r = .retv w ∧ Ans p R2 φ N g2 e w s') X s2) :
+    wp (((Nm.l_sc_walk p.C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS K) Q X { s with mem := m1 } := by
+  obtain ⟨i1, a1⟩ := hA.inv.par (m' := m1) hY.fr hY.dm fun k hk hn => hm k hk fun c => hn c.1
+  refine wp_seqS (wp_callN (s := { s with mem := m1 }) (Q' := fun _ s' => Inv p s'.mem (g.walk (mng f)) ∧ Sta m1 s'.mem g (g.walk (mng f)) ∧ s'.ffi = s.ffi ∧ s'.mem (nw 68720001024) = nw (g.gn + 1) ∧
+    ∀ k, k < 2 ^ 64 → k ≠ 68720001024 → k ≠ 68720001104 → s'.mem (nw k) = m1 (nw k)) hA.clk (fun _ => sc_walk_wp (s := St.dec { s with mem := m1 }) hY i1 (hφ.same hA.ffi) (mng f)) fun _ s2 hc2 ⟨i2, a2, f2, e2, o2⟩ => wp_pure ?_)
+  have hst : ∀ m g', Stu s2.mem m (g.walk (mng f)) g' → Stp s.mem m g g' := fun m g' h => (a1.trans a2).toStp.trans h.toStp
+  refine (hK s2 (g.walk (mng f)) (fun m g' => Stu s2.mem m (g.walk (mng f)) g') ⟨fun _ _ _ _ h1 h2 => h1.trans h2, fun m g' h => (hR.tp _ _ hA.r).of (hst m g' h).top⟩ ⟨i2, Stu.refl _ _, by rw [f2]; exact hA.ffi, hc2⟩
     (fun m g' h => ⟨by rw [h.par _ (.inl rfl)]; exact e2, by rw [h.wk (g.gn + 1) (Nat.le_refl _)]; exact if_pos rfl⟩) (fun m g' h => ⟨hst m g' h, fun k h1 h2 => ?_, h.op, (hst m g' h).ops hA.inv.opn⟩) ⟨Le.refl _, Atoms.Ext.refl _⟩).imp ?_ fun _ _ _ x => x
   · rw [h.par k h1]; exact o2 k (by unfold Par at h1; omega) h2 (by unfold Par at h1; omega)
   · rintro _ s3 ⟨w, rfl, g3, r, rfl, h1, h2, h3⟩

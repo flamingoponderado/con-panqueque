@@ -86,7 +86,7 @@ theorem Inv.cut (hP : Fr p.P) (h : Inv p m g) {L sk' : Nat} (hD : ∀ n e, p.D0 
     rcases hL with ⟨-, -, h0⟩ | ⟨e', -⟩
     · rintro k ⟨i, hi, -⟩; omega
     · omega
-  refine ⟨hP _ _ _ h.old fun k hk hn' => o k hk fun c => hn' (by unfold RkA at c; unfold OwnK; omega), fun n e he => by show cutD _ _ _ = _; rw [cutD_lt (Nat.lt_of_lt_of_le (hD n e he) L1.1)]; exact h.perm n e he, ?_, nk, nn, ⟨fun n e he => ?_, fun n h1 h2 => ?_⟩, hk, hn,
+  refine ⟨hP _ _ _ h.old fun k hk hn' => o k hk fun c => hn' (by unfold RkA at c; unfold OwnK; omega), fun n e he => by show cutD _ _ _ = _; rw [cutD_lt (Nat.lt_of_lt_of_le (hD n e he) L1.1)]; exact h.perm n e he, ?_, nk, nn, ⟨fun n e he => ?_, fun n h1 h2 h3' => ?_⟩, hk, hn,
     ⟨⟨by rw [o _ (by decide) (by unfold RkA; decide)]; exact h.walks.num.1, h.walks.num.2⟩, fun _ _ => rfl, fun i hi => ⟨by rw [o _ (by omega) (by unfold RkA; omega)]; exact (h.walks.slot i hi).1, fun φ hφ => nomatch hφ⟩⟩, fa,
     ⟨⟨by rw [o _ (by decide) (by unfold RkA; decide)]; exact h.opn.len.1, h.opn.len.2⟩, fun i n hi => ?_, fun n T hn' => ?_⟩, h.log.congr hL', gc, h.lch.congr fun k h1 h2 => o k (by omega) (by unfold RkA; omega)⟩
   · refine ⟨fun n e he => ?_, fun n h1 h2 => ?_, fun n h1 h2 => ?_, fun n h1 h2 => by dsimp only at h2; omega, b1, ?_, ⟨by show 2290089984 < 2290089985; decide, by show 2290089985 ≤ 2298478592; decide⟩, fun n e he => ?_, fun n e he => ?_⟩
@@ -96,8 +96,9 @@ theorem Inv.cut (hP : Fr p.P) (h : Inv p m g) {L sk' : Nat} (hD : ∀ n e, p.D0 
       · rcases hL with ⟨e1, -⟩ | ⟨e1, e2⟩
         · omega
         · rw [e2]; exact .inr (.inl c')
-    · show cutD _ _ _ ≠ _
-      rw [cutD_lt (by omega)]; exact h.rows.all1 n h1 h2
+    · show cutD _ _ _ ≠ _ ∨ _
+      rw [cutD_lt (by omega)]
+      exact (rr.all1 n h1 h2).imp id fun ⟨a, b, c, t, fl, rg, w, q⟩ => ⟨a, b, c, t, fl, rg, w, q.mono fun j hj e => (cutD_lt (Nat.lt_of_lt_of_le hj L1.1)).trans e⟩
     · show cutD _ _ _ ≠ _
       rcases hL with ⟨e1, e2, -⟩ | ⟨e1, e2⟩
       · dsimp only at h2; omega
@@ -127,7 +128,7 @@ theorem Inv.cut (hP : Fr p.P) (h : Inv p m g) {L sk' : Nat} (hD : ∀ n e, p.D0 
     · exact Nat.lt_of_not_le fun c => nl e _ (cc.lco (by omega) c)
     · exact Nat.lt_of_not_le fun c => nl e _ (cc.lwh (by omega) c)
   · rw [o _ (by unfold col; omega) (by unfold RkA col; omega), o _ (by unfold col; omega) (by unfold RkA col; omega)]
-    exact h.cells.zero n h1 h2
+    exact h.cells.zero n h1 h2 (by have h3 : cutD g.D L n = none := h3'; rwa [cutD_lt (by omega)] at h3)
   · dsimp only at hi; rw [hop] at hi; exact nomatch hi
   · obtain ⟨c1, c2⟩ := cutD_some hn'
     have := (h.rows.fv _ _ c2).2 rfl
@@ -292,8 +293,8 @@ theorem Inv.zero (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {k : Nat} (k4 : k %
       exact rd_congr (by unfold col; omega) (off _ (by unfold col; omega) (by unfold col; omega))
     refine ⟨hP _ _ _ h.old fun k hk hn' => off k hk fun c => hn' (by unfold OwnK; omega), h.perm, h.rows.frame (Atoms.Ext.refl _) fun k h1 h2 => off k (by omega) (by omega),
       by rw [off _ (by decide) (by omega)]; exact h.nk, by rw [off _ (by decide) (by omega)]; exact h.nn,
-      ⟨fun i x hi => (h.cells.at_ i x hi).congr (fun k hk => hk.congr h.log hL) (oc i x 0 hi (.inl rfl)) (oc i x 4 hi (by omega)) (oc i x 8 hi (by omega)) (oc i x 12 hi (by omega)), fun i h1 h2 =>
-        ⟨z _ (by unfold col; omega) (h.cells.zero i h1 h2).1, z _ (by unfold col; omega) (h.cells.zero i h1 h2).2⟩⟩,
+      ⟨fun i x hi => (h.cells.at_ i x hi).congr (fun k hk => hk.congr h.log hL) (oc i x 0 hi (.inl rfl)) (oc i x 4 hi (by omega)) (oc i x 8 hi (by omega)) (oc i x 12 hi (by omega)), fun i h1 h2 h3 =>
+        ⟨z _ (by unfold col; omega) (h.cells.zero i h1 h2 h3).1, z _ (by unfold col; omega) (h.cells.zero i h1 h2 h3).2⟩⟩,
       h.hk.congr (Nat.le_refl _) (by decide) (off _ (by decide) (by omega)) fun j h1 h2 => off j (by omega) (by omega),
       h.hn.congr (Nat.le_refl _) (by decide) (off _ (by decide) (by omega)) fun j h1 h2 => off j (by omega) (by omega),
       h.walks.congr (off _ (by decide) (by omega)) fun j h1 h2 => off j (by omega) (by omega),
@@ -316,7 +317,7 @@ theorem Inv.log0 (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) (hz : ∀ k, k < 2 
     have := h.rows.Rng hi; unfold Rng at this
     exact rd_congr (by unfold col; omega) (off _ (by unfold col; omega) (by unfold col; omega))
   refine ⟨hP _ _ _ h.old fun k hk hn' => off k hk fun c => hn' (by unfold OwnK; omega), h.perm, h.rows.frame (Atoms.Ext.refl _) fun k h1 h2 => off k (by omega) (by omega),
-    by rw [off _ (by decide) (by decide)]; exact h.nk, by rw [off _ (by decide) (by decide)]; exact h.nn, ⟨fun i x hi => ?_, fun i h1 h2 => ?_⟩,
+    by rw [off _ (by decide) (by decide)]; exact h.nk, by rw [off _ (by decide) (by decide)]; exact h.nn, ⟨fun i x hi => ?_, fun i h1 h2 h3 => ?_⟩,
     h.hk.congr (Nat.le_refl _) (by decide) (off _ (by decide) (by decide)) fun j h1 h2 => off j (by omega) (by omega),
     h.hn.congr (Nat.le_refl _) (by decide) (off _ (by decide) (by decide)) fun j h1 h2 => off j (by omega) (by omega),
     h.walks.congr (off _ (by decide) (by decide)) fun j h1 h2 => off j (by omega) (by omega),
@@ -334,7 +335,7 @@ theorem Inv.log0 (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) (hz : ∀ k, k < 2 
     · rw [e8]; intro h1 h2; have := hz' 8 (by omega) (q.lco h1 h2); omega
     · rw [e12]; intro h1 h2; have := hz' 12 (by omega) (q.lwh h1 h2); omega
   · rw [off _ (by unfold col; omega) (by unfold col; omega), off _ (by unfold col; omega) (by unfold col; omega)]
-    exact h.cells.zero i h1 h2
+    exact h.cells.zero i h1 h2 h3
   · have hi' : i < g.op.length := (List.getElem?_eq_some_iff.mp hi).1
     have := h.opn.len.2
     rw [rd_congr (m' := m') (m := m) (by omega) (off _ (by omega) (by omega))]; exact h.opn.at_ i k hi

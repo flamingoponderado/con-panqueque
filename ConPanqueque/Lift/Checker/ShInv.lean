@@ -108,7 +108,7 @@ structure Cell (env : Env) (m : W → W) (D : Nat → Option Expr) (n : Nat) (e 
 /-- The cells of all terms; those of the permanent numbers that are still to come are 0. -/
 structure Cells (env : Env) (m : W → W) (D : Nat → Option Expr) (B : Nat) : Prop where
   at_ : ∀ n e, D n = some e → Cell env m D n e
-  zero : ∀ n, B ≤ n → n < N1 → m (nw (col n)) = 0 ∧ m (nw (col n + 8)) = 0
+  zero : ∀ n, N0 < n → n < N1 → D n = none → m (nw (col n)) = 0 ∧ m (nw (col n + 8)) = 0
 
 /-- **A hash table of numbers** between `lo` and `nx`, at `T`; `sh` is the cell with its shift. -/
 structure Hsh (m : W → W) (T lo nx sh : Nat) : Prop where
@@ -271,11 +271,11 @@ theorem rd_col (e : ∀ j, col N0 ≤ j → j < col NE → m' (nw j) = m (nw j))
 
 theorem Cells.congr {sk sn : Nat} (h : Cells env m D B) (hR : Rows m D A B sk sn) (hL : Log m) (e1 : ∀ j, j = 68720001136 ∨ (246960619520 ≤ j ∧ j < 247497490432) → m' (nw j) = m (nw j))
     (e : ∀ j, col N0 ≤ j → j < col NE → m' (nw j) = m (nw j)) : Cells env m' D B := by
-  refine ⟨fun n x hn => ?_, fun n h1 h2 => ?_⟩
+  refine ⟨fun n x hn => ?_, fun n h1 h2 h3 => ?_⟩
   · have hr := hR.Rng hn
     exact (h.at_ n x hn).congr (fun k hk => hk.congr hL e1) (rd_col e hr (o := 0) (.inl rfl)) (rd_col e hr (.inr (.inl rfl))) (rd_col e hr (.inr (.inr (.inl rfl)))) (rd_col e hr (.inr (.inr (.inr rfl))))
   · have hB := hR.hB
-    rw [e _ (by unfold col; omega) (by unfold col; omega), e _ (by unfold col; omega) (by unfold col; omega)]; exact h.zero n h1 h2
+    rw [e _ (by unfold col; omega) (by unfold col; omega), e _ (by unfold col; omega) (by unfold col; omega)]; exact h.zero n h1 h2 h3
 
 theorem Hsh.congr {T lo nx nx' sh : Nat} (h : Hsh m T lo nx sh) (hx : nx ≤ nx') (hT : T % 8 = 0) (e1 : m' (nw sh) = m (nw sh)) (e : ∀ j, T ≤ j → j < T + 536870912 → m' (nw j) = m (nw j)) : Hsh m' T lo nx' sh := by
   obtain ⟨bits, b1, b2, b3, b4⟩ := h.ex

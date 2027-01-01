@@ -70,7 +70,7 @@ theorem DepS.cell (hD : DomAll C) {m m' : W → W} (h : DepS C m A B env) {c0 : 
 theorem DepS.set (hD : DomAll C) {m : W → W} (h : DepS C m A B env) {N : W} {t : Expr} (hd : Den C m A B N t) (ht : t.constsResolve env = true) :
     OkStep m (upd1 m (w1A N) (m (w1A N) ||| okB)) ∧ DepS C (upd1 m (w1A N) (m (w1A N) ||| okB)) A B env := by
   obtain ⟨k, a, b, c, r, -⟩ := hd.view
-  have hs := OkStep.set m r.lo r.hi
+  have hs := OkStep.set m r.lo (Nat.lt_of_lt_of_le r.bd h.cap)
   have e := w1A_toNat r.hi
   have hi := r.hi
   have hl : ∀ q : W, 68719476736 ≤ q.toNat → upd1 m (w1A N) (m (w1A N) ||| okB) q = m q := fun q hq => upd1_ne _ _ fun e' => by

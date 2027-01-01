@@ -44,9 +44,9 @@ theorem lvl_push {s : St σ} (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s 
   refine cell_st K (d' := ⟨d.c, d.lo, d.hi + 8⟩) (by omega) tk.2.2 hA (k := d.hi) hi.1 (by omega) (by omega) rfl ⟨by show d.hi ≤ d.hi + 8; omega, by show d.hi + 8 ≤ _; omega⟩ (fun _ _ => rfl) (.inr (.inl (Nat.le_refl _)))
     (fun E' hE' => by rw [show (⟨d.c, d.lo, d.hi + 8⟩ : Den).c d.hi = none from no] at hE'; exact nomatch hE') rfl fun s3 h3 w1 w2 tr => hK s3 h3 ?_
   refine ⟨lo, ⟨by show (d.hi + 8) % 8 = 0; omega, by show d.hi + 8 ≤ _; omega⟩, hP.dx, hP.fr.tr rfl (fun c E h => (r.dk c E h).2.2) fun _ _ _ => rfl, by show d.hi ≤ d.hi + 8; omega, ?_, hP.rn, hP.sh, hP.ar, hP.rd, hP.ls⟩
-  rcases hP.lv with ⟨h, -⟩ | ⟨h0, i, h1, h2, h3, h4⟩
+  rcases hP.lv with ⟨h, -⟩ | ⟨h0, i, h1, h2, hw3, h4⟩
   · exact absurd h q
-  · exact .inr ⟨h0, i, h1, h2, h3, w1.trans h3, ⟨no, by show d.hi < d.hi + 8; omega⟩, h4⟩
+  · exact .inr ⟨h0, i, h1, h2, hw3, w1.trans hw3, ⟨no, by show d.hi < d.hi + 8; omega, by rw [h3.r.bs.top]; have : d.hi + 8 ≤ t + 65536 := h3.r.dh.2.2; omega⟩, h4⟩
 
 include ih hE
 /-- **A definition.** -/
@@ -95,7 +95,7 @@ theorem case_defn {s : St σ} {c : Nat} {us : List Level} {cv : ConstantVal} {va
         intro s3 g3 h3 hM
         delta run_26
         fds K.ctx
-        refine wp_seqS (cFc h3 (fun _ => sc_cval_wp K.ctx K.hY K.hS K.hT (Rn.clp (by omega) tk.2.2).cla K.hφ h3.dc hM.dx hc hu) fun s4 g4 r Z h4 u4 c1 c2 c3 c4 => wp_pure ?_)
+        refine wp_seqS (cFc h3 (fun _ => sc_cval_wp K.ctx K.hY K.hS K.hT (Rn.clp (by omega) tk.2.2) (Rn.tp ⟨by omega, by omega, tk.2.2⟩) K.hφ h3.dc hM.dx hc hu) fun s4 g4 r Z h4 u4 c1 c2 c3 c4 => wp_pure ?_)
         obtain ⟨h4, hM⟩ := nxt K ht tk hM h4
         delta run_25
         exact wp_pure (hQ _ _ _ _ _ ⟨g4, d, 0, r, top, sp, dl, n, v, _, Z, as, rfl, h4, hM.repl c1 c4 (LeavesSub.trans' c3 (by rw [← inl_const (v := v) (n' := n) (j := 0) (k := g.A.name c) (us := us)]; exact (leaves_mkAppN_inv hM.ls).1)) (by rw [inl_const]; exact c2)⟩)

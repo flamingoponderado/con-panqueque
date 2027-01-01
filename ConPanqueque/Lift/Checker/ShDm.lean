@@ -328,7 +328,7 @@ theorem sc_dm_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hR : ClS SBd
         ⟨⟨g', e', v', k', E', V', rfl, h1, u1.trans h2, h3, h4, h5, fun h => hg (h6 h)⟩, ⟨g', e', v', k', E', V', rfl, h1, u1.trans h2, h3, h4, h5, fun h => hg (h6 h)⟩⟩
 
 /-- **`sc_dml`**: the same with the levels of the instance `i` put in. -/
-theorem sc_dml_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hφ : DropOk φ relName) (hR : ClS SBd R) {b n i : Nat} {I : NM.Inst} {vf : Nat → Expr} (hV : ∀ m g, R m g → Arb m g.D b n vf) (hI : Lvi R i I) :
+theorem sc_dml_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hφ : DropOk φ relName) (hR : ClT SBd R) {b n i : Nat} {I : NM.Inst} {vf : Nat → Expr} (hV : ∀ m g, R m g → Arb m g.D b n vf) (hI : Lvi R i I) :
     ∀ (N : Nat) (s : St σ) (g : Gs) (e v k : Nat) (E V : Expr), At p R φ N s g → g.D e = some E → g.D v = some V → e < N1 → k ≤ 65520 →
       wp (Nm.l_sc_dml p.C (nw e) (nw b) (nw n) (nw k) (nw v) (nw i)) (Boo p R φ N g (V = inl I vf n E k)) X s := by
   intro N
@@ -353,7 +353,7 @@ theorem sc_dml_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ
     obtain ⟨j1, j2⟩ := hI _ _ hA1.r
     have no : ∀ s' g', At p R φ N s' g' → Up g1 g' → Boo p R φ N g (V = inl I vf n E k) 0 s' := fun _ _ h1 h2 => Boo.no h1 (u1.trans h2)
     refine wp_ev f2 (wp_ite (fun c => ?_) fun c => ?_)
-    · refine wp_callN hA1.clk (fun _ => sc_dm_wp hctx hY hR hV N s1.dec g1 e1 v1 k1 E1 V1 hA1.dec he1 hv1 hk1) fun w s' _ h => wp_pure (h.le (Nat.le_refl _) u1 fun h => hg ?_)
+    · refine wp_callN hA1.clk (fun _ => sc_dm_wp hctx hY hR.cls hV N s1.dec g1 e1 v1 k1 E1 V1 hA1.dec he1 hv1 hk1) fun w s' _ h => wp_pure (h.le (Nat.le_refl _) u1 fun h => hg ?_)
       rw [h, inl_none ((f3 hM1).1 ((nw_bit0 f1).1 c))]
     have hl : E1.hasLevelParam ≠ false := fun h => c ((nw_bit0 f1).2 ((f3 hM1).2 h))
     refine wp_ev t1 (wp_ev t1' (wp_ite (fun _ => wp_pure (no _ _ hA1 (Up.refl _))) fun c1 => ?_))
@@ -363,7 +363,7 @@ theorem sc_dml_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ
       obtain ⟨c, us, rfl⟩ := k3.1 c2; obtain ⟨c', us', rfl⟩ := k3'.1 c2
       obtain ⟨-, a, ls, a1, a2, a3, a4, a5, a6, a7⟩ := hA1.inv.rdConst hC he1
       obtain ⟨-, a', ls', a1', a2', a3', a4', a5', a6', a7'⟩ := hA1.inv.rdConst hC hv1
-      refine wp_ev a1 (wp_ev a1' (wp_ite (fun _ => wp_pure (no _ _ hA1 (Up.refl _))) fun c4 => wp_ev a2 (wp_popS (wp_callN hA1.clk (fun _ => sc_ls_wp hctx hY hS hR.clw.clo hφ hA1.dec a4 j1) ?_))))
+      refine wp_ev a1 (wp_ev a1' (wp_ite (fun _ => wp_pure (no _ _ hA1 (Up.refl _))) fun c4 => wp_ev a2 (wp_popS (wp_callN hA1.clk (fun _ => sc_ls_wp hctx hY hS hR.clu hφ hA1.dec a4 j1) ?_))))
       obtain rfl := (nw_iff (by omega) (by omega)).1 (Classical.not_not.1 c4)
       rintro _ s2 - ⟨g2, r, rfl, hA2, u2, r1, r2⟩
       have c2 := (hS.ok _ _ hA2.inv).2.2.1
@@ -374,7 +374,7 @@ theorem sc_dml_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ
     · have c3 := (nw_iff (b := 2) (by omega) (by decide)).1 c3
       obtain ⟨u, rfl⟩ := k2.1 c3; obtain ⟨u', rfl⟩ := k2'.1 c3
       obtain ⟨-, l, a1, a2, a3, a4⟩ := hA1.inv.rdSort hC he1
-      refine wp_ev a1 (wp_popS (wp_nx hR.clw.clo hA1 (hS.li X s1.dec g1 l i hY hA1.dec.inv (hφ.same hA1.dec.ffi) a2 j1) ?_))
+      refine wp_ev a1 (wp_popS (wp_nx hR.clu.clo hA1 (hS.li X s1.dec g1 l i hY hA1.dec.inv (hφ.same hA1.dec.ffi) a2 j1) ?_))
       rintro _ s2 g2 hA2 u2 ⟨r, rfl, r1, r2⟩
       have c2 := (hS.ok _ _ hA2.inv).2.1
       obtain ⟨-, l', b1, -, b3, b4⟩ := hA2.inv.rdSort hC (u2.D _ _ hv1)
@@ -385,7 +385,7 @@ theorem sc_dml_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ
         have nv : isVar E1 = false := by
           cases E1 <;> first | rfl | (have := (hA1.inv.rows.fv _ _ he1).2 rfl; omega)
         cases E1 <;> first | rfl | exact absurd rfl hl | exact absurd (show true = false from nv) (by decide) | exact absurd (show nw t' = 3 by rw [k3.2 ⟨_, _, rfl⟩]; rfl) c2 | exact absurd (show nw t' = 2 by rw [k2.2 ⟨_, rfl⟩]; rfl) c3
-      exact dmT_wp hY hR (inl_hom I vf n) hJ hA1 he1 hv1 hM1 hk1 hc t1 t1' rfl no fun s' g' e' v' k' E' V' h1 h2 h3 h4 hM h5 h6 =>
+      exact dmT_wp hY hR.cls (inl_hom I vf n) hJ hA1 he1 hv1 hM1 hk1 hc t1 t1' rfl no fun s' g' e' v' k' E' V' h1 h2 h3 h4 hM h5 h6 =>
         ⟨⟨g', e', v', k', E', V', rfl, h1, u1.trans h2, h3, h4, hM, h5, fun h => hg (h6 h)⟩, ⟨g', e', v', k', E', V', rfl, h1, u1.trans h2, h3, h4, hM, h5, fun h => hg (h6 h)⟩⟩
 end
 

@@ -253,9 +253,9 @@ theorem TyIn.withCfg {F : W → W} (h : TyIn C T) : TyIn C fun ch => (T ch).with
     rw [h2.atoms, h2.le.ct, h2.le.cfg]
     exact hj.2.keep h1 (.refl _) fun q hq => h2.out q (fun c => by
       rcases c with c | c | c
-      · unfold Lit.AreaG at hq; omega
-      · unfold Lit.AreaG at hq; omega
-      · exact hq.sep.2.2 c) fun c => by have := c.num; unfold Lit.AreaG at hq; omega⟩⟩
+      · unfold Lit.AreaGc at hq; omega
+      · unfold Lit.AreaGc at hq; omega
+      · exact hq.sep.2.2 c) fun c => by have := c.num; unfold Lit.AreaGc at hq; omega⟩⟩
 end
 
 /-! ### The step of the engine -/

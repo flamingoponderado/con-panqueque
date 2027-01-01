@@ -319,7 +319,7 @@ theorem EPre.installedG (hV : EnvN (lvlSvc hctx hD hX slot S)) {l : List (Nat ×
       have wi : w.toNat ≠ i := (oth c' h' hne).2 w.toNat hwt (by rw [e']; exact w1)
       refine ⟨w, (oth c' h' hne).1.trans w1, ?_⟩
       rw [updN_ne _ _ hne, updN_ne _ _ hne, updN_ne _ _ hne]
-      refine q.keep (Nat.le_of_eq (congrArg BitVec.toNat ((o _ (by decide) (by decide) (by decide) (by decide) (fun x => by have := (la _ x).num; revert this; decide) (by have e : (68719476816 : W).toNat = 68719476816 := rfl; omega)).trans (hcfg.fe _ (by unfold AreaG; decide))).symm)) (fun _ _ => .inl) hq.more.ext (fun k k1 k2 _ => ?_) (fun k k1 => ?_) (fun q q1 q2 q3 => ?_) (ld64_congr' ?_)
+      refine q.keep (Nat.le_of_eq (congrArg BitVec.toNat ((o _ (by decide) (by decide) (by decide) (by decide) (fun x => by have := (la _ x).num; revert this; decide) (by have e : (68719476816 : W).toNat = 68719476816 := rfl; omega)).trans (hcfg.fe _ (by unfold AreaGc; decide))).symm)) (fun _ _ => .inl) hq.more.ext (fun k k1 k2 _ => ?_) (fun k k1 => ?_) (fun q q1 q2 q3 => ?_) (ld64_congr' ?_)
       · have := ctA hwt k1; have := align8_toNat (94489280512 + w <<< (7 : Nat) + k)
         exact ld32_congr (by omega) (oc _ (by omega) (by omega) (by omega) (by omega))
       · have := ctA hwt (k := k) (by omega); have := align8_toNat (94489280512 + w <<< (7 : Nat) + k)
@@ -329,7 +329,7 @@ theorem EPre.installedG (hV : EnvN (lvlSvc hctx hD hX slot S)) {l : List (Nat ×
       · have := ctA hwt (k := 56) (by decide); have e56 : (56 : W).toNat = 56 := rfl
         exact oc _ (by omega) (by omega) (by omega) (by omega)
   refine h.front (S' := S.add pl (xs.map fs.atoms.name) s'.mem) hV hφ (fun q q1 q2 q3 => ?_) (hp.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl fun q hq' => ?_) hq.more.ext hR hct' ⟨hcfg', fun _ _ => rfl⟩ ?_ ?_ hnl
-  · unfold AreaG at q1; unfold AreaCt at q2
+  · unfold AreaGc at q1; unfold AreaCt at q2
     exact o q (by omega) (by omega) (by omega) (by omega) (fun x => q3 (la q x)) (by omega)
   · unfold AreaN at hq'
     exact o q (by omega) (by omega) (by omega) (by omega) (fun x => by have := (la q x).num; omega) (by omega)

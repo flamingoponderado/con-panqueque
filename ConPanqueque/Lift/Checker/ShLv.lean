@@ -104,7 +104,7 @@ variable {p : Pm} {R : (W → W) → Gs → Prop} {φ : HolFfiState σ} {N : Nat
 
 /-! ## Constants and sorts -/
 
-theorem lc_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e ls i : Nat} {c : Name} (he : g.D e = some (.const c (g.A.lvls ls))) (hl : ls < g.A.nls) (hi : i < g.A.nin)
+theorem lc_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clu R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e ls i : Nat} {c : Name} (he : g.D e = some (.const c (g.A.lvls ls))) (hl : ls < g.A.nls) (hi : i < g.A.nin)
     {Q : SR → St σ → Prop} (hQ : ∀ w s', Ans p R φ N g (lf (g.A.inst i) (.const c (g.A.lvls ls))) w s' → Q (.retv w) s') : wp ((Nm.l_sc_ls p.C (nw ls) (nw i)).call (fun w => lcP p.C (nw e) w) PM.throw) Q X s := by
   refine wp_callN hA.clk (fun _ => sc_ls_wp hctx hY hS hR hφ hA.dec hl hi) ?_
   rintro _ s1 - ⟨g1, r, rfl, h1, u1, r1, r2⟩
@@ -113,7 +113,7 @@ theorem lc_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) 
   have c2 := (hS.ok _ _ h1.inv).2.2.1
   unfold lcP
   have ev : lf (g.A.inst i) (.const c (g.A.lvls ls)) = .const c (g1.A.lvls r) := by rw [r2]; rfl
-  refine wp_ev e2 (wp_ite (fun c => wp_pure (hQ _ _ ⟨g1, e, rfl, ?_, h1, u1⟩)) fun _ => wp_ev e1 (wp_popS (wp_mk hR h1 (e := .const c (g1.A.lvls r)) ?_ fun w s' h => wp_pure (hQ _ _ (by rw [ev]; exact h.up u1)))))
+  refine wp_ev e2 (wp_ite (fun c => wp_pure (hQ _ _ ⟨g1, e, rfl, ?_, h1, u1⟩)) fun _ => wp_ev e1 (wp_popS (wp_mk hR.clo h1 (e := .const c (g1.A.lvls r)) ?_ fun w s' h => wp_pure (hQ _ _ (by rw [ev]; exact h.up u1)))))
   · obtain rfl := (nw_iff (by omega) (by omega)).1 c
     rw [ev, ← hb]; exact u1.D _ _ he
   · rw [hc]; exact mkConst_wp hY hS h1.dec.inv (hφ.same h1.dec.ffi) a27 r1 (by omega)
@@ -236,7 +236,7 @@ theorem lgB_wp (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relN
     exact wp_popS (mk_push hR z2 (e := .letE (lf I T) (lf I V) (lf I B)) (mkLet_wp hY hS z2.dec.inv (hφ.same z2.dec.ffi) (z3.D _ _ (y3.D _ _ x1)) (z3.D _ _ y1) z1) fun w s' h => ⟨w, rfl, h.up ((x3.trans y3).trans z3)⟩)
 
 /-- **`sc_lg`**: a permanent term at the levels of the walk. -/
-theorem sc_lg_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relName) {i : Nat} {I : NM.Inst} (hI : Lvz R i I) {γ : Nat} (hW : Wkg R γ fun E _ => lf I E) :
+theorem sc_lg_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clu R) (hφ : DropOk φ relName) {i : Nat} {I : NM.Inst} (hI : Lvz R i I) {γ : Nat} (hW : Wkg R γ fun E _ => lf I E) :
     ∀ (N : Nat) (s : St σ) (g : Gs) (e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → e < N1 → wp (Nm.l_sc_lg p.C (nw e)) (Ans p R φ N g (lf I E)) X s := by
   intro N
   induction N using Nat.strongRecOn with
@@ -262,13 +262,13 @@ theorem sc_lg_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ 
     refine wp_seqS (wp_ite (fun c2 => ?_) fun c2 => wp_pure ?_)
     · obtain ⟨u, rfl⟩ := t2.1 (n2.1 c2)
       obtain ⟨-, l, r1, l1, -, rfl⟩ := hA.inv.rdSort hC he
-      exact wp_ev r1 (wp_ev (ld rfl) (ls_wp hY hS hR hφ hA l1 j2 fun w s' h => by rw [j3] at h; exact h))
+      exact wp_ev r1 (wp_ev (ld rfl) (ls_wp hY hS hR.clo hφ hA l1 j2 fun w s' h => by rw [j3] at h; exact h))
     obtain ⟨v1, h1, h2⟩ := gm0_wp (X := X) hC hW hA he
     refine wp_ev (hW.ld hC hA).1 (wp_ev h1 (wp_popS (wp_seqS (h2 _ _ _ (fun _ _ h => h) (wp_popS (wp_seqS ?_))))))
-    refine (lgB_wp (I := I) hY hS hR hφ (fun s1 g1 n F h1 hc h3 h4 => (ih s1.dec.clock hc s1.dec g1 n F ⟨h1.inv, h1.r, h1.ffi, Nat.le_refl _⟩ h3 h4).imp (fun w s' h => h.le (Nat.le_of_lt hc)) fun _ _ _ x => x) hA he e1 ht _ _).imp ?_ fun _ _ _ x => x
+    refine (lgB_wp (I := I) hY hS hR.clo hφ (fun s1 g1 n F h1 hc h3 h4 => (ih s1.dec.clock hc s1.dec g1 n F ⟨h1.inv, h1.r, h1.ffi, Nat.le_refl _⟩ h3 h4).imp (fun w s' h => h.le (Nat.le_of_lt hc)) fun _ _ _ x => x) hA he e1 ht _ _).imp ?_ fun _ _ _ x => x
     rintro (l | l | l | w) s' h
     · obtain ⟨_, rfl, g', r, rfl, h3, h4, h5⟩ := h
-      exact (mput0_wp hY hR hW h4 (h5.D _ _ he) h3 _).imp (fun r s' hr => by cases r <;> first | exact hr.elim | exact Ans.up hr h5) fun _ _ _ x => x
+      exact (mput0_wp hY hR.clo hW h4 (h5.D _ _ he) h3 _).imp (fun r s' hr => by cases r <;> first | exact hr.elim | exact Ans.up hr h5) fun _ _ _ x => x
     all_goals exact h.elim
 
 /-! ## `sc_instlv` -/
@@ -277,7 +277,7 @@ theorem Fd_sc_instlv {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 a1 : W) : Fd (�
   unfold Fd; rw [Nm.F_sc_instlv h]; rfl
 
 /-- **`sc_instlv`**: a permanent term at the levels of the instance `i`. -/
-theorem sc_instlv_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : ClS SLv R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e i : Nat} {E : Expr} (he : g.D e = some E) (e1 : e < N1) (hi : i < g.A.nin) :
+theorem sc_instlv_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : ClT SLv R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e i : Nat} {E : Expr} (he : g.D e = some E) (e1 : e < N1) (hi : i < g.A.nin) :
     wp (Nm.l_sc_instlv p.C (nw e) (nw i)) (Ans p R φ N g (lf (g.A.inst i) E)) X s := by
   have hC := hY.dm
   have e32 := hA.inv.rows.lt32 he
@@ -292,12 +292,12 @@ theorem sc_instlv_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc
   refine wp_ev f2 (wp_ite (fun c => wp_pure ⟨g, e, rfl, ?_, hA, Up.refl _⟩) fun _ => ?_)
   · rw [lf_none ((f3 e1).1 ((nw_bit0 f1).1 c))]; exact he
   rw [ek]
-  refine wp_retS (scl_get_wp hY hR.clw.clo hA (by omega) he fun w s1 h1 hw => wp_ite (fun c => ?_) fun c => wp_pure ?_)
+  refine wp_retS (scl_get_wp hY hR.clu.clo hA (by omega) he fun w s1 h1 hw => wp_ite (fun c => ?_) fun c => wp_pure ?_)
   · refine wp_upd (st64_nw hC (k := 68720001032) _ (by decide) (by decide) (by decide)) (wp_popS ?_)
     have ev : ∀ k, k < 2 ^ 64 → upd1 s1.mem (nw 68720001032) (nw i) (nw k) = if k = 68720001032 then nw i else s1.mem (nw k) := fun k hk => upd_nw _ _ (by decide) hk
-    refine walk_go hY (.inl rfl) hR hφ h1 (fun k hk hn => by rw [ev k hk, ite_eq_right fun c => hn (by unfold Par SLv; omega)]) (fun E _ => lf (g.A.inst i) E) (e := lf (g.A.inst i) E) (fun w s' h => h) ?_
+    refine walk_gu hY (.inl rfl) hR hφ h1 (fun k hk hn => by rw [ev k hk, ite_eq_right fun c => hn (by unfold Par SLv; omega)]) (fun E _ => lf (g.A.inst i) E) (e := lf (g.A.inst i) E) (fun w s' h => h) ?_
     intro s2 g2 R2 c2 hA2 hW hV hU
-    refine wp_seqS (wp_callN hA2.clk (fun _ => sc_lg_wp hctx hY hS c2.clo hφ (i := i) (I := g.A.inst i) (fun m g' h => ⟨?_, ?_, ?_⟩) hW N s2.dec g2 e E hA2.dec (hU.D _ _ he) e1) ?_)
+    refine wp_seqS (wp_callN hA2.clk (fun _ => sc_lg_wp hctx hY hS c2 hφ (i := i) (I := g.A.inst i) (fun m g' h => ⟨?_, ?_, ?_⟩) hW N s2.dec g2 e E hA2.dec (hU.D _ _ he) e1) ?_)
     · rw [(hV m g' h).2.1 _ (by unfold Par; omega) (by decide), ev _ (by decide)]; rfl
     · exact Nat.lt_of_lt_of_le hi (hV m g' h).1.A.nin
     · exact (hV m g' h).1.A.inst i hi
@@ -333,7 +333,7 @@ theorem sc_lv1_eq {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 a1 : W) : Nm.l_sc_
   rfl
 
 /-- **`sc_lv1`**: the same inside of another walk, whose parameters are put back. -/
-theorem sc_lv1_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clw R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e i : Nat} {E : Expr} (he : g.D e = some E) (e1 : e < N1) (hi : i < g.A.nin) :
+theorem sc_lv1_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clu R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e i : Nat} {E : Expr} (he : g.D e = some E) (e1 : e < N1) (hi : i < g.A.nin) :
     wp (Nm.l_sc_lv1 p.C (nw e) (nw i)) (Ans p R φ N g (lf (g.A.inst i) E)) X s := by
   have hC := hY.dm
   rw [sc_lv1_eq hctx]
@@ -344,21 +344,21 @@ theorem sc_lv1_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ
   refine wp_ev ht (wp_retS (wp_seqS (wp_ite (fun c3 => ?_) fun c3 => wp_pure ?_)))
   · obtain ⟨c, us, rfl⟩ := t3.1 (n3.1 c3)
     obtain ⟨-, a, ls, -, r2, -, l1, -, -, rfl⟩ := hA.inv.rdConst hC he
-    exact wp_ev r2 (lc_wp hctx hY hS hR.clo hφ hA he l1 hi fun w s' h => h)
+    exact wp_ev r2 (lc_wp hctx hY hS hR hφ hA he l1 hi fun w s' h => h)
   show wp (PM.seqS _ _) _ X _
   refine wp_seqS (wp_ite (fun c2 => ?_) fun c2 => wp_pure ?_)
   · obtain ⟨u, rfl⟩ := t2.1 (n2.1 c2)
     obtain ⟨-, l, r1, l1, -, rfl⟩ := hA.inv.rdSort hC he
     exact wp_ev r1 (ls_wp hY hS hR.clo hφ hA l1 hi fun w s' h => h)
   refine wp_ev (ld64_nw hC (k := 68720001032) (by decide) (by decide) (by decide)) (wp_ev (ld64_nw hC (k := 68720001024) (by decide) (by decide) (by decide)) (wp_popS ?_))
-  refine wp_callN (Q' := Ans p (fun m g' => Sta s.mem m g g' ∧ ∀ k, Par k → ¬ SLv k → m (nw k) = s.mem (nw k)) φ N g (lf (g.A.inst i) E)) hA.clk (fun _ => sc_instlv_wp (s := s.dec) hctx hY hS (fun m m' g1 g2 h1 h2 h3 => ⟨h1.1.trans h2, fun k hk hn => (h3 k hk hn).trans (h1.2 k hk hn)⟩) hφ
-    ⟨hA.inv, ⟨Sta.refl _ _, fun _ _ _ => rfl⟩, hA.ffi, hA.dec.clk⟩ he e1 hi) ?_
+  refine wp_callN (Q' := Ans p (fun m g' => Stp s.mem m g g' ∧ ∀ k, Par k → ¬ SLv k → m (nw k) = s.mem (nw k)) φ N g (lf (g.A.inst i) E)) hA.clk (fun _ => sc_instlv_wp (s := s.dec) hctx hY hS ⟨fun m m' g1 g2 h1 h2 h3 => ⟨h1.1.trans h2, fun k hk hn => (h3 k hk hn).trans (h1.2 k hk hn)⟩, fun m g' h => (hR.tp _ _ hA.r).of h.1.top⟩ hφ
+    ⟨hA.inv, ⟨Stp.refl _ _, fun _ _ _ => rfl⟩, hA.ffi, hA.dec.clk⟩ he e1 hi) ?_
   rintro _ s1 hc ⟨g1, r, rfl, r1, r2, r3⟩
   refine wp_upd (st64_nw hC (k := 68720001032) _ (by decide) (by decide) (by decide)) (wp_upd (st64_nw hC (k := 68720001024) _ (by decide) (by decide) (by decide)) (wp_pure ?_))
   generalize hm : upd1 (upd1 s1.mem (nw 68720001032) (s.mem (nw 68720001032))) (nw 68720001024) (s.mem (nw 68720001024)) = mm
   have ev : ∀ k, k < 2 ^ 64 → mm (nw k) = if k = 68720001024 then s.mem (nw 68720001024) else if k = 68720001032 then s.mem (nw 68720001032) else s1.mem (nw k) := fun k hk => by rw [← hm, upd_nw _ _ (by omega) hk, upd_nw _ _ (by omega) hk]
   obtain ⟨i1, i2⟩ := r2.inv.par (m' := mm) hY.fr hC fun k hk hn => by rw [ev k hk, ite_eq_right fun c => hn (by unfold Par; omega), ite_eq_right fun c => hn (by unfold Par; omega)]
-  refine ⟨g1, r, rfl, r1, ⟨i1, hR _ _ _ _ hA.r ⟨r2.r.1.trans i2, fun k hk => ?_⟩, r2.ffi, r2.clk⟩, r3⟩
+  refine ⟨g1, r, rfl, r1, ⟨i1, hR _ _ _ _ hA.r ⟨r2.r.1.trans i2.toStp, fun k hk => ?_⟩, r2.ffi, r2.clk⟩, r3⟩
   show mm (nw k) = s.mem (nw k)
   rw [ev k (by unfold Par at hk; omega)]
   by_cases c1 : k = 68720001024

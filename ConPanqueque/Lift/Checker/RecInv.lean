@@ -30,11 +30,11 @@ theorem Scr.num {q : W} (h : Scr q) : q.toNat = 300647743488 ∨ q.toNat = 68719
   · exact .inr (.inr (.inr h))
 
 /-- The words that the tests of a record write. -/
-def Chg (q : W) : Prop := DepC q ∨ TabZ q ∨ Scr q ∨ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36 ∧ q.toNat % 16 = 8)
+def Chg (q : W) : Prop := DepC q ∨ TabZ q ∨ Scr q ∨ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 36507222016 ∧ q.toNat % 16 = 8)
 
 /-- **A step of the front end's tests**: the cells of `Chg`; in the nodes only the flag `NF_OK`. -/
 def PStep (m m' : W → W) : Prop := ∀ q, ¬ DepC q → ¬ TabZ q → ¬ Scr q →
-  m' q = m q ∨ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36 ∧ q.toNat % 16 = 8 ∧ m' q = m q ||| okB)
+  m' q = m q ∨ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 36507222016 ∧ q.toNat % 16 = 8 ∧ m' q = m q ||| okB)
 
 theorem ChkStep.p {m m' : W → W} (h : ChkStep m m') : PStep m m' := fun q a b _ => h q a b
 
@@ -55,7 +55,7 @@ theorem PStep.same {m m' : W → W} (h : PStep m m') {q : W} (hq : ¬ Chg q) : m
 theorem Chg.num {q : W} (h : Chg q) : q.toNat = 68719483224 ∨ q.toNat = 68719476792 ∨ q.toNat = 68719476800 ∨ q.toNat = 68719476808 ∨ q.toNat = 68719478160 ∨
     (68719483072 ≤ q.toNat ∧ q.toNat < 68719483136) ∨ (179048546304 ≤ q.toNat ∧ q.toNat < 181196029952) ∨ (68719483712 ≤ q.toNat ∧ q.toNat < 68719483776) ∨
     (226427404288 ≤ q.toNat ∧ q.toNat < 226561622016) ∨ q.toNat = 300647743488 ∨ q.toNat = 68719483448 ∨ q.toNat = 68719483544 ∨
-    (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36 ∧ q.toNat % 16 = 8) ∨
+    (2 ^ 35 ≤ q.toNat ∧ q.toNat < 36507222016 ∧ q.toNat % 16 = 8) ∨
     (108447924224 ≤ q.toNat ∧ q.toNat < 115964116992) ∨ (68719483136 ≤ q.toNat ∧ q.toNat < 68719483208) ∨ (68719483456 ≤ q.toNat ∧ q.toNat < 68719483512) ∨ q.toNat = 68719483392 ∨
     (120259084288 ≤ q.toNat ∧ q.toNat < 120393302016) := by
   rcases h with h | (h | h) | (rfl | rfl | rfl | h) | h
@@ -220,7 +220,7 @@ theorem EPre.step (hA : DomAll C) {l : List (Nat × Nat)} {c : Lsp} (h : EPre (l
   refine h.front (S' := { S with fe := s'.mem }) (Lp' := Lp) (Rl' := Rl) (ct' := fs.ct) (cfg' := fs.cfg) (a' := fs.atoms) (envN_of hA) hφ
     (fun q q1 _ _ => hs.same fun x => q1 x.g) (NodeRep.pstep hA hs hp.evm.nod fun n hn => hM.idr.N_lt n hn) (.refl _) ?_ (fun c hc => by
       obtain ⟨w, w1, q⟩ := hct.keep (m' := s'.mem) (I' := I) rfl (.refl _) ct c hc
-      exact ⟨w, w1, { q with pool := by rw [show poolE { S with fe := s'.mem } = poolE S from congrArg BitVec.toNat ((hs.same fun x => by have := x.num; revert this; decide).trans (hcfg.fe _ (by unfold AreaG; decide)))]; exact q.pool }⟩)
+      exact ⟨w, w1, { q with pool := by rw [show poolE { S with fe := s'.mem } = poolE S from congrArg BitVec.toNat ((hs.same fun x => by have := x.num; revert this; decide).trans (hcfg.fe _ (by unfold AreaGc; decide)))]; exact q.pool }⟩)
     ⟨cfg_step hcfg.toCfgTab hφ (.refl _) hL hL' fun q q1 q2 => hs.same fun x => by have := x.num; omega, fun _ _ => rfl⟩ hmo ?_
   · exact ⟨hS.1.frame hA.domL fun q hq => fr q (.inl hq), fun p ps q => (hS.2.1 p ps q).frame hS.1.n26 (.refl _) fun x hx => fr x (.inl (.inr (.inl hx.ls))), hS.2.2.frame hA.domL.reg rfl rfl fun q hq => fr q (.inr hq)⟩
   · refine ⟨⟨fun _ _ => rfl, hz⟩, hd, fun c w hc hk w1 => ⟨(e32 c hc).trans w1, ?_⟩, fun c _ h1 h2 => absurd h1 h2, fun c c' w hc hc' k1 k2 w1 w2 => ?_, hcls.ar⟩

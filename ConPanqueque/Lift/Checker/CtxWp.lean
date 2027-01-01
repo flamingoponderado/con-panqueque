@@ -119,8 +119,8 @@ theorem nm_ctx_wp (hA : DomAll C) (hcmp : cmp.OK) (hz0 : ∀ (a b : Atoms) (l : 
   -- the memory of the front end, between two points of the engine
   have feE : ∀ {S1 : SPar} {c1 c2 : Lsp} {t1 t2 : Gh} {b1 b2 : W} {x1 x2 : St σ} {J1 J2 : IdMap} {g1 g2 : State},
       EPre (lvlSvc hctx hA.domL hX slot S1) (recSvc hctx hA hX slot S1 Lp Rl nn cmp [] c1) nn t1 b1 x1 J1 g1 → EPre (lvlSvc hctx hA.domL hX slot S1) (recSvc hctx hA hX slot S1 Lp Rl nn cmp [] c2) nn t2 b2 x2 J2 g2 →
-      ∀ q, AreaG q → x2.mem q = x1.mem q := fun p1 p2 q hq => (p2.tab.1.1.1.1.2.fe q hq).trans (p1.tab.1.1.1.1.2.fe q hq).symm
-  have fe0 : ∀ q, AreaG q → m q = s.mem q := fun q hq => (hp.tab.1.1.1.1.2.fe q hq).trans (h.tab.1.1.1.1.2.fe q hq).symm
+      ∀ q, AreaG q → x2.mem q = x1.mem q := fun p1 p2 q hq => (p2.tab.1.1.1.1.2.fe q hq.c).trans (p1.tab.1.1.1.1.2.fe q hq.c).symm
+  have fe0 : ∀ q, AreaG q → m q = s.mem q := fun q hq => (hp.tab.1.1.1.1.2.fe q hq.c).trans (h.tab.1.1.1.1.2.fe q hq.c).symm
   have litE : ∀ {m1 m2 : W → W}, (∀ q, AreaG q → m2 q = m1 q) → LitI m1 A env → LitI m2 A env := fun e p => ConPanqueque.Lift.Nd.LitI_keep p fun q q1 _ q3 => e q (by unfold AreaG; omega)
   -- the engine, whatever the front end's memory
   have tabs : ∀ S' : SPar, _ := fun S' => cvTabs_of (Lp := Lp) (Rl := Rl) (cmp := cmp) (nn := nn) hcmp hX1 hXp (envN_of (hctx := hctx) (hX := hX) (slot := slot) (S := S') hA) hA.domB hA.domBl hA.domS hA.ct

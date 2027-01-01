@@ -19,6 +19,8 @@ def Cla (R : (W → W) → Gs → Prop) : Prop := ∀ m m' g g', R m g → Sta m
 
 theorem Cla.clo (h : Cla R) : Clo R := fun m m' g g' h1 h2 => h m m' g g' h1 h2.sta
 
+theorem Clp.cla {R : (W → W) → Gs → Prop} (h : Clp R) : Cla R := fun m m' g g' h1 h2 => h m m' g g' h1 h2.toStp
+
 theorem Cla.of (m : W → W) (g : Gs) : Cla fun m' g' => Sta m m' g g' := fun _ _ _ _ h1 h2 => h1.trans h2
 
 /-- **The `n` terms at `b`**, the outermost variable's first. -/

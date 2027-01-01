@@ -298,11 +298,11 @@ theorem lf_leaves {I : NM.Inst} {e : Expr} (h : e.hasFvar = false) : (lf I e).fv
 theorem Inv.rdG (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n : Nat} {e : Expr} (hn : g.D n = some e) : ∃ v, ld32 p.C m (nw n <<< (4 : Nat) + 12) = some v ∧ v >>> (16 : Nat) = nw (NM.rng e) := h.rng_rd hC hn rfl
 
 /-- **`sc_cval`**: the value of a definition. -/
-theorem sc_cval_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hT : Cts σ p) (hR : Cla R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e : Nat} {c : Name} {us : List Level} {cv : ConstantVal} {v : Expr} {h : ReducibilityHint}
+theorem sc_cval_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hT : Cts σ p) (hR : Clp R) (hs : ∀ m g, R m g → Tp m) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e : Nat} {c : Name} {us : List Level} {cv : ConstantVal} {v : Expr} {h : ReducibilityHint}
     (he : g.D e = some (.const c us)) (hd : p.env.find? c = some (.defnInfo cv v h)) (hu : us.length = cv.levelParams.length) :
     wp (Nm.l_sc_cval p.C (nw e)) (Fc p R φ N g (.const c us) (.rd (.const c us) ·)) X s := by
   have hC := hY.dm
-  have hc := hR.clo
+  have hc := (hR.clu hs).clo
   have cn : ∀ j, col j = 214748366848 + 16 * j := fun _ => rfl
   have hr := (hA.inv.rows.Rng he).ad; have hr' := hA.inv.rows.Rng he; unfold Rng at hr'
   have rd8 := ld32_rd hC (m := s.mem) (k := col e + 8) (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega)
@@ -319,7 +319,7 @@ theorem sc_cval_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc �
     obtain ⟨w1, hw1⟩ := row _ _ h1.inv k k1
     have nk : g1'.A.name k = g.A.name k := by rw [u1.A.name]
     obtain ⟨n, d1, d2, d3, d4, d5⟩ := hw1.dfn cv v h (by rw [nk]; exact hd)
-    refine wp_ev hw1.ix (wp_ev d1 (wp_popS (wp_seqS (wp_callN h1.clk (fun _ => sc_instlv_wp hctx hY hS hR.cls hφ h1.dec d3 d2 i1) ?_))))
+    refine wp_ev hw1.ix (wp_ev d1 (wp_popS (wp_seqS (wp_callN h1.clk (fun _ => sc_instlv_wp hctx hY hS (hR.clt hs) hφ h1.dec d3 d2 i1) ?_))))
     rintro _ s2 - ⟨g2', r, rfl, r1', h2, u2⟩
     obtain ⟨v1, e1, e2⟩ := h2.inv.rdG hC r1'
     refine wp_pure (wp_ev e1 (wp_ite (fun _ => wp_throw (hY.ex _ _ _ h2.inv (hφ.same h2.ffi))) fun q0 => ?_))

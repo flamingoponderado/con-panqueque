@@ -22,10 +22,10 @@ theorem Frm.tr {t : Nat} (h : Frm d t n v) (hlo : d'.lo = d.lo) (hh : ∀ c E, d
     have := h.lo
     rw [hc _ (by omega) (hh _ _ a)]; exact a⟩
 
-theorem LvS.tr {A : Atoms} (h : LvS m A d top x lw I) (hhi : d.hi ≤ d'.hi) (ht : d.lo ≤ top) (hc : ∀ k, d.lo ≤ k → k < d.hi → d'.c k = d.c k ∧ (d.c k = none → m' (nw k) = m (nw k))) : LvS m' A d' top x lw I :=
-  h.imp id fun ⟨h1, i, h2, h3, h4, h5, ⟨h6, h8⟩, h7⟩ => by
+theorem LvS.tr {A : Atoms} (h : LvS m A d top x lw I) (hhi : d.hi ≤ d'.hi) (ht : d.lo ≤ top) (hT : ssp m' = ssp m ∨ d.hi ≤ ssp m') (hc : ∀ k, d.lo ≤ k → k < d.hi → d'.c k = d.c k ∧ (d.c k = none → m' (nw k) = m (nw k))) : LvS m' A d' top x lw I :=
+  h.imp id fun ⟨h1, i, h2, h3, h4, h5, ⟨h6, h8, h9⟩, h7⟩ => by
     obtain ⟨c1, c2⟩ := hc top ht h8
-    exact ⟨h1, i, h2, h3, h4, by rw [c2 h6]; exact h5, ⟨by rw [c1]; exact h6, by omega⟩, h7⟩
+    exact ⟨h1, i, h2, h3, h4, by rw [c2 h6]; exact h5, ⟨by rw [c1]; exact h6, by omega, by omega⟩, h7⟩
 
 /-- The head of the state is replaced by what it reduces to. -/
 theorem Mst.repl (h : Mst p E t d lw x top sp n v I Y as m g) {x' : Nat} {F : Expr} (hx : g.D x' = some F) (h0 : NM.rng F = 0) (hl : LeavesSub F E) (hd : Der p.env (.rd (inl I v n Y 0) F)) : Mst p E t d 0 x' top sp n v NM.Inst.id F as m g := by
@@ -38,7 +38,7 @@ def RQ (p : Pm) (φ : HolFfiState σ) (N : Nat) (m0 : W → W) (g0 : Gs) (t : Na
 variable (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (ht : ssp m0 = t) (tk : 143881404416 ≤ t ∧ t % 8 = 0 ∧ t + 65536 ≤ 148176367616) (hE : Sb g0.op E)
 include K ht tk
 
-theorem rn_cle : ClE d (Rn m0 g0 (t + 65536) d mc gc) := Rn.cle tk.2.2
+theorem rn_cle : ClE d (Rn m0 g0 (t + 65536) d mc gc) := Rn.cle ⟨by omega, by omega, tk.2.2⟩
 theorem rn_clo : Clo (Rn m0 g0 (t + 65536) d mc gc) := (Rn.clp (by omega) tk.2.2).cla.clo
 theorem rn_cg : Cg (Rn m0 g0 (t + 65536) d mc gc) g0.op (t + 65536) := Rn.cg (by omega) ⟨by omega, by omega, tk.2.2⟩
 
@@ -76,7 +76,7 @@ theorem case_app {s : St σ} {F A : Expr} {e dl want : W} (hA : At p (Rn m0 g0 (
   have rn := hM.rn
   have rY : NM.rng (.app F A) = max (NM.rng F) (NM.rng A) := rfl
   rw [rY] at rn
-  refine wp_callN hA.clk (fun _ => sc_en_wp K.ctx K.hY K.hS (rn_cle K ht tk).clw K.hφ (fun _ _ h => h.env) hA.dec d2 hM.fr (by rcases L1 with h | ⟨h1, h2, h3⟩; exact .inl h; exact .inr ⟨h1, by omega, h3⟩) (by omega) L2) ?_
+  refine wp_callN hA.clk (fun _ => sc_en_wp K.ctx K.hY K.hS ((Rn.clp (by omega) tk.2.2).clu (Rn.tp ⟨by omega, by omega, tk.2.2⟩)) K.hφ (fun _ _ h => h.env) hA.dec d2 hM.fr (by rcases L1 with h | ⟨h1, h2, h3⟩; exact .inl h; exact .inr ⟨h1, by omega, h3⟩) (by omega) L2) ?_
   rintro w s2 - ⟨g2, h2, u2, e2⟩
   have hM2 := hM.step h2.r
   have h2 := h2.sf
@@ -102,7 +102,7 @@ theorem case_app {s : St σ} {F A : Expr} {e dl want : W} (hA : At p (Rn m0 g0 (
       have := h3.inv.rows.lt32 hM2.dx
       rw [(nw_iff (by omega) (by omega)).1 (Option.some.inj (k1.symm.trans m1))]; exact m2
     have tp := hM.fr.lo
-    exact { lo := lo, hi := hM.hi, dx := k2, fr := hM.fr.tr rfl (fun c E h => (r.dk c E h).2.2) fun k a b => (hcc k a b).1, tp := hM.tp, lv := (hM2.lv.child a'x).tr (Nat.le_refl _) (by omega) hcc, rn := by omega, sh := ⟨by rw [List.length_cons]; omega, by omega⟩,
+    exact { lo := lo, hi := hM.hi, dx := k2, fr := hM.fr.tr rfl (fun c E h => (r.dk c E h).2.2) fun k a b => (hcc k a b).1, tp := hM.tp, lv := (hM2.lv.child a'x).tr (Nat.le_refl _) (by omega) (.inr (by rw [h3.r.bs.top]; exact h3.r.dh.2.2)) hcc, rn := by omega, sh := ⟨by rw [List.length_cons]; omega, by omega⟩,
             ar := fun j hj => by
               cases j with
               | zero => exact ite_eq_left rfl
@@ -164,7 +164,7 @@ theorem case_bvar {s : St σ} {i : Nat} {e dl want : W} (hA : At p (Rn m0 g0 (t 
       show (0 : W) :: (clo x' t' 0 &&& 4294967295) :: _ :: _ :: (143881404416 + (clo x' t' 0 >>> (32 : Nat) &&& 2147483647) <<< (3 : Nat)) :: _ = _
       rw [e1, e2]
     · rw [clo_lv x32 f3.1 l2] at q
-      obtain ⟨rfl, h1, j, h2, h3, h4, h5, h6⟩ : l = 1 ∧ x' < N1 ∧ ∃ i, i ≠ 0 ∧ i < g.A.nin ∧ s.mem (nw t') = nw i ∧ (d.c t' = none ∧ t' < d.hi) ∧ I' = g.A.inst i := by
+      obtain ⟨rfl, h1, j, h2, h3, h4, h5, h6⟩ : l = 1 ∧ x' < N1 ∧ ∃ i, i ≠ 0 ∧ i < g.A.nin ∧ s.mem (nw t') = nw i ∧ (d.c t' = none ∧ t' < d.hi ∧ t' < ssp s.mem) ∧ I' = g.A.inst i := by
         rcases l1 with ⟨rfl, -⟩ | h
         · exact absurd rfl q
         · exact h
@@ -195,7 +195,7 @@ theorem case_proj {s : St σ} {S : Name} {i : Nat} {U : Expr} {e dl want : W} (h
   have rY : NM.rng (.proj S i U) = NM.rng U := rfl
   have rn := hM.rn
   rw [rY] at rn
-  refine wp_callN h1.clk (fun _ => sc_en_wp K.ctx K.hY K.hS (rn_cle K ht tk).clw K.hφ (fun _ _ h => h.env) h1.dec d2 hM.fr (by rcases L1 with h | ⟨h1, h2, h3⟩; exact .inl h; exact .inr ⟨h1, by omega, h3⟩) rn L2) ?_
+  refine wp_callN h1.clk (fun _ => sc_en_wp K.ctx K.hY K.hS ((Rn.clp (by omega) tk.2.2).clu (Rn.tp ⟨by omega, by omega, tk.2.2⟩)) K.hφ (fun _ _ h => h.env) h1.dec d2 hM.fr (by rcases L1 with h | ⟨h1, h2, h3⟩; exact .inl h; exact .inr ⟨h1, by omega, h3⟩) rn L2) ?_
   rintro en s2 - ⟨g2, h2, u2, e2⟩
   have hd := hM.hd h1.r.env
   have hdE := hM.sb hE h1.r.env

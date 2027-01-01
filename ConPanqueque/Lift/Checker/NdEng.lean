@@ -82,7 +82,7 @@ theorem withNs_wf {fs : State} {ns : Array NEnt} (h : ∀ (n : Nat) (e : NEnt), 
 
 def NW (q : W) : Prop := q.toNat = 68719476744 ∨ q.toNat = 68719476840 ∨ q.toNat = 68719476792 ∨ q.toNat = 68719476800 ∨ q.toNat = 68719476808 ∨ q.toNat = 68719478024 ∨ q.toNat = 68719478144 ∨
   q.toNat = 68719478152 ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719482176) ∨ (68719482944 ≤ q.toNat ∧ q.toNat < 68719483456) ∨ (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨
-  (34359738368 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 108447924224) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 119722213384) ∨ (123480309760 ≤ q.toNat ∧ q.toNat < 125896228864) ∨
+  (34359738368 ≤ q.toNat ∧ q.toNat < 36507222016) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 108447924224) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 119722213384) ∨ (123480309760 ≤ q.toNat ∧ q.toNat < 125896228864) ∨
   (136365211648 ≤ q.toNat ∧ q.toNat < 137438953472) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (264140488704 ≤ q.toNat ∧ q.toNat < 265214230528) ∨ (176898965504 ≤ q.toNat ∧ q.toNat < 176901062656) ∨
   (181196029952 ≤ q.toNat ∧ q.toNat < 181732900864)
 
@@ -223,7 +223,7 @@ theorem EPre.grow (hA : DomAll C) {l : List (Nat × Nat)} {c : Lsp}
     ct := fun c hc => by
       obtain ⟨w, w1, q⟩ := hct.keep (m' := s'.mem) (I' := reN I N) rfl (.refl _) ct c hc
       exact ⟨w, w1, { ctW_more q hle with
-        pool := by rw [show poolE { S with fe := s'.mem, keep := K } = poolE S from congrArg BitVec.toNat ((hm _ (by unfold NW; decide)).trans (hcfg.fe _ (by unfold AreaG; decide)))]; exact q.pool }⟩
+        pool := by rw [show poolE { S with fe := s'.mem, keep := K } = poolE S from congrArg BitVec.toNat ((hm _ (by unfold NW; decide)).trans (hcfg.fe _ (by unfold AreaGc; decide)))]; exact q.pool }⟩
     cfg := ⟨cfg_step hcfg.toCfgTab hφ (.refl _) hL hL' fun q q1 q2 => hm q fun x => by unfold NW at x; omega, fun _ _ => rfl⟩
     more := hmo
     cls := fun c hc h0 => by

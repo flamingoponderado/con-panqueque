@@ -74,7 +74,7 @@ theorem round {s : St σ} {e dl want : W} (hA : At p (Rn m0 g0 (t + 65536) d s.m
   · exact wp_pos rfl (wp_pure (case_const0 K ih ht tk hE hA hM))
   · have i32 : i < 2 ^ 64 := by have := (K.hS.ok _ _ hA.inv).2.2.2; omega
     fds K.ctx
-    refine wp_neg (fun c => i0 ((nw_iff (b := 0) i32 (by decide)).1 c)) (wp_seqS (cA hA (sc_lv1_wp K.ctx K.hY K.hS (rn_cle K ht tk).clw K.hφ hA.dec hM.dx x1 i1) fun s2 g2 r h2 u2 hr => wp_pure ?_))
+    refine wp_neg (fun c => i0 ((nw_iff (b := 0) i32 (by decide)).1 c)) (wp_seqS (cA hA (sc_lv1_wp K.ctx K.hY K.hS ((Rn.clp (by omega) tk.2.2).clu (Rn.tp ⟨by omega, by omega, tk.2.2⟩)) K.hφ hA.dec hM.dx x1 i1) fun s2 g2 r h2 u2 hr => wp_pure ?_))
     obtain ⟨h2, hM⟩ := nxt K ht tk hM h2
     have hM' := hM.repl (x' := r) (F := lf (g.A.inst i) (.const k us)) hr rfl (fun _ h => by simp [lf, Expr.instantiateLevelParams, Expr.fvarLeaves] at h) .rdRefl
     delta run_21

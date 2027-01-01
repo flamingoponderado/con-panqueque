@@ -25,13 +25,13 @@ theorem MemoA.nu {q : W} (h : MemoA q) : (2147483648 ≤ q.toNat ∧ q.toNat < 8
   · exact .inr (.inl (by omega))
   · exact .inr (.inr h)
 theorem AreaCt.nu {q : W} (h : AreaCt q) : 94489280512 ≤ q.toNat ∧ q.toNat < 105226698752 := h
-theorem AreaGnu {q : W} (h : AreaG q) : (68719476784 ≤ q.toNat ∧ q.toNat < 68719477760) ∨ (68719476736 ≤ q.toNat ∧ q.toNat < 68719476752) ∨ (68719477944 ≤ q.toNat ∧ q.toNat < 68719478032) ∨
+theorem AreaGnu {q : W} (h : AreaGc q) : (68719476784 ≤ q.toNat ∧ q.toNat < 68719477760) ∨ (68719476736 ≤ q.toNat ∧ q.toNat < 68719476752) ∨ (68719477944 ≤ q.toNat ∧ q.toNat < 68719478032) ∨
   q.toNat = 68719478144 ∨ (68719478160 ≤ q.toNat ∧ q.toNat < 68719479296) ∨ (68719479448 ≤ q.toNat ∧ q.toNat < 68719480832) ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719483008) ∨ (68719483072 ≤ q.toNat ∧ q.toNat < 68719483232) ∨
   (68719483240 ≤ q.toNat ∧ q.toNat < 68719483408) ∨ (68719483416 ≤ q.toNat ∧ q.toNat < 68719483904) ∨ (68719483968 ≤ q.toNat ∧ q.toNat < 68719484928) ∨
   (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 126701535232) ∨ (132070244352 ≤ q.toNat ∧ q.toNat < 138512695296) ∨
   (172603998208 ≤ q.toNat ∧ q.toNat < 176901062656) ∨ (179048546304 ≤ q.toNat ∧ q.toNat < 181732900864) ∨ (224145702912 ≤ q.toNat ∧ q.toNat < 265214230528) ∨ (273804165120 ≤ q.toNat ∧ q.toNat < 313532612608) ∨
   (314606354432 ≤ q.toNat ∧ q.toNat < 317827579904) ∨
-  (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨ (34359738368 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (98784247808 ≤ q.toNat ∧ q.toNat < 99321118720) := h
+  (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨ (34359738368 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (98784247808 ≤ q.toNat ∧ q.toNat < 99321118720) ∨ (68720001024 ≤ q.toNat ∧ q.toNat < 68720001600) := h
 theorem LeqOwn.nu {q : W} (h : LeqOwn q) : q.toNat = 68719477904 ∨ (68719481152 ≤ q.toNat ∧ q.toNat < 68719481216) ∨ (68719481984 ≤ q.toNat ∧ q.toNat < 68719482048) ∨
     (LB0 ≤ q.toNat ∧ q.toNat < LB1) ∨ (POOL ≤ q.toNat ∧ q.toNat < PEND) ∨ (165356240896 ≤ q.toNat ∧ q.toNat < 167503724544) ∨ (171798691840 ≤ q.toNat ∧ q.toNat < 172335562752) := h.num
 

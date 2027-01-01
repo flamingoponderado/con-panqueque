@@ -119,7 +119,7 @@ theorem nm_check_wp (hA : DomAll C) (hcmp : cmp.OK) (hz : ∀ (a b : NM.L2.Atoms
     (hst : KeepOk s.ffi Region.statName) {tn vn : Nat} (ht : tn < nn) (hv : vn < nn) {c0 kd : W} :
     wp (Nm.l_nm_check C c0 (I.N tn) (I.N vn) kd) (fun _ s' => SameF s.ffi s'.ffi ∧ ∃ fs0 fs' I' ty' b' c', Bnd fs fs0 ∧ ((cutN fs.atoms S.keep).Ext fs0.atoms ∧ fs0.nodes = fs.nodes ∧ fs0.ct = fs.ct ∧ fs0.cfg = fs.cfg) ∧ Runs (towRec slot cmp tn vn (decide (kd = 3))) (recStart fs0) true fs' ∧ (cutN fs.atoms S.keep).Ext fs'.atoms ∧
       fs'.nodes = fs.nodes ∧ fs'.ct = fs.ct ∧ fs'.cfg = fs.cfg ∧ I'.N = I.N ∧ EPre (lvlSvc hctx hA.domL hX slot S) (recSvc hctx hA hX slot S Lp Rl nn cmp [] c') nn ty' b' s' I' fs' ∧
-      ∀ q, AreaG q → s'.mem q = s.mem q) X s := by
+      ∀ q, AreaGc q → s'.mem q = s.mem q) X s := by
   have gl := hA.reg.glob
   show wp (Nm.s_nm_check C c0 (I.N tn) (I.N vn) kd).1 _ _ _
   dsimp only [Nm.s_nm_check]

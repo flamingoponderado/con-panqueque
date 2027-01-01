@@ -70,7 +70,7 @@ theorem sc_igl_eq {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 a1 : W) : Nm.l_sc_
 
 variable {p : Pm} {R : (W → W) → Gs → Prop} {φ : HolFfiState σ} {N : Nat} {X : MlS → W → St σ → Prop}
 
-theorem sc_ipl_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clw R) (hφ : DropOk φ relName) {q0 n i : Nat} {I : NM.Inst} {v : Nat → Expr} (hV : ∀ m g, R m g → Arr m g.D q0 n v) (hI : Lvi R i I) :
+theorem sc_ipl_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clu R) (hφ : DropOk φ relName) {q0 n i : Nat} {I : NM.Inst} {v : Nat → Expr} (hV : ∀ m g, R m g → Arr m g.D q0 n v) (hI : Lvi R i I) :
     ∀ (N : Nat) (s : St σ) (g : Gs) (k e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → e < N1 → k < 65520 → k + 1 ≤ NM.rng E → E.looseBVarsBounded (k + n) = true →
       wp (Nm.l_sc_ipl p.C (nw e) (qq q0 k) (kk k) (nw i)) (Ans p R φ N g (inl I v n E k)) X s := by
   intro N
@@ -110,7 +110,7 @@ theorem sc_ipl_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ
     · intro s t x K Q ht h
       exact wp_neg ht h
 
-theorem sc_igl_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clw R) (hφ : DropOk φ relName) {q0 n i : Nat} {I : NM.Inst} {v : Nat → Expr} (hV : Put R q0 n v) (hI : Lvi R i I) (hJ : ∀ m g, R m g → m (nw 68720001168) = nw i) {γ : Nat} (hW : Wkg R γ (inl I v n)) :
+theorem sc_igl_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clu R) (hφ : DropOk φ relName) {q0 n i : Nat} {I : NM.Inst} {v : Nat → Expr} (hV : Put R q0 n v) (hI : Lvi R i I) (hJ : ∀ m g, R m g → m (nw 68720001168) = nw i) {γ : Nat} (hW : Wkg R γ (inl I v n)) :
     ∀ (N : Nat) (s : St σ) (g : Gs) (k e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → e < N1 → k ≤ 65520 → E.looseBVarsBounded (k + n) = true →
       wp (Nm.l_sc_igl p.C (nw e) (nw k)) (Ans p R φ N g (inl I v n E k)) X s := by
   intro N
@@ -160,7 +160,7 @@ theorem Fd_sc_inst {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 a1 a2 : W) : Fd (
 
 set_option maxHeartbeats 1000000 in
 /-- **`sc_instl`**: a permanent term with its levels and its loose variables filled. -/
-theorem sc_instl_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Cla R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e n b i : Nat} {E : Expr} {v : Nat → Expr} (he : g.D e = some E) (e1 : e < N1) (hv : Arb s.mem g.D b n v)
+theorem sc_instl_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clp R) (hs : ∀ m g, R m g → Tp m) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e n b i : Nat} {E : Expr} {v : Nat → Expr} (he : g.D e = some E) (e1 : e < N1) (hv : Arb s.mem g.D b n v) (ht : b + 4 * n ≤ ssp s.mem)
     (h1 : NM.rng E < 65535) (h2 : NM.rng E ≤ n) (hi : i < g.A.nin) : wp (Nm.l_sc_instl p.C (nw e) (nw b) (nw n) (nw i)) (Ans p R φ N g (inl (g.A.inst i) v n E 0)) X s := by
   have hC := hY.dm
   have q := hA.inv.rows.Rng he; have q' := q.ad; unfold Rng at q
@@ -171,7 +171,7 @@ theorem sc_instl_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc 
   show wp (if nw i = 0 then _ else _) _ _ _
   simp only [Fd_sc_inst hctx, Fd_sc_instlv hctx, Fd_sc_igl hctx, Fd_sc_ipl hctx, Fd_sc_sz hctx]
   have plain : inl (g.A.inst i) v n E 0 = ins v n E 0 → wp (((Nm.l_sc_inst p.C (nw e) (nw b) (nw n)).call (fun w => PM.pure (SR.retv w)) PM.throw).retS) (Ans p R φ N g (inl (g.A.inst i) v n E 0)) X s := fun h =>
-    wp_retS (wp_callN hA.clk (fun _ => sc_inst_wp hctx hY hS hR hφ hA.dec he hv' h1 h2) fun w s' _ h' => wp_pure (by show Ans _ _ _ _ _ _ _ _; rw [h]; exact h'))
+    wp_retS (wp_callN hA.clk (fun _ => sc_inst_wp hctx hY hS hR.cla hφ hA.dec he hv' h1 h2) fun w s' _ h' => wp_pure (by show Ans _ _ _ _ _ _ _ _; rw [h]; exact h'))
   refine wp_ite (fun c => plain ?_) fun _ => ?_
   · obtain rfl := (nw_iff (b := 0) (by omega) (by decide)).1 c
     unfold inl; rw [ok.inst0]; show ins v n (E.instantiateLevelParams [] []) 0 = _; rw [Expr.instantiateLevelParams_nil]
@@ -194,7 +194,7 @@ theorem sc_instl_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc 
       · subst c1; exact ins_zero _ _
       · exact inl_out (bounded_of_rng (by omega) (by omega))
     rw [this]
-    exact wp_retS (wp_callN hA.clk (fun _ => sc_instlv_wp hctx hY hS hR.cls hφ hA.dec he e1 hi) fun w s' _ h => wp_pure h)
+    exact wp_retS (wp_callN hA.clk (fun _ => sc_instlv_wp hctx hY hS (hR.clt hs) hφ hA.dec he e1 hi) fun w s' _ h => wp_pure h)
   obtain ⟨n0, r0⟩ := bor.1 c
   obtain ⟨fl, f1, f2, f3, -⟩ := hA.inv.rdFl hC he
   refine wp_ev f2 (wp_ite (fun c => plain (inl_none ((f3 e1).1 ((nw_bit0 f1).1 c)))) fun _ => ?_)
@@ -205,31 +205,32 @@ theorem sc_instl_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc 
   refine wp_pos ((nw_le (by omega) (by omega)).2 h2) ?_
   rw [nw_shl (by omega), show (214748366848 : W) = nw 214748366848 from rfl, show (4 : W) = nw 4 from rfl, nw_add, nw_add]
   refine wp_ev (ld32_rd hC (by omega) (by omega) (by omega)) (wp_popS (wp_seqS ?_))
-  have hR1 : Cla fun m g' => R m g' ∧ Sta s.mem m g g' := fun _ _ _ _ h1 h2 => ⟨hR _ _ _ _ h1.1 h2, h1.2.trans h2⟩
-  have hs : ∀ w s', Ans p (fun m g' => R m g' ∧ Sta s.mem m g g') φ N g (inl (g.A.inst i) v n E 0) w s' → Ans p R φ N g (inl (g.A.inst i) v n E 0) w s' := fun w s' ⟨g2, r, h1, h2, h3, h4⟩ => ⟨g2, r, h1, h2, ⟨h3.inv, h3.r.1, h3.ffi, h3.clk⟩, h4⟩
-  have arr : ∀ m g', Sta s.mem m g g' → Arr m g'.D (b + 4 * (n - 1)) n v := fun m g' h => (hv'.arr (Nat.pos_of_ne_zero n0)).mono h.D h.all
-  have lvi : ∀ m g', Sta s.mem m g g' → i < g'.A.nin ∧ g'.A.inst i = g.A.inst i := fun m g' h => ⟨Nat.lt_of_lt_of_le hi h.A.nin, h.A.inst i hi⟩
-  have go : ∀ (u : W) (s1 : St σ), At p (fun m g' => R m g' ∧ Sta s.mem m g g') φ N s1 g → wp (if [u, nw (b + 4 * (n - 1)), nw e, nw b, nw n, nw i].getD 0 0 < 256 then
+  have hR1 : Clp fun m g' => R m g' ∧ Stp s.mem m g g' := fun _ _ _ _ h1 h2 => ⟨hR _ _ _ _ h1.1 h2, h1.2.trans h2⟩
+  have hs1 : ∀ m g', (R m g' ∧ Stp s.mem m g g') → Tp m := fun m g' h => hs m g' h.1
+  have hsw : ∀ w s', Ans p (fun m g' => R m g' ∧ Stp s.mem m g g') φ N g (inl (g.A.inst i) v n E 0) w s' → Ans p R φ N g (inl (g.A.inst i) v n E 0) w s' := fun w s' ⟨g2, r, h1, h2, h3, h4⟩ => ⟨g2, r, h1, h2, ⟨h3.inv, h3.r.1, h3.ffi, h3.clk⟩, h4⟩
+  have arr : ∀ m g', Stp s.mem m g g' → Arr m g'.D (b + 4 * (n - 1)) n v := fun m g' h => Arb.arr (b := b) ⟨v1, v2, v3, fun j hj => by rw [rd_congr (by omega) (h.ss _ (by omega) (by omega) (by omega))]; exact h.D _ _ (v4 j hj)⟩ (Nat.pos_of_ne_zero n0)
+  have lvi : ∀ m g', Stp s.mem m g g' → i < g'.A.nin ∧ g'.A.inst i = g.A.inst i := fun m g' h => ⟨Nat.lt_of_lt_of_le hi h.A.nin, h.A.inst i hi⟩
+  have go : ∀ (u : W) (s1 : St σ), At p (fun m g' => R m g' ∧ Stp s.mem m g g') φ N s1 g → wp (if [u, nw (b + 4 * (n - 1)), nw e, nw b, nw n, nw i].getD 0 0 < 256 then
         (Nm.l_sc_ipl p.C (nw e) (nw (b + 4 * (n - 1))) 65536 (nw i)).call (fun w => PM.pure (SR.retv w)) PM.throw else PM.pure (SR.norm [u, nw (b + 4 * (n - 1)), nw e, nw b, nw n, nw i]))
       (popQ List.tail (seqQ (fun x => PM.upd (fun m => st64 p.C m 68720001032 (x.getD 0 0)) (PM.upd (fun m => st64 p.C m 68720001040 (x.getD 3 0)) (PM.upd (fun m => st64 p.C m 68720001168 (x.getD 4 0)) (((Nm.l_sc_walk p.C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
         (Nm.l_sc_igl p.C (x.getD 1 0) 0).call (fun w => PM.pure (SR.retv w)) PM.throw)))) (retQ (Ans p R φ N g (inl (g.A.inst i) v n E 0))) X)) X s1 := fun u s1 hA1 => by
-    refine wp_ite (fun _ => wp_callN hA1.clk (fun _ => ?_) fun w s' _ h => wp_pure (hs w s' h)) fun _ => wp_pure ?_
-    · have := sc_ipl_wp hctx hY hS hR1.clw hφ (q0 := b + 4 * (n - 1)) (n := n) (i := i) (I := g.A.inst i) (v := v) (fun m g' h => arr m g' h.2) (fun m g' h => lvi m g' h.2) N s1.dec g 0 e E hA1.dec he e1 (by omega) (by omega) (by rw [Nat.zero_add]; exact bd)
+    refine wp_ite (fun _ => wp_callN hA1.clk (fun _ => ?_) fun w s' _ h => wp_pure (hsw w s' h)) fun _ => wp_pure ?_
+    · have := sc_ipl_wp hctx hY hS (hR1.clu hs1) hφ (q0 := b + 4 * (n - 1)) (n := n) (i := i) (I := g.A.inst i) (v := v) (fun m g' h => arr m g' h.2) (fun m g' h => lvi m g' h.2) N s1.dec g 0 e E hA1.dec he e1 (by omega) (by omega) (by rw [Nat.zero_add]; exact bd)
       rwa [show qq (b + 4 * (n - 1)) 0 = nw (b + 4 * (n - 1)) from rfl, show kk 0 = 65536 by unfold kk; rfl] at this
     · refine wp_upd (st64_nw hC (k := 68720001032) (nw (b + 4 * (n - 1))) (by decide) (by decide) (by decide)) (wp_upd (st64_nw hC (k := 68720001040) (nw n) (by decide) (by decide) (by decide)) (wp_upd (st64_nw hC (k := 68720001168) (nw i) (by decide) (by decide) (by decide)) ?_))
       generalize hm : upd1 (upd1 (upd1 s1.mem (nw 68720001032) (nw (b + 4 * (n - 1)))) (nw 68720001040) (nw n)) (nw 68720001168) (nw i) = mm
       have ev : ∀ k, k < 2 ^ 64 → mm (nw k) = if k = 68720001168 then nw i else if k = 68720001040 then nw n else if k = 68720001032 then nw (b + 4 * (n - 1)) else s1.mem (nw k) := fun k hk => by
         rw [← hm, upd_nw _ _ (by omega) hk, upd_nw _ _ (by omega) hk, upd_nw _ _ (by omega) hk]
-      refine walk_go hY (S := Par) (.inl rfl) hR1.cls hφ hA1 (fun k hk hn => have hn := fun c => hn ⟨c, c⟩; by rw [ev k hk, ite_eq_right fun c => hn (by unfold Par; omega), ite_eq_right fun c => hn (by unfold Par; omega), ite_eq_right fun c => hn (by unfold Par; omega)]) (inl (g.A.inst i) v n)
-        (e := inl (g.A.inst i) v n E 0) (fun w s' h => hs w s' h) ?_
+      refine walk_gu hY (S := Par) (.inl rfl) (hR1.clt hs1) hφ hA1 (fun k hk hn => have hn := fun c => hn ⟨c, c⟩; by rw [ev k hk, ite_eq_right fun c => hn (by unfold Par; omega), ite_eq_right fun c => hn (by unfold Par; omega), ite_eq_right fun c => hn (by unfold Par; omega)]) (inl (g.A.inst i) v n)
+        (e := inl (g.A.inst i) v n E 0) (fun w s' h => hsw w s' h) ?_
       intro s2 g2 R2 c2 hA2 hW hV hU
-      have st : ∀ m g', R2 m g' → Sta s.mem m g g' := fun m g' h => hA1.r.2.trans (hV m g' h).1
+      have st : ∀ m g', R2 m g' → Stp s.mem m g g' := fun m g' h => hA1.r.2.trans (hV m g' h).1
       refine wp_callN hA2.clk (fun _ => sc_igl_wp hctx hY hS c2 hφ (q0 := b + 4 * (n - 1)) ⟨fun m g' h => arr m g' (st m g' h), fun m g' h => ?_, fun m g' h => ?_⟩ (fun m g' h => lvi m g' (st m g' h)) (fun m g' h => ?_) hW N s2.dec g2 0 e E hA2.dec (hU.D _ _ he) e1 (by omega) (by rw [Nat.zero_add]; exact bd)) fun w s' _ h => wp_pure ⟨w, rfl, h⟩
       all_goals rw [(hV m g' h).2.1 _ (by unfold Par; omega) (by decide), ev _ (by decide)]; rfl
-  have hA0 : At p (fun m g' => R m g' ∧ Sta s.mem m g g') φ N s g := ⟨hA.inv, ⟨hA.r, Sta.refl _ _⟩, hA.ffi, hA.clk⟩
+  have hA0 : At p (fun m g' => R m g' ∧ Stp s.mem m g g') φ N s g := ⟨hA.inv, ⟨hA.r, Stp.refl _ _⟩, hA.ffi, hA.clk⟩
   refine wp_ite (fun _ => ?_) fun _ => wp_pure (go _ _ hA0)
-  refine wp_callN (Q' := SzQ p (fun m g' => R m g' ∧ Sta s.mem m g g') φ N g) hA.clk (fun _ => ?_) fun w s' _ ⟨_, _, _, h⟩ => wp_pure (go _ _ h)
-  exact sc_sz_wp hctx hY hR1.clo N s.dec g e E hA0.dec he (by omega)
+  refine wp_callN (Q' := SzQ p (fun m g' => R m g' ∧ Stp s.mem m g g') φ N g) hA.clk (fun _ => ?_) fun w s' _ ⟨_, _, _, h⟩ => wp_pure (go _ _ h)
+  exact sc_sz_wp hctx hY (hR1.clu hs1).clo N s.dec g e E hA0.dec he (by omega)
 end
 
 end ConPanqueque.Lift.Sh

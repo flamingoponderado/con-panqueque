@@ -25,6 +25,21 @@ variable {σ : Type}
 /-- **What a function of the old program leaves**: the invariant, maybe with more atoms; nothing of the core's changed. -/
 def Nx {σ : Type} (p : Pm) (s : St σ) (g : Gs) (Q : Gs → W → Prop) (w : W) (s' : St σ) : Prop := ∃ g', Inv p s'.mem g' ∧ Stq s.mem s'.mem g g' ∧ SameF s.ffi s'.ffi ∧ Q g' w
 
+/-- **A step that may use the scratch stack above the top**; the parameters are as they were. -/
+structure Stu (m m' : W → W) (g g' : Gs) : Prop extends Stp m m' g g' where
+  par : ∀ k, Par k → m' (nw k) = m (nw k)
+
+theorem Stw.stu {m m' : W → W} {g g' : Gs} (h : Stw m m' g g') : Stu m m' g g' := ⟨h.toStp, h.par⟩
+theorem Stu.refl (m : W → W) (g : Gs) : Stu m m g g := (Stw.refl m g).stu
+theorem Stu.trans {m m' m'' : W → W} {g g' g'' : Gs} (h : Stu m m' g g') (h' : Stu m' m'' g' g'') : Stu m m'' g g'' := ⟨h.toStp.trans h'.toStp, fun k hk => (h'.par k hk).trans (h.par k hk)⟩
+
+/-- **What `lsinst` leaves**: it puts its list together above the top of the scratch stack. -/
+def Nu {σ : Type} (p : Pm) (s : St σ) (g : Gs) (Q : Gs → W → Prop) (w : W) (s' : St σ) : Prop := ∃ g', Inv p s'.mem g' ∧ Stu s.mem s'.mem g g' ∧ SameF s.ffi s'.ffi ∧ Q g' w
+
+/-- **The top of the scratch stack is in order.** -/
+def Tp (m : W → W) : Prop := ssp m % 8 = 0 ∧ 143881404416 ≤ ssp m ∧ ssp m ≤ 148176367616
+theorem Tp.of {m m' : W → W} (h : Tp m) (e : m' (nw 68719477760) = m (nw 68719477760)) : Tp m' := by unfold Tp ssp at *; rw [e]; exact h
+
 /-- **What the core asks of the old program.** -/
 structure Svc (σ : Type) (p : Pm) : Prop where
   /-- the stores of levels -/
@@ -33,8 +48,8 @@ structure Svc (σ : Type) (p : Pm) : Prop where
   li : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (l i : Nat), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → l < g.A.nl → i < g.A.nin →
     wp (Nm.l_linst p.C (nw l) (nw i)) (Nx p s g fun g' w => ∃ j, w = nw j ∧ j < g'.A.nl ∧ g'.A.lvl j = (g.A.lvl l).subst (g.A.inst i).ps (g.A.inst i).us) X s
   /-- `lsinst` -/
-  ls : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (l i : Nat), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → l < g.A.nls → i < g.A.nin →
-    wp (Nm.l_lsinst p.C (nw l) (nw i)) (Nx p s g fun g' w => ∃ j, w = nw j ∧ j < g'.A.nls ∧ g'.A.lvls j = (g.A.lvls l).map fun x => x.subst (g.A.inst i).ps (g.A.inst i).us) X s
+  ls : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (l i : Nat), Hyp p X → Inv p s.mem g → Tp s.mem → DropOk s.ffi relName → l < g.A.nls → i < g.A.nin →
+    wp (Nm.l_lsinst p.C (nw l) (nw i)) (Nu p s g fun g' w => ∃ j, w = nw j ∧ j < g'.A.nls ∧ g'.A.lvls j = (g.A.lvls l).map fun x => x.subst (g.A.inst i).ps (g.A.inst i).us) X s
   /-- `nd_get`: 0, or the number of the permanent term with this row (without the head, for an application) -/
   nd : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (t a b c : Nat), Inv p s.mem g → t < 13 → a < 2 ^ 32 → b < 2 ^ 32 → c < 2 ^ 32 → Chp t a b c →
     wp (Nm.l_nd_get p.C (nw t) (nw a) (nw b) (nw c)) (fun w s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ (w = 0 ∨ ∃ r, w = nw r ∧ N0 < r ∧ r < p.B ∧ s.mem (nw (16 * r)) = nw (a + 2 ^ 32 * b) ∧
@@ -71,6 +86,39 @@ theorem Inv.lt_sn (h : Inv p m g) {a : Nat} {e : Expr} (ha : g.D a = some e) : N
 theorem Inv.ne_N1 (h : Inv p m g) {a : Nat} {e : Expr} (ha : g.D a = some e) : a ≠ N1 := by
   have h1 := h.rows.hB; have h2 := h.rows.hk; have h3 := h.rows.hn
   rcases h.rows.rng a e ha with r | r | r <;> omega
+
+/-- A permanent row with parts that are read is a term. -/
+theorem Inv.some1 (h : Inv p m g) {n t a b c : Nat} (h1 : N0 < n) (h2 : n < p.B) (hr : ¬ Nrd g.D t a b c) (q : ∀ a' b' c' t' fl rg, Rw m n a' b' c' t' fl rg → t' = t ∧ a' = a ∧ b' = b ∧ (t ≠ 4 → c' = c)) : ∃ e, g.D n = some e := by
+  rcases h.rows.all1 n h1 h2 with r | ⟨a', b', c', t', fl, rg, w, r⟩
+  · exact Option.ne_none_iff_exists'.mp r
+  · obtain ⟨rfl, rfl, rfl, qc⟩ := q _ _ _ _ _ _ w
+    refine absurd ?_ hr
+    rcases r with r | r | ⟨r, r'⟩ | r
+    · exact .inl r
+    · exact .inr (.inl r)
+    · subst r; rw [qc (by decide)] at r'; exact .inr (.inr (.inl ⟨rfl, r'⟩))
+    · exact .inr (.inr (.inr r))
+
+theorem Inv.hitS (h : Inv p m g) {n t a b c : Nat} (h1 : N0 < n) (h2 : n < p.B) (hr : ¬ Nrd g.D t a b c) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) (hc : c < 2 ^ 32) (ht : t < 2 ^ 8)
+    (q3 : m (nw (16 * n)) = nw (a + 2 ^ 32 * b)) (q4 : m (nw (16 * n + 8)) &&& nw 1099511627775 = nw (c + 2 ^ 32 * t)) : ∃ e, g.D n = some e := h.some1 h1 h2 hr fun a' b' c' t' fl' rg' r3 => by
+  have := r3.a; have := r3.b; have := r3.c; have := r3.t; have := r3.rg; have := r3.fl
+  rw [nw_eq r3.w1] at q3
+  obtain ⟨rfl, rfl⟩ := pair_inj r3.a r3.b ha hb q3
+  rw [nw_eq r3.w2] at q4
+  have q4 := (nw_and (k := 40) (by omega)).symm.trans q4
+  rw [show (c' + 2 ^ 32 * t' + 2 ^ 40 * fl' + 2 ^ 48 * rg') % 2 ^ 40 = c' + 2 ^ 32 * t' by omega] at q4
+  obtain ⟨rfl, rfl⟩ := pair_inj r3.c (by omega) hc (by omega) q4
+  exact ⟨rfl, rfl, rfl, fun _ => rfl⟩
+
+theorem Inv.hitAS (hC : Dm p.C) (h : Inv p m g) {n a b : Nat} (h1 : N0 < n) (h2 : n < p.B) (hr : ¬ Nrd g.D 4 a b 0) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32)
+    (q3 : m (nw (16 * n)) = nw (a + 2 ^ 32 * b)) (q4 : ld8 p.C m (nw (16 * n + 12)) = some (nw 4)) : ∃ e, g.D n = some e := h.some1 h1 h2 hr fun a' b' c' t' fl' rg' r3 => by
+  have hB := h.rows.hB
+  have hr : Rng n := by unfold Rng; omega
+  have k2 := r3.rdT hC hr
+  rw [show (12 : W) = nw 12 from rfl, sh4' hr.ad.1] at k2
+  rw [nw_eq r3.w1] at q3
+  obtain ⟨rfl, rfl⟩ := pair_inj r3.a r3.b ha hb q3
+  exact ⟨((nw_iff (by omega) (by have := r3.t; omega)).1 (Option.some.inj (q4.symm.trans k2))).symm, rfl, rfl, fun c => absurd rfl c⟩
 
 /-- A row that has these parts is this term. -/
 theorem Inv.hit (h : Inv p m g) {n t a b c : Nat} {E : Nat → Expr} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) (hc : c < 2 ^ 32) (ht : t < 2 ^ 8) (hu : ∀ n e, Rd g.D g.A n t a b c e → e = E n) {e : Expr} (hn : g.D n = some e)
@@ -190,7 +238,7 @@ theorem sc_mka_wp {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) (hS
         rintro w s' ⟨e1, e2, e3⟩
         refine wp_pure ⟨w, rfl, e1, e2, e3.imp id ?_⟩
         rintro ⟨r, rfl, k1, k2, k3, k4, -⟩
-        obtain ⟨e, he⟩ := Option.ne_none_iff_exists'.mp (h.rows.all1 r k1 k2)
+        obtain ⟨e, he⟩ := h.hitAS hC k1 k2 (by unfold Nrd; rw [ha, hb]; simp) ra.1 rb.1 k3 (k4 rfl)
         exact MkN.same h (h.hitA hC ha hb he k3 (k4 rfl)) e1 e2
       rintro _ ⟨m', c', f'⟩ ⟨w, rfl, e1, e2, e3⟩
       obtain rfl : m' = s.mem := e1
@@ -319,7 +367,7 @@ theorem sc_mk_wp {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) (hS 
     rintro w s' ⟨e1, e2, e3⟩
     refine wp_pure ⟨w, rfl, e1, e2, e3.imp id ?_⟩
     rintro ⟨r, rfl, k1, k2, k3, -, k5⟩
-    obtain ⟨e, he⟩ := Option.ne_none_iff_exists'.mp (h.rows.all1 r k1 k2)
+    obtain ⟨e, he⟩ := h.hitS k1 k2 (hr _ hsk).nnrd ha hb hc t8 k3 (k5 h4)
     exact MkN.same h (h.hit ha hb hc t8 hu he k3 (k5 h4)) e1 e2
   rintro _ ⟨m', c', f'⟩ ⟨w, rfl, e1, e2, e3⟩
   obtain rfl : m' = s.mem := e1

@@ -230,7 +230,7 @@ theorem step_inf1_app (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG :
       refine wp_sr (fun vs' s' => ∃ r g5, vs' = [nw lv, nw M, nw r, nw j, nw i, nw t, nw 4, nw e, fw f] ∧ At p R3 φ N s' g5 ∧ g5.D r = some (inl I (argV (ps ++ as) i) (i - j) B 0)) (fun _ _ => False) (by exact fun _ _ h => h.elim) ?_ ?_
       · show wp ((Nm.l_sc_instl p.C (nw ft) (nw t + nw j <<< (2 : Nat)) (nw i - nw j) (nw lv)).call _ _) _ _ _
         rw [wa (by omega), nw_sub ji (by omega)]
-        exact cA h4 (instl0_wp K hcl3 h4.dec b1 ((hargs _ _ h4.dec.r).win (by omega) ji) b3 b2 b5) fun s5 g5 r h5 u5 e5 => wp_pure ⟨r, g5, rfl, h5, e5⟩
+        exact cA h4 (instl0_wp K hG3.cl hG3.tp h4.dec b1 ((hargs _ _ h4.dec.r).win (by omega) ji) b3 b2 b5 fun _ => by rw [hG3.ss _ _ h4.dec.r]; omega) fun s5 g5 r h5 u5 e5 => wp_pure ⟨r, g5, rfl, h5, e5⟩
       rintro _ s5 ⟨r, g5, rfl, h5, e5⟩
       refine wp_sr (fun vs' s' => ∃ r g6 W', vs' = [nw 0, nw M, nw r, nw i, nw i, nw t, nw 4, nw e, fw f] ∧ At p R3 φ N s' g6 ∧ g6.D r = some W' ∧ NM.rng W' = 0 ∧ LeavesSub W' (.app F0 Y) ∧ Der p.env (.ty f (Expr.mkAppN H (as.take (i - ps.length))) W')) (fun _ _ => False) (by exact fun _ _ h => h.elim) ?_ ?_
       · exact cFc h5 (fun hc => (ih _ hc).whnf R3 op T' hG3 _ _ r _ h5.dc e5 (hE.sub vL.1 vL.2)) fun s6 g6 r6 W' h6 u6 c1 c2 c3 c4 => wp_pure ⟨r6, g6, W', rfl, h6, c1, c4, LeavesSub.trans' c3 vL.2, .tyRed b6 c2⟩
@@ -268,7 +268,7 @@ theorem step_inf1_app (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG :
         refine wp_ev ra1 (wp_ev k2 ?_)
         show wp ((Nm.l_sc_ca p.C (nw ra) (nw da) (nw t + nw j <<< (2 : Nat)) (nw i - nw j) (nw lv)).call _ _) _ _ _
         rw [wa (by omega), nw_sub ji (by omega)]
-        refine wp_callN h5.clk (fun hc => (ih _ hc).ca R3 op T' hG3 _ _ ra da _ _ lv a D (argV (ps ++ as) i) I h5.dc ra2 (hE.sub ha.1 ha.2) d1 (fun m g' h => (hargs m g' h).win (by omega) ji) (hvk.sb hE) rD1 rD2 (fun l q => hE.2 l (lD l q)) (child b5 d3)) ?_
+        refine wp_callN h5.clk (fun hc => (ih _ hc).ca R3 op T' hG3 _ _ ra da _ _ lv a D (argV (ps ++ as) i) I h5.dc ra2 (hE.sub ha.1 ha.2) d1 (fun m g' h => (hargs m g' h).win (by omega) ji) (hvk.sb hE) rD1 rD2 (fun l q => hE.2 l (lD l q)) (child b5 d3) fun _ => by omega) ?_
         rintro _ s6 _ ⟨g6, h6, u6, ok⟩
         exact wp_pure ⟨rfl, g6, h6.le h5.dec.clk, u6, fun _ => ok⟩
     rintro _ s6 ⟨rfl, g6, h6, u6, ok⟩
@@ -289,7 +289,7 @@ theorem step_inf1_app (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG :
   refine wp_sr (fun vs' s' => ∃ r g6, vs' = [nw lv, nw M, nw r, nw j, nw M, nw t, nw 4, nw e, fw f] ∧ At p R3 φ N s' g6 ∧ g6.D r = some (inl I (argV (ps ++ as) M) (M - j) B 0)) (fun _ _ => False) (by exact fun _ _ h => h.elim) ?_ ?_
   · show wp ((Nm.l_sc_instl p.C (nw ft) (nw t + nw j <<< (2 : Nat)) (nw M - nw j) (nw lv)).call _ _) _ _ _
     rw [nw_shl (by omega), nw_add, nw_sub ji (by omega)]
-    exact cA h5 (instl0_wp K hcl3 h5.dec b1 ((hargs _ _ h5.dec.r).win (by omega) ji) b3 b2 b5) fun s6 g6 r h6 u6 e6 => wp_pure ⟨r, g6, rfl, h6, e6⟩
+    exact cA h5 (instl0_wp K hG3.cl hG3.tp h5.dec b1 ((hargs _ _ h5.dec.r).win (by omega) ji) b3 b2 b5 fun _ => by rw [hG3.ss _ _ h5.dec.r]; omega) fun s6 g6 r h6 u6 e6 => wp_pure ⟨r, g6, rfl, h6, e6⟩
   rintro _ s6 ⟨r, g6, rfl, h6, e6⟩
   subst hR3
   refine out_wp K hG h1 h6 fun s7 h7 u7 => wp_pure ⟨g6, r, rfl, ⟨_, e6, ?_, vL.2, vL.1⟩, h7, u1.trans u7⟩

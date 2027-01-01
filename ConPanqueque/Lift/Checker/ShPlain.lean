@@ -57,6 +57,25 @@ structure At (p : Pm) (R : (W → W) → Gs → Prop) (φ : HolFfiState σ) (N :
 /-- `R` is closed under quiet steps. -/
 def Clo (R : (W → W) → Gs → Prop) : Prop := ∀ m m' g g', R m g → Stq m m' g g' → R m' g'
 
+/-- `R` is closed under steps that may use the scratch stack above the top. -/
+structure Clu (R : (W → W) → Gs → Prop) : Prop where
+  cl : ∀ m m' g g', R m g → Stu m m' g g' → R m' g'
+  tp : ∀ m g, R m g → Tp m
+instance {R : (W → W) → Gs → Prop} : CoeFun (Clu R) (fun _ => ∀ m m' g g', R m g → Stu m m' g g' → R m' g') := ⟨Clu.cl⟩
+theorem Clu.clo {R : (W → W) → Gs → Prop} (h : Clu R) : Clo R := fun m m' g g' h1 h2 => h m m' g g' h1 h2.stw.stu
+
+/-- The same, and the parameters in `S` may be set. -/
+structure ClT (S : Nat → Prop) (R : (W → W) → Gs → Prop) : Prop where
+  cl : ∀ m m' g g', R m g → Stp m m' g g' → (∀ k, Par k → ¬ S k → m' (nw k) = m (nw k)) → R m' g'
+  tp : ∀ m g, R m g → Tp m
+instance {S : Nat → Prop} {R : (W → W) → Gs → Prop} : CoeFun (ClT S R) (fun _ => ∀ m m' g g', R m g → Stp m m' g g' → (∀ k, Par k → ¬ S k → m' (nw k) = m (nw k)) → R m' g') := ⟨ClT.cl⟩
+theorem ClT.clu {S : Nat → Prop} {R : (W → W) → Gs → Prop} (h : ClT S R) : Clu R := ⟨fun m m' g g' h1 h2 => h m m' g g' h1 h2.toStp fun k hk _ => h2.par k hk, h.tp⟩
+
+/-- `R` is closed under every step. -/
+def Clp (R : (W → W) → Gs → Prop) : Prop := ∀ m m' g g', R m g → Stp m m' g g' → R m' g'
+theorem Clp.clt {S : Nat → Prop} {R : (W → W) → Gs → Prop} (h : Clp R) (ht : ∀ m g, R m g → Tp m) : ClT S R := ⟨fun m m' g g' h1 h2 _ => h m m' g g' h1 h2, ht⟩
+theorem Clp.clu {R : (W → W) → Gs → Prop} (h : Clp R) (ht : ∀ m g, R m g → Tp m) : Clu R := ⟨fun m m' g g' h1 h2 => h m m' g g' h1 h2.toStp, ht⟩
+
 /-- More terms. -/
 structure Up (g g' : Gs) : Prop where
   D : Le g.D g'.D

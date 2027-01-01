@@ -243,7 +243,7 @@ theorem InsM.start (h : FInv hctx hA hX slot cmp B nnm env S0 Lp0 Rl0 nn ty b s 
   obtain ⟨cells, hp, -⟩ := h.pre.far
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, hct⟩, hcfg⟩, hmo⟩, hcls⟩, -⟩, -⟩ := h.pre.tab
   obtain ⟨r0, z1, z2, z3, -⟩ := h.rul
-  have e0 : poolE S0 = (s.mem 68719476816).toNat := congrArg BitVec.toNat (hcfg.fe _ (by unfold AreaG; decide)).symm
+  have e0 : poolE S0 = (s.mem 68719476816).toNat := congrArg BitVec.toNat (hcfg.fe _ (by unfold AreaGc; decide)).symm
   refine ⟨(s.mem 68719476816).toNat, r0, {
                 more := .refl _, rep := hp.evm.lvl, skp := rfl, nml := fun _ _ q => q, ctt := fun c hc => let ⟨w, w1, q⟩ := hct c hc; ⟨w, w1, q.toTop⟩, lplt := hmo.lpLt, out := fun _ _ _ => rfl, cin := h.cin, up := fun _ x => x, tbn := fun c x => ⟨rfl, h.tbl0 c x⟩,
                 pl := fun c w hc hk w1 => ⟨?_, by
@@ -259,7 +259,7 @@ theorem InsM.start (h : FInv hctx hA hX slot cmp B nnm env S0 Lp0 Rl0 nn ty b s 
 theorem InsM.fin (h : FInv hctx hA hX slot cmp B nnm env S0 Lp0 Rl0 nn ty b s I fs g l c0) (hM : InsM C S0 I nn fs m0 s'.mem S Lp Rl a ct pb rb) (hm0 : ∀ q : W, ¬ (68719476792 ≤ q.toNat ∧ q.toNat < 68719476816) → m0 q = s.mem q) (hφ : SameF s.ffi s'.ffi) {cfg' : LitCfg}
     (h0 : (ct 0).kind = 0) (hcnt : ∀ T tc np nf nl, (ct T).tbl = some (tc, np, nf, nl) → (ct tc).kind ≠ 0 ∧ ((ct tc).kind = 5 → (ct tc).cnp = np ∧ (ct tc).cnf = nf))
     (hbig : ∀ c, 2 ^ 27 ≤ c → ct c = fs.ct c)
-    (ok : CtOK' env' ct cfg' fs.atoms fs.nodes) (hcfg : CfgTab C s'.mem s'.ffi a cfg' ct) (hL : LitI s'.mem fs.atoms env') (hle : EnvLe env env') :
+    (ok : CtOK' env' ct cfg' fs.atoms fs.nodes) (hcfg : CfgTab C s'.mem s'.ffi a cfg' ct) (hL : LitI s'.mem fs.atoms env') (hle : EnvLe env env') (hlt : NM.EnvLeT env env') :
     FInv hctx hA hX slot cmp B nnm env' ⟨S.nm, S.keep, s'.mem⟩ Lp Rl nn ty b s' I (feSt ct cfg' a fs) g l c0 := by
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, hct0⟩, -⟩, -⟩, hcls⟩, -⟩, -⟩ := h.pre.tab
   have hnm := hM.more.ext.name
@@ -271,7 +271,7 @@ theorem InsM.fin (h : FInv hctx hA hX slot cmp B nnm env S0 Lp0 Rl0 nn ty b s I 
     · exact ⟨fun x => by omega, fun x => absurd (hM.tbn c hk).2 x, fun x => by omega⟩
     · exact (hM.pl c w hc hk w1).2
   have hold := hM.oldAt (m1 := s.mem) fun q x => (hm0 q x).symm
-  refine h.many hφ (fun q x1 x2 => (hM.out q (fun x => x1 (by unfold InsW at x; unfold InsV; omega)) x2).trans (hm0 q fun x => x1 (by unfold InsV; omega))) hM.more hM.rep hM.skp rfl (fun c hc => let ⟨w, w1, q⟩ := hM.ctt c hc; ⟨w, w1, { q with pool := hpo c w hc w1 }⟩) ⟨fun T tc np nf nl z1 z2 => (hcnt T tc np nf nl z1).2 z2, fun x y hx hy => ?_, hM.lplt, h0⟩ ?_ ok hcfg hL hM.cin hle
+  refine h.many hφ (fun q x1 x2 => (hM.out q (fun x => x1 (by unfold InsW at x; unfold InsV; omega)) x2).trans (hm0 q fun x => x1 (by unfold InsV; omega))) hM.more hM.rep hM.skp rfl (fun c hc => let ⟨w, w1, q⟩ := hM.ctt c hc; ⟨w, w1, { q with pool := hpo c w hc w1 }⟩) ⟨fun T tc np nf nl z1 z2 => (hcnt T tc np nf nl z1).2 z2, fun x y hx hy => ?_, hM.lplt, h0⟩ ?_ ok hcfg hL hM.cin hle hlt
     ⟨rb, hM.rln, hM.rbl, hM.rul, fun T tc np nf nl z => (hcnt T tc np nf nl z).1⟩
     (by rw [Option.some.inj ((glb hA _ _ (by decide) (by decide) (by decide)).symm.trans hM.cxn), nw_toNat (by have := hM.pbl; omega)]; exact hM.pbl)
   · obtain ⟨_, _, g1⟩ := hM.ctt x hx

@@ -63,7 +63,7 @@ theorem Inv.putG (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {n o w : Nat} {e : 
     have := h.rows.Rng hi; unfold Rng at this
     exact oth _ (by unfold col; omega) (by unfold col; omega) (by unfold col; omega)
   refine ⟨⟨hP _ _ _ h.old fun k hk hn' => off' k hk fun c => hn' (by unfold OwnK; omega), h.perm, h.rows.frame (Atoms.Ext.refl _) fun k h1 h2 => off' k (by omega) (by omega),
-      by rw [off' _ (by decide) (by omega)]; exact h.nk, by rw [off' _ (by decide) (by omega)]; exact h.nn, ⟨fun i x hi => ?_, fun i h1 h2 => ?_⟩,
+      by rw [off' _ (by decide) (by omega)]; exact h.nk, by rw [off' _ (by decide) (by omega)]; exact h.nn, ⟨fun i x hi => ?_, fun i h1 h2 h3 => ?_⟩,
       h.hk.congr (Nat.le_refl _) (by decide) (off' _ (by decide) (by omega)) fun j h1 h2 => off' j (by omega) (by omega),
       h.hn.congr (Nat.le_refl _) (by decide) (off' _ (by decide) (by omega)) fun j h1 h2 => off' j (by omega) (by omega),
       h.walks.congr (off' _ (by decide) (by omega)) fun j h1 h2 => off' j (by omega) (by omega),
@@ -108,8 +108,8 @@ theorem Inv.putG (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {n o w : Nat} {e : 
         · rw [e12 c]; exact fun h1 h2 => lg _ (q.lwh h1 h2)
     · exact (h.cells.at_ i x hi).congr lg (oc i x 0 hi c (.inl rfl)) (oc i x 4 hi c (by omega)) (oc i x 8 hi c (by omega)) (oc i x 12 hi c (by omega))
   · have hB := h.rows.hB
-    have : n ≠ i := fun c => by subst c; have := (h.lt_sn hn).2.2.2.1 h2; omega
-    rw [off' _ (by unfold col; omega) (by unfold col; omega), off' _ (by unfold col; omega) (by unfold col; omega)]; exact h.cells.zero i h1 h2
+    have : n ≠ i := fun c => by rw [← c, hn] at h3; exact nomatch h3
+    rw [off' _ (by unfold col; omega) (by unfold col; omega), off' _ (by unfold col; omega) (by unfold col; omega)]; exact h.cells.zero i h1 h2 h3
   · have := (List.getElem?_eq_some_iff.mp hi).1; have := h.opn.len.2
     rw [oth _ (by omega) (by omega) (by omega)]; exact h.opn.at_ i k hi
   · by_cases c : k = n
@@ -149,7 +149,7 @@ theorem Inv.logged (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {k : Nat} (hl : (
   have hc : ∀ j, col N0 ≤ j → j < col NE → lgm m k (nw j) = m (nw j) := fun j h1 h2 => by rw [cn] at h1 h2; exact off' j (by omega) (by omega)
   have hB := h.rows.hB
   refine ⟨⟨hP _ _ _ h.old fun k hk hn' => off' k hk fun c => hn' (by unfold OwnK; omega), h.perm, h.rows.frame (Atoms.Ext.refl _) fun k h1 h2 => off' k (by omega) (by omega),
-      by rw [off' _ (by decide) (by omega)]; exact h.nk, by rw [off' _ (by decide) (by omega)]; exact h.nn, ⟨fun i x hi => ?_, fun i h1 h2 => ?_⟩,
+      by rw [off' _ (by decide) (by omega)]; exact h.nk, by rw [off' _ (by decide) (by omega)]; exact h.nn, ⟨fun i x hi => ?_, fun i h1 h2 h3 => ?_⟩,
       h.hk.congr (Nat.le_refl _) (by decide) (off' _ (by decide) (by omega)) fun j h1 h2 => off' j (by omega) (by omega),
       h.hn.congr (Nat.le_refl _) (by decide) (off' _ (by decide) (by omega)) fun j h1 h2 => off' j (by omega) (by omega),
       h.walks.congr (off' _ (by decide) (by omega)) fun j h1 h2 => off' j (by omega) (by omega),
@@ -159,7 +159,7 @@ theorem Inv.logged (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {k : Nat} (hl : (
     Stq.of_eq h fun j h1 h2 => ?_, lgk⟩
   · have hr := h.rows.Rng hi
     exact (h.cells.at_ i x hi).congr lg (rd_col hc hr (o := 0) (.inl rfl)) (rd_col hc hr (.inr (.inl rfl))) (rd_col hc hr (.inr (.inr (.inl rfl)))) (rd_col hc hr (.inr (.inr (.inr rfl))))
-  · rw [hc _ (by rw [cn, cn]; omega) (by rw [cn, cn]; omega), hc _ (by rw [cn, cn]; omega) (by rw [cn, cn]; omega)]; exact h.cells.zero i h1 h2
+  · rw [hc _ (by rw [cn, cn]; omega) (by rw [cn, cn]; omega), hc _ (by rw [cn, cn]; omega) (by rw [cn, cn]; omega)]; exact h.cells.zero i h1 h2 h3
   · by_cases c : i = (m (nw 68720001136)).toNat
     · subst c; exact ⟨k, by rw [ev _ (by omega), ite_eq_right (by omega), ite_eq_left rfl], k4, k1, k2⟩
     · rw [off _ (by omega) (by omega) (by omega)]; exact h.log.at_ i (by omega)

@@ -100,7 +100,7 @@ theorem Insts.move {C : Ctx} {m m' : W → W} {a a' : Atoms} {r r' : Nat → LsK
 /-- What `lsinst` leaves; `b`: the top of the scratch stack. -/
 def LsiPost (C : Ctx) (a : Atoms) (l : Nat) (V : List Level) (b : W) (s : St σ) (w : W) (s' : St σ) : Prop :=
   SameF s.ffi s'.ffi ∧ ∃ j a', addLs a l V = (j, a') ∧ w = nw j ∧ Reps C s'.mem a' ∧ s'.mem GSS = b ∧ Keep C b s.mem s'.mem ∧
-    (∀ q, ¬ LvA q → ¬ AreaT q → q ≠ GSS → s'.mem q = s.mem q) ∧ ∀ p ps, NmL C s.mem a p ps → NmL C s'.mem a' p ps
+    (∀ q, ¬ LvA q → ¬ (AreaT q ∧ q.toNat % 8 = 0) → q ≠ GSS → s'.mem q = s.mem q) ∧ ∀ p ps, NmL C s.mem a p ps → NmL C s'.mem a' p ps
 
 theorem subst_go_out {n : Name} : ∀ {ps : List Name} (us : List Level), n ∉ ps → Level.subst.go ps us n = .param n
   | [], us, _ => by cases us <;> rfl
@@ -225,11 +225,11 @@ theorem lsinst_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X 
   -- the loop
   refine wp_seqI (fun vs s' => ∃ xs a1, addLvlL V a = (xs, a1) ∧ vs = [nw n, b, nw n, f (pair (nw i) (nw l + 1)), pair (nw i) (nw l + 1), nw l, nw i] ∧
     SameF s.ffi s'.ffi ∧ Reps C s'.mem a1 ∧ ArgsAt C s'.mem b (xs.map nw) ∧ xs.length = n ∧ s'.mem GSS = slot4 b n ∧ Keep C b s.mem s'.mem ∧
-    ∀ q, ¬ LiOwn q → ¬ AreaT q → q ≠ GSS → s'.mem q = s.mem q) ?_ ?_
+    ∀ q, ¬ LiOwn q → ¬ (AreaT q ∧ q.toNat % 8 = 0) → q ≠ GSS → s'.mem q = s.mem q) ?_ ?_
   · refine wp_while (fun vs s' => ∃ k xs a1, k ≤ n ∧ addLvlL (V.take k) a = (xs, a1) ∧
       vs = [nw k, b, nw n, f (pair (nw i) (nw l + 1)), pair (nw i) (nw l + 1), nw l, nw i] ∧
       SameF s.ffi s'.ffi ∧ Reps C s'.mem a1 ∧ (∀ (t : Nat) x, xs[t]? = some x → ld32 C s'.mem (slot4 b t) = some (nw x)) ∧ xs.length = k ∧
-      s'.mem GSS = slot4 b n ∧ Keep C b s.mem s'.mem ∧ ∀ q, ¬ LiOwn q → ¬ AreaT q → q ≠ GSS → s'.mem q = s.mem q) ?_
+      s'.mem GSS = slot4 b n ∧ Keep C b s.mem s'.mem ∧ ∀ q, ¬ LiOwn q → ¬ (AreaT q ∧ q.toNat % 8 = 0) → q ≠ GSS → s'.mem q = s.mem q) ?_
       ⟨0, [], a, Nat.zero_le _, rfl, rfl, .refl _, h.frame hD fun q c => ?_, fun _ _ q => (nomatch q), rfl, ?_, fun q q1 q2 q3 => ?_, fun q _ _ q3 => ?_⟩
     · rintro vs s1 ⟨k, xs, a1, hk, hadd, rfl, hf1, hr1, hbuf, hlen, hg1, hkp, hfr⟩
       simp only [List.getD_cons_zero, List.getD_cons_succ]
@@ -259,7 +259,7 @@ theorem lsinst_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X 
       have o32 : ∀ q : W, q.toNat % 4 = 0 → 91268055040 ≤ q.toNat → q.toNat < 94489280512 → ld32 C s1.mem q = ld32 C s.mem q := fun q q1 q2 q3 => by
         have := align8_toNat q
         refine ld32_congr q1 (hfr _ (fun c => c.nls.1 (.inr (.inl (by omega)))) (fun c => ?_) (ne_of_toNat (by omega)))
-        have c1 := c.1; omega
+        have c1 := c.1.1; omega
       have el : 92341796864 + (nw (r l).off + nw k) <<< (2 : Nat) = LEA ((r l).off + k) := by
         have : nw (r l).off + nw k = nw ((r l).off + k) := by
           apply BitVec.eq_of_toNat_eq
@@ -321,7 +321,7 @@ theorem lsinst_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X 
       · show ld32 C n1 q = _
         rw [u3 q q2 (ne_of_toNat (by omega)), T32 q q2 (by omega) (by omega)]; exact hkp q q1 q2 q3
       · show n1 q = _
-        rw [u4 q (fun e => q2 (by rw [e]; exact ⟨by omega, by omega⟩)), p4 q q1]; exact hfr q q1 q2 q3
+        rw [u4 q (fun e => q2 (by rw [e]; exact ⟨⟨by omega, by omega⟩, by omega⟩)), p4 q q1]; exact hfr q q1 q2 q3
     · show n0 q = _
       rw [hn0']; exact upd1_ne _ _ (hAG q c).1
     · show n0 GSS = _
@@ -353,7 +353,7 @@ theorem lsinst_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X 
     refine ⟨fun d => ?_, this.1⟩
     unfold AreaT at d; omega
   have nm4 : ∀ p ps, NmL C s.mem a p ps → NmL C s4.mem a1 p ps := fun p ps q =>
-    q.frame h26 x1.ext fun q c => hfr q (fun d => d.elim (fun d => d.sep.1 c.ls) fun d => (LiT.sep d).1 c.ls) (nA q c).1 (nA q c).2
+    q.frame h26 x1.ext fun q c => hfr q (fun d => d.elim (fun d => d.sep.1 c.ls) fun d => (LiT.sep d).1 c.ls) (fun z => (nA q c).1 z.1) (nA q c).2
   have hf5 : SameF s4.ffi s5.ffi := hf5
   obtain ⟨j, a2, hput, rfl, x2, hn2, hr5, nm5⟩ : ∃ j a2, putLvls a1 V = (j, a2) ∧ w = nw j ∧ a1.Ext a2 ∧ a2.nin = a1.nin ∧ Reps C s5.mem a2 ∧
       ∀ p ps, NmL C s.mem a p ps → NmL C s5.mem a2 p ps := by

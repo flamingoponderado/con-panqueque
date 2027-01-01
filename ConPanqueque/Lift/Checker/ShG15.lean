@@ -269,7 +269,7 @@ theorem step_certs (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg
       refine out_wp K hG hA h4 fun s5 h5 u5 => wp_pure ⟨z, g4, rfl, h5, u5, z1, ?_⟩
       rw [z2]; unfold recFireComparands; rw [hp]
     · obtain ⟨ls, l1, l2, l3⟩ := (hrl _ _ hA.inv rfl).lv (fun c => q (by rw [c]; rfl)) cnP cv.levelParams ur cvj.levelParams As
-      refine wp_ev l1 (wp_callN hA.clk (fun _ => sc_ls_wp K.ctx K.hY K.hS hcR K.hφ hA.dec l2 hi') ?_)
+      refine wp_ev l1 (wp_callN hA.clk (fun _ => sc_ls_wp K.ctx K.hY K.hS hG.clu K.hφ hA.dec l2 hi') ?_)
       rintro _ s1 hc ⟨g1, r1, rfl, h1, u1, r2, r3⟩
       refine wp_pure ⟨r1, g1, by rw [← hL], h1, u1, r2, ?_⟩
       rw [r3, l3, hI]
@@ -413,7 +413,7 @@ theorem step_certs (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg
           have i5 : i < g5.A.nin := Nat.lt_of_lt_of_le hi' u5.A.nin
           have hI5 : lf (g5.A.inst i) P = P.instantiateLevelParams cv.levelParams ur := by rw [u5.A.inst _ hi', hI]; exact NM.Inst.mk'_inst _ hur
           refine wp_ev po (wp_ev n1 (wp_sr (fun vs s' => ∃ y g6, vs = nw y :: nw k :: nw cmp :: [nw r, nw i, nw rec, nw cj, nw us, nw mj, nw b, nw (b + 4 * mI), nw cnP] ∧ At p R φ N s' g6 ∧ Up g5 g6 ∧ g6.D y = some (lf (g5.A.inst i) P)) (fun _ _ => False) (by exact fun _ _ h => h.elim) ?_ ?_))
-          · exact cA h5 (sc_instlv_wp K.ctx K.hY K.hS hG.cl.cla.cls K.hφ h5.dec n3 n2 i5) fun s6 g6 r6 h6 u6 e6 => wp_pure ⟨r6, g6, rfl, h6, u6, e6⟩
+          · exact cA h5 (sc_instlv_wp K.ctx K.hY K.hS hG.clt K.hφ h5.dec n3 n2 i5) fun s6 g6 r6 h6 u6 e6 => wp_pure ⟨r6, g6, rfl, h6, u6, e6⟩
           rintro _ s6 ⟨y, g6, rfl, h6, u6, e6⟩
           obtain ⟨v, v1, v2⟩ := h6.inv.rdG hC e6
           refine wp_ev v1 (wp_ite (fun _ => wp_throw (bad h6)) fun q => ?_)
@@ -479,7 +479,7 @@ theorem step_certs (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg
   rw [u5.A.lvls _ hus] at j2
   obtain ⟨w, hw⟩ := row _ _ h6.inv cj hj
   obtain ⟨_, ty, _, _, -, -, -, m4, ⟨t1, t2, t3, t4⟩, -⟩ := hw.gen _ (show p.env.find? (g6.A.name cj) = _ by rw [u6.A.name]; exact hct5)
-  refine wp_ev hw.ix (wp_ev m4 (wp_popS (cA h6 (sc_instlv_wp K.ctx K.hY K.hS hG.cl.cla.cls K.hφ h6.dec t2 t1 j1) fun s7 g7 r7 h7 u7 e7 => ?_)))
+  refine wp_ev hw.ix (wp_ev m4 (wp_popS (cA h6 (sc_instlv_wp K.ctx K.hY K.hS hG.clt K.hφ h6.dec t2 t1 j1) fun s7 g7 r7 h7 u7 e7 => ?_)))
   have hT0 : lf (g6.A.inst I) cvj.type = cvj.type.instantiateLevelParams cvj.levelParams (g.A.lvls us) := by rw [j2]; exact NM.Inst.mk'_inst _ lvl
   have lT0 := lf_leaves (I := g6.A.inst I) (show cvj.type.hasFvar = false from t3)
   obtain ⟨v, v1, v2⟩ := h7.inv.rdG hC e7
@@ -528,7 +528,7 @@ theorem step_certs (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg
     obtain ⟨lD, lC⟩ : D.fvarLeaves = [] ∧ C.fvarLeaves = [] := by rw [Expr.fvarLeaves] at r3; exact List.append_eq_nil_iff.1 r3
     have arb : ∀ m g', R m g' → Arb m g'.D (b + 4 * mI) k (argV Ms k) := fun m g' h => by rw [← lA]; exact (dge h).right k1
     refine wp_ev p1 (wp_ev x2 (wp_sr (fun vs s' => ∃ g9, vs = nw Ms.length :: nw ty :: nw I :: nw k :: nw cmp :: [nw r, nw i, nw rec, nw cj, nw us, nw mj, nw b, nw (b + 4 * mI), nw cnP] ∧ At p R φ N s' g9 ∧ Up g8 g9 ∧ Der p.env (.chk A (ins (argV Ms k) k D 0))) (fun _ _ => False) (by exact fun _ _ h => h.elim) ?_ ?_))
-    · refine wp_callN h8.clk (fun hc => (ih _ hc).ca R op t hG _ _ n1 _ (b + 4 * mI) k 0 A D (argV Ms k) NM.Inst.id h8.dc p1' sM dD arb (vM k k1) rD1 rD2 (by rw [lD]; exact fun _ h => nomatch h) (.inl ⟨rfl, rfl⟩)) ?_
+    · refine wp_callN h8.clk (fun hc => (ih _ hc).ca R op t hG _ _ n1 _ (b + 4 * mI) k 0 A D (argV Ms k) NM.Inst.id h8.dc p1' sM dD arb (vM k k1) rD1 rD2 (by rw [lD]; exact fun _ h => nomatch h) (.inl ⟨rfl, rfl⟩) fun h => absurd rfl h) ?_
       rintro _ s9 _ ⟨g9, h9, u9, d9⟩
       rw [inl_id] at d9
       exact wp_pure ⟨g9, rfl, h9.le h8.dec.clk, u9, d9⟩

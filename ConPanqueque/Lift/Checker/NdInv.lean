@@ -46,7 +46,7 @@ theorem FInv.grow {N : Nat → W} {ns : Array NEnt} {cnt : Nat} {ps : Nat → Li
     (hcan : RowC C s'.mem (2 ^ 31 + cnt)) (hns : ∀ (n : Nat) (e : NEnt), fs.nodes[n]? = some e → ns[n]? = some e) (hok : NodesOK fs.atoms ns) (hN : ∀ n, n < nn → N n = I.N n) (hNr : NodeRep C s'.mem (reN I N) ns.size ns)
     (hlt : LitLt ns K) (hhi : ∀ n, n < ns.size → (N n).toNat < 2 ^ 31 + cnt) (hmo : ∀ i j, i < j → j < ns.size → (N i).toNat < (N j).toNat)
     (hden : DenC C s'.mem (cutN fs.atoms K) (2 ^ 31 + cnt)) (hsur : ∀ M t, Den C s'.mem fs.atoms (2 ^ 31 + cnt) M t → t.hasFvar = false → ∃ n, n < ns.size ∧ N n = M)
-    (hfw : ∀ M t, Den C s.mem fs.atoms B M t → Den C s'.mem fs.atoms (2 ^ 31 + cnt) M t) : FInv hctx hA hX (slotOf N) cmp (2 ^ 31 + cnt) nnm env { S with fe := s'.mem, keep := K } Lp Rl ns.size (ty.cut nn) b s' (reN I N) (withNs fs ns) g l c := by
+    (hfw : ∀ M t, Den C s.mem fs.atoms B M t → Den C s'.mem fs.atoms (2 ^ 31 + cnt) M t) (hBB : B ≤ 2 ^ 31 + cnt) : FInv hctx hA hX (slotOf N) cmp (2 ^ 31 + cnt) nnm env { S with fe := s'.mem, keep := K } Lp Rl ns.size (ty.cut nn) b s' (reN I N) (withNs fs ns) g l c := by
   obtain rfl := h.sz
   have hcap := hM.t.tab.cap
   have hG : Gro fs (withNs fs ns) := ⟨rfl, rfl, rfl, hns, fun _ _ => rfl⟩
@@ -89,7 +89,8 @@ theorem FInv.grow {N : Nat → W} {ns : Array NEnt} {cnt : Nat} {ps : Nat → Li
     stat := h.stat.same hφ
     xo := h.xo.keep hA fun q hq => hm q fun x => by unfold NW at x; unfold XoR at hq; omega
     rul := h.rul.keep (hm _ (by unfold NW; decide))
-    cxn := by rw [hm _ (by unfold NW; decide)]; exact h.cxn }
+    cxn := by rw [hm _ (by unfold NW; decide)]; exact h.cxn
+    core := h.core.step (fun q hq => hm q fun x => by unfold NW at x; unfold CoreW at hq; omega) (.refl _) (.refl _) hBB hfw }
 
 /-- What `nd_mk` needs. -/
 theorem FInv.ndm (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) : ∃ cnt ps n P sl hn, B = 2 ^ 31 + cnt ∧ NdM C s.mem fs.atoms env cnt ps n P sl hn := by
@@ -365,7 +366,7 @@ theorem FInv.node {cnt : Nat} {ps : Nat → List W} {n P : Nat} {k : Nat} {a b1 
       · omega
       · have := ids (fs.nodes.size - 1) (by omega); have := h.hi (fs.nodes.size - 1) (by omega); omega
     refine ⟨_, _, K, _, _, N, fs.nodes.push e, h.grow (N := N) hp.ffi (fun q hq => mkF_nw c27 hF hq) (fun q hq => mkF_rw c27 hF (by have := rwOwn_num hq; omega))
-      ((mkF_row (N := 2147483648) c27 hF (by decide) (by show 2147483648 < _; omega)).1.trans h.z) hM k3 hcan old ok No ?_ ?_ ?_ ?_ hden ?_ up, by omega, k1, old, No, up, hd, hF⟩
+      ((mkF_row (N := 2147483648) c27 hF (by decide) (by show 2147483648 < _; omega)).1.trans h.z) hM k3 hcan old ok No ?_ ?_ ?_ ?_ hden ?_ up (by omega), by omega, k1, old, No, up, hd, hF⟩
     · refine nodeRep_of (I := reN I N) (B := 2 ^ 31 + (cnt + 1)) hA rfl (by rw [ps1]; exact hcap) (fun n q => (Nlo n (by omega)).1) (fun n e' q => ?_) (fun n q => ?_) hM.e.all hM.e.wm ok
       · rcases push_get q with q | ⟨rfl, rfl⟩
         · have hl := (Array.getElem?_eq_some_iff.mp q).1

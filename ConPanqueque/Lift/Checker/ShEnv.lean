@@ -31,7 +31,7 @@ structure Frm (d : Den) (t n : Nat) (v : Nat → Expr) : Prop where
 
 /-- The levels of an environment: none, or those of the instance behind its last value. -/
 def Lvc (m : W → W) (A : Atoms) (d : Den) (t x l : Nat) (I : NM.Inst) : Prop :=
-  (l = 0 ∧ I = NM.Inst.id) ∨ (l = 1 ∧ x < N1 ∧ ∃ i, i ≠ 0 ∧ i < A.nin ∧ m (nw t) = nw i ∧ (d.c t = none ∧ t < d.hi) ∧ I = A.inst i)
+  (l = 0 ∧ I = NM.Inst.id) ∨ (l = 1 ∧ x < N1 ∧ ∃ i, i ≠ 0 ∧ i < A.nin ∧ m (nw t) = nw i ∧ (d.c t = none ∧ t < d.hi ∧ t < ssp m) ∧ I = A.inst i)
 
 /-- **What a word stands for.** -/
 def Ent (m : W → W) (D : Nat → Option Expr) (A : Atoms) (d : Den) (w : W) (E : Expr) : Prop :=
@@ -40,7 +40,7 @@ def Ent (m : W → W) (D : Nat → Option Expr) (A : Atoms) (d : Den) (w : W) (E
 
 /-- **The cells in use are what they stand for.** -/
 def CEnv (m : W → W) (D : Nat → Option Expr) (A : Atoms) (d : Den) : Prop :=
-  ∀ c E, d.c c = some E → c % 8 = 0 ∧ 143881404416 ≤ c ∧ c + 8 ≤ 148176371712 ∧ NM.rng E = 0 ∧ Ent m D A d (m (nw c)) E
+  ∀ c E, d.c c = some E → c % 8 = 0 ∧ 143881404416 ≤ c ∧ (c + 8 ≤ 148176371712 ∧ c < ssp m) ∧ NM.rng E = 0 ∧ Ent m D A d (m (nw c)) E
 
 /-- **A step that may build cells**; the parameters are anything. -/
 structure Stm (d : Den) (m m' : W → W) (g g' : Gs) : Prop where
@@ -51,7 +51,7 @@ structure Stm (d : Den) (m m' : W → W) (g g' : Gs) : Prop where
   op : g'.op = g.op
   pl : ∀ n T, g.D n = some (.fvar n T) → rd m' (col n + 4) = rd m (col n + 4)
   top : m' (nw 68719477760) = m (nw 68719477760)
-  cel : ∀ k, 143881404416 ≤ k → k < 148176371712 → d.c k = none → m' (nw k) = m (nw k)
+  cel : ∀ k, 143881404416 ≤ k → k < 148176371712 → k < ssp m → d.c k = none → m' (nw k) = m (nw k)
   env : CEnv m g.D g.A d → CEnv m' g'.D g'.A d
 
 /-- The parameters as they were. -/
@@ -61,35 +61,41 @@ structure Stn (d : Den) (m m' : W → W) (g g' : Gs) : Prop extends Stm d m m' g
 section
 variable {m m' m'' : W → W} {g g' g'' : Gs} {d : Den}
 
-theorem Lvc.mono {A A' : Atoms} (hA : A.Ext A') (e : ∀ k, 143881404416 ≤ k → k < 148176371712 → d.c k = none → m' (nw k) = m (nw k)) {t x l : Nat} {I : NM.Inst} (ht : 143881404416 ≤ t ∧ t < 148176371712) (h : Lvc m A d t x l I) : Lvc m' A' d t x l I :=
-  h.imp id fun ⟨h1, h2, i, h0, h3, h4, h5, h6⟩ => ⟨h1, h2, i, h0, Nat.lt_of_lt_of_le h3 hA.nin, by rw [e t ht.1 ht.2 h5.1]; exact h4, h5, by rw [hA.inst i h3]; exact h6⟩
+theorem Lvc.mono {A A' : Atoms} (hA : A.Ext A') (ht : m' (nw 68719477760) = m (nw 68719477760)) (e : ∀ k, 143881404416 ≤ k → k < 148176371712 → k < ssp m → d.c k = none → m' (nw k) = m (nw k)) {t x l : Nat} {I : NM.Inst} (h7 : 143881404416 ≤ t ∧ t < 148176371712) (h : Lvc m A d t x l I) : Lvc m' A' d t x l I :=
+  h.imp id fun ⟨h1, h2, i, h0, h3, h4, h5, h6⟩ => ⟨h1, h2, i, h0, Nat.lt_of_lt_of_le h3 hA.nin, by rw [e t h7.1 h7.2 h5.2.2 h5.1]; exact h4, ⟨h5.1, h5.2.1, by unfold ssp; rw [ht]; exact h5.2.2⟩, by rw [hA.inst i h3]; exact h6⟩
 
-theorem Ent.mono {D D' : Nat → Option Expr} {A A' : Atoms} (hD : Le D D') (hA : A.Ext A') (e : ∀ k, 143881404416 ≤ k → k < 148176371712 → d.c k = none → m' (nw k) = m (nw k)) {w : W} {E : Expr} (h : Ent m D A d w E) : Ent m' D' A' d w E := by
+theorem Ent.mono {D D' : Nat → Option Expr} {A A' : Atoms} (hD : Le D D') (hA : A.Ext A') (ht : m' (nw 68719477760) = m (nw 68719477760)) (e : ∀ k, 143881404416 ≤ k → k < 148176371712 → k < ssp m → d.c k = none → m' (nw k) = m (nw k)) {w : W} {E : Expr} (h : Ent m D A d w E) : Ent m' D' A' d w E := by
   rcases h with ⟨n, h1, h2⟩ | ⟨x, t, l, n, v, I, Y, h1, h2, h3, h4, h5⟩
   · exact .inl ⟨n, h1, hD _ _ h2⟩
-  · exact .inr ⟨x, t, l, n, v, I, Y, h1, hD _ _ h2, h3, h4.mono hA e ⟨by have := h3.lo; omega, h3.hi.1⟩, h5⟩
+  · exact .inr ⟨x, t, l, n, v, I, Y, h1, hD _ _ h2, h3, h4.mono hA ht e ⟨by have := h3.lo; omega, h3.hi.1⟩, h5⟩
 
-theorem CEnv.mono {D D' : Nat → Option Expr} {A A' : Atoms} (hD : Le D D') (hA : A.Ext A') (e : ∀ k, 143881404416 ≤ k → k < 148176371712 → m' (nw k) = m (nw k)) (h : CEnv m D A d) : CEnv m' D' A' d := fun c E hc => by
+theorem CEnv.mono {D D' : Nat → Option Expr} {A A' : Atoms} (hD : Le D D') (hA : A.Ext A') (ht : m' (nw 68719477760) = m (nw 68719477760)) (e : ∀ k, 143881404416 ≤ k → k < 148176371712 → k < ssp m → m' (nw k) = m (nw k)) (h : CEnv m D A d) : CEnv m' D' A' d := fun c E hc => by
   obtain ⟨h1, h2, h3, h4, h5⟩ := h c E hc
-  exact ⟨h1, h2, h3, h4, by rw [e c h2 (by omega)]; exact h5.mono hD hA fun k a b _ => e k a b⟩
+  exact ⟨h1, h2, ⟨h3.1, by unfold ssp; rw [ht]; exact h3.2⟩, h4, by rw [e c h2 (by omega) h3.2]; exact h5.mono hD hA ht fun k a b c _ => e k a b c⟩
 
-theorem Stm.ent (h : Stm d m m' g g') {w : W} {E : Expr} (he : Ent m g.D g.A d w E) : Ent m' g'.D g'.A d w E := he.mono h.D h.A h.cel
+theorem Stm.ent (h : Stm d m m' g g') {w : W} {E : Expr} (he : Ent m g.D g.A d w E) : Ent m' g'.D g'.A d w E := he.mono h.D h.A h.top h.cel
 
-theorem Sta.stm (h : Sta m m' g g') : Stm d m m' g g' := ⟨h.D, h.A, h.gn, h.wk, h.op, h.pl, h.top, fun k h1 h2 _ => h.all k h1 h2, fun he => he.mono h.D h.A h.all⟩
+theorem Stp.stm (h : Stp m m' g g') : Stm d m m' g g' := ⟨h.D, h.A, h.gn, h.wk, h.op, h.pl, h.top, fun k h1 h2 h3 _ => h.ss k h1 h3 h2, fun he => he.mono h.D h.A h.top fun k h1 h2 h3 => h.ss k h1 h3 h2⟩
+theorem Sta.stm (h : Sta m m' g g') : Stm d m m' g g' := h.toStp.stm
+theorem Stu.stn (h : Stu m m' g g') : Stn d m m' g g' := ⟨h.toStp.stm, h.par⟩
 theorem Stw.stn (h : Stw m m' g g') : Stn d m m' g g' := ⟨h.toSta.stm, h.par⟩
 
 theorem Stm.trans (h : Stm d m m' g g') (h' : Stm d m' m'' g' g'') : Stm d m m'' g g'' :=
   ⟨h.D.trans h'.D, h.A.trans h'.A, Nat.le_trans h.gn h'.gn, fun x hx => (h'.wk x (Nat.le_trans hx h.gn)).trans (h.wk x hx), h'.op.trans h.op,
-    fun n T hn => (h'.pl n T (h.D _ _ hn)).trans (h.pl n T hn), h'.top.trans h.top, fun k h1 h2 h3 => (h'.cel k h1 h2 h3).trans (h.cel k h1 h2 h3), fun he => h'.env (h.env he)⟩
+    fun n T hn => (h'.pl n T (h.D _ _ hn)).trans (h.pl n T hn), h'.top.trans h.top, fun k h1 h2 h3 h4 => (h'.cel k h1 h2 (by unfold ssp at h3 ⊢; rw [h.top]; exact h3) h4).trans (h.cel k h1 h2 h3 h4), fun he => h'.env (h.env he)⟩
 theorem Stn.trans (h : Stn d m m' g g') (h' : Stn d m' m'' g' g'') : Stn d m m'' g g'' := ⟨h.toStm.trans h'.toStm, fun k hk => (h'.par k hk).trans (h.par k hk)⟩
 theorem Stn.refl (m : W → W) (g : Gs) : Stn d m m g g := (Stw.refl m g).stn
 theorem Stm.up (h : Stm d m m' g g') : Up g g' := ⟨h.D, h.A⟩
 end
 
 /-- `R` is closed under building cells. -/
-def ClE (d : Den) (R : (W → W) → Gs → Prop) : Prop := ∀ m m' g g', R m g → Stn d m m' g g' → R m' g'
+structure ClE (d : Den) (R : (W → W) → Gs → Prop) : Prop where
+  cl : ∀ m m' g g', R m g → Stn d m m' g g' → R m' g'
+  tp : ∀ m g, R m g → Tp m
+instance {d : Den} {R : (W → W) → Gs → Prop} : CoeFun (ClE d R) (fun _ => ∀ m m' g g', R m g → Stn d m m' g g' → R m' g') := ⟨ClE.cl⟩
 theorem ClE.clw {d : Den} {R : (W → W) → Gs → Prop} (h : ClE d R) : Clw R := fun m m' g g' h1 h2 => h m m' g g' h1 h2.stn
-theorem ClE.and {d : Den} {R : (W → W) → Gs → Prop} (h : ClE d R) (m0 : W → W) (g0 : Gs) : ClE d fun m g => R m g ∧ Stn d m0 m g0 g := fun _ _ _ _ h1 h2 => ⟨h _ _ _ _ h1.1 h2, h1.2.trans h2⟩
+theorem ClE.clu {d : Den} {R : (W → W) → Gs → Prop} (h : ClE d R) : Clu R := ⟨fun m m' g g' h1 h2 => h m m' g g' h1 h2.stn, h.tp⟩
+theorem ClE.and {d : Den} {R : (W → W) → Gs → Prop} (h : ClE d R) (m0 : W → W) (g0 : Gs) : ClE d fun m g => R m g ∧ Stn d m0 m g0 g := ⟨fun _ _ _ _ h1 h2 => ⟨h _ _ _ _ h1.1 h2, h1.2.trans h2⟩, fun m g h1 => h.tp m g h1.1⟩
 
 /-! ## Words -/
 
@@ -139,7 +145,7 @@ theorem Ent.node {m : W → W} {D : Nat → Option Expr} {A : Atoms} (hlt : ∀ 
   · have := h3.lo; have := h3.al
     exact absurd c (clo_ne (hlt h2) h3.hi.1 (by rcases h4 with h | h <;> omega) h3.al (by omega))
 
-theorem sc_en_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clw R) (hφ : DropOk φ relName) (hE : ∀ m g, R m g → CEnv m g.D g.A d) {s : St σ} {g : Gs} (hA : At p R φ N s g) {x t l n : Nat} {v : Nat → Expr} {I : NM.Inst} {Y : Expr} (hx : g.D x = some Y)
+theorem sc_en_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clu R) (hφ : DropOk φ relName) (hE : ∀ m g, R m g → CEnv m g.D g.A d) {s : St σ} {g : Gs} (hA : At p R φ N s g) {x t l n : Nat} {v : Nat → Expr} {I : NM.Inst} {Y : Expr} (hx : g.D x = some Y)
     (hF : Frm d t n v) (hL : Lvc s.mem g.A d t x l I) (hr : NM.rng Y ≤ n) {lw : W} (hl : (l = 0 ∧ lw = 0) ∨ (l = 1 ∧ lw = s.mem (nw t))) : wp (Nm.l_sc_en p.C (nw x) (nw t) lw) (Ens p R φ N d g (inl I v n Y 0)) X s := by
   have hC := hY.dm
   have x32 := hA.inv.rows.lt32 hx

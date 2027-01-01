@@ -119,7 +119,7 @@ theorem case_rec {s : St σ} {c : Nat} {us : List Level} {cv : ConstantVal} {mI 
   refine cell_st K (d' := d) (w := nw m2) (by omega) tk.2.2 h2 (k := sp + 8 * mI) (by omega) (by omega) (by omega) rfl ⟨Nat.le_refl _, dh.2.2⟩ (fun _ _ => rfl) (.inr (.inr ⟨rfl, by rw [hak]; exact Option.some_ne_none _⟩)) (fun E' hE' => ?_) ea fun s3 h3 a1 a2 _ => ?_
   · rw [hak] at hE'; obtain rfl := Option.some.inj hE'
     exact ⟨(h2.r.dk _ _ hak).2.2, c4, .inl ⟨m2, rfl, hm2⟩⟩
-  have hM := hM.above (m' := s3.mem) (fun c E h => (h2.r.dk c E h).2.2) fun j j1 j2 => a2 j (by omega) (by omega)
+  have hM := hM.above (m' := s3.mem) (fun c E h => (h2.r.dk c E h).2.2) (.inr (by rw [h3.r.bs.top]; exact h3.r.dh.2.2)) fun j j1 j2 => a2 j (by omega) (by omega)
   clear a1 a2 c1 c2 c3 c5 h1 h2
   have nm : ∀ {g' : Gs}, Up g g' → g'.A.name c = g.A.name c := fun u => by rw [u.A.name]
   fds K.ctx

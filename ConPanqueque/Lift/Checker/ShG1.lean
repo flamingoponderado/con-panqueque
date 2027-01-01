@@ -178,7 +178,7 @@ theorem step_dstep (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg
   · obtain ⟨k, us, cv, v, h, f1, f2, f3⟩ := hd
     rw [(args_none fun c => q (by rw [r2.2 c]; rfl)).2] at f1
     subst f1
-    refine cFc hA (e := .const k us) (j := (.rd (.const k us) ·)) (fun _ => sc_cval_wp K.ctx K.hY K.hS K.hT hG.cl.cla K.hφ hA.dc he f2 f3) fun s1 g1 r C h1 u1 c1 c2 c3 c4 => wp_popS ?_
+    refine cFc hA (e := .const k us) (j := (.rd (.const k us) ·)) (fun _ => sc_cval_wp K.ctx K.hY K.hS K.hT hG.cl hG.tp K.hφ hA.dc he f2 f3) fun s1 g1 r C h1 u1 c1 c2 c3 c4 => wp_popS ?_
     exact cFc h1 (fun hc => (ih _ hc).core R op t hG s1.dec g1 r C h1.dc c1 (hE.sub c4 c3)) fun s2 g2 r2 C2 h2 u2 d1 d2 d3 d4 => wp_pure ⟨g2, r2, rfl, ⟨C2, d1, .rdTrans c2 d2, LeavesSub.trans' d3 c3, d4⟩, h2, u1.trans u2⟩
   · obtain ⟨F, Y, rfl⟩ := r2.1 ((tgt t1 (by decide)).1 (Classical.not_not.1 q))
     refine wp_ev (hA.inv.cw hC he).1.2 (wp_ite (fun _ => wp_popS ?_) fun q => wp_pure ?_)
