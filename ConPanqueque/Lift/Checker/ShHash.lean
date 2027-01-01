@@ -62,6 +62,7 @@ structure Kd where
   sl : Nat
   cn : Nat
   lo : Nat
+  deriving DecidableEq
 
 def kK : Kd := ⟨244813135872, 68720001152, 68720001160, 68720001144, 2281701376⟩
 def kN : Kd := ⟨243739394048, 68720001088, 68720001096, 68720001080, 2290089984⟩
@@ -69,8 +70,8 @@ def kN : Kd := ⟨243739394048, 68720001088, 68720001096, 68720001080, 229008998
 /-- One of the two. -/
 def Kd.Ok (κ : Kd) : Prop := κ = kK ∨ κ = kN
 
-theorem Kd.Ok.facts {κ : Kd} (h : κ.Ok) : κ.T % 8 = 0 ∧ 68720001168 ≤ κ.T ∧ κ.T + 536870912 < 335007449088 ∧ κ.sh % 8 = 0 ∧ 2 ^ 30 ≤ κ.sh ∧ κ.sh < 68720001168 ∧ κ.sl % 8 = 0 ∧ 2 ^ 30 ≤ κ.sl ∧ κ.sl < 68720001168 ∧
-    κ.cn % 8 = 0 ∧ 2 ^ 30 ≤ κ.cn ∧ κ.cn < 68720001168 ∧ κ.sh ≠ κ.sl ∧ κ.sh ≠ κ.cn ∧ κ.sl ≠ κ.cn ∧ 2281701376 ≤ κ.lo ∧ κ.lo ≤ 2290089984 := by
+theorem Kd.Ok.facts {κ : Kd} (h : κ.Ok) : κ.T % 8 = 0 ∧ 243739394048 ≤ κ.T ∧ κ.T + 536870912 ≤ 245350006784 ∧ κ.sh % 8 = 0 ∧ 2 ^ 30 ≤ κ.sh ∧ κ.sh < 68720001168 ∧ κ.sl % 8 = 0 ∧ 2 ^ 30 ≤ κ.sl ∧ κ.sl < 68720001168 ∧
+    κ.cn % 8 = 0 ∧ 2 ^ 30 ≤ κ.cn ∧ κ.cn < 68720001168 ∧ κ.sh ≠ κ.sl ∧ κ.sh ≠ κ.cn ∧ κ.sl ≠ κ.cn ∧ 2281701376 ≤ κ.lo ∧ κ.lo ≤ 2290089984 ∧ 68720001024 ≤ κ.sh ∧ 68720001024 ≤ κ.sl ∧ 68720001024 ≤ κ.cn := by
   rcases h with rfl | rfl <;> decide
 
 /-- The next number of the range. -/
@@ -122,6 +123,10 @@ structure Hyp {σ : Type} (p : Pm) (X : MlS → W → St σ → Prop) : Prop whe
   fr : Fr p.P
   dm : Dm p.C
   ex : ∀ e (s : St σ) g, Inv p s.mem g → DropOk s.ffi relName → X (nm [69, 114, 114]) e s
+
+/-- The same, where the memory and the world are known to be another state's. -/
+theorem Hyp.ex' {σ : Type} {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {e : W} (z : St σ) (hz : z.mem = s.mem) (hzf : z.ffi = s.ffi) :
+    X (nm [69, 114, 114]) e z := hY.ex _ z g (by rw [hz]; exact h) (by rw [hzf]; exact hf)
 
 section
 variable {σ : Type}
