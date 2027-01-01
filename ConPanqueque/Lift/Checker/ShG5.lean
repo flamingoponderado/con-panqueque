@@ -122,7 +122,7 @@ theorem step_eta (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R
   have S1 : Sb (op ++ [u]) (A.instantiate1 (.fvar u T)) := by rw [← ins1 (v := fun _ => default)]; exact (bA.mono mo).ins sv
   have S3 : Sb (op ++ [u]) (B2.instantiate1 (.fvar u T)) := by rw [← ins1 (v := fun _ => default)]; exact (bB2.mono mo).ins sv
   have S2 : Sb (op ++ [u]) (.app B (.fvar u T)) := ⟨show max (NM.rng B) 0 = 0 by rw [sb.1]; rfl, fun l q => by
-    rw [Expr.fvarLeaves] at q; exact (List.mem_append.1 q).elim (fun q => mo _ (sb.2 l q)) ((Sb.fvar sT).2 l)⟩
+    rw [Expr.fvarLeaves] at q; exact (List.mem_append.1 q).elim ((sb.mono mo).2 l) ((Sb.fvar sT).2 l)⟩
   have ff := ((u4.trans u6).trans u7).trans u8
   -- the variable is closed
   have cls : ∀ {v : List W} {mc : W → W} {gc : Gs} {s' : St σ} {g' : Gs} {Q : SR → St σ → Prop}, (∀ w s', Bo p R φ N g (Der p.env (.cv (.lam T A) B)) w s' → Q (.retv w) s') → At p (Nst s3.mem g3 t [u] mc gc) φ N s' g' → (v.getD 0 0 ≠ 0 → Der p.env (.cv (.lam T A) B)) →
@@ -137,9 +137,9 @@ theorem step_eta (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R
   refine cBo h10 (fun hc => (ih _ hc).eq _ _ _ hG' _ _ r3 t2 _ _ h10.dc f1 ((u9.trans u10).D _ _ e3) (S1.sub f4 f3) S3) fun w2 s11 g11 h11 u11 ok3 => wp_pure ?_
   refine cls ?_ h11 fun c => ?_
   · exact fun _ _ h => h
-  · have o1 : Opens u T A := ⟨uw, fun l q c => uf (c ▸ bA.2.2 l q)⟩
-    have o2 : Opens u T B2 := ⟨uw, fun l q c => uf (c ▸ bB2.2.2 l q)⟩
-    exact .cvEta o1 o2 (fun l q c => uf (c ▸ sb.2 l q)) neu (.tyRed c2 d2) ok1 (ok2 q) f2 (ok3 c)
+  · have o1 : Opens u T A := ⟨uw, fun l q c => uf (c ▸ (bA.2.2 l q).1)⟩
+    have o2 : Opens u T B2 := ⟨uw, fun l q c => uf (c ▸ (bB2.2.2 l q).1)⟩
+    exact .cvEta o1 o2 (fun l q c => uf (c ▸ (sb.2 l q).1)) neu (.tyRed c2 d2) ok1 (ok2 q) f2 (ok3 c)
 
 end
 

@@ -220,9 +220,9 @@ theorem step_chk (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R
     · rw [← List.append_assoc]; exact Sb.cons sv sD
     · rw [← ins_cons (Sb.cl sv), ← ins_cons (Sb.cl sv)] at h
       by_cases c : ins v i De 0 = ins v i Dt 0
-      · exact .chkLam (u := .zero) (opens_ins uw uf (fun l q => List.mem_append_left _ (bBe.2.2 l q)) sv) (opens_ins uw uf bBt.2.2 sv) (fun h => absurd c h) (fun h => absurd c h) h
+      · exact .chkLam (u := .zero) (opens_ins uw uf (up0 bBe).2.2 sv) (opens_ins uw uf bBt.2.2 sv) (fun h => absurd c h) (fun h => absurd c h) h
       · obtain ⟨⟨l, a1⟩, a2⟩ := ok c
-        exact .chkLam (opens_ins uw uf (fun l q => List.mem_append_left _ (bBe.2.2 l q)) sv) (opens_ins uw uf bBt.2.2 sv) (fun _ => a1) (fun _ => a2) h
+        exact .chkLam (opens_ins uw uf (up0 bBe).2.2 sv) (opens_ins uw uf bBt.2.2 sv) (fun _ => a1) (fun _ => a2) h
   clear h2
   rintro _ s2 ⟨w, x, rfl, g2, vs, mc, gc, v, Xe, We, vk, -, h2, ar, sv, x4, -, x6, w1, w2, x9⟩
   have sX : Sb (op ++ vs) (ins v n Xe 0) := (x6.mono fun _ h => List.mem_append_left _ h).ins sv

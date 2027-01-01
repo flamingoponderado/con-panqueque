@@ -318,7 +318,7 @@ theorem instl0_wp (K : Kx p φ X) (hR : Cla R) {s : St σ} {g : Gs} (hA : At p R
   · exact sc_instl_wp K.ctx K.hY K.hS hR K.hφ hA he a hv h1 h2 b
 
 theorem step_ca (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R op t) (s : St σ) (g : Gs) (a d b n i : Nat) (A B : Expr) (v : Nat → Expr) (I : NM.Inst) (hA : At p R φ N s g) (ha : g.D a = some A) (sA : Sb op A) (hd : g.D d = some B)
-    (hv : ∀ m g', R m g' → Arb m g'.D b n v) (sv : ∀ j, j < n → Sb op (v j)) (b1 : NM.rng B ≤ n) (b2 : NM.rng B < 65535) (b3 : ∀ l ∈ B.fvarLeaves, l.1 ∈ op) (hi : i = 0 ∧ I = NM.Inst.id ∨ i ≠ 0 ∧ d < N1 ∧ i < g.A.nin ∧ I = g.A.inst i) :
+    (hv : ∀ m g', R m g' → Arb m g'.D b n v) (sv : ∀ j, j < n → Sb op (v j)) (b1 : NM.rng B ≤ n) (b2 : NM.rng B < 65535) (b3 : ∀ l ∈ B.fvarLeaves, l.1 ∈ op ∧ NM.rng l.2 = 0) (hi : i = 0 ∧ I = NM.Inst.id ∨ i ≠ 0 ∧ d < N1 ∧ i < g.A.nin ∧ I = g.A.inst i) :
     wp (Nm.l_sc_ca p.C (nw a) (nw d) (nw b) (nw n) (nw i)) (fun _ s' => ∃ g', At p R φ N s' g' ∧ Up g g' ∧ Der p.env (.chk A (inl I v n B 0))) X s := by
   have hC := K.hY.dm
   have hc := hG.cl.cla

@@ -218,7 +218,7 @@ theorem step_guard (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg
     · obtain rfl : k = tb.numParams + i := (nw_iff (by omega) (by omega)).1 q
       refine ⟨x, rfl, g8, vs, mc, gc, vk, h7, ?_⟩
       obtain ⟨m, m1, m2⟩ := fresh_nat (d + 1) (op ++ vs)
-      refine cons (u := m) ⟨(h7.inv.rows.wscoped _ _ (u8.D _ _ e1)).mono m1, fun l q c => m2 m (Nat.le_refl _) (c ▸ (leaves_ins _ 1 q).elim (fun q => List.mem_append_left _ (bB'.2.2 l q)) fun ⟨j, hj, q⟩ => (sv j hj).2 l q)⟩ ?_
+      refine cons (u := m) ⟨(h7.inv.rows.wscoped _ _ (u8.D _ _ e1)).mono m1, fun l q c => m2 m (Nat.le_refl _) (c ▸ (leaves_ins _ 1 q).elim (fun q => List.mem_append_left _ (bB'.2.2 l q).1) fun ⟨j, hj, q⟩ => ((sv j hj).2 l q).1)⟩ ?_
       unfold gls
       rw [show tb.numParams + i + 1 - (tb.numParams + i + 1) = 0 by omega]
       exact .rowsNil
@@ -233,7 +233,7 @@ theorem step_guard (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg
         rw [show (nw k + 1 : W) = nw (k + 1) from nw_add k 1]
       · rw [← List.append_assoc]; exact Sb.cons sv sD
       · rw [show k + 1 + j = k + (j + 1) by omega, x6, pis_succ]
-      · refine cons (opens_ins uw uf (fun l q => List.mem_append_left _ (bB'.2.2 l q)) sv) ?_
+      · refine cons (opens_ins uw uf (bB'.mono fun _ h => List.mem_append_left _ h).2.2 sv) ?_
         rw [inl, ins_cons (Sb.cl sv)]; exact h
   · refine ⟨0, ty, by rw [← nw_add tb.numParams i]; rfl, g4, [], s5.mem, g4, fun _ => default, cvC.type, rfl, Nat.zero_le _, ?_, ⟨by omega, by omega, by omega, fun j hj => absurd hj (Nat.not_lt_zero _)⟩, fun j hj => absurd hj (Nat.not_lt_zero _), ty1, ty2, ty3, by omega, by omega, fun j => by rw [Nat.zero_add], fun h => ?_⟩
     · exact h5

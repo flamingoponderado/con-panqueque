@@ -15,12 +15,12 @@ open ConLeche ConLeche.Sem ConLeche.SetModel ConLeche.Model ConLeche.Model.Rules
 /-! ## Terms under open variables -/
 
 /-- No more loose variables than `n`, and the free ones in `op`. -/
-def Bd (op : List Nat) (n : Nat) (e : Expr) : Prop := NM.rng e ≤ n ∧ NM.rng e < 65535 ∧ ∀ l ∈ e.fvarLeaves, l.1 ∈ op
+def Bd (op : List Nat) (n : Nat) (e : Expr) : Prop := NM.rng e ≤ n ∧ NM.rng e < 65535 ∧ ∀ l ∈ e.fvarLeaves, l.1 ∈ op ∧ NM.rng l.2 = 0
 
 theorem Sb.bd {op : List Nat} {e : Expr} (h : Sb op e) (n : Nat) : Bd op n e := ⟨by rw [h.1]; omega, by rw [h.1]; decide, h.2⟩
 
-theorem Sb.mono {op op' : List Nat} {e : Expr} (h : Sb op e) (ho : ∀ x ∈ op, x ∈ op') : Sb op' e := ⟨h.1, fun l q => ho _ (h.2 l q)⟩
-theorem Bd.mono {op op' : List Nat} {n : Nat} {e : Expr} (h : Bd op n e) (ho : ∀ x ∈ op, x ∈ op') : Bd op' n e := ⟨h.1, h.2.1, fun l q => ho _ (h.2.2 l q)⟩
+theorem Sb.mono {op op' : List Nat} {e : Expr} (h : Sb op e) (ho : ∀ x ∈ op, x ∈ op') : Sb op' e := ⟨h.1, fun l q => ⟨ho _ (h.2 l q).1, (h.2 l q).2⟩⟩
+theorem Bd.mono {op op' : List Nat} {n : Nat} {e : Expr} (h : Bd op n e) (ho : ∀ x ∈ op, x ∈ op') : Bd op' n e := ⟨h.1, h.2.1, fun l q => ⟨ho _ (h.2.2 l q).1, (h.2.2 l q).2⟩⟩
 
 theorem Sb.cl {op : List Nat} {v : Nat → Expr} {n : Nat} (h : ∀ j, j < n → Sb op (v j)) : Cl v n := fun j hj => bounded_of_rng (by decide) (Nat.le_of_eq (h j hj).1)
 
@@ -30,15 +30,15 @@ theorem Bd.ins {op : List Nat} {n : Nat} {e : Expr} {v : Nat → Expr} (h : Bd o
 theorem Sb.fvar {op : List Nat} {u : Nat} {T : Expr} (h : Sb op T) : Sb (op ++ [u]) (.fvar u T) := ⟨rfl, fun l q => by
   rw [Expr.fvarLeaves] at q
   rcases List.mem_cons.1 q with rfl | q
-  · simp
-  · exact List.mem_append_left _ (h.2 l q)⟩
+  · exact ⟨by simp, h.1⟩
+  · exact ⟨List.mem_append_left _ (h.2 l q).1, (h.2 l q).2⟩⟩
 
 theorem Sb.cons {op : List Nat} {u n : Nat} {T : Expr} {v : Nat → Expr} (hv : ∀ j, j < n → Sb op (v j)) (h : Sb op T) : ∀ j, j < n + 1 → Sb (op ++ [u]) (NM.Sh.cons (.fvar u T) v j)
   | 0, _ => h.fvar
   | j + 1, hj => (hv j (by omega)).mono fun _ h => List.mem_append_left _ h
 
-theorem opens_ins {op : List Nat} {u n : Nat} {A C : Expr} {v : Nat → Expr} (hw : Expr.WScoped u A) (hu : u ∉ op) (hC : ∀ l ∈ C.fvarLeaves, l.1 ∈ op) (hv : ∀ j, j < n → Sb op (v j)) : Opens u A (ins v n C 1) :=
-  ⟨hw, fun l q c => hu (c ▸ (leaves_ins C 1 q).elim (hC l) fun ⟨j, hj, q⟩ => (hv j hj).2 l q)⟩
+theorem opens_ins {op : List Nat} {u n : Nat} {A C : Expr} {v : Nat → Expr} (hw : Expr.WScoped u A) (hu : u ∉ op) (hC : ∀ l ∈ C.fvarLeaves, l.1 ∈ op ∧ NM.rng l.2 = 0) (hv : ∀ j, j < n → Sb op (v j)) : Opens u A (ins v n C 1) :=
+  ⟨hw, fun l q c => hu (c ▸ (leaves_ins C 1 q).elim (fun q => (hC l q).1) fun ⟨j, hj, q⟩ => ((hv j hj).2 l q).1)⟩
 
 /-- A λ (5) or a Π (6). -/
 def bn (k : Nat) (T C : Expr) : Expr := if k = 5 then .lam T C else .forallE T C
@@ -239,7 +239,7 @@ theorem step_eqb (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R
       rw [← nw_add]; rfl
     · rw [← List.append_assoc]; exact Sb.cons sv s1'
     · rw [bn_ins, bn_ins]
-      refine bj_bind (opens_ins uw uf (fun l q => mo _ (bC1.2.2 l q)) sv) (opens_ins uw uf (fun l q => mo _ (bC2.2.2 l q)) sv) dc ?_
+      refine bj_bind (opens_ins uw uf ((bC1.mono mo).2.2) sv) (opens_ins uw uf ((bC2.mono mo).2.2) sv) dc ?_
       rw [ins_cons (Sb.cl sv), ins_cons (Sb.cl sv)]; exact h
   obtain ⟨d, _, z1, -, z2, -⟩ := h3.inv.rdBn' hC (u3.D _ _ ea)
   obtain ⟨d', _, z3, -, z4, -⟩ := h3.inv.rdBn' hC (u3.D _ _ eb)
