@@ -147,8 +147,8 @@ structure Facts (C : Ctx) (env : Env) (m : W → W) (D : Nat → Option Expr) (A
   /-- a permanent term at other levels -/
   scl : ∃ f, T64.Map64 C m tSCL.d tSCL.p tSCL.cap f ∧ ∀ i e, i < 2 ^ 32 → e < 2 ^ 32 → f (nw (e + 2 ^ 32 * i)) ≠ 0 →
     i < A.nin ∧ ∃ E r, e < N1 ∧ D e = some E ∧ f (nw (e + 2 ^ 32 * i)) = nw r ∧ r < N3 ∧ D r = some (instE A i E)
-  /-- equal terms -/
-  scp : ∃ f, T64.Map64 C m tSCP.d tSCP.p tSCP.cap f ∧ ∀ a b, a < 2 ^ 32 → b < 2 ^ 32 → f (nw (b + 2 ^ 32 * a)) ≠ 0 → ∃ E F, D a = some E ∧ D b = some F ∧ Der env (.cv E F)
+  /-- equal terms (1: not found equal) -/
+  scp : ∃ f, T64.Map64 C m tSCP.d tSCP.p tSCP.cap f ∧ ∀ a b, a < 2 ^ 32 → b < 2 ^ 32 → f (nw (b + 2 ^ 32 * a)) ≠ 0 → f (nw (b + 2 ^ 32 * a)) ≠ 1 → ∃ E F, D a = some E ∧ D b = some F ∧ Der env (.cv E F)
   /-- terms not found equal: no fact -/
   sce : ∃ f, T64.Map64 C m tSCE.d tSCE.p tSCE.cap f
   /-- the field `i` of the structure `u` of the type `s` -/

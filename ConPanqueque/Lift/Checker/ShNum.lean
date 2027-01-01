@@ -270,8 +270,119 @@ theorem sc_nop_wp (hY : Hyp p X) (hS : Svc σ p) (hT : Cts σ p) (hR : Clo R) (h
       have : x >>> y = 0 := by rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_eq_of_lt (Nat.lt_of_lt_of_le hx (Nat.pow_le_pow_right (by decide) (by omega)))
       rw [← this]; rfl
 
+/-! ## `sc_tick`, `sc_cval`, `sc_isop` -/
+
+/-- **`sc_tick`**: one from the budget. -/
+theorem sc_tick_wp (hY : Hyp p X) (hR : Clo R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) : wp (Nm.l_sc_tick p.C) (fun _ s' => At p R φ N s' g) X s := by
+  have hC := hY.dm
+  refine wp_ev (ld64_nw hC (k := 68720001048) (by decide) (by decide) (by decide)) (wp_ite (fun _ => wp_throw (hY.ex _ _ g hA.inv (hφ.same hA.ffi))) fun _ => ?_)
+  refine wp_upd (st64_nw hC (k := 68720001048) _ (by decide) (by decide) (by decide)) (wp_pure ?_)
+  have ev : ∀ v k, k < 2 ^ 64 → k ≠ 68720001048 → upd1 s.mem (nw 68720001048) v (nw k) = s.mem (nw k) := fun v k hk h => upd1_ne _ _ (nw_ne hk (by decide) h)
+  exact ⟨hA.inv.quiet hY.fr hC fun k hk hn => ev _ k hk fun c => hn (by unfold Qt; omega), hR _ _ _ _ hA.r (Stq.of_eq hA.inv fun k hk h => ev _ k hk fun c => by unfold Par col at h; omega), hA.ffi, hA.clk⟩
+
+theorem rng_of_bd : ∀ {e : Expr} {k : Nat}, NM.rng e < 65535 → e.looseBVarsBounded k = true → NM.rng e ≤ k := by
+  intro e
+  induction e with
+  | bvar i => intro k h1 h2; simp only [NM.rng, Expr.looseBVarsBounded, decide_eq_true_eq] at *; omega
+  | app f a i1 i2 => intro k h1 h2; simp only [NM.rng, Expr.looseBVarsBounded, Bool.and_eq_true] at *; have := i1 (by omega) h2.1; have := i2 (by omega) h2.2; omega
+  | lam A b i1 i2 => intro k h1 h2; simp only [NM.rng, Expr.looseBVarsBounded, Bool.and_eq_true] at *; have := NM.rng_le b; have := i1 (by omega) h2.1; have := i2 (by omega) h2.2; omega
+  | forallE A b i1 i2 => intro k h1 h2; simp only [NM.rng, Expr.looseBVarsBounded, Bool.and_eq_true] at *; have := NM.rng_le b; have := i1 (by omega) h2.1; have := i2 (by omega) h2.2; omega
+  | letE A v b i1 i2 i3 => intro k h1 h2; simp only [NM.rng, Expr.looseBVarsBounded, Bool.and_eq_true] at *; have := NM.rng_le b; have := i1 (by omega) h2.1.1; have := i2 (by omega) h2.1.2; have := i3 (by omega) h2.2; omega
+  | proj s i e ih => intro k h1 h2; simp only [NM.rng, Expr.looseBVarsBounded] at *; exact ih h1 h2
+  | _ => intro k h1 h2; simp only [NM.rng] at *; omega
+
+theorem lf_bd {I : NM.Inst} {e : Expr} {k : Nat} (h : e.looseBVarsBounded k = true) : (lf I e).looseBVarsBounded k = true := by rw [bd_lf]; exact h
+theorem lf_leaves {I : NM.Inst} {e : Expr} (h : e.hasFvar = false) : (lf I e).fvarLeaves = [] := Expr.fvarLeaves_eq_nil_of_not_hasFvar (by unfold lf; rw [Expr.hasFvar_instantiateLevelParams]; exact h)
+
+/-- The word with the range. -/
+theorem Inv.rdG (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n : Nat} {e : Expr} (hn : g.D n = some e) : ∃ v, ld32 p.C m (nw n <<< (4 : Nat) + 12) = some v ∧ v >>> (16 : Nat) = nw (NM.rng e) := h.rng_rd hC hn rfl
+
+/-- **`sc_cval`**: the value of a definition. -/
+theorem sc_cval_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hT : Cts σ p) (hR : Cla R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e : Nat} {c : Name} {us : List Level} {cv : ConstantVal} {v : Expr} {h : ReducibilityHint}
+    (he : g.D e = some (.const c us)) (hd : p.env.find? c = some (.defnInfo cv v h)) (hu : us.length = cv.levelParams.length) :
+    wp (Nm.l_sc_cval p.C (nw e)) (Fc p R φ N g (.const c us) (.rd (.const c us) ·)) X s := by
+  have hC := hY.dm
+  have hc := hR.clo
+  have cn : ∀ j, col j = 214748366848 + 16 * j := fun _ => rfl
+  have hr := (hA.inv.rows.Rng he).ad; have hr' := hA.inv.rows.Rng he; unfold Rng at hr'
+  have rd8 := ld32_rd hC (m := s.mem) (k := col e + 8) (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega)
+  have a8 : (214748366848 : W) + nw e <<< (4 : Nat) + 8 = nw (col e + 8) := by rw [nw_shl (by omega), show (214748366848 : W) = nw 214748366848 from rfl, show (8 : W) = nw 8 from rfl, nw_add, nw_add, cn]
+  show wp (PM.ev (fun x => ld32 p.C x.mem (214748366848 + nw e <<< (4 : Nat) + 8)) _) _ _ _
+  simp only [Fd_sc_instlv hctx]
+  refine wp_ev (by rw [a8]; exact rd8) (wp_ite (fun _ => ?_) fun q => wp_pure ?_)
+  · obtain ⟨-, k, ls, r1, r2, k1, l1, l2, rfl, rfl⟩ := hA.inv.rdConst hC he
+    obtain ⟨Rl, row⟩ := hT.row
+    obtain ⟨w, hw⟩ := row _ _ hA.inv k k1
+    obtain ⟨q, _, _, _, g1, g2, -⟩ := hw.gen _ hd
+    refine wp_ev r1 (wp_ev hw.ix (wp_ev g1 (wp_ev r2 (wp_retS (wp_nx hc hA (hS.im X _ g q ls _ hY hA.dec.inv (hφ.same hA.dec.ffi) g2 l1) ?_)))))
+    rintro _ s1 g1' h1 u1 ⟨i, rfl, i1, i2⟩
+    obtain ⟨w1, hw1⟩ := row _ _ h1.inv k k1
+    have nk : g1'.A.name k = g.A.name k := by rw [u1.A.name]
+    obtain ⟨n, d1, d2, d3, d4, d5⟩ := hw1.dfn cv v h (by rw [nk]; exact hd)
+    refine wp_ev hw1.ix (wp_ev d1 (wp_popS (wp_seqS (wp_callN h1.clk (fun _ => sc_instlv_wp hctx hY hS hR.cls hφ h1.dec d3 d2 i1) ?_))))
+    rintro _ s2 - ⟨g2', r, rfl, r1', h2, u2⟩
+    obtain ⟨v1, e1, e2⟩ := h2.inv.rdG hC r1'
+    refine wp_pure (wp_ev e1 (wp_ite (fun _ => wp_throw (hY.ex _ _ _ h2.inv (hφ.same h2.ffi))) fun q0 => ?_))
+    have q0 : NM.rng (lf (g1'.A.inst i) v) = 0 := by
+      have q0 := Classical.not_not.1 q0
+      have q1 : nw (NM.rng (lf (g1'.A.inst i) v)) = 0 := by rw [← e2]; exact q0
+      exact (nw_iff (b := 0) (by have := NM.rng_le (lf (g1'.A.inst i) v); omega) (by decide)).1 q1
+    have he2 := u2.D _ _ (u1.D _ _ he)
+    have hv : lf (g1'.A.inst i) v = v.instantiateLevelParams cv.levelParams (g.A.lvls ls) := by rw [i2]; exact NM.Inst.mk'_inst v hu
+    have hF : Fct p.env g2'.D (.const (g.A.name k) (g.A.lvls ls)) (.rd (.const (g.A.name k) (g.A.lvls ls)) ·) r :=
+      ⟨_, r1', by rw [hv]; exact .delta hd hu, fun l hl => by rw [lf_leaves d4] at hl; exact (nomatch hl), q0⟩
+    have r32 := h2.inv.rows.lt32 r1'
+    refine wp_seqS (wp_callN h2.clk (fun _ => (by
+      have := sc_keep_wp (s := s2.dec) (o := 8) (w := r) (a2 := r) hY h2.dec.inv (hφ.same h2.dec.ffi) he2 ⟨by omega, r32, fun c => absurd c (by decide), fun c => absurd c (by decide), fun c => absurd c (by decide), fun _ _ _ => hF⟩ (fun c => absurd c (by decide)) r32 (fun q => q.elim id fun q => absurd q.1 (by decide))
+      rw [← a8] at this; exact this)) ?_)
+    rintro _ s3 c3 ⟨i3, q3, f3⟩
+    exact wp_pure (wp_pure ⟨g2', r, rfl, hF, ⟨i3, hc _ _ _ _ h2.r q3, by rw [f3]; exact h2.ffi, c3⟩, u1.trans u2⟩)
+  · exact ⟨g, _, rfl, (hA.inv.cells.at_ _ _ he).co rfl fun c => q (by rw [c]; rfl), hA, Up.refl _⟩
+
+/-- A word is written beside a constant: it says nothing. -/
+theorem At.cst (hY : Hyp p X) (hR : Clo R) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e : Nat} {c : Name} {us : List Level} (he : g.D e = some (.const c us)) (v : W) :
+    ∃ m', st32 p.C s.mem (214748366848 + nw e <<< (4 : Nat) + 4) v = some m' ∧ At p R φ N { s with mem := m' } g := by
+  have hC := hY.dm
+  have cn : ∀ j, col j = 214748366848 + 16 * j := fun _ => rfl
+  have hr := (hA.inv.rows.Rng he).ad; have hr' := hA.inv.rows.Rng he; unfold Rng at hr'
+  have a4 : (214748366848 : W) + nw e <<< (4 : Nat) + 4 = nw (col e + 4) := by rw [nw_shl (by omega), show (214748366848 : W) = nw 214748366848 from rfl, show (4 : W) = nw 4 from rfl, nw_add, nw_add, cn]
+  have e1 : w32 s.mem (col e + 4) v = w32 s.mem (col e + 4) (nw (v.toNat % 2 ^ 32)) := by
+    have key : (nw (v.toNat % 2 ^ 32)).toNat % 4294967296 = v.toNat % 4294967296 := by rw [nw64 (by omega)]; exact Nat.mod_mod _ _
+    simp only [w32, setLo, setHi, key]
+  refine ⟨w32 s.mem (col e + 4) v, by rw [a4]; exact st32_w hC _ (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega), ?_⟩
+  have := hA.inv.put hY.fr hC (o := 4) (w := v.toNat % 2 ^ 32) he ⟨by omega, by omega, fun c => absurd c (by decide), fun c => absurd c (by decide), fun _ c => (nomatch c), fun c => absurd c (by decide)⟩ (fun _ => rfl) fun _ _ c => nomatch c rfl
+  rw [← e1] at this
+  exact ⟨this.1, hR _ _ _ _ hA.r this.2, hA.ffi, hA.clk⟩
+
+/-- **`sc_isop`**: is the constant an operation on numbers?  The answer is not used as a fact. -/
+theorem sc_isop_wp (hY : Hyp p X) (hR : Clo R) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e : Nat} {c : Name} {us : List Level} (he : g.D e = some (.const c us)) :
+    wp (Nm.l_sc_isop p.C (nw e)) (fun _ s' => At p R φ N s' g) X s := by
+  have hC := hY.dm
+  have cn : ∀ j, col j = 214748366848 + 16 * j := fun _ => rfl
+  have hr := (hA.inv.rows.Rng he).ad; have hr' := hA.inv.rows.Rng he; unfold Rng at hr'
+  have a4 : (214748366848 : W) + nw e <<< (4 : Nat) + 4 = nw (col e + 4) := by rw [nw_shl (by omega), show (214748366848 : W) = nw 214748366848 from rfl, show (4 : W) = nw 4 from rfl, nw_add, nw_add, cn]
+  have rd4 : ∀ m, ld32 p.C m (214748366848 + nw e <<< (4 : Nat) + 4) = some (nw (rd m (col e + 4))) := fun m => by rw [a4]; exact ld32_rd hC (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega)
+  have fin : ∀ {s1 : St σ} (u : W), At p R φ N s1 g → wp (PM.ev (fun s => ld32 p.C s.mem (214748366848 + nw e <<< (4 : Nat) + 4)) fun v => PM.upd (fun x_1 => st32 p.C x_1 (214748366848 + nw e <<< (4 : Nat) + 4) (v ||| u)) (PM.pure (SR.retv (u - 1)))) (retQ fun _ s' => At p R φ N s' g) X s1 := fun {s1} u h1 => by
+    refine wp_ev (rd4 s1.mem) ?_
+    obtain ⟨m', e1, h2⟩ := h1.cst hY hR he (nw (rd s1.mem (col e + 4)) ||| u)
+    exact wp_upd e1 (wp_pure h2)
+  refine wp_ev (rd4 s.mem) (wp_ite (fun _ => ?_) fun _ => wp_pure hA)
+  obtain ⟨-, k, ls, r1, r2, k1, l1, l2, -, -⟩ := hA.inv.rdConst hC he
+  refine wp_ev r2 (wp_retS (wp_seqS (wp_ite (fun _ => wp_ev r1 (wp_popS ?_)) fun _ => wp_pure (fin 1 hA))))
+  refine wp_while (fun vs s' => ∃ j u, j ≤ 14 ∧ vs = [nw k, nw 68719477384, nw (68719477272 + 8 * j), u, nw e] ∧ At p R φ N s' g) ?_ ⟨0, 1, by decide, rfl, hA⟩
+  rintro _ s2 ⟨j, u, hj, rfl, h2⟩
+  refine ⟨_, rfl, fun _ => fin u h2, fun q => ?_⟩
+  have q : 68719477272 + 8 * j < 68719477384 := by
+    refine (nw_lt (by omega) (by decide)).1 (Classical.byContradiction fun c => q (ite_eq_right c))
+  refine wp_ev (ld64_nw hC (k := 68719477272 + 8 * j) (by omega) (by omega) (by omega)) (wp_seqS (wp_ite (fun _ => wp_pure (wp_pure ⟨j + 1, 2, by omega, ?_, h2.dec⟩)) fun _ => wp_pure (wp_pure ⟨j + 1, u, by omega, ?_, h2.dec⟩)))
+  all_goals
+    show [nw k, nw 68719477384, nw (68719477272 + 8 * j) + 8, _, nw e] = _
+    rw [show (8 : W) = nw 8 from rfl, nw_add, show 68719477272 + 8 * j + 8 = 68719477272 + 8 * (j + 1) by omega]
+
 end
 
 end ConPanqueque.Lift.Sh
 
 #print axioms ConPanqueque.Lift.Sh.sc_nop_wp
+#print axioms ConPanqueque.Lift.Sh.sc_cval_wp
+#print axioms ConPanqueque.Lift.Sh.sc_isop_wp

@@ -84,10 +84,10 @@ theorem instE_ext (hA : A.Ext A') {i : Nat} (hi : i < A.nin) (e : Expr) : instE 
 
 theorem Facts.mono (h : Facts C env m D A) (hA : A.Ext A') (hD : Le D D') : Facts C env m D' A' := by
   obtain ⟨⟨f1, a1, b1⟩, ⟨f2, a2, b2⟩, h3, ⟨f4, a4, b4⟩, ⟨f5, a5, b5, c5⟩⟩ := h
-  refine ⟨⟨f1, a1, fun i e h1 h2 h3 => ?_⟩, ⟨f2, a2, fun a b h1 h2 h3 => ?_⟩, h3, ⟨f4, a4, fun i s u h1 h2 h3 h4 => ?_⟩, ⟨f5, a5, fun e t h1 h2 h3 h4 => ?_, fun c i h1 h2 h3 => ?_⟩⟩
+  refine ⟨⟨f1, a1, fun i e h1 h2 h3 => ?_⟩, ⟨f2, a2, fun a b h1 h2 h3 h4 => ?_⟩, h3, ⟨f4, a4, fun i s u h1 h2 h3 h4 => ?_⟩, ⟨f5, a5, fun e t h1 h2 h3 h4 => ?_, fun c i h1 h2 h3 => ?_⟩⟩
   · obtain ⟨q1, E, r, q2, q3, q4, q5, q6⟩ := b1 i e h1 h2 h3
     exact ⟨Nat.lt_of_lt_of_le q1 hA.nin, E, r, q2, hD _ _ q3, q4, q5, by rw [instE_ext hA q1]; exact hD _ _ q6⟩
-  · obtain ⟨E, F, q1, q2, q3⟩ := b2 a b h1 h2 h3
+  · obtain ⟨E, F, q1, q2, q3⟩ := b2 a b h1 h2 h3 h4
     exact ⟨E, F, hD _ _ q1, hD _ _ q2, q3⟩
   · obtain ⟨U, r, q1, q2, q3, q4⟩ := b4 i s u h1 h2 h3 h4
     exact ⟨U, r, hD _ _ q1, q2, q3, by rw [hA.name]; exact q4.mono hD⟩
