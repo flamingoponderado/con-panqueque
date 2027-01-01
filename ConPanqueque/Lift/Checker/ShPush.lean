@@ -62,6 +62,14 @@ theorem Stq.sta {m m' : W → W} {g g' : Gs} (h : Stq m m' g g') : Sta m m' g g'
 theorem Sta.refl (m : W → W) (g : Gs) : Sta m m g g := (Stq.refl m g).sta
 theorem Sta.trans {m m' m'' : W → W} {g g' g'' : Gs} (h : Sta m m' g g') (h' : Sta m' m'' g' g'') : Sta m m'' g g'' := ⟨h.toStp.trans h'.toStp, fun k h1 h2 => (h'.all k h1 h2).trans (h.all k h1 h2)⟩
 
+/-- **A step with walks of its own**: the parameters and the whole stack are as they were, walks may have been begun and ended. -/
+structure Stw (m m' : W → W) (g g' : Gs) : Prop extends Sta m m' g g' where
+  par : ∀ k, Par k → m' (nw k) = m (nw k)
+
+theorem Stq.stw {m m' : W → W} {g g' : Gs} (h : Stq m m' g g') : Stw m m' g g' := ⟨h.sta, h.par⟩
+theorem Stw.refl (m : W → W) (g : Gs) : Stw m m g g := (Stq.refl m g).stw
+theorem Stw.trans {m m' m'' : W → W} {g g' g'' : Gs} (h : Stw m m' g g') (h' : Stw m' m'' g' g'') : Stw m m'' g g'' := ⟨h.toSta.trans h'.toSta, fun k hk => (h'.par k hk).trans (h.par k hk)⟩
+
 /-! ## Parts of the invariant under more terms -/
 
 section
