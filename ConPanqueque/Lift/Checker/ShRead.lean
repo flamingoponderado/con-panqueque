@@ -153,6 +153,14 @@ theorem mkConst_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : Drop
   refine sc_mk_wp hY hS h hf (.inl (by decide)) (by decide) (by omega) hi (by decide) (fun n _ => .const hk hl) ⟨fun c => absurd c (by decide), fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_
   cases r; rfl
 
+/-- A variable: the number that comes out is its own. -/
+theorem mkFv_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {k d : Nat} {A : Expr} (hk : k < 2 ^ 32) (hd : g.D d = some A) :
+    wp (Nm.l_sc_mk p.C (nw 14) (nw k) (nw d) (nw 0)) (MkN p s g fun n => .fvar n A) X s := by
+  have rd := h.rows.Rng hd
+  refine sc_mk_wp hY hS h hf (.inr rfl) (by decide) hk rd.ad.1 (by decide) (fun n q => .fvar hd (q.2.2 (.inr rfl))) ⟨fun _ c => absurd c (by decide), fun c => absurd c (by decide), fun _ => rd.2⟩ fun n e r => ?_
+  cases r with
+  | fvar h1 _ => rw [hd] at h1; cases h1; rfl
+
 theorem mkNat_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {x : Nat} (hx : x < 2 ^ 32) :
     wp (Nm.l_sc_mk p.C (nw 8) (nw x) (nw 0) (nw 0)) (Mk p s g (.lit (.natVal x))) X s := by
   refine sc_mk_wp hY hS h hf (.inl (by decide)) (by decide) hx (by decide) (by decide) (fun n _ => .nat) ⟨fun _ c => absurd c (by decide), fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_

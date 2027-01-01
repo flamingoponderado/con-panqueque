@@ -173,7 +173,7 @@ theorem sc_sz_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hR : Clo R) 
     have fin : ∀ (a : W) (z : Nat) (s1 : St σ), z ≤ 2 ^ 40 → At p R φ N s1 g → wp ((if 256 < [a, nw z, nw e].getD 1 0 then PM.pure (SR.norm ([a, nw z, nw e].set 1 256)) else PM.pure (SR.norm [a, nw z, nw e])).seqS fun x =>
         PM.upd (fun m => st32 p.C m (214748366848 + x.getD 2 0 <<< (4 : Nat) + 4) (x.getD 1 0)) (PM.pure (SR.retv (x.getD 1 0)))) (retQ (SzQ p R φ N g)) X s1 := fun a z s1 hz hA1 => by
       have put : ∀ z, z ≤ 256 → wp (PM.upd (fun m => st32 p.C m (214748366848 + nw e <<< (4 : Nat) + 4) (nw z)) (PM.pure (SR.retv (nw z)))) (retQ (SzQ p R φ N g)) X s1 := fun z hz => by
-        have := hA1.inv.put hY.fr hC (o := 4) (w := z) he ⟨by omega, by omega, fun c => absurd c (by decide), fun c => absurd c (by decide), fun _ => ?_, fun _ _ c => by omega, fun c => by omega⟩
+        have := hA1.inv.put hY.fr hC (o := 4) (w := z) he ⟨by omega, by omega, fun c => absurd c (by decide), fun c => absurd c (by decide), fun _ _ c => by omega, fun c => by omega⟩ (fun _ => ?_)
           fun h1 c => by unfold Big at c; omega
         · rw [nw_shl (by omega), show (214748366848 : W) = nw 214748366848 from rfl, show (4 : W) = nw 4 from rfl, nw_add, nw_add]
           exact wp_upd (st32_w hC _ (by omega) (by omega) (by omega)) (wp_pure ⟨z, rfl, hz, this.1, hR _ _ _ _ hA1.r this.2, hA1.ffi, hA1.clk⟩)
