@@ -185,7 +185,7 @@ theorem FInv.denK (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
     (ld8_congr (hm _ (by unfold AreaG; have e : (align8 ((2147483648 : W) <<< (4 : Nat) + 12)).toNat = 34359738376 := by decide
                          omega))).trans h.z
   have hden : Nd.DenC C m' (cutN fs.atoms S.keep) B := fun N h1 h2 => (h.den N h1 h2).imp fun _ => Nd.den_memB h.bN mn
-  exact Nd.den_back2 zz hden (cutN_ext _ _) hx (Nd.den_memB h.bN mn hd)
+  exact Nd.den_back2 zz hden hx (cutN_ext _ _) (Nd.den_memB h.bN mn hd)
 
 /-- **`nm_check` keeps the invariant.** -/
 theorem FInv.checkF {f : W → W} (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) (hφ : SameF s.ffi s'.ffi) (hm : ∀ q, AreaG q → s'.mem q = s.mem q)

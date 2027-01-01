@@ -478,7 +478,7 @@ theorem cts (h : Old C S Lp Rl nn I ns ct cfg φ0 m0 A0 env B D0) : Cts σ (pq C
       have := congrArg BitVec.toNat c
       rw [nw64 (by unfold OwnK at hk; omega), rn] at this; unfold OwnK at hk; omega
     have L : Lvs C S m0 A0 s'.mem g.A := ⟨i.old.ext, ⟨i.old.rep.1.frame h.hA.domL a1, fun p ps q => (i.old.rep.2.1 p ps q).frame i.old.rep.1.n26 (.refl _) fun q hq => a1 q (.inr (.inl hq.ls)),
-      litRep_rem h.hA.domL.reg i.old.rep.2.2 rfl rfl fun q _ hq => h5 q hq⟩, i.old.leq.frame h.hA.domL (.refl _) a2, fun q hq => (h5 q fun c => hq (.inr (.inr (.inr c)))).trans (i.old.same q hq)⟩
+      litRep_rem h.hA.domL.reg i.old.rep.2.2 rfl rfl fun q _ hq => h5 q hq⟩, i.old.leq.frame h.hA.domL (.refl _) a2, fun q hq => (h5 q fun c => hq (.inr (.inr (.inr c)))).trans (i.old.same q hq), i.old.inj⟩
     exact ⟨rfl, h3, i.lev (A' := g.A) (Dm.of h.hA) (.refl _) L fun k hk _ => a3 k hk, stq_lev i (.refl _) fun k hk => a3 k (.inl hk), h2⟩
 end
 end ConPanqueque.Lift.Sh

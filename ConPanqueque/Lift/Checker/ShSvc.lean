@@ -5,6 +5,7 @@ import ConPanqueque.Lift.Checker.NfEng
 import ConPanqueque.Lift.Checker.Case3
 import ConPanqueque.Lift.Checker.LnBase
 import ConPanqueque.Lift.Checker.NatDivmod
+import ConPanqueque.Lift.Checker.InferAtom
 
 /-!
 # the old program's functions on levels, as the core uses them
@@ -34,6 +35,7 @@ structure Lvs (C : Ctx) (S : SPar) (m0 : W → W) (A0 : Atoms) (m : W → W) (A 
   rep : RepsN C S m A
   leq : LeqRep C m A
   same : ∀ q, ¬ Wm q → m q = m0 q
+  inj : A0.Inj → A.Inj
 
 theorem own_lvA {q : W} (h : LvA q) : ¬ OwnK q.toNat := by have := h.num; unfold OwnK; omega
 theorem own_ltA {q : W} (h : Lit.LtA q) : ¬ OwnK q.toNat := by have := h.num; unfold OwnK; omega
@@ -54,12 +56,12 @@ theorem litRep_rem (hC : Region.Dom C) {keep : Nat} (h : Lit.LitRep C keep m A) 
     have e6 : Blob.pL.toNat = 176901062656 := rfl
     rw [c] at hq; unfold Blob.BlOwn T8.Own at hq; rw [r] at hq; omega
 
-theorem Lvs.start (h : RepsN C S m0 A0) (hl : LeqRep C m0 A0) : Lvs C S m0 A0 m0 A0 := ⟨.refl _, h, hl, fun _ _ => rfl⟩
+theorem Lvs.start (h : RepsN C S m0 A0) (hl : LeqRep C m0 A0) : Lvs C S m0 A0 m0 A0 := ⟨.refl _, h, hl, fun _ _ => rfl, id⟩
 
 /-- **The core's own words** do not matter to it. -/
 theorem Lvs.own (hD : DomL C) (h : Lvs C S m0 A0 m A) (e : ∀ q : W, ¬ OwnK q.toNat → m' q = m q) : Lvs C S m0 A0 m' A :=
   ⟨h.ext, ⟨h.rep.1.frame hD fun q hq => e q (own_lvA hq), fun p ps q => (h.rep.2.1 p ps q).frame h.rep.1.n26 (.refl _) fun q hq => e q (own_lvA (.inr (.inl hq.ls))), h.rep.2.2.frame hD.reg rfl rfl fun q hq => e q (own_ltA hq)⟩,
-    h.leq.frame hD (.refl _) fun q hq => e q (own_leq hq), fun q hq => (e q fun c => hq (.inr (.inr (.inl c)))).trans (h.same q hq)⟩
+    h.leq.frame hD (.refl _) fun q hq => e q (own_leq hq), fun q hq => (e q fun c => hq (.inr (.inr (.inl c)))).trans (h.same q hq), h.inj⟩
 
 theorem Lvs.fr (hD : DomL C) : Fr (Lvs C S m0 A0) := fun _ _ _ h e => h.own hD fun q hq => by
   have := e q.toNat q.isLt hq
@@ -67,9 +69,9 @@ theorem Lvs.fr (hD : DomL C) : Fr (Lvs C S m0 A0) := fun _ _ _ h e => h.own hD f
 
 /-- **A function on levels**: more levels, in their own words. -/
 theorem Lvs.step (hD : DomL C) (h : Lvs C S m0 A0 m A) (hx : A.Ext A') (e1 : A'.lit = A.lit) (e2 : A'.litR = A.litR) (hr : Reps C m' A') (hn : ∀ p ps, NmL C m A p ps → NmL C m' A' p ps)
-    (e : ∀ q, ¬ LvA q → ¬ OwnK q.toNat → m' q = m q) : Lvs C S m0 A0 m' A' :=
+    (hi : A.Inj → A'.Inj) (e : ∀ q, ¬ LvA q → ¬ OwnK q.toNat → m' q = m q) : Lvs C S m0 A0 m' A' :=
   ⟨h.ext.trans hx, ⟨hr, fun p ps q => hn p ps (h.rep.2.1 p ps q), h.rep.2.2.frame hD.reg e1 e2 fun q hq => e q (fun c => Lvl.LvA.nlt c hq) (own_ltA hq)⟩,
-    h.leq.frame hD hx fun q hq => e q (fun c => lvA_leq c hq) (own_leq hq), fun q hq => (e q (fun c => hq (.inl c)) fun c => hq (.inr (.inr (.inl c)))).trans (h.same q hq)⟩
+    h.leq.frame hD hx fun q hq => e q (fun c => lvA_leq c hq) (own_leq hq), fun q hq => (e q (fun c => hq (.inl c)) fun c => hq (.inr (.inr (.inl c)))).trans (h.same q hq), fun q => hi (h.inj q)⟩
 
 end
 
@@ -131,13 +133,13 @@ abbrev pq (C : Ctx) (S : SPar) (m0 : W → W) (A0 : Atoms) (env : Env) (B : Nat)
 
 /-- **What a function on levels leaves.** -/
 theorem nx_lev (hA : DomAll C) {s s' : St σ} {g : Gs} {A' : Atoms} {Q : Gs → W → Prop} {w : W} (h : Inv (pq C S m0 A0 env B D0) s.mem g) (hφ : SameF s.ffi s'.ffi) (hx : g.A.Ext A') (e1 : A'.lit = g.A.lit) (e2 : A'.litR = g.A.litR)
-    (hr : Reps C s'.mem A') (hn : ∀ p ps, NmL C s.mem g.A p ps → NmL C s'.mem A' p ps) (e : ∀ q, ¬ LvA q → s'.mem q = s.mem q) (hQ : Q { g with A := A' } w) : Nx (pq C S m0 A0 env B D0) s g Q w s' :=
-  ⟨{ g with A := A' }, h.lev (Dm.of hA) hx (Lvs.step hA.domL h.old hx e1 e2 hr hn fun q q1 _ => e q q1) fun _ hk _ => e _ (k_lvA hk).1, stq_lev h hx fun _ hk => e _ (k_lvA (.inl hk)).1, hφ, hQ⟩
+    (hr : Reps C s'.mem A') (hn : ∀ p ps, NmL C s.mem g.A p ps → NmL C s'.mem A' p ps) (hi : g.A.Inj → A'.Inj) (e : ∀ q, ¬ LvA q → s'.mem q = s.mem q) (hQ : Q { g with A := A' } w) : Nx (pq C S m0 A0 env B D0) s g Q w s' :=
+  ⟨{ g with A := A' }, h.lev (Dm.of hA) hx (Lvs.step hA.domL h.old hx e1 e2 hr hn hi fun q q1 _ => e q q1) fun _ hk _ => e _ (k_lvA hk).1, stq_lev h hx fun _ hk => e _ (k_lvA (.inl hk)).1, hφ, hQ⟩
 
 /-- **What a comparison of levels leaves.** -/
 theorem nx_leq (hA : DomAll C) {s s' : St σ} {g : Gs} {Q : Gs → W → Prop} {w : W} (h : Inv (pq C S m0 A0 env B D0) s.mem g) (hs : Nf.LeqSt C g.A s.mem s.ffi s') (hQ : Q g w) : Nx (pq C S m0 A0 env B D0) s g Q w s' :=
   ⟨g, h.lev (A' := g.A) (Dm.of hA) (.refl _) ⟨h.old.ext, ⟨h.old.rep.1.frame hA.domL fun q hq => hs.out q (lvA_leq hq), fun p ps q => (h.old.rep.2.1 p ps q).frame h.old.rep.1.n26 (.refl _) fun q hq => hs.out q (lvA_leq (.inr (.inl hq.ls))),
-      h.old.rep.2.2.frame hA.domL.reg rfl rfl fun q hq => hs.out q (ltA_leq hq)⟩, hs.rep, fun q hq => (hs.out q fun c => hq (.inr (.inl c))).trans (h.old.same q hq)⟩ fun _ hk _ => hs.out _ (k_lvA hk).2,
+      h.old.rep.2.2.frame hA.domL.reg rfl rfl fun q hq => hs.out q (ltA_leq hq)⟩, hs.rep, fun q hq => (hs.out q fun c => hq (.inr (.inl c))).trans (h.old.same q hq), h.old.inj⟩ fun _ hk _ => hs.out _ (k_lvA hk).2,
     stq_lev h (.refl _) fun _ hk => hs.out _ (k_lvA (.inl hk)).2, hs.ffi, hQ⟩
 
 /-- The names of a list, when the lists are as they were. -/
@@ -177,7 +179,9 @@ theorem svc (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hok : A0.OK) {sl :
     have sp := Lvl.addLvl_spec (Lvl.atI g.A i (g.A.lvl l)) hr.lv.ok
     rw [h2] at sp
     have x1 : Lvl.LExt g.A a' := sp.ext
-    exact nx_lev hA h h1 x1.ext x1.lit x1.litR h3 (nmL_li hr x1.ext h4) (fun q hq => h4 q fun c => hq (.inl c)) ⟨j, rfl, sp.lt, sp.eq⟩
+    exact nx_lev hA h h1 x1.ext x1.lit x1.litR h3 (nmL_li hr x1.ext h4) (fun hI => (Lvl.lvlOps_keepsInj fun _ _ => 0).linst g.A a' l i j hI (by
+      show (open Classical in if Lvl.LvOK g.A then Except.ok (Lvl.addLvl (Lvl.atI g.A i (g.A.lvl l)) g.A) else Except.error NM.L2.Err.internal) = _
+      rw [ite_eq_left hr.lv.ok, h2])) (fun q hq => h4 q fun c => hq (.inl c)) ⟨j, rfl, sp.lt, sp.eq⟩
   ls := fun X s g l i hY h ht hf hl hi => by
     have hr := h.old.rep.1
     obtain ⟨t1, t2, t3⟩ := ht
@@ -188,9 +192,10 @@ theorem svc (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hok : A0.OK) {sl :
     rw [e0] at t1 t2 t3
     refine (Lvl.lsinst_wp hctx hA.domL (fun s => hY.cap 11 s (by decide)) hr hl hi hf (b := s.mem Stores.GSS) ⟨by omega, by omega, by omega⟩ rfl).imp ?_ fun _ _ _ x => x
     rintro w s' ⟨h1, j, a', h2, rfl, h3, h4, h5, h6, h8⟩
-    have sp := ((Lvl.lvlOps_ok fun _ _ => 0).lsinst g.A a' l i j hl hi (by
+    have ej : (Lvl.lvlOps fun _ _ => 0).lsinst g.A l i = Except.ok (j, a') := by
       show (open Classical in if Lvl.LvOK g.A then Except.ok (Lvl.addLs g.A l ((g.A.lvls l).map (Lvl.atI g.A i))) else Except.error NM.L2.Err.internal) = _
-      rw [ite_eq_left hr.lv.ok, h2]))
+      rw [ite_eq_left hr.lv.ok, h2]
+    have sp := (Lvl.lvlOps_ok fun _ _ => 0).lsinst g.A a' l i j hl hi ej
     obtain ⟨x1, x2, x3⟩ := sp
     have hl' := Lvl.addLs_lit g.A l ((g.A.lvls l).map (Lvl.atI g.A i)) hr.lv.ok
     rw [h2] at hl'
@@ -202,7 +207,7 @@ theorem svc (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hok : A0.OK) {sl :
       refine o _ (k_lvA hk).1 (fun c => hq ?_) fun c => hq ?_
       · unfold AreaT at c; rw [e, sb] at c; unfold Qt; omega
       · have := congrArg BitVec.toNat c; rw [e, gs] at this; unfold Qt; omega
-    have hP : Lvs C S m0 A0 s'.mem a' := Lvs.step hA.domL h.old x1 hl'.1 hl'.2 h3 h8 fun q q1 q2 => o q q1 (fun c => q2 (by unfold AreaT at c; rw [sb] at c; unfold OwnK; omega)) fun c => q2 (by rw [c, gs]; unfold OwnK; omega)
+    have hP : Lvs C S m0 A0 s'.mem a' := Lvs.step hA.domL h.old x1 hl'.1 hl'.2 h3 h8 (fun hI => (Lvl.lvlOps_keepsInj fun _ _ => 0).lsinst g.A a' l i j hI ej) fun q q1 q2 => o q q1 (fun c => q2 (by unfold AreaT at c; rw [sb] at c; unfold OwnK; omega)) fun c => q2 (by rw [c, gs]; unfold OwnK; omega)
     refine ⟨{ g with A := a' }, h.lev (Dm.of hA) x1 hP ok, ⟨⟨Le.refl _, x1, Nat.le_refl _, fun _ _ => rfl, rfl, fun n T hn => ?_, h4, fun k k1 k2 k3 => ?_⟩, fun k hk => ?_⟩, h1, j, rfl, x2, x3⟩
     · have r := h.rows.Rng hn; unfold Rng at r
       exact rd_congr (by unfold col; omega) (ok _ (.inl (by unfold OwnK col; omega)) (by unfold Qt col; omega))
@@ -238,7 +243,7 @@ theorem svc (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hok : A0.OK) {sl :
     have sp := Lvl.putLvl_spec hr.lv.ok (hL.kids (Nat.le_refl _))
     rw [h2] at sp
     have x1 : Lvl.LExt g.A a' := sp.ext
-    exact nx_lev hA h h1 x1.ext x1.lit x1.litR (hr.lvl hA.domL h3 x1 h4) (nmL_li hr x1.ext fun q hq => h4 q fun c => hq (.inl c)) (fun q hq => h4 q fun c => hq (.inl (.inl c))) ⟨j, rfl, sp.lt, sp.eq⟩
+    exact nx_lev hA h h1 x1.ext x1.lit x1.litR (hr.lvl hA.domL h3 x1 h4) (nmL_li hr x1.ext fun q hq => h4 q fun c => hq (.inl c)) (fun hI => by have := _root_.ConPanqueque.Lift.Lvl.putLvl_inj hr.lv.ok (hL.kids (Nat.le_refl _)) hI; rwa [h2] at this) (fun q hq => h4 q fun c => hq (.inl (.inl c))) ⟨j, rfl, sp.lt, sp.eq⟩
   nz := fun X s g l h hl => by
     have := lv_never_zero_wp (X := X) hctx (s.clock + 1) s g.A l h.old.rep.1.lv hl (Nat.lt_succ_self _)
     rwa [Fd_never hctx] at this
@@ -258,10 +263,10 @@ theorem svc (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hok : A0.OK) {sl :
     refine (Lvl.inst_mk_wp hA.domL (fun s => hY.cap 11 s (by decide)) (fun s => hY.cap 1 s (by decide)) hr hf hq hu).imp ?_ fun _ _ _ x => x
     rintro w s' ⟨h1, i, a', h2, rfl, h3, h4⟩
     have hk := hok.ext h.old.ext
-    obtain ⟨x1, x2, x3, -⟩ := Lvl.addInst_ok hk.nin hk.inst0 h2
+    obtain ⟨x1, x2, x3, x4⟩ := Lvl.addInst_ok hk.nin hk.inst0 h2
     have hl := addInst_lit g.A ps u
     rw [h2] at hl
-    exact nx_lev hA h h1 x1 hl.1 hl.2 h3 (fun p ps q => q.frame hr.n26 x1 fun q hq => h4 q fun c => c.num.1 hq) (fun q hq => h4 q fun c => hq (c.elim (fun c => .inr (.inl (.inl (by omega)))) fun c => c.lv)) ⟨i, rfl, x2, x3⟩
+    exact nx_lev hA h h1 x1 hl.1 hl.2 h3 (fun p ps q => q.frame hr.n26 x1 fun q hq => h4 q fun c => c.num.1 hq) x4 (fun q hq => h4 q fun c => hq (c.elim (fun c => .inr (.inl (.inl (by omega)))) fun c => c.lv)) ⟨i, rfl, x2, x3⟩
   ll := fun X s g b l hY h hf hn h4 h1 h2 hl => by
     have hr := h.old.rep.1
     have hk := hok.ext h.old.ext
@@ -271,7 +276,7 @@ theorem svc (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hok : A0.OK) {sl :
       show wp (Nm.s_ll_mk C _ _ _).1 _ _ _
       dsimp only [Nm.s_ll_mk]
       refine wp_ite (fun _ => wp_pure ?_) fun q => absurd rfl q
-      exact nx_lev hA h (.refl _) (.refl _) rfl rfl hr (fun _ _ q => q) (fun _ _ => rfl) ⟨0, rfl, hk.nls, hk.lvls0⟩
+      exact nx_lev hA h (.refl _) (.refl _) rfl rfl hr (fun _ _ q => q) id (fun _ _ => rfl) ⟨0, rfl, hk.nls, hk.lvls0⟩
     have e : (nw b).toNat = b := nw64 (by omega)
     obtain ⟨r, P, hP, h26, R1, R2⟩ := hr.ls
     have nl := hr.nl.1
@@ -295,10 +300,10 @@ theorem svc (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hok : A0.OK) {sl :
         · rw [g, hj2]
         · rw [hj1] at g; exact absurd g (by decide)
       exact nx_lev hA h f5 (.refl _) rfl rfl ⟨lv5, ⟨r, P, hP, h26, L5, R2.move (.refl _) rfl (fun _ _ => rfl) hfr⟩, ml5, mls5, hr.mi.frame hA.domL hr.ls.nin rfl (Nat.le_refl _) fun q c => hfr q c.nll⟩
-        (fun p ps q => q.move h26 R1 L5 (.refl _) fun _ _ => rfl) hlv ⟨j, rfl, hj, hjV⟩
+        (fun p ps q => q.move h26 R1 L5 (.refl _) fun _ _ => rfl) id hlv ⟨j, rfl, hj, hjV⟩
     · have hx' := Lvl.pushLs_ext g.A (l.map g.A.lvl)
       exact nx_lev hA h f5 hx' rfl rfl ⟨lv5.push _, ⟨r', P', hP', h26'', L5, R2.move hx' rfl hr' hfr⟩, ml5.frame hA.domL hx' fun _ _ => rfl, mls5.frame hA.domL hx' fun _ _ => rfl,
-        hr.mi.frame hA.domL hr.ls.nin rfl hx'.nls fun q c => hfr q c.nll⟩ (fun p ps q => q.move h26 R1 L5 hx' hr') hlv ⟨g.A.nls, rfl, Nat.lt_succ_self _, ite_eq_left rfl⟩
+        hr.mi.frame hA.domL hr.ls.nin rfl hx'.nls fun q c => hfr q c.nll⟩ (fun p ps q => q.move h26 R1 L5 hx' hr') (fun hI => ⟨hI.lvl, L5.inj, hI.inst, hI.name, hI.lit⟩) hlv ⟨g.A.nls, rfl, Nat.lt_succ_self _, ite_eq_left rfl⟩
 
 end
 
