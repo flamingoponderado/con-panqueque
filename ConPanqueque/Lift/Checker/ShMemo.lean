@@ -83,7 +83,7 @@ variable {σ : Type} {p : Pm} {X : MlS → W → St σ → Prop}
 
 /-- **`sc_walk`.** -/
 theorem sc_walk_wp (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) (hf : DropOk s.ffi relName) (φ : Mng) :
-    wp (Nm.l_sc_walk p.C) (fun _ s' => Inv p s'.mem (g.walk φ) ∧ Stp s.mem s'.mem g (g.walk φ) ∧ s'.ffi = s.ffi ∧ s'.mem (nw 68720001024) = nw (g.gn + 1) ∧ ∀ k, k < 2 ^ 64 → k ≠ 68720001024 → k ≠ 68720001104 → s'.mem (nw k) = s.mem (nw k)) X s := by
+    wp (Nm.l_sc_walk p.C) (fun _ s' => Inv p s'.mem (g.walk φ) ∧ Sta s.mem s'.mem g (g.walk φ) ∧ s'.ffi = s.ffi ∧ s'.mem (nw 68720001024) = nw (g.gn + 1) ∧ ∀ k, k < 2 ^ 64 → k ≠ 68720001024 → k ≠ 68720001104 → s'.mem (nw k) = s.mem (nw k)) X s := by
   have hC := hY.dm
   have hg := h.walks.num
   show wp (PM.ev (fun s => ld64 p.C s.mem (nw 68720001104)) _) _ _ _
@@ -96,7 +96,7 @@ theorem sc_walk_wp (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) (hf :
     rw [upd_nw _ _ (by omega) hk, upd_nw _ _ (by omega) hk]
   have o : ∀ k, k < 2 ^ 64 → k ≠ 68720001024 → k ≠ 68720001104 → upd1 (upd1 s.mem (nw 68720001024) (nw (g.gn + 1))) (nw 68720001104) (nw (g.gn + 1)) (nw k) = s.mem (nw k) := fun k h1 h2 h3 => by rw [ev k h1, ite_eq_right h3, ite_eq_right h2]
   obtain ⟨i1, i2⟩ := h.walk hY.fr hC φ c (by rw [ev _ (by omega), ite_eq_left rfl]) o
-  exact ⟨i1, i2, rfl, (ev 68720001024 (by omega)).trans (by rw [ite_eq_right (by omega), ite_eq_left rfl]), o⟩
+  exact ⟨i1, ⟨i2, fun k h1 h2 => o k (by omega) (by omega) (by omega)⟩, rfl, (ev 68720001024 (by omega)).trans (by rw [ite_eq_right (by omega), ite_eq_left rfl]), o⟩
 
 /-! ## Looking up, keeping -/
 

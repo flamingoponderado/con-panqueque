@@ -54,6 +54,14 @@ theorem Stq.trans (h : Stq m m' g g') (h' : Stq m' m'' g' g'') : Stq m m'' g g''
   ⟨h.toStp.trans h'.toStp, fun k hk => (h'.par k hk).trans (h.par k hk), fun k h1 h2 => (h'.all k h1 h2).trans (h.all k h1 h2), h'.gn'.trans h.gn', h'.wk'.trans h.wk'⟩
 end
 
+/-- **A step that leaves the whole stack as it was**; walks may have been begun, and the parameters are anything. -/
+structure Sta (m m' : W → W) (g g' : Gs) : Prop extends Stp m m' g g' where
+  all : ∀ k, 143881404416 ≤ k → k < 148176371712 → m' (nw k) = m (nw k)
+
+theorem Stq.sta {m m' : W → W} {g g' : Gs} (h : Stq m m' g g') : Sta m m' g g' := ⟨h.toStp, h.all⟩
+theorem Sta.refl (m : W → W) (g : Gs) : Sta m m g g := (Stq.refl m g).sta
+theorem Sta.trans {m m' m'' : W → W} {g g' g'' : Gs} (h : Sta m m' g g') (h' : Sta m' m'' g' g'') : Sta m m'' g g'' := ⟨h.toStp.trans h'.toStp, fun k h1 h2 => (h'.all k h1 h2).trans (h.all k h1 h2)⟩
+
 /-! ## Parts of the invariant under more terms -/
 
 section
@@ -163,6 +171,12 @@ theorem Stq.of_eq (h : Inv p m g) (e : ∀ k, k < 2 ^ 64 → (Par k ∨ k = 6871
   ⟨⟨Le.refl _, Atoms.Ext.refl _, Nat.le_refl _, fun _ _ => rfl, rfl, fun q => q.congr h.opn h.rows fun j h1 h2 => e j (by unfold col at h2; omega) (.inr (.inr (.inr ⟨h1, h2⟩))),
     e _ (by decide) (.inr (.inl rfl)), fun k h1 _ h2 => e k (by omega) (.inr (.inr (.inl ⟨h1, h2⟩)))⟩,
     fun k hk => e k (by unfold Par at hk; omega) (.inl hk), fun k h1 h2 => e k (by omega) (.inr (.inr (.inl ⟨h1, h2⟩))), rfl, rfl⟩
+
+/-- The parameters of the walks may be set. -/
+theorem Inv.par (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) (e : ∀ k, k < 2 ^ 64 → ¬ Par k → m' (nw k) = m (nw k)) : Inv p m' g ∧ Sta m m' g g :=
+  ⟨h.quiet hP hC fun k hk hn => e k hk fun c => hn (by unfold Par at c; unfold Qt; omega),
+    ⟨⟨Le.refl _, Atoms.Ext.refl _, Nat.le_refl _, fun _ _ => rfl, rfl, fun q => q.congr h.opn h.rows fun j h1 h2 => e j (by unfold col at h2; omega) (by unfold col at h1; unfold Par; omega),
+      e _ (by decide) (by unfold Par; omega), fun k h1 _ h2 => e k (by omega) (by unfold Par; omega)⟩, fun k h1 h2 => e k (by omega) (by unfold Par; omega)⟩⟩
 end
 
 /-! ## A new term -/
