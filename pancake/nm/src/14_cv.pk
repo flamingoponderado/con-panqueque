@@ -750,6 +750,8 @@ fun nm_check(err, ty, vl, kind) {
   { var so = 0; var er = 0; //#C sc_try
     try so = sc_try(ty, vl, kind) catch Err => er { so = 0; //#C sc_throw
     }
+    // (a store that is full is full for both ways)
+    if er { if er != E_SC { throw Err er; } }
     st G_SS, SSB; st G_CHEAP, 0;
     if so { //#C sc_ok
       return 0; } };

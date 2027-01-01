@@ -166,7 +166,7 @@ noncomputable def appR (C : Ctx) (κ : Kd) (i : Nat) (v_1 v_2 n a : W) (x : List
 
 /-- The text of `sk_new` and `sn_new`. -/
 noncomputable def newP (C : Ctx) (κ : Kd) (a0 a1 a2 a3 : W) : PM σ W :=
-  if nw (κ.lo + 8388592) ≤ a0 then PM.throw (nm [69, 114, 114]) 11
+  if nw (κ.lo + 8388592) ≤ a0 then PM.throw (nm [69, 114, 114]) 22
   else
     PM.ev (fun x => ld64 C x.mem (a2 <<< (4 : Nat) + nw 8)) fun v_1 =>
       PM.ev (fun x => ld64 C x.mem (a3 <<< (4 : Nat) + nw 8)) fun v_2 => (appR C κ 0 v_1 v_2 a0 a2 [a1, a2, a3]).retS
@@ -174,7 +174,7 @@ noncomputable def newP (C : Ctx) (κ : Kd) (a0 a1 a2 a3 : W) : PM σ W :=
 /-- It is not there: it is made. -/
 noncomputable def appE (C : Ctx) (κ : Kd) (x : List W) : PM σ SR :=
   PM.ev (fun s => ld64 C s.mem (nw κ.cn)) fun v =>
-    if nw (κ.lo + 8388592) ≤ v then PM.throw (nm [69, 114, 114]) 11
+    if nw (κ.lo + 8388592) ≤ v then PM.throw (nm [69, 114, 114]) 22
     else
       PM.upd (fun x_1 => st32 C x_1 (x.getD 0 0) v)
         (PM.ev (fun x_1 => ld64 C x_1.mem (x.getD 3 0 <<< (4 : Nat) + nw 8)) fun v_1 =>

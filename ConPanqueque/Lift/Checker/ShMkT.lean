@@ -64,7 +64,7 @@ noncomputable def mkR4 (C : Ctx) (x : List W) : PM σ SR :=
 /-- It is not there: it is made. -/
 noncomputable def mkE (C : Ctx) (κ : Kd) (x : List W) : PM σ SR :=
   PM.ev (fun x => ld64 C x.mem (nw κ.cn)) fun v =>
-    if nw (κ.lo + 8388592) ≤ v then PM.throw (nm [69, 114, 114]) 11
+    if nw (κ.lo + 8388592) ≤ v then PM.throw (nm [69, 114, 114]) 22
     else
       PM.upd (fun x_1 => st32 C x_1 (x.getD 0 0) v)
         (PM.popS (fun vs => vs.tail.tail)

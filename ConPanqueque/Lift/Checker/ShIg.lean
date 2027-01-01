@@ -33,7 +33,7 @@ noncomputable def igB (C : Ctx) (rc : W → W → PM σ W) (PF : W → W → W �
 noncomputable def mwP (C : Ctx) (B : List W → PM σ SR) (x : List W) : PM σ SR :=
   PM.ev (fun s => ld64 C s.mem 68720001024) fun g => PM.ev (fun s => ld64 C s.mem (mslot (mkey (x.getD 1 0) (x.getD 2 0)))) fun v1 =>
     PM.popS (fun vs => vs.tail.tail.tail) ((gmP C (mkey (x.getD 1 0) (x.getD 2 0)) g v1 x).seqS fun x =>
-      if 65520 ≤ x.getD 5 0 then PM.throw (nm [69, 114, 114]) 11 else PM.popS List.tail ((B x).seqS (mputP C)))
+      if 65520 ≤ x.getD 5 0 then PM.throw (nm [69, 114, 114]) 22 else PM.popS List.tail ((B x).seqS (mputP C)))
 
 variable {p : Pm} {R : (W → W) → Gs → Prop} {φ : HolFfiState σ} {N : Nat} {X : MlS → W → St σ → Prop}
 

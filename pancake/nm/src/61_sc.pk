@@ -88,7 +88,7 @@ fun sc_init() {
 }
 inline fun sc_tick() {
   var f = ld64 G_SCF;
-  if f == 0 { throw Err E_CAP; }
+  if f == 0 { throw Err E_SC; }
   st G_SCF, f - 1;
   return 0;
 }
@@ -103,7 +103,7 @@ fun sn_clear(bits) {
 }
 fun sn_grow() {
   var bits = (64 - (ld64 G_SNS)) + 1;
-  if bits >+ 27 { throw Err E_CAP; }
+  if bits >+ 27 { throw Err E_SC; }
   sn_clear(bits);
   var id = N3 + 1; var e = ld64 G_SNN; var sh = 64 - bits; var end = SNTB + (4 << bits);
   while id <+ e {
@@ -129,7 +129,7 @@ fun sk_clear(bits) {
 }
 fun sk_grow() {
   var bits = (64 - (ld64 G_SKS)) + 1;
-  if bits >+ 27 { throw Err E_CAP; }
+  if bits >+ 27 { throw Err E_SC; }
   sk_clear(bits);
   var id = N1 + 1; var e = ld64 G_SKN; var sh = 64 - bits; var end = SKTB + (4 << bits);
   while id <+ e {
@@ -229,7 +229,7 @@ inline fun sc_mka(a, b) {
 inline fun sc_keep(p, e, r, x) {
   if (r >=+ N1) & (e <+ N1) {
     var n = ld64 G_SLN;
-    if n >=+ 0x4000000 { throw Err E_CAP; }
+    if n >=+ 0x4000000 { throw Err E_SC; }
     st SCLG + (n << 3), p; st G_SLN, n + 1;
   }
   st32 p, x;
@@ -237,7 +237,7 @@ inline fun sc_keep(p, e, r, x) {
 }
 // the closed ones
 inline fun sk_new(n, k0, a, b) {
-  if n >=+ (N1 + 0x007FFFF0) { throw Err E_CAP; }
+  if n >=+ (N1 + 0x007FFFF0) { throw Err E_SC; }
   var wa = ld64 ((a << 4) + 8); var wb = ld64 ((b << 4) + 8);
   var c = a; if ((wa >>> 32) & 255) == N_APP { c = wa & 0xFFFFFFFF; }
   var rng = wa >>> 48; if (wb >>> 48) >+ rng { rng = wb >>> 48; }
@@ -260,7 +260,7 @@ fun sk_appt(k0, a, b) {
     if s == (SKTB + (4 << (64 - (ld64 G_SKS)))) { s = SKTB; }
   }
   var n = ld64 G_SKN;
-  if n >=+ (N1 + 0x007FFFF0) { throw Err E_CAP; }
+  if n >=+ (N1 + 0x007FFFF0) { throw Err E_SC; }
   st32 s, n;
   var wa = ld64 ((a << 4) + 8); var wb = ld64 ((b << 4) + 8);
   var c = a; if ((wa >>> 32) & 255) == N_APP { c = wa & 0xFFFFFFFF; }
@@ -294,7 +294,7 @@ fun sk_mk(tag, a, b, c) {
     if s == (SKTB + (4 << (64 - (ld64 G_SKS)))) { s = SKTB; }
   }
   var n = ld64 G_SKN;
-  if n >=+ (N1 + 0x007FFFF0) { throw Err E_CAP; }
+  if n >=+ (N1 + 0x007FFFF0) { throw Err E_SC; }
   st32 s, n;
   var rng = 0;
   if tag == N_BVAR { rng = a + 1; if rng >+ 65535 { rng = 65535; } }
@@ -323,9 +323,9 @@ inline fun sc_open(d) {
   var n = ld32 h;
   st32 h, n + 1;
   if n { v = sc_mk(N_FV2, n, d, 0); }
-  if (ld32 (SCB + (v << 4) + 4)) != 0 { throw Err E_INTERNAL; }   // (never: it would be open already)
+  if (ld32 (SCB + (v << 4) + 4)) != 0 { throw Err E_SC; }   // (never: it would be open already)
   var l = ld64 G_SOD;
-  if l >=+ 0x1000000 { throw Err E_CAP; }
+  if l >=+ 0x1000000 { throw Err E_SC; }
   st32 SOB + (l << 2), v;
   st32 SCB + (v << 4) + 4, l + 1;
   st G_SOD, l + 1;
@@ -349,7 +349,7 @@ fun sc_close(n) {
 // not in the table: the place behind the younger part is looked at first, and if that part is the newest term there
 // is, the application is new (as in doppio).
 fun sn_new(n, k0, a, b) {
-  if n >=+ (N3 + 0x007FFFF0) { throw Err E_CAP; }
+  if n >=+ (N3 + 0x007FFFF0) { throw Err E_SC; }
   var wa = ld64 ((a << 4) + 8); var wb = ld64 ((b << 4) + 8);
   var c = a; if ((wa >>> 32) & 255) == N_APP { c = wa & 0xFFFFFFFF; }
   var rng = wa >>> 48; if (wb >>> 48) >+ rng { rng = wb >>> 48; }
@@ -372,7 +372,7 @@ inline fun sn_appt(k0, a, b) {
     if s == (SNTB + (4 << (64 - (ld64 G_SNS)))) { s = SNTB; }
   }
   var n = ld64 G_SNN;
-  if n >=+ (N3 + 0x007FFFF0) { throw Err E_CAP; }
+  if n >=+ (N3 + 0x007FFFF0) { throw Err E_SC; }
   st32 s, n;
   var wa = ld64 ((a << 4) + 8); var wb = ld64 ((b << 4) + 8);
   var c = a; if ((wa >>> 32) & 255) == N_APP { c = wa & 0xFFFFFFFF; }
@@ -405,7 +405,7 @@ fun sn_mk(tag, a, b, c) {
     if s == (SNTB + (4 << (64 - (ld64 G_SNS)))) { s = SNTB; }
   }
   var n = ld64 G_SNN;
-  if n >=+ (N3 + 0x007FFFF0) { throw Err E_CAP; }
+  if n >=+ (N3 + 0x007FFFF0) { throw Err E_SC; }
   st32 s, n;
   var rng = 0;
   if tag == N_BVAR { rng = a + 1; if rng >+ 65535 { rng = 65535; } }
@@ -489,7 +489,7 @@ fun sc_ip(e, q, K) {
     return sc_mka(x, y);
   }
   if t == N_BVAR { var x = e; x = ld32 (q - ((NA(x)) << 2)); return x; }
-  if K >=+ (SCDEEP << 16) { throw Err E_CAP; }
+  if K >=+ (SCDEEP << 16) { throw Err E_SC; }
   if t == N_PROJ {
     var x = ld32 (p + 4);
     { var h = HD(x);
@@ -537,7 +537,7 @@ inline fun sc_ig(e, k) {
   }
   var m = SCMH(e, k); var key = e | (k << 32); var g = ld64 G_SCG;
   if (ld64 m) == key { var w = ld64 (m + 8); if (w >>> 32) == g { return w & 0xFFFFFFFF; } }
-  if k >=+ SCDEEP { throw Err E_CAP; }
+  if k >=+ SCDEEP { throw Err E_SC; }
   var r = 0;
   if t == N_PROJ { var x = sc_ig(NB(e), k); r = sc_mk(N_PROJ, NA(e), x, NC(e)); } else {
     var x = NA(e); if (NRNG(x)) >+ k { if (NTAG(x)) == N_BVAR { var i = (NA(x)) - k; if i <+ (ld64 G_SCK) { x = ld32 ((ld64 G_SCP) - (i << 2)); } else { x = sc_ig(x, k); } } else { if ((NTAG(x)) == N_APP) & (t == N_APP) { x = sc_igf(x, k); } else { x = sc_ig(x, k); } } }
@@ -559,7 +559,7 @@ inline fun sc_ig(e, k) {
 }
 fun sc_walk() {
   var g = (ld64 G_SCGN) + 1;
-  if g >=+ 0xFFFFFFF0 { throw Err E_CAP; }
+  if g >=+ 0xFFFFFFF0 { throw Err E_SC; }
   st G_SCG, g; st G_SCGN, g;
   return 0;
 }
@@ -583,7 +583,7 @@ fun sc_ag(e, k) {
   }
   var m = SCMH(e, k); var key = e | (k << 32); var g = ld64 G_SCG;
   if (ld64 m) == key { var w = ld64 (m + 8); if (w >>> 32) == g { return w & 0xFFFFFFFF; } }
-  if k >=+ SCDEEP { throw Err E_CAP; }
+  if k >=+ SCDEEP { throw Err E_SC; }
   var r = 0;
   if t == N_PROJ { var x = sc_ag(NB(e), k); if x == (NB(e)) { r = e; } else { r = sc_mk(N_PROJ, NA(e), x, NC(e)); } } else {
     var x = sc_ag(NA(e), k);
@@ -624,7 +624,7 @@ fun sc_lg(e) {
   if (ld64 m) == e { var w = ld64 (m + 8); if (w >>> 32) == g { return w & 0xFFFFFFFF; } }
   var r = 0;
   if t == N_PROJ { var x = sc_lg(NB(e)); r = sc_mk(N_PROJ, NA(e), x, NC(e)); } else {
-    if (t <+ N_APP) | (t >+ N_LET) { throw Err E_INTERNAL; }
+    if (t <+ N_APP) | (t >+ N_LET) { throw Err E_SC; }
     var x = sc_lg(NA(e)); var y = sc_lg(NB(e));
     if t == N_APP { r = sc_mka(x, y); } else {
       if t == N_LET { var z = sc_lg(NC(e)); r = sc_mk(N_LET, x, y, z); }
@@ -680,7 +680,7 @@ fun sc_ipl(e, q, K, lv) {
     return sc_mka(x, y);
   }
   if t == N_BVAR { var x = e; x = ld32 (q - ((NA(x)) << 2)); return x; }
-  if K >=+ (SCDEEP << 16) { throw Err E_CAP; }
+  if K >=+ (SCDEEP << 16) { throw Err E_SC; }
   if t == N_PROJ {
     var x = ld32 (p + 4);
     { var h = HD(x);
@@ -725,7 +725,7 @@ fun sc_igl(e, k) {
   var t = NTAG(e);
   var m = SCMH(e, k); var key = e | (k << 32); var g = ld64 G_SCG;
   if (ld64 m) == key { var w = ld64 (m + 8); if (w >>> 32) == g { return w & 0xFFFFFFFF; } }
-  if k >=+ SCDEEP { throw Err E_CAP; }
+  if k >=+ SCDEEP { throw Err E_SC; }
   var r = 0;
   if t == N_PROJ { var x = sc_igl(NB(e), k); r = sc_mk(N_PROJ, NA(e), x, NC(e)); } else {
     var x = sc_igl(NA(e), k);
@@ -815,7 +815,7 @@ inline fun sc_nargs(e) { var n = 0; while (NTAG(e)) == N_APP { n = n + 1; e = NA
 // the arguments of e in order at b; their number
 inline fun sc_args(e, b) {
   var n = sc_nargs(e);
-  if (b + (n << 2) + 64) >+ SSEND { throw Err E_CAP; }
+  if (b + (n << 2) + 64) >+ SSEND { throw Err E_SC; }
   var p = b + (n << 2);
   while p != b { p = p - 4; st32 p, NB(e); e = NA(e); }
   return n;
@@ -925,7 +925,7 @@ fun sc_lp(e, q, K) {
     return sc_mka(x, y);
   }
   if t == N_BVAR { var x = e; var c = q - ((NA(x)) << 3); x = ld64 c; if x >>> 32 { x = sc_fo(x); st c, x; } return x; }
-  if K >=+ (SCDEEP << 16) { throw Err E_CAP; }
+  if K >=+ (SCDEEP << 16) { throw Err E_SC; }
   if t == N_PROJ {
     var x = ld32 (p + 4);
     { var h = HD(x);
@@ -984,7 +984,7 @@ fun sc_lpl(e, q, K, lv) {
     return sc_mka(x, y);
   }
   if t == N_BVAR { var x = e; var c = q - ((NA(x)) << 3); x = ld64 c; if x >>> 32 { x = sc_fo(x); st c, x; } return x; }
-  if K >=+ (SCDEEP << 16) { throw Err E_CAP; }
+  if K >=+ (SCDEEP << 16) { throw Err E_SC; }
   if t == N_PROJ {
     var x = ld32 (p + 4);
     { var h = HD(x);
@@ -1033,7 +1033,7 @@ fun sc_il(e, k) {
   }
   var m = SCMH(e, k); var key = e | (k << 32); var g = ld64 G_SCG;
   if (ld64 m) == key { var w = ld64 (m + 8); if (w >>> 32) == g { return w & 0xFFFFFFFF; } }
-  if k >=+ SCDEEP { throw Err E_CAP; }
+  if k >=+ SCDEEP { throw Err E_SC; }
   var r = 0;
   if t == N_PROJ { var x = sc_il(NB(e), k); r = sc_mk(N_PROJ, NA(e), x, NC(e)); } else {
     var x = NA(e); if (NRNG(x)) >+ k { if (NTAG(x)) == N_BVAR { var w = ld64 ((ld64 G_SCP) - ((((NA(x)) - k) + 1) << 3)); if (w >>> 32) == 0 { x = w; } else { x = sc_il(x, k); } } else { x = sc_il(x, k); } }
@@ -1059,7 +1059,7 @@ fun sc_ill(e, k) {
   var t = NTAG(e);
   var m = SCMH(e, k); var key = e | (k << 32); var g = ld64 G_SCG;
   if (ld64 m) == key { var w = ld64 (m + 8); if (w >>> 32) == g { return w & 0xFFFFFFFF; } }
-  if k >=+ SCDEEP { throw Err E_CAP; }
+  if k >=+ SCDEEP { throw Err E_SC; }
   var r = 0;
   if t == N_PROJ { var x = sc_ill(NB(e), k); r = sc_mk(N_PROJ, NA(e), x, NC(e)); } else {
     var x = sc_ill(NA(e), k);
@@ -1119,7 +1119,7 @@ fun sc_fld(s, i, u) {
 fun sc_run(e, dl, want) {
   var s = ((ld64 G_SS) + 7) & 0xFFFFFFFFFFFFFFF8;
   var ss0 = ld64 G_SS;
-  if (s + RNE + 64) >+ SSEND { throw Err E_CAP; }
+  if (s + RNE + 64) >+ SSEND { throw Err E_SC; }
   st G_SS, s + RNE;
   var se = s + RNA; var sp = se; var top = se; var bp = se; var lim = (s + RNE) - 0x1000;
   var x = e; var lv = 0;
@@ -1127,7 +1127,7 @@ fun sc_run(e, dl, want) {
     var t = NTAG(x);
     if t == N_APP {
       while (NTAG(x)) == N_APP {
-        if sp == s { throw Err E_CAP; }
+        if sp == s { throw Err E_SC; }
         sp = sp - 8;
         var en = sc_en(NB(x), top, lv); st sp, en;
         x = NA(x);
@@ -1150,7 +1150,7 @@ fun sc_run(e, dl, want) {
       if (bp + (rg << 3)) >=+ lim {
         // no room: the state as a term, and again from there
         x = sc_rb(x, top, sp, se, lv); sp = se; top = se; bp = se;
-        if (NRNG(x)) != 0 { throw Err E_INTERNAL; }
+        if (NRNG(x)) != 0 { throw Err E_SC; }
         lv = 0;
         continue;
       }
@@ -1232,7 +1232,7 @@ fun sc_run(e, dl, want) {
     var inst = inst_mk(CLPS(c), NB(x));
     if ((CFLAGS(c)) & CF_ISK) == 0 { if ((CFLAGS(CINDUCT(cj))) & CF_NEVERZ) == 0 {
       var b = ld64 G_SS; var k = 0;
-      if (b + ((mi + cnp + nf + 8) << 2)) >+ SSEND { throw Err E_CAP; }
+      if (b + ((mi + cnp + nf + 8) << 2)) >+ SSEND { throw Err E_SC; }
       // (first all of them: building one can use the room at b)
       while k <+ mi { var a = ld64 (sp + (k << 3)); a = sc_fo(a); st sp + (k << 3), a; k = k + 1; }
       k = 0;
@@ -1246,7 +1246,7 @@ fun sc_run(e, dl, want) {
     } }
     if (bp + ((rp + nf) << 3)) >=+ lim {
       x = sc_rb(x, top, sp, se, lv); sp = se; top = se; bp = se;
-      if (((rp + nf) << 3) + RNA + 0x2000) >=+ RNE { throw Err E_CAP; }
+      if (((rp + nf) << 3) + RNA + 0x2000) >=+ RNE { throw Err E_SC; }
       continue;
     }
     { var k = 0; while k <+ rp { st bp, ld64 (sp + (k << 3)); bp = bp + 8; k = k + 1; } };
@@ -1325,7 +1325,7 @@ fun sc_num(e) {
 }
 // the numeral n.  (Numbers of 2^32 and more are the proved engine's business, except as they stand in a term.)
 fun sc_nn(n) {
-  if n >=+ 0x100000000 { throw Err E_CAP; }
+  if n >=+ 0x100000000 { throw Err E_SC; }
   return sc_mk(N_NAT, n, 0, 0);
 }
 fun sc_nbool(b) {
@@ -1348,7 +1348,7 @@ fun sc_nop(op, x, y) {
   if op == 9 { r = x & y; }
   if op == 10 { r = x | y; }
   if op == 11 { r = x ^ y; }
-  if op == 12 { if x { if y >=+ 32 { throw Err E_CAP; } r = x << y; } }
+  if op == 12 { if x { if y >=+ 32 { throw Err E_SC; } r = x << y; } }
   if op == 13 { if y <+ 32 { r = x >>> y; } }
   r = sc_nn(r);
   return r;
@@ -1459,7 +1459,7 @@ fun sc_major(rec, m) {
   if (t == N_NAT) | (t == N_BIG) {
     if (ld64 G_NATLIT) == 0 { return w; }
     if t == N_NAT { if (NA(w)) == 0 { return sc_mk(N_CONST, ld64 G_P_NAT_ZERO, 0, 0); } }
-    if t == N_BIG { throw Err E_CAP; }
+    if t == N_BIG { throw Err E_SC; }
     var y = sc_mk(N_NAT, (NA(w)) - 1, 0, 0);
     var s = sc_mk(N_CONST, ld64 G_P_NAT_SUCC, 0, 0);
     return sc_mka(s, y);
@@ -1571,14 +1571,14 @@ fun sc_limax(a, b) {
 // the level of a type
 inline fun sc_sort(e, full) {
   var t = sc_inf(e, full);
-  if (NTAG(t)) != N_SORT { t = sc_whnf(t); if (NTAG(t)) != N_SORT { throw Err E_SORT; } }
+  if (NTAG(t)) != N_SORT { t = sc_whnf(t); if (NTAG(t)) != N_SORT { throw Err E_SC; } }
   return NA(t);
 }
 inline fun sc_ca(a, dom, p, n, lv) {
   if (NTAG(a)) == N_LAM { if (SCT(a)) == 0 {
     var d = sc_instl(dom, p, n, lv);
     var ok = sc_chk(a, d);
-    if ok == 0 { throw Err E_APP; }
+    if ok == 0 { throw Err E_SC; }
     return 0;
   } }
   var ta = sc_inf(a, 1);
@@ -1586,29 +1586,29 @@ inline fun sc_ca(a, dom, p, n, lv) {
   { var ok = 0; if lv { ok = sc_dml(dom, p, n, 0, ta, lv); } else { ok = sc_dm(dom, p, n, 0, ta); } if ok { return 0; } };
   var d = sc_instl(dom, p, n, lv);
   if d == ta { return 0; }
-  { var ok = sc_eq(ta, d); if ok == 0 { throw Err E_APP; } };
+  { var ok = sc_eq(ta, d); if ok == 0 { throw Err E_SC; } };
   return 0;
 }
 // May the field i of the structure s be projected?  (As in con-leche: of a structure that is not declared a proposition
 // every one; otherwise it has to be a proof, and every field before it that a later one's type uses.)
 fun sc_guard(s, us, i) {
   var rs = CRESSORT(s);
-  if rs == NONE32 { throw Err E_CAP; }
+  if rs == NONE32 { throw Err E_SC; }
   { var z = sc_lz(rs); if z == 0 { return 0; } };
   var c = CTCTOR(s);
   var key = sc_mk(N_CONST, s, us, 0); key = (key << 32) | i;
   { var h = tab_get(T_SCK, key); if h { return 0; } };
-  if (LLLEN(us)) != (CNLPS(c)) { throw Err E_CAP; }
+  if (LLLEN(us)) != (CNLPS(c)) { throw Err E_SC; }
   var inst = inst_mk(CLPS(c), us);
   var np = CTNP(s); var n = np + i;
   var b = ld64 G_SS;
-  if (b + (n << 2) + 64) >+ SSEND { throw Err E_CAP; }
+  if (b + (n << 2) + 64) >+ SSEND { throw Err E_SC; }
   st G_SS, (b + ((n + 2) << 2)) & 0xFFFFFFFFFFFFFFF8;
   var x = CTY(c); var k = 0;
   while 1 {
-    if (NTAG(x)) != N_PI { throw Err E_CAP; }
+    if (NTAG(x)) != N_PI { throw Err E_SC; }
     var d = sc_instl(NA(x), b, k, inst);
-    if k >=+ np { if (k == n) | (NM1(NB(x))) { var ok = sc_isprop(d); if ok == 0 { throw Err E_PROP; } } }
+    if k >=+ np { if (k == n) | (NM1(NB(x))) { var ok = sc_isprop(d); if ok == 0 { throw Err E_SC; } } }
     if k == n { break; }
     var v = sc_open(d);
     st32 b + (k << 2), v;
@@ -1626,13 +1626,13 @@ fun sc_pty(e, full) {
   var tp = sc_inf(sn, full);
   var te = sc_whnf(tp);
   var h = sc_hd(te);
-  if (NTAG(h)) != N_CONST { throw Err E_PROJ; }
+  if (NTAG(h)) != N_CONST { throw Err E_SC; }
   var s = NA(h); var us = NB(h);
-  if s != (NA(e)) { throw Err E_PROJ; }
-  if ((CFLAGS(s)) & CF_TBL) == 0 { throw Err E_PROJ; }
-  if i >=+ (CTNBODIES(s)) { throw Err E_PROJ; }
-  { var na = sc_nargs(te); if na != (CTNP(s)) { throw Err E_PROJ; } };
-  if (LLLEN(us)) != (LLLEN(CTLPS(s))) { throw Err E_PROJ; }
+  if s != (NA(e)) { throw Err E_SC; }
+  if ((CFLAGS(s)) & CF_TBL) == 0 { throw Err E_SC; }
+  if i >=+ (CTNBODIES(s)) { throw Err E_SC; }
+  { var na = sc_nargs(te); if na != (CTNP(s)) { throw Err E_SC; } };
+  if (LLLEN(us)) != (LLLEN(CTLPS(s))) { throw Err E_SC; }
   sc_guard(s, us, i);
   var inst = inst_mk(CTLPS(s), us);
   var body = sc_instlv(CX((CTBODIES(s)) + i), inst);
@@ -1647,7 +1647,7 @@ fun sc_lets(e, full) {
   var b = ld64 G_SS;
   var n = 0; var x = e;
   while (NTAG(x)) == N_LET { n = n + 1; x = NC(x); }
-  if (b + (n << 2) + 64) >+ SSEND { throw Err E_CAP; }
+  if (b + (n << 2) + 64) >+ SSEND { throw Err E_SC; }
   st G_SS, (b + ((n + 2) << 2)) & 0xFFFFFFFFFFFFFFF8;
   x = e; var i = 0;
   while i <+ n {
@@ -1656,7 +1656,7 @@ fun sc_lets(e, full) {
       var d = sc_inst(NA(x), b, i);
       sc_sort(d, 1);
       var ok = sc_chk(v, d);
-      if ok == 0 { throw Err E_LET; }
+      if ok == 0 { throw Err E_SC; }
     }
     st32 b + (i << 2), v;
     x = NC(x); i = i + 1;
@@ -1678,8 +1678,8 @@ fun sc_inf1(e, full) {
     if ft == 0 { var h = NC(e); if (NTAG(h)) == N_CONST { if (SCT(h)) == 0 { if (((SCU(h)) >>> 2) & 15) <+ SCTW {
       st32 SCB + (h << 4) + 4, (SCU(h)) + 4;
       var c = NA(h);
-      if (CKIND(c)) == K_NONE { throw Err E_UNKNOWN_CONST; }
-      if (LLLEN(NB(h))) != (CNLPS(c)) { throw Err E_LEVELS; }
+      if (CKIND(c)) == K_NONE { throw Err E_SC; }
+      if (LLLEN(NB(h))) != (CNLPS(c)) { throw Err E_SC; }
       if NLP(CTY(c)) { lv = inst_mk(CLPS(c), NB(h)); if lv { ft = CTY(c); } }
     } } } }
     if ft == 0 { ft = sc_inf(NC(e), full); }
@@ -1687,7 +1687,7 @@ fun sc_inf1(e, full) {
       if (NTAG(ft)) != N_PI {
         ft = sc_instl(ft, b + (j << 2), i - j, lv); j = i; lv = 0;
         ft = sc_whnf(ft);
-        if (NTAG(ft)) != N_PI { throw Err E_FN; }
+        if (NTAG(ft)) != N_PI { throw Err E_SC; }
       }
       if full { sc_ca(ld32 (b + (i << 2)), NA(ft), b + (j << 2), i - j, lv); }
       ft = NB(ft); i = i + 1;
@@ -1699,8 +1699,8 @@ fun sc_inf1(e, full) {
   if t == N_FV2 { return NB(e); }
   if t == N_CONST {
     var c = NA(e);
-    if (CKIND(c)) == K_NONE { throw Err E_UNKNOWN_CONST; }
-    if (LLLEN(NB(e))) != (CNLPS(c)) { throw Err E_LEVELS; }
+    if (CKIND(c)) == K_NONE { throw Err E_SC; }
+    if (LLLEN(NB(e))) != (CNLPS(c)) { throw Err E_SC; }
     var inst = inst_mk(CLPS(c), NB(e));
     return sc_instlv(CTY(c), inst);
   }
@@ -1710,7 +1710,7 @@ fun sc_inf1(e, full) {
     var n = 0; var x = e;
     // pairs: the variables, then (2^12 words behind) the domains as they stand or the levels
     while (NTAG(x)) == t { n = n + 1; x = NB(x); }
-    if (b + (n << 3) + 64) >+ SSEND { throw Err E_CAP; }
+    if (b + (n << 3) + 64) >+ SSEND { throw Err E_SC; }
     var q = b + (n << 2);
     st G_SS, (q + ((n + 2) << 2)) & 0xFFFFFFFFFFFFFFF8;
     x = e; var i = 0;
@@ -1744,18 +1744,18 @@ fun sc_inf1(e, full) {
     var body = sc_pty(e, full);
     return sc_inst(body, b, ld64 G_SCPN);
   }
-  if (t == N_NAT) | (t == N_BIG) { if (ld64 G_NATLIT) == 0 { throw Err E_LIT; } return sc_mk(N_CONST, ld64 G_P_NAT, 0, 0); }
+  if (t == N_NAT) | (t == N_BIG) { if (ld64 G_NATLIT) == 0 { throw Err E_SC; } return sc_mk(N_CONST, ld64 G_P_NAT, 0, 0); }
   if t == N_STR {
-    if (ld64 G_STRLIT) == 0 { throw Err E_LIT; }
-    { var ok = str_table_ok(); if ok == 0 { throw Err E_LIT; } };
+    if (ld64 G_STRLIT) == 0 { throw Err E_SC; }
+    { var ok = str_table_ok(); if ok == 0 { throw Err E_SC; } };
     return sc_mk(N_CONST, ld64 G_P_STRING, 0, 0);
   }
   if t == N_BYTES {
-    if (ld64 G_BYTELIT) == 0 { throw Err E_LIT; }
-    { var ok = byte_table_ok(); if ok == 0 { throw Err E_LIT; } };
+    if (ld64 G_BYTELIT) == 0 { throw Err E_SC; }
+    { var ok = byte_table_ok(); if ok == 0 { throw Err E_SC; } };
     return sc_mk(N_CONST, ld64 G_P_BYTEARRAY, 0, 0);
   }
-  throw Err E_DECLINE;
+  throw Err E_SC;
   return 0;
 }
 // has e the type ty (a type)?  A lambda is walked together with the function type.
@@ -1775,7 +1775,7 @@ fun sc_chk(e, ty) {
   var b = ld64 G_SS;
   var n = 0; var x = e;
   while (NTAG(x)) == N_LAM { n = n + 1; x = NB(x); }
-  if (b + (n << 2) + 64) >+ SSEND { throw Err E_CAP; }
+  if (b + (n << 2) + 64) >+ SSEND { throw Err E_SC; }
   st G_SS, (b + ((n + 2) << 2)) & 0xFFFFFFFFFFFFFFF8;
   x = e; var w = ty; var i = 0;
   while i <+ n {
@@ -1841,7 +1841,7 @@ inline fun sc_eq(a, b) {
 // two binders of the same kind: together, as long as both go on
 fun sc_eqb(a, b, t) {
   var s = ld64 G_SS;
-  if (s + 0x10000) >+ SSEND { throw Err E_CAP; }
+  if (s + 0x10000) >+ SSEND { throw Err E_SC; }
   st G_SS, s + 0x400;
   var n = 0; var r = 2;
   while n <+ 200 {
@@ -1909,7 +1909,7 @@ inline fun sc_eq1(a, b) {
     if (SOPN(a)) == 0 { ra = sc_nat(a); if ra { a = ra; continue; } }
     if (SOPN(b)) == 0 { ra = sc_nat(b); if ra { b = ra; continue; } }
     // (a string spelled out is the proved engine's business)
-    if (ta == N_STR) | (tb == N_STR) { throw Err E_CAP; }
+    if (ta == N_STR) | (tb == N_STR) { throw Err E_SC; }
     var ua = sc_uc(a); var ub = sc_uc(b);
     if ua == 0 {
       ra = sc_dproj(a); if ra { a = sc_core(ra); continue; }
@@ -2013,6 +2013,6 @@ fun sc_try(ty, vl, kind) {
   if (ld64 G_SKN) >+ (N1 + SKREG) { sk_reset(); }
   if (ld64 G_SNN) >+ (N3 + SCREG) { sn_reset(); }
   var u = sc_sort(ty, 1);
-  if kind == K_THM { var z = sc_lz(u); if z == 0 { throw Err E_NOT_PROP; } }
+  if kind == K_THM { var z = sc_lz(u); if z == 0 { throw Err E_SC; } }
   return sc_chk(vl, ty);
 }

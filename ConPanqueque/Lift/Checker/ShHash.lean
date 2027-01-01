@@ -224,7 +224,7 @@ noncomputable def insP (C : Ctx) (κ : Kd) (x : List W) : PM σ SR :=
 /-- The text of `sk_grow` and `sn_grow`. -/
 noncomputable def growP (C : Ctx) (κ : Kd) : PM σ W :=
   PM.ev (fun s => ld64 C s.mem (nw κ.sh)) fun v =>
-      if nw 27 < nw 64 - v + nw 1 then PM.throw (nm [69, 114, 114]) 11
+      if nw 27 < nw 64 - v + nw 1 then PM.throw (nm [69, 114, 114]) 22
       else
         (((clrP C κ (nw 64 - v + nw 1)).call (fun _ => PM.pure (SR.norm [nw 64 - v + nw 1])) PM.throw).seqS fun x =>
             PM.ev (fun x => ld64 C x.mem (nw κ.cn)) fun v =>

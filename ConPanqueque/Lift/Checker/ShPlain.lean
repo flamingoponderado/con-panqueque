@@ -102,7 +102,7 @@ noncomputable def plP (C : Ctx) (B : W → W → W → W → List W → (List W 
             else PM.pure (SR.norm (v :: a0 <<< (4 : Nat) :: a0 :: a1 :: a2 :: tl))).seqS
           fun x =>
           L x fun x =>
-            if (65520 : W) <<< (16 : Nat) ≤ x.getD 4 0 then PM.throw (nm [69, 114, 114]) 11
+            if (65520 : W) <<< (16 : Nat) ≤ x.getD 4 0 then PM.throw (nm [69, 114, 114]) 22
             else
               (if x.getD 0 0 = 12 then
                     B (x.getD 3 0) (x.getD 4 0) (x.getD 5 0) (x.getD 1 0 + 4) x fun x =>

@@ -129,8 +129,8 @@ theorem sc_open_wp (hY : Hyp p X) (hS : Svc σ p) (hφ : DropOk φ relName) {s :
       fun h3 => by have := (h1.inv.rows.fv _ _ d1).2 rfl; omega
     exact ⟨by show Inv p (w32 _ _ _) _; rw [e]; exact this.1, by show Stq _ (w32 _ _ _) _ _; rw [e]; exact hR _ _ _ _ h1.r this.2, h1.ffi, h1.clk⟩
   refine wp_popS (wp_seqS ?_)
-  have go : ∀ (v : Nat) (s2 : St σ) (g2 : Gs) (a b : W), g2.D v = some (.fvar v A) → At p (fun m g' => Stq s.mem m g g') φ N s2 g2 → wp (PM.ev (fun s => ld32 p.C s.mem (214748366848 + [a, b, nw v, nw d].getD 2 0 <<< (4 : Nat) + 4)) fun v_1 => if v_1 ≠ 0 then PM.throw (nm [69, 114, 114]) 1 else
-      PM.ev (fun x => ld64 p.C x.mem 68720001120) fun v_2 => if 16777216 ≤ v_2 then PM.throw (nm [69, 114, 114]) 11 else
+  have go : ∀ (v : Nat) (s2 : St σ) (g2 : Gs) (a b : W), g2.D v = some (.fvar v A) → At p (fun m g' => Stq s.mem m g g') φ N s2 g2 → wp (PM.ev (fun s => ld32 p.C s.mem (214748366848 + [a, b, nw v, nw d].getD 2 0 <<< (4 : Nat) + 4)) fun v_1 => if v_1 ≠ 0 then PM.throw (nm [69, 114, 114]) 22 else
+      PM.ev (fun x => ld64 p.C x.mem 68720001120) fun v_2 => if 16777216 ≤ v_2 then PM.throw (nm [69, 114, 114]) 22 else
         PM.upd (fun m => st32 p.C m (245886877696 + v_2 <<< (2 : Nat)) ([a, b, nw v, nw d].getD 2 0)) (PM.upd (fun m => st32 p.C m (214748366848 + [a, b, nw v, nw d].getD 2 0 <<< (4 : Nat) + 4) (v_2 + 1)) (PM.upd (fun m => st64 p.C m 68720001120 (v_2 + 1)) (PM.pure (SR.retv ([a, b, nw v, nw d].getD 2 0))))))
       (popQ (fun vs => vs.tail.tail.tail) (retQ fun w s' => ∃ g' v, w = nw v ∧ g'.D v = some (.fvar v A) ∧ At p (fun m g' => Sto s.mem m g g') φ N s' g' ∧ g'.op = g.op ++ [v] ∧ (OpnS s.mem g.op → OpnS s'.mem g'.op ∧ v ∉ g.op))) X s2 := fun v s2 g2 a b d2 h2 => by
     have hr := h2.inv.rows.Rng d2; have hr' := hr.ad.1; unfold Rng at hr
