@@ -1750,6 +1750,7 @@ fun sc_inf1(e, full) {
       r = sc_inf(body, full);
       r = sc_abs(r, n);
       while i { i = i - 1; r = sc_mk(N_PI, ld32 (q + (i << 2)), r, 0); }
+      if (NRNG(r)) != 0 { throw Err E_SC; }   // (the range cannot count that many variables)
     } else {
       var u = sc_sort(body, full);
       while i { i = i - 1; u = sc_limax(ld32 (q + (i << 2)), u); }
