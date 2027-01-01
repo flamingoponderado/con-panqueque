@@ -289,6 +289,7 @@ fun sc_open(d) {
   var n = ld32 h;
   st32 h, n + 1;
   if n { v = sc_mk(N_FV2, n, d, 0); }
+  if (ld32 (SCB + (v << 4) + 4)) != 0 { throw Err E_INTERNAL; }   // (never: it would be open already)
   var l = ld64 G_SOD;
   if l >=+ 0x1000000 { throw Err E_CAP; }
   st32 SOB + (l << 2), v;
