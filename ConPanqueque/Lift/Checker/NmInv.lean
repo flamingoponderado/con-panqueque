@@ -53,7 +53,7 @@ theorem FInv.namesU (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I 
   have o := hs
   have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => o q (by unfold NmU NmV RkW; omega)
   have hF : FrS C s'.mem fs.atoms B env := by
-    refine h.fr.same hA h.bB (fun q hq => ?_) (h.fr.dep.kinds.congr fun q h1 h2 => o q (by unfold NmU NmV RkW; omega)) (fun _ x => x) rfl rfl rfl
+    refine h.fr.same hA h.bN (fun q hq => ?_) (h.fr.dep.kinds.congr fun q h1 h2 => o q (by unfold NmU NmV RkW; omega)) (fun _ x => x) rfl rfl rfl
     rcases hq with x | x | x | x | x
     · exact o q (by unfold NmU NmV RkW; omega)
     · exact o q (by unfold NmU NmV RkW; omega)

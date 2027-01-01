@@ -525,7 +525,7 @@ noncomputable def lvlSvc (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : �
     have hlt' := addLs_lit a l ((a.lvls l).map (atI a i)) h.lv.ok
     rw [h2] at hlt'
     exact ⟨h1, j, a', h7, rfl, by omega, ⟨h3, fun p ps q => h8 p ps (hS.2.1 p ps q), hS.2.2.frame hD.reg hlt'.1 hlt'.2 fun q c =>
-      h6 q (fun d => LvA.nlt d c) (LtA.nss c).1 (LtA.nss c).2⟩, h4, h5, fun q q1 => h6 q fun d => q1 (.inl d)⟩
+      h6 q (fun d => LvA.nlt d c) (fun z => (LtA.nss c).1 z.1) (LtA.nss c).2⟩, h4, h5, fun q q1 q2 => h6 q (fun d => q1 (.inl d)) fun z => q2 z.1⟩
 
 end
 

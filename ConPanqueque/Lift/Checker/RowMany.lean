@@ -69,7 +69,7 @@ theorem FInv.many (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
   have hres : ∀ t : Expr, t.constsResolve env = true → t.constsResolve env' = true := fun _ x =>
     Expr.constsResolve_of_find (fun n hn => by cases e : env.find? n with | none => rw [e] at hn; exact nomatch hn | some ci => rw [hle n ci e]; rfl) x
   have hF : FrS C s'.mem a' B env' := by
-    refine (h.fr.sameL hA h.bB (fun q hq' hn => ?_) hK hres hL).atoms ?_ (fun _ _ => Nd.den_back2 zz hden hxc (cutN_ext _ _)) hnm
+    refine (h.fr.sameL hA h.bN (fun q hq' hn => ?_) hK hres hL).atoms ?_ (fun _ _ => Nd.den_back2 zz hden hxc (cutN_ext _ _)) hnm
     · rcases hq' with x | x | x | x | x
       · exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
       · exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)

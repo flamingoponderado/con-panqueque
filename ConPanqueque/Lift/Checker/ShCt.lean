@@ -81,7 +81,7 @@ structure Cts (σ : Type) (p : Pm) : Prop where
   /-- a name has one number -/
   inj : ∀ m g, Inv p m g → ∀ a b, a < 2 ^ 27 → b < 2 ^ 27 → g.A.name a = g.A.name b → a = b
   /-- the length of a list of names, and its members -/
-  ln : ∀ m g, Inv p m g → ∀ q ps, Lvl.NmL p.C m g.A q ps → ∃ o, ld32 p.C m (91268055040 + nw q <<< (4 : Nat)) = some (nw o) ∧ ld32 p.C m (91268055040 + nw q <<< (4 : Nat) + 4) = some (nw ps.length) ∧ o + ps.length < 2 ^ 29 ∧
+  ln : ∀ m g, Inv p m g → ∀ q ps, Lvl.NmL p.C m g.A q ps → ∃ o, ld32 p.C m (91268055040 + nw q <<< (4 : Nat)) = some (nw o) ∧ ld32 p.C m (91268055040 + nw q <<< (4 : Nat) + 4) = some (nw ps.length) ∧ o + ps.length < 2 ^ 28 ∧
     ∀ k x, ps[k]? = some x → ∃ y, y < 2 ^ 28 ∧ g.A.name y = x ∧ ld32 p.C m (92341796864 + (nw o + nw k) <<< (2 : Nat)) = some (nw y)
   /-- the length of a list of levels -/
   ll : ∀ m g, Inv p m g → ∀ l, l < g.A.nls → ld32 p.C m (91268055040 + nw l <<< (4 : Nat) + 4) = some (nw (g.A.lvls l).length) ∧ (g.A.lvls l).length < 2 ^ 28

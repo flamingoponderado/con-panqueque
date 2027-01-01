@@ -110,7 +110,7 @@ theorem FInv.installL (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s 
   have hbk : ∀ N t, Den C s'.mem a' B N t → Den C s'.mem fs.atoms B N t := fun _ _ => Nd.den_back2 zz hden (cutN_ext _ _) hxc
   have mn' : ∀ {N t}, Den C s'.mem fs.atoms B N t → Den C s.mem fs.atoms B N t := Nd.den_mem fun q q1 q2 => (mn q q1 q2).symm
   have hF : FrS C s'.mem a' B (env.consC ci) := by
-    refine (h.fr.sameL hA h.bB (fun q hq' hn => ?_) hK (fun _ x => Expr.constsResolve_mono x) hL).atoms ?_ (fun _ _ => Nd.den_back2 zz hden hxc (cutN_ext _ _)) hnm
+    refine (h.fr.sameL hA h.bN (fun q hq' hn => ?_) hK (fun _ x => Expr.constsResolve_mono x) hL).atoms ?_ (fun _ _ => Nd.den_back2 zz hden hxc (cutN_ext _ _)) hnm
     · rcases hq' with x | x | x | x | x
       · exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
       · exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)

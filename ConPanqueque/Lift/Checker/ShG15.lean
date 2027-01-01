@@ -253,7 +253,7 @@ theorem step_certs (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg
       rintro _ s3 ⟨g3, mc, gc, l, lk, rfl, h3, u3, l1, l2⟩
       have ccl := (Nst.clp (m0 := s.mem) (g0 := g) (t := T') (vs := []) (mc := mc) (gc := gc)).cla.clo
       refine wp_sr (fun vs s' => ∃ z g', vs = nw n :: nw n :: nw (Ql cj) :: nw t :: nw z :: L ∧ At p (Nst s.mem g T' [] mc gc) φ N s' g' ∧ z < g'.A.nls ∧ g'.A.lvls z = cvj.levelParams.map fun p => Level.subst cv.levelParams ur (.param p)) (fun _ _ => False) (by exact fun _ _ h => h.elim) ?_ ?_
-      · have hll := K.hS.ll X s3.dec g3 t l K.hY h3.dec.inv (K.hφ.same h3.dec.ffi) (by omega) (by omega) (by omega) fun j x hx => by
+      · have hll := K.hS.ll X s3.dec g3 t l K.hY h3.dec.inv (K.hφ.same h3.dec.ffi) (by omega) (by omega) (by omega) (by omega) fun j x hx => by
           obtain ⟨b1, b2⟩ := l1 j x hx
           have := hlen hx
           exact ⟨(rd_congr (by omega) (h3.r.ct _ (by omega) (by omega) (by omega))).trans b1, Nat.lt_of_lt_of_le b2 h3.r.up.A.nl⟩
