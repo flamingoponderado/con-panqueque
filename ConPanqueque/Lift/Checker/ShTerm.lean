@@ -21,8 +21,19 @@ def Chp (t a b c : Nat) : Prop := (4 ≤ t → t ≤ 7 → N0 < a ∧ N0 < b) �
 section
 variable {σ : Type}
 
+/-- **What a function of the old program leaves**: the invariant, maybe with more atoms; nothing of the core's changed. -/
+def Nx {σ : Type} (p : Pm) (s : St σ) (g : Gs) (Q : Gs → W → Prop) (w : W) (s' : St σ) : Prop := ∃ g', Inv p s'.mem g' ∧ Stq s.mem s'.mem g g' ∧ SameF s.ffi s'.ffi ∧ Q g' w
+
 /-- **What the core asks of the old program.** -/
 structure Svc (σ : Type) (p : Pm) : Prop where
+  /-- the stores of levels -/
+  ok : ∀ m g, Inv p m g → g.A.OK ∧ g.A.nl ≤ 2 ^ 28 ∧ g.A.nls ≤ 2 ^ 28 ∧ g.A.nin ≤ 2 ^ 27
+  /-- `linst` -/
+  li : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (l i : Nat), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → l < g.A.nl → i < g.A.nin →
+    wp (Nm.l_linst p.C (nw l) (nw i)) (Nx p s g fun g' w => ∃ j, w = nw j ∧ j < g'.A.nl ∧ g'.A.lvl j = (g.A.lvl l).subst (g.A.inst i).ps (g.A.inst i).us) X s
+  /-- `lsinst` -/
+  ls : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (l i : Nat), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → l < g.A.nls → i < g.A.nin →
+    wp (Nm.l_lsinst p.C (nw l) (nw i)) (Nx p s g fun g' w => ∃ j, w = nw j ∧ j < g'.A.nls ∧ g'.A.lvls j = (g.A.lvls l).map fun x => x.subst (g.A.inst i).ps (g.A.inst i).us) X s
   /-- `nd_get`: 0, or the number of the permanent term with this row (without the head, for an application) -/
   nd : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (t a b c : Nat), Inv p s.mem g → t < 13 → a < 2 ^ 32 → b < 2 ^ 32 → c < 2 ^ 32 → Chp t a b c →
     wp (Nm.l_nd_get p.C (nw t) (nw a) (nw b) (nw c)) (fun w s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ (w = 0 ∨ ∃ r, w = nw r ∧ N0 < r ∧ r < p.B ∧ s.mem (nw (16 * r)) = nw (a + 2 ^ 32 * b) ∧

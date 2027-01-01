@@ -104,6 +104,8 @@ structure Hyp {σ : Type} (p : Pm) (X : MlS → W → St σ → Prop) : Prop whe
   fr : Fr p.P
   dm : Dm p.C
   ex : ∀ e (s : St σ) g, Inv p s.mem g → DropOk s.ffi relName → X (nm [69, 114, 114]) e s
+  /-- what the old program throws (a store is full) is not caught -/
+  cap : ∀ e (s : St σ), e ≠ 22 → X (nm [69, 114, 114]) e s
 
 /-- The same, where the memory and the world are known to be another state's. -/
 theorem Hyp.ex' {σ : Type} {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {e : W} (z : St σ) (hz : z.mem = s.mem) (hzf : z.ffi = s.ffi) :
