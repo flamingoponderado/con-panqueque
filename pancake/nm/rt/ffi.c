@@ -249,7 +249,8 @@ static void finish(void) {
           and it passes a[0] = k, a[1] = m (anything else ends the process).  The answer: a[1] = k; a[0] = 1: this process checks position k; 0: another process does; 2: stop: every
           position from k on that this process knows is another's, or some process failed.
    Workers are forked by the first process, in any of the three calls, while fewer than NM_JOBS run and
-   enough positions are left.  Positions are handed out in increasing order, NM_BLOCK neighbours at a time
+   enough positions are left.  Positions are handed out in increasing order, a block of neighbours at a time: large
+   blocks first, then smaller ones (a 4 x NM_JOBS-th of what is left, at least NM_BLOCK)
    (neighbouring records share values in a process's region), from one counter in a shared page, to a
    process only below its own m; so when the first process is told to stop, every position below its m has
    been answered 1 by exactly one process, unless the pool stops early.
@@ -270,7 +271,7 @@ static struct pool_shared *pool_sh;
 static pid_t pool_kid[POOL_MAX];               /* 0: ended */
 static int pool_me, pool_ids = 1, pool_live, pool_bad, pool_noearly, pool_spawned, pool_early;
 static long pool_jobs = -1;
-static unsigned long pool_own, pool_n, pool_k, pool_lo, pool_hi, pool_block = 64, pool_div = 2, pool_min = 8;
+static unsigned long pool_own, pool_n, pool_k, pool_lo, pool_hi, pool_block = 64, pool_guide = 4, pool_div = 2, pool_min = 8;
 /* NM_POOLSTAT=1 (measurement only): wall and CPU seconds of each process at some points */
 static void pool_stat(const char *w) {
   static int on = -1; static double t0; if (on < 0) on = getenv("NM_POOLSTAT") != NULL;
@@ -288,6 +289,7 @@ static int pool_on(void) {
     /* a process costs about a millisecond (its page tables, the stores it writes again): one for each MiB of input */
     if (!getenv("NM_ALLJOBS")) { long most = *(uint64_t *)GLOB >> 20; if (most < 1) most = 1; if (pool_jobs > most) pool_jobs = most; }
     if ((e = getenv("NM_BLOCK")) && strtol(e, NULL, 10) > 0) pool_block = strtoul(e, NULL, 10);
+    if ((e = getenv("NM_GUIDE"))) pool_guide = strtoul(e, NULL, 10);
     if ((e = getenv("NM_DIV"))) pool_div = strtoul(e, NULL, 10);
     if ((e = getenv("NM_MIN"))) pool_min = strtoul(e, NULL, 10);
     pool_noearly = getenv("NM_NOEARLY") != NULL;
@@ -389,7 +391,11 @@ void fficlaim(unsigned char *c, long clen, unsigned char *a, long alen) {
     if (k >= pool_hi) {
       if (!pool_me) pool_top_up();
       pool_lo = __atomic_load_n(&pool_sh->next, __ATOMIC_SEQ_CST);
-      do pool_hi = pool_lo + pool_block < pool_n ? pool_lo + pool_block : pool_n;
+      do {
+        unsigned long b = pool_guide && pool_lo < pool_n ? (pool_n - pool_lo) / (pool_jobs * pool_guide) : 0;
+        if (b < pool_block) b = pool_block;
+        pool_hi = pool_lo + b < pool_n ? pool_lo + b : pool_n;
+      }
       while (pool_lo < pool_n && pool_sh->failed == ~0UL && !__atomic_compare_exchange_n(&pool_sh->next, &pool_lo, pool_hi, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST));
       if (pool_lo >= pool_n || pool_sh->failed != ~0UL) { pool_lo = pool_n; pool_hi = 0; }
     }
