@@ -61,7 +61,7 @@ theorem Boot.zz (h : Boot C m0 φ s) (h0 : Blank m0) {q : W} (a : q.toNat % 8 = 
   refine h.z h0 a (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (fun c => ?_) (fun c => ?_) fun c => ?_
   · unfold LbW at c; omega
   · have := c.num; omega
-  · unfold LatW at c; omega
+  · unfold LatW LatW0 ScW at c; omega
 
 /-- Single cells that stay zero. -/
 def zcL : List W := [68719476792, 68719476800, 68719476808, 68719476840, 68719476848, 68719483136, 68719483400, 68719478448, 68719484776, 68719478848, 68719478856, 68719478864, 68719478624]
@@ -74,7 +74,7 @@ theorem Boot.zc (h : Boot C m0 φ s) (h0 : Blank m0) (q : W) (hq : q ∈ zcL := 
     h.z h0 q3 (by omega) (by omega) (by omega) (by omega) hx2 hx3 (by omega) q4 q5 q6
   simp only [zcL, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  all_goals exact go _ (by decide) (by decide) (by decide) (by unfold LbW; decide) (fun c => absurd c.num (by decide)) (by unfold LatW; decide) (by decide) (by decide)
+  all_goals exact go _ (by decide) (by decide) (by decide) (by unfold LbW; decide) (fun c => absurd c.num (by decide)) (by unfold LatW LatW0 ScW; decide) (by decide) (by decide)
 
 theorem Boot.z32 (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) {q : W} (a : q.toNat % 4 = 0)
     (r : (2 ^ 33 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (86973087760 ≤ q.toNat ∧ q.toNat < 114890375168) ∨ (114890375176 ≤ q.toNat ∧ q.toNat < 115964116992) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 136366260224) ∨ (136367312928 ≤ q.toNat ∧ q.toNat < 138512695296) ∨ (300647711232 ≤ q.toNat ∧ q.toNat < 300647776256) ∨
@@ -223,7 +223,7 @@ theorem Boot.pre (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : Dom
       (.of (.zero (fun q q8 hq => by have := AreaMa.num hq; exact hA q q8 (by omega) (by omega)) (fun q q8 hq q1 => by
         have hq := AreaMa.num hq
         have q1 : q.toNat ≠ 68719479296 := fun x => q1 (BitVec.eq_of_toNat_eq x)
-        exact h.z h0 q8 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (fun c => by unfold LbW at c; omega) (fun c => by have := c.num; omega) fun c => by unfold LatW at c; omega) p1.mp) (fsI_inv hi).wf))
+        exact h.z h0 q8 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (fun c => by unfold LbW at c; omega) (fun c => by have := c.num; omega) fun c => by unfold LatW LatW0 ScW at c; omega) p1.mp) (fsI_inv hi).wf))
 
 /-- No node is there: the invariant of the nodes. -/
 theorem Boot.frI (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (hn : ∀ i, 1 ≤ i → i < 86 → name i = WNm.getD i .anonymous) : FrS C s.mem (atomsI name) (2 ^ 31 + 1) Env.empty := by
@@ -267,8 +267,7 @@ theorem Boot.ndI (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) : ∃ cnt 
 
 /-- **The first invariant.** -/
 theorem Boot.finv (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h0 : Blank m0) (hr : RetOk φ instrName) (hd : DropOk φ relName) (hk : KpF φ) (hi : ∀ i j, name i = name j → i = j)
-    (hn : ∀ i, 1 ≤ i → i < 86 → name i = WNm.getD i .anonymous) (hj : ∃ v, name 0 = .num .anonymous v) (hroom : ∀ L : List Name, ∃ p, p ∉ L ∧ ∀ i, name i ≠ p) (cmp : LvlCmp)
-    (hco : Sh.CoreI C Env.empty s.mem (fsI name).atoms (2 ^ 31 + 1)) :
+    (hn : ∀ i, 1 ≤ i → i < 86 → name i = WNm.getD i .anonymous) (hj : ∃ v, name 0 = .num .anonymous v) (hroom : ∀ L : List Name, ∃ p, p ∉ L ∧ ∀ i, name i ≠ p) (cmp : LvlCmp) :
     FInv hctx hA hX (fun _ _ => 0) cmp (2 ^ 31 + 1) 86 Env.empty ⟨nl0, 0, s.mem⟩ (fun _ => 0) (fun _ => 0) 0 gh0 143881404416 s I0 (fsI name) (fsI name) [] lsp0 := by
   have z := h.z8 hA h0 (q := (2147483648 : W) <<< (4 : Nat) + 12) (.inl (by decide))
   have n0 : ∀ (n : Nat) (e : NM.L2.NEnt), (fsI name).nodes[n]? = some e → False := fun n e h => by
@@ -327,7 +326,7 @@ theorem Boot.finv (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : Do
       · exact ⟨_, h.tabs nXSB (by decide)⟩⟩
     rul := ⟨1, (ld64_at hA _ (by decide) (by decide) (by decide)).trans (congrArg some h.fe.c2), by decide, fun c _ q => absurd (show (0 : Nat) = 6 from q) (by decide), fun T tc np nf nl q => nomatch q⟩
     cxn := by rw [h.fe.c1]; decide
-    core := hco }
+    core := h.core _ }
 
 /-- The constants of the reader before the first text. -/
 def RdC.zero (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (cmp : LvlCmp) (f : Nat → Name) (m : W → W) : RdC σ C X where
@@ -366,15 +365,14 @@ def smW : Sm := { K := Kw, nn := 86, ix := fun i => if i = 0 then 1 else 0, N :=
 
 /-- **The reader's invariant before the first text.** -/
 theorem Boot.bs (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h0 : Blank m0) (hr : RetOk φ instrName) (hd : DropOk φ relName) (hk : KpF φ) (hi : ∀ i j, name i = name j → i = j)
-    (hN : NmD Kw 86 name) (hroom : ∀ L : List Name, ∃ p, p ∉ L ∧ ∀ i, name i ≠ p) (cmp : LvlCmp)
-    (hco : Sh.CoreI C Env.empty s.mem (fsI name).atoms (2 ^ 31 + 1)) :
+    (hN : NmD Kw 86 name) (hroom : ∀ L : List Name, ∃ p, p ∉ L ∧ ∀ i, name i ≠ p) (cmp : LvlCmp) :
     Bs (RdC.zero hctx hA hE cmp name s.mem) smW s (fun _ _ => 0) (2 ^ 31 + 1) ⟨nl0, 0, s.mem⟩ 0 gh0 I0 (fsI name) 0 1 {} (IdTable.singleton .zero) := by
   have hn := wl_name hN (Nat.le_refl _) fun _ _ _ => rfl
   have nx : ∀ i, i < 268435456 → (nmxA i).toNat = 114890375168 + 4 * i := fun i hi => nmxA_nat (by omega)
   have lx : ∀ i, i < 134217728 → (ll1A i).toNat = 113816633344 + 4 * i := fun i hi => by
     unfold ll1A; rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Vals.nw_toNat (by omega), show (113816633344 : W).toNat = 113816633344 from rfl]; omega
   exact {
-    inv := h.finv hctx hA (hE 11) hE h0 hr hd hk hi hn hN.z0 hroom cmp hco
+    inv := h.finv hctx hA (hE 11) hE h0 hr hd hk hi hn hN.z0 hroom cmp
     name := rfl
     nl := rfl
     tab := h.fe.tab

@@ -291,7 +291,7 @@ theorem bg_trim_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hX : ∀ s, X (
   have hL := layB hC
   have n0 := h.n0; have n1 := h.n1; have hkn := h.kn; have hpool := h.pool
   have eL : (317827579904 : W).toNat = 317827579904 := rfl
-  have D : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true := hC.glob
+  have D : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true := fun a a1 a2 a3 => hC.glob a a1 a2 (by omega)
   have rd : ∀ (m : W → W) (a : W), a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 →
       ld64 C m a = some (m a) := fun m a h1 h2 h3 => by rw [ld64, ite_eq_left (D a h1 h2 h3)]
   have same : wp (PM.pure (SR.retv 0)) (retQ fun _ s' => SameF s.ffi s'.ffi ∧ (∃ N', max keep 1 ≤ N' ∧ N' ≤ N ∧

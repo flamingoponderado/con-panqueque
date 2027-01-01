@@ -95,7 +95,7 @@ theorem LzCtx.litC (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.cloc
 
 /-- A cell of the globals. -/
 theorem glob_rd (hV : EnvN (lvlSvc hctx hD hX slot S)) {a : W} (h8 : a.toNat % 8 = 0) (h1 : 68719476736 ≤ a.toNat) (h2 : a.toNat < 68719484928) (m : W → W) : ld64 C m a = some (m a) := by
-  rw [ld64, ite_eq_left (hV.reg.glob _ h8 h1 h2)]
+  rw [ld64, ite_eq_left (hV.reg.glob _ h8 h1 (by omega))]
 
 theorem cv_rigid_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : CtIn hctx hD hX slot S Lp Rl T nn) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {v : Nat} (hv : VOK fs v) :
     wp (Nm.l_cv_rigid C (I.V v)) (fun _ s' => s' = s) X s := by

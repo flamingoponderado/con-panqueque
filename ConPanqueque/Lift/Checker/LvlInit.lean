@@ -116,7 +116,7 @@ theorem lvl_init_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} (hC
     (hD : C.dom 86973087752 = true) (hv : Virgin s.mem 153545080832) :
     wp (Nm.l_lvl_init C) (fun _ s' => SameF s.ffi s'.ffi ∧ LvlStart C s'.mem ∧ Virgin s'.mem 172335562752 ∧
       (∀ a, ¬ LvlOwn a → s'.mem a = s.mem a) ∧ (s.mem 86973087752 = 0 → s'.mem 86973087752 = 512)) X s := by
-  have D : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true := hC.glob
+  have D : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true := fun a a1 a2 a3 => hC.glob a a1 a2 (by omega)
   obtain ⟨v, e1, e2, e3⟩ := st8_word C (upd1 s.mem 68719477760 143881404416) (a := 86973087753) 2 hD
   have ea : align8 86973087753 = 86973087752 := by decide
   rw [ea] at e1 e2 e3
@@ -201,7 +201,7 @@ theorem bg_init_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} (hC 
       T8.Set8 C s'.mem Big.aB Big.pB 24 (fun _ => False) 0 ∧ Virgin s'.mem 172603998208 ∧
       ∀ a : W, a.toNat ≠ 68719478032 → a.toNat ≠ 68719478040 → a.toNat ≠ 68719476832 →
         ¬ (68719482048 ≤ a.toNat ∧ a.toNat < 68719482112) → s'.mem a = s.mem a) X s := by
-  have D : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true := hC.glob
+  have D : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true := fun a a1 a2 a3 => hC.glob a a1 a2 (by omega)
   show wp (Nm.s_bg_init C).1 _ _ _
   dsimp only [Nm.s_bg_init]
   refine wp_st64 (D _ (by decide) (by decide) (by decide)) (wp_st64 (D _ (by decide) (by decide) (by decide)) ?_)

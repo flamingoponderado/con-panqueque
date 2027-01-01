@@ -85,6 +85,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop}
 noncomputable def prepT (C : Ctx) (x : List W) : PM σ SR :=
   ((Nm.l_lvl_init C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x => ((Nm.l_bg_init C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x => ((Nm.l_fe_init C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
     ((Nm.l_nm_init C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x => ((Nm.l_xo_init C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x => ((Nm.l_pin_tabs C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
+      ((Nm.l_sc_init C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
       ((Fd C Nm.prog (nm [112, 105, 110, 95, 108, 111, 97, 100]) []).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x => ((Fd C Nm.prog (nm [114, 107, 95, 109, 97, 105, 110]) []).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun _ => PM.pure (SR.retv 0)
 
 set_option maxRecDepth 8000 in
@@ -120,8 +121,8 @@ theorem prep_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.D
   unfold prepT
   refine (boot_wp hA hS (hE 11) hm.blank hTB hf.rel hf.kp.stat hf.huge fun s1 B => ?_)
   have hbs := B.bs hctx hA hE hm.blank (hf.kp.free _ (by decide)) hf.rel hf.kp f2 n0 f3 cmpC
-  have o1 : ∀ q : W, 69793218560 ≤ q.toNat → q.toNat < 86973087744 → s1.mem q = s.mem q := fun q q1 q2 => B.same q (fun c => by unfold LbW at c; omega) (fun c => by have := c.num; omega) fun c => by unfold LatW at c; omega
-  have o2 : ∀ q : W, q.toNat = 68719476736 ∨ q.toNat = 68719478784 ∨ q.toNat = 68719477960 → s1.mem q = s.mem q := fun q hq => B.same q (fun c => by unfold LbW at c; omega) (fun c => by have := c.num; omega) fun c => by unfold LatW at c; omega
+  have o1 : ∀ q : W, 69793218560 ≤ q.toNat → q.toNat < 86973087744 → s1.mem q = s.mem q := fun q q1 q2 => B.same q (fun c => by unfold LbW at c; omega) (fun c => by have := c.num; omega) fun c => by unfold LatW LatW0 ScW at c; omega
+  have o2 : ∀ q : W, q.toNat = 68719476736 ∨ q.toNat = 68719478784 ∨ q.toNat = 68719477960 → s1.mem q = s.mem q := fun q hq => B.same q (fun c => by unfold LbW at c; omega) (fun c => by have := c.num; omega) fun c => by unfold LatW LatW0 ScW at c; omega
   have bt : ∀ (p : W) k, 69793218560 ≤ p.toNat → p.toNat + k < 86973087744 → Bt s1.mem p k = Bt s.mem p k := fun p k p1 p2 => by
     have e := off_nat (p := p) (k := k) (by omega)
     have a8 := align8_toNat (p + nw k)
