@@ -103,7 +103,7 @@ fun sn_clear(bits) {
 }
 fun sn_grow() {
   var bits = (64 - (ld64 G_SNS)) + 1;
-  if bits >+ 23 { throw Err E_CAP; }   // (at most 3/4 of 2^23 terms)
+  if bits >+ 27 { throw Err E_CAP; }
   sn_clear(bits);
   var id = N3 + 1; var e = ld64 G_SNN; var sh = 64 - bits; var end = SNTB + (4 << bits);
   while id <+ e {
@@ -124,7 +124,7 @@ fun sn_grow() {
 fun sk_clear(bits) {
   var p = SKTB; var e = SKTB + (4 << bits);
   while p <+ e { st p, 0; st p + 8, 0; st p + 16, 0; st p + 24, 0; p = p + 32; }
-  st G_SKS, 64 - bits; st G_SKL, N1 + (1 << (bits - 1));
+  st G_SKS, 64 - bits; st G_SKL, N1 + (3 << (bits - 2));
   return 0;
 }
 fun sk_grow() {
@@ -134,18 +134,19 @@ fun sk_grow() {
   var id = N1 + 1; var e = ld64 G_SKN; var sh = 64 - bits; var end = SKTB + (4 << bits);
   while id <+ e {
     var k0 = ld64 (id << 4); var k1 = (ld64 ((id << 4) + 8)) & 0xFFFFFFFFFF;
-    if (k1 >>> 32) == N_APP { k1 = N_APP << 32; }
-    var h = SCH(k0, k1);
-    var s = SKTB + ((h >>> sh) << 2);
-    while ld32 s { s = s + 4; if s == end { s = SKTB; } }
-    st32 s, id;
+    var y = 0;
+    if (k1 >>> 32) == N_APP { k1 = N_APP << 32; y = k0 & 0xFFFFFFFF; if (k0 >>> 32) >+ y { y = k0 >>> 32; } y = y + 1; }
+    if y != id {
+      var h = SCH(k0, k1);
+      var s = SKTB + ((h >>> sh) << 2);
+      while ld32 s { s = s + 4; if s == end { s = SKTB; } }
+      st32 s, id;
+    }
     id = id + 1;
   }
   return 0;
 }
 fun sn_reset() {
-  { var p = SCB + (N3 << 4); var e = SCB + ((ld64 G_SNN) << 4);
-    while p <+ e { st p, 0; st p + 8, 0; st p + 16, 0; st p + 24, 0; p = p + 32; } };   // the rows past the last term are 0
   st G_SNN, N3 + 1;
   sn_clear(64 - (ld64 G_SNS));   // (it keeps its size)
   tab_clear(T_SCP, 12, 4); tab_clear(T_SCE, 12, 4); tab_clear(T_SCF, 12, 4); tab_clear(T_SCK, 12, 4);
@@ -218,8 +219,8 @@ inline fun sc_mka(a, b) {
   var f = SGCB + (((k0 * GOLD) >>> (64 - SGCN)) << 2);
   { var x = ld32 f; if x { if (ld64 (x << 4)) == k0 { if (ld8 ((x << 4) + 12)) == N_APP { return x; } } } };
   var r = 0;
-  if m <+ N1 { r = nd_get(N_APP, a, b, 0); }
-  if r == 0 { r = sk_app(a, b); }
+  if m <+ N1 { r = nd_get(N_APP, a, b, 0); if r == 0 { r = sk_appt(k0, a, b); } }   // (the row behind a permanent term says nothing here)
+  else { r = sk_app(a, b); }
   st32 f, r;
   return r;
 }
@@ -234,8 +235,20 @@ inline fun sc_keep(p, e, r, x) {
   st32 p, x;
   return 0;
 }
-inline fun sk_app(a, b) {
-  var k0 = a | (b << 32);
+// the closed ones
+inline fun sk_new(n, k0, a, b) {
+  if n >=+ (N1 + 0x007FFFF0) { throw Err E_CAP; }
+  var wa = ld64 ((a << 4) + 8); var wb = ld64 ((b << 4) + 8);
+  var c = a; if ((wa >>> 32) & 255) == N_APP { c = wa & 0xFFFFFFFF; }
+  var rng = wa >>> 48; if (wb >>> 48) >+ rng { rng = wb >>> 48; }
+  st G_SKN, n + 1;
+  st (n << 4), k0;
+  st (n << 4) + 8, c | (N_APP << 32) | (rng << 48);
+  st SCB + (n << 4), 0; st SCB + (n << 4) + 8, 0;
+  if n >=+ (ld64 G_SKL) { sk_grow(); }
+  return n;
+}
+fun sk_appt(k0, a, b) {
   var h = k0 * GOLD;
   var s = SKTB + ((h >>> (ld64 G_SKS)) << 2);
   while 1 {
@@ -258,6 +271,14 @@ inline fun sk_app(a, b) {
   st SCB + (n << 4), 0; st SCB + (n << 4) + 8, 0;
   if n >=+ (ld64 G_SKL) { sk_grow(); }
   return n;
+}
+inline fun sk_app(a, b) {
+  var k0 = a | (b << 32);
+  var y = a; if b >+ y { y = b; }
+  y = y + 1;
+  if y == (ld64 G_SKN) { return sk_new(y, k0, a, b); }
+  if (ld64 (y << 4)) == k0 { if (ld8 ((y << 4) + 12)) == N_APP { return y; } }
+  return sk_appt(k0, a, b);
 }
 // (an application is made by sk_app)
 fun sk_mk(tag, a, b, c) {
@@ -328,12 +349,14 @@ fun sc_close(n) {
 // not in the table: the place behind the younger part is looked at first, and if that part is the newest term there
 // is, the application is new (as in doppio).
 fun sn_new(n, k0, a, b) {
+  if n >=+ (N3 + 0x007FFFF0) { throw Err E_CAP; }
   var wa = ld64 ((a << 4) + 8); var wb = ld64 ((b << 4) + 8);
   var c = a; if ((wa >>> 32) & 255) == N_APP { c = wa & 0xFFFFFFFF; }
   var rng = wa >>> 48; if (wb >>> 48) >+ rng { rng = wb >>> 48; }
   st G_SNN, n + 1;
   st (n << 4), k0;
   st (n << 4) + 8, c | (N_APP << 32) | (rng << 48);
+  st SCB + (n << 4), 0; st SCB + (n << 4) + 8, 0;
   if n >=+ (ld64 G_SNL) { sn_grow(); }
   return n;
 }
@@ -349,6 +372,7 @@ inline fun sn_appt(k0, a, b) {
     if s == (SNTB + (4 << (64 - (ld64 G_SNS)))) { s = SNTB; }
   }
   var n = ld64 G_SNN;
+  if n >=+ (N3 + 0x007FFFF0) { throw Err E_CAP; }
   st32 s, n;
   var wa = ld64 ((a << 4) + 8); var wb = ld64 ((b << 4) + 8);
   var c = a; if ((wa >>> 32) & 255) == N_APP { c = wa & 0xFFFFFFFF; }
@@ -356,6 +380,7 @@ inline fun sn_appt(k0, a, b) {
   st G_SNN, n + 1;
   st (n << 4), k0;
   st (n << 4) + 8, c | (N_APP << 32) | (rng << 48);
+  st SCB + (n << 4), 0; st SCB + (n << 4) + 8, 0;
   if n >=+ (ld64 G_SNL) { sn_grow(); }
   return n;
 }
@@ -380,6 +405,7 @@ fun sn_mk(tag, a, b, c) {
     if s == (SNTB + (4 << (64 - (ld64 G_SNS)))) { s = SNTB; }
   }
   var n = ld64 G_SNN;
+  if n >=+ (N3 + 0x007FFFF0) { throw Err E_CAP; }
   st32 s, n;
   var rng = 0;
   if tag == N_BVAR { rng = a + 1; if rng >+ 65535 { rng = 65535; } }
@@ -398,6 +424,7 @@ fun sn_mk(tag, a, b, c) {
   st G_SNN, n + 1;
   st (n << 4), k0;
   st (n << 4) + 8, k1 | (rng << 48);
+  st SCB + (n << 4), 0; st SCB + (n << 4) + 8, 0;
   if n >=+ (ld64 G_SNL) { sn_grow(); }
   return n;
 }

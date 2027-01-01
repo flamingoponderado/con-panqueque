@@ -113,7 +113,7 @@ structure Cells (env : Env) (m : W → W) (D : Nat → Option Expr) (B : Nat) : 
 /-- **A hash table of numbers** between `lo` and `nx`, at `T`; `sh` is the cell with its shift. -/
 structure Hsh (m : W → W) (T lo nx sh : Nat) : Prop where
   ex : ∃ bits, 3 ≤ bits ∧ bits ≤ 27 ∧ m (nw sh) = nw (64 - bits) ∧
-    ∀ j, j < 2 ^ bits → rd m (T + 4 * j) = 0 ∨ ∃ n, lo < n ∧ n < nx ∧ rd m (T + 4 * j) % 2 ^ 26 = n - lo
+    ∀ j, j < 2 ^ bits → rd m (T + 4 * j) = 0 ∨ lo < rd m (T + 4 * j) ∧ rd m (T + 4 * j) < nx
 
 /-- What the results of a walk are: of the term `E` under `k` binders the term `R`. -/
 abbrev Mng := Expr → Nat → Expr → Prop
@@ -173,6 +173,15 @@ structure Log (m : W → W) : Prop where
   len : (m (nw 68720001136)).toNat ≤ 2 ^ 26
   at_ : ∀ i, i < (m (nw 68720001136)).toNat → ∃ k, m (nw (246960619520 + 8 * i)) = nw k ∧ k % 4 = 0 ∧ col N0 ≤ k ∧ k < col N1
 
+/-- **The last closed terms made or found**: a slot names a term. -/
+structure Gch (m : W → W) (D : Nat → Option Expr) : Prop where
+  at_ : ∀ i, i < 131072 → rd m (240518168576 + 4 * i) = 0 ∨ ∃ e, D (rd m (240518168576 + 4 * i)) = some e
+
+/-- **The last lists of levels that were instantiated.** -/
+structure Lch (m : W → W) (A : Atoms) : Prop where
+  at_ : ∀ i, i < 4096 → ∀ l j, l < 2 ^ 32 → j < 2 ^ 32 → l ≠ 0 → m (nw (240786604032 + 16 * i)) = nw (l + 2 ^ 32 * j) →
+    l < A.nls ∧ j < A.nin ∧ ∃ r, m (nw (240786604032 + 16 * i + 8)) = nw r ∧ r < A.nls ∧ A.lvls r = (A.lvls l).map fun x => x.subst (A.inst j).ps (A.inst j).us
+
 /-! ## The whole -/
 
 /-- What the proof keeps beside the memory. -/
@@ -185,10 +194,10 @@ structure Gs where
   wk : Nat → Option Mng
   gn : Nat
 
-/-- The words of the core: its cells; the top of the scratch stack; the scratch stack; the tables of facts; the memo, the hash tables, the open variables,
+/-- The words of the core: its cells; the top of the scratch stack; the scratch stack; the tables of facts; the last terms and lists; the memo, the hash tables, the open variables,
 the log, the terms' cells; the rows of the terms made on the way. -/
 def OwnK (k : Nat) : Prop := (68720001024 ≤ k ∧ k < 68720001600) ∨ k = 68719477760 ∨ (143881404416 ≤ k ∧ k < 148176371712) ∨ (227903799296 ≤ k ∧ k < 237567475712) ∨
-  (242665652224 ≤ k ∧ k < 251524024320) ∨ (36507222016 ≤ k ∧ k < 36775657472)
+  (240518168576 ≤ k ∧ k < 240786669568) ∨ (242665652224 ≤ k ∧ k < 251524024320) ∨ (36507222016 ≤ k ∧ k < 36775657472)
 
 /-- What is fixed while a declaration is checked: the old program's invariant, the environment, the permanent terms and their next number. -/
 structure Pm where
@@ -212,6 +221,8 @@ structure Inv (p : Pm) (m : W → W) (g : Gs) : Prop where
   facts : Facts p.C p.env m g.D g.A
   opn : Opn m g.D g.op
   log : Log m
+  gch : Gch m g.D
+  lch : Lch m g.A
 
 /-- Everything else may change in the core's own words. -/
 def Fr (P : (W → W) → Atoms → Prop) : Prop := ∀ m m' A, P m A → (∀ k, k < 2 ^ 64 → ¬ OwnK k → m' (nw k) = m (nw k)) → P m' A
@@ -271,7 +282,19 @@ theorem Hsh.congr {T lo nx nx' sh : Nat} (h : Hsh m T lo nx sh) (hx : nx ≤ nx'
   refine ⟨bits, b1, b2, by rw [e1]; exact b3, fun j hj => ?_⟩
   have hp : 2 ^ bits ≤ 2 ^ 27 := Nat.pow_le_pow_right (by decide) b2
   rw [rd_congr (m' := m') (m := m) (k := T + 4 * j) (by omega) (e _ (by omega) (by omega))]
-  exact (b4 j hj).imp id fun ⟨n, c1, c2, c3⟩ => ⟨n, c1, by omega, c3⟩
+  exact (b4 j hj).imp id fun ⟨c1, c2⟩ => ⟨c1, by omega⟩
+
+theorem Gch.congr (h : Gch m D) (e : ∀ j, 240518168576 ≤ j → j < 240518692864 → m' (nw j) = m (nw j)) : Gch m' D := ⟨fun i hi => by
+  rw [rd_congr (m' := m') (m := m) (k := 240518168576 + 4 * i) (by omega) (e _ (by omega) (by omega))]; exact h.at_ i hi⟩
+
+theorem Gch.mono {D' : Nat → Option Expr} (h : Gch m D) (hD : Le D D') : Gch m D' := ⟨fun i hi => (h.at_ i hi).imp id fun ⟨e, he⟩ => ⟨e, hD _ _ he⟩⟩
+
+theorem Lch.congr (h : Lch m A) (e : ∀ j, 240786604032 ≤ j → j < 240786669568 → m' (nw j) = m (nw j)) : Lch m' A := ⟨fun i hi => by
+  rw [e (240786604032 + 16 * i) (by omega) (by omega), e (240786604032 + 16 * i + 8) (by omega) (by omega)]; exact h.at_ i hi⟩
+
+theorem Lch.mono {A' : Atoms} (h : Lch m A) (hA : A.Ext A') : Lch m A' := ⟨fun i hi l j h1 h2 h3 h4 => by
+  obtain ⟨q1, q2, r, q3, q4, q5⟩ := h.at_ i hi l j h1 h2 h3 h4
+  exact ⟨Nat.lt_of_lt_of_le q1 hA.nls, Nat.lt_of_lt_of_le q2 hA.nin, r, q3, Nat.lt_of_lt_of_le q4 hA.nls, by rw [hA.lvls r q4, hA.lvls l q1, hA.inst j q2]; exact q5⟩⟩
 
 theorem Walks.congr {wk : Nat → Option Mng} {gn : Nat} (h : Walks m D wk gn) (e1 : m' (nw 68720001104) = m (nw 68720001104)) (e : ∀ j, 242665652224 ≤ j → j < 242665783296 → m' (nw j) = m (nw j)) :
     Walks m' D wk gn := by

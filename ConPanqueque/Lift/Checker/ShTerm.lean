@@ -35,6 +35,10 @@ theorem Inv.lt_sn (h : Inv p m g) {a : Nat} {e : Expr} (ha : g.D a = some e) : N
   have h1 := h.rows.hB; have h2 := h.rows.hk; have h3 := h.rows.hn
   rcases h.rows.rng a e ha with r | r | r <;> omega
 
+theorem Inv.ne_N1 (h : Inv p m g) {a : Nat} {e : Expr} (ha : g.D a = some e) : a ≠ N1 := by
+  have h1 := h.rows.hB; have h2 := h.rows.hk; have h3 := h.rows.hn
+  rcases h.rows.rng a e ha with r | r | r <;> omega
+
 /-- A row that has these parts is this term. -/
 theorem Inv.hit (h : Inv p m g) {n t a b c : Nat} {E : Nat → Expr} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) (hc : c < 2 ^ 32) (ht : t < 2 ^ 8) (hu : ∀ n e, Rd g.D g.A n t a b c e → e = E n) {e : Expr} (hn : g.D n = some e)
     (q3 : m (nw (16 * n)) = nw (a + 2 ^ 32 * b)) (q4 : m (nw (16 * n + 8)) &&& nw 1099511627775 = nw (c + 2 ^ 32 * t)) : g.D n = some (E n) := by
@@ -81,6 +85,26 @@ theorem tag47 {t : Nat} (ht : t < 2 ^ 8) : (((if (4 : W) ≤ nw t then (1 : W) e
   · rw [ite_eq_right fun c => c1 (z1.1 c), ite_eq_left (z2.2 c2)]; exact ⟨fun _ c => c1 c.1, fun _ => by decide⟩
   · rw [ite_eq_right fun c => c1 (z1.1 c), ite_eq_right fun c => c2 (z2.1 c)]; exact ⟨fun _ c => c1 c.1, fun _ => by decide⟩
 
+/-! ## The last closed terms -/
+
+/-- A slot is given a term. -/
+theorem Inv.front {p : Pm} {m : W → W} {g : Gs} (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {j r : Nat} {e : Expr} (hj : j < 131072) (hr : g.D r = some e) :
+    Inv p (w32 m (240518168576 + 4 * j) (nw r)) g ∧ Stq m (w32 m (240518168576 + 4 * j) (nw r)) g g := by
+  have r1 := (h.rows.Rng hr).ad.1
+  have o : ∀ k, k < 2 ^ 64 → ¬ (240518168576 ≤ k ∧ k < 240518692864) → w32 m (240518168576 + 4 * j) (nw r) (nw k) = m (nw k) := fun k k1 k2 => w32_ne _ (by omega) k1 (by omega)
+  refine ⟨h.hash hP hC (fun k k1 k2 => o k k1 (by unfold HsW at k2; omega)) (h.hk.congr (Nat.le_refl _) (by decide) (o _ (by decide) (by decide)) fun k h1 h2 => o k (by omega) (by omega))
+    (h.hn.congr (Nat.le_refl _) (by decide) (o _ (by decide) (by decide)) fun k h1 h2 => o k (by omega) (by omega)) ⟨fun i hi => ?_⟩ (h.lch.congr fun k h1 h2 => o k (by omega) (by omega)),
+    Stq.of_eq h fun k k1 k2 => o k k1 (by unfold Par col at k2; omega)⟩
+  by_cases c : i = j
+  · subst c; rw [rd_self _ (by omega), nw64 (by omega), Nat.mod_eq_of_lt (by omega)]; exact .inr ⟨e, hr⟩
+  · rw [rd_ne _ (by omega) (by omega) (by omega) (by omega) (by omega)]; exact h.gch.at_ i hi
+
+/-- The answer is remembered. -/
+theorem MkN.front {p : Pm} (hP : Fr p.P) (hC : Dm p.C) {g : Gs} {s s' z : St σ} {E : Nat → Expr} {w : W} {j : Nat} (hj : j < 131072) (h : MkN p s g E w s') (hz : z.mem = w32 s'.mem (240518168576 + 4 * j) w) (hf : z.ffi = s'.ffi) : MkN p s g E w z := by
+  obtain ⟨g', n, rfl, h2, h3, h4, h5⟩ := h
+  obtain ⟨i1, i2⟩ := h3.front hP hC hj h2
+  exact ⟨g', n, rfl, h2, by rw [hz]; exact i1, by rw [hz]; exact h4.trans i2, hf.trans h5⟩
+
 /-! ## An application -/
 
 theorem sc_mka_wp {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) (hS : Svc σ p) {g : Gs} {s : St σ} (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {a b : Nat} {F Y : Expr} (ha : g.D a = some F) (hb : g.D b = some Y) :
@@ -105,25 +129,51 @@ theorem sc_mka_wp {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) (hS
   · have q := ((big (k := N3) (by decide)).1).1 q
     refine wp_call ?_
     rw [sn_app_eq]
-    exact (app_wp (s := s.dec) hY (.inr ⟨rfl, rfl⟩) h hf ha hb la.2.1 lb.2.1 (by rw [hfv]; exact ⟨fun _ => by omega, fun _ => rfl⟩)).imp (fun _ _ x => wp_pure x) fun _ _ _ x => wp_throw x
+    exact (app_wp (s := s.dec) hY (.inr ⟨rfl, rfl⟩) h hf ha hb la.2.1 lb.2.1 (by simp only [kN]; omega) (by rw [hfv]; exact ⟨fun _ => by omega, fun _ => rfl⟩)).imp (fun _ _ x => wp_pure x) fun _ _ _ x => wp_throw x
   have q : ¬ N3 ≤ mx := fun c => q (((big (k := N3) (by decide)).1).2 c)
-  have fin : ∀ z : St σ, z.mem = s.mem → z.ffi = s.ffi → wp ((Nm.l_sk_app p.C (nw a) (nw b)).call (fun w => PM.pure (SR.retv w)) PM.throw) (retQ (Mk p s g (.app F Y))) X z := by
-    rintro ⟨m', c', f'⟩ hz hzf
-    obtain rfl : m' = s.mem := hz
-    obtain rfl : f' = s.ffi := hzf
-    refine wp_call ?_
-    rw [sk_app_eq]
-    exact (app_wp (s := (St.mk s.mem c' s.ffi).dec) hY (.inl ⟨rfl, rfl⟩) h hf ha hb (la.2.2.1 (by omega)) (lb.2.2.1 (by omega)) (by rw [hfv]; exact ⟨fun c => absurd c (by decide), fun c => by omega⟩)).imp (fun _ _ x => wp_pure x) fun _ _ _ x => wp_throw x
-  refine wp_seqI (fun vs s' => vs = [nw mx, nw a, nw b] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ (by rintro _ s' ⟨rfl, e1, e2⟩; exact fin s' e1 e2)
-  refine wp_ite (fun q' => ?_) fun _ => wp_pure ⟨rfl, rfl, rfl⟩
-  have q' := ((big (k := N1) (by decide)).2).1 q'
-  refine wp_call ((hS.nd _ s.dec g 4 a b 0 h (by decide) ra.1 rb.1 (by decide) ⟨fun _ _ => ⟨la.1, lb.1⟩, fun c => absurd c (by decide), fun c => absurd c (by decide), fun _ _ => by omega, fun c => absurd c (by decide), fun c => absurd c (by decide)⟩).imp ?_ fun _ _ _ x => x)
-  rintro w s' ⟨e1, e2, e3⟩
-  refine wp_ite (fun _ => wp_pure ⟨rfl, e1, e2⟩) fun h0 => wp_pure ?_
-  rcases e3 with e3 | ⟨r, rfl, k1, k2, k3, k4, -⟩
-  · exact absurd e3 h0
-  obtain ⟨e, he⟩ := Option.ne_none_iff_exists'.mp (h.rows.all1 r k1 k2)
-  exact MkN.same h (h.hitA hC ha hb he k3 (k4 rfl)) e1 e2
+  rw [pair_or ra.1 rb.1, show BitVec.toNat (64 - 17 : W) = 64 - 17 from rfl]
+  generalize hk0 : nw (a + 2 ^ 32 * b) = k0
+  generalize k0 * 11400714819323198485 = hs
+  obtain ⟨j, hj, ej⟩ := slot_ix 240518168576 (by decide) hs (bits := 17) (by decide) (by decide)
+  rw [show (240518168576 : W) = nw 240518168576 from rfl, ej]
+  refine wp_ev (ld32_rd hC (by omega) (by omega) (by omega)) (wp_popS (wp_seqI (fun vs s' => vs = [nw (240518168576 + 4 * j), k0, nw mx, nw a, nw b] ∧ s = s') ?_ ?_))
+  · refine wp_ite (fun _ => wp_pure ⟨rfl, rfl⟩) fun h0 => ?_
+    obtain ⟨e, he⟩ := (h.gch.at_ j hj).resolve_left fun c => h0 (by rw [c]; rfl)
+    generalize rd s.mem (240518168576 + 4 * j) = n at he
+    have rn := (h.rows.Rng he).ad
+    rw [show (12 : W) = nw 12 from rfl, sh4 rn.1, nw_add]
+    refine wp_ev (ld64_nw hC (by omega) (by omega) (by omega)) (wp_ite (fun q1 => ?_) fun _ => wp_pure ⟨rfl, rfl⟩)
+    obtain ⟨v8, hv8⟩ : ∃ v, ld8 p.C s.mem (nw (16 * n + 12)) = some v := ⟨_, ld8_nw hC (by omega) (by omega)⟩
+    refine wp_ev hv8 (wp_ite (fun q2 => wp_pure ?_) fun _ => wp_pure ⟨rfl, rfl⟩)
+    exact MkN.same h (h.hitA hC ha hb he (q1.trans hk0.symm) (by rw [hv8, q2]; rfl)) rfl rfl
+  rintro _ _ ⟨rfl, rfl⟩
+  simp only [List.getD_cons_zero, List.getD_cons_succ]
+  refine wp_popS (wp_seqM (fun vs s' => ∃ w, vs = [w, nw (240518168576 + 4 * j), k0, nw mx, nw a, nw b] ∧ Mk p s g (.app F Y) w s') ?_ ?_)
+  · have hv : kK = kN ↔ (Expr.app F Y).hasFvar = true := by rw [hfv]; exact ⟨fun c => absurd c (by decide), fun c => by omega⟩
+    refine wp_ite (fun q' => ?_) fun q' => ?_
+    · have q' := ((big (k := N1) (by decide)).2).1 q'
+      refine wp_seqM (fun vs s' => ∃ w, vs = [w, nw (240518168576 + 4 * j), k0, nw mx, nw a, nw b] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ (w = 0 ∨ Mk p s g (.app F Y) w s')) ?_ ?_
+      · refine wp_call ((hS.nd _ s.dec g 4 a b 0 h (by decide) ra.1 rb.1 (by decide) ⟨fun _ _ => ⟨la.1, lb.1⟩, fun c => absurd c (by decide), fun c => absurd c (by decide), fun _ _ => by omega, fun c => absurd c (by decide), fun c => absurd c (by decide)⟩).imp ?_ fun _ _ _ x => wp_throw x)
+        rintro w s' ⟨e1, e2, e3⟩
+        refine wp_pure ⟨w, rfl, e1, e2, e3.imp id ?_⟩
+        rintro ⟨r, rfl, k1, k2, k3, k4, -⟩
+        obtain ⟨e, he⟩ := Option.ne_none_iff_exists'.mp (h.rows.all1 r k1 k2)
+        exact MkN.same h (h.hitA hC ha hb he k3 (k4 rfl)) e1 e2
+      rintro _ ⟨m', c', f'⟩ ⟨w, rfl, e1, e2, e3⟩
+      obtain rfl : m' = s.mem := e1
+      obtain rfl : f' = s.ffi := e2
+      simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
+      refine wp_ite (fun _ => wp_call ?_) fun h0 => wp_pure ⟨w, rfl, e3.resolve_left h0⟩
+      rw [sk_appt_eq, ← hk0]
+      exact (apt_wp (s := (St.mk s.mem c' s.ffi).dec) hY (.inl ⟨rfl, rfl⟩) h hf ha hb (la.2.2.1 (by omega)) (lb.2.2.1 (by omega)) hv).imp (fun w _ x => wp_pure ⟨w, rfl, x⟩) fun _ _ _ x => wp_throw x
+    · have q' : ¬ mx < N1 := fun c => q' (((big (k := N1) (by decide)).2).2 c)
+      have na := h.ne_N1 ha; have nb := h.ne_N1 hb
+      refine wp_call ?_
+      rw [sk_app_eq]
+      exact (app_wp (s := s.dec) hY (.inl ⟨rfl, rfl⟩) h hf ha hb (la.2.2.1 (by omega)) (lb.2.2.1 (by omega)) (by simp only [kK]; omega) hv).imp (fun w _ x => wp_pure ⟨w, rfl, x⟩) fun _ _ _ x => wp_throw x
+  rintro _ s' ⟨w, rfl, x⟩
+  simp only [List.getD_cons_zero, List.getD_cons_succ]
+  exact wp_upd (st32_w hC _ (by omega) (by omega) (by omega)) (wp_pure (MkN.front hY.fr hC hj x rfl rfl))
 
 /-! ## Any other term -/
 
@@ -210,26 +260,45 @@ theorem sc_mk_wp {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) (hS 
     · have := m1 c.1 c.2.1; omega
     · have := m2 c.1; omega
     · have := m3 c.1; omega
-  have fin : ∀ z : St σ, z.mem = s.mem → z.ffi = s.ffi → wp ((Nm.l_sk_mk p.C (nw t) (nw a) (nw b) (nw c)).call (fun w => PM.pure (SR.retv w)) PM.throw) (retQ (MkN p s g E)) X z := by
-    rintro ⟨m', c', f'⟩ hz hzf
-    obtain rfl : m' = s.mem := hz
-    obtain rfl : f' = s.ffi := hzf
-    refine wp_call ?_
+  rw [pair_or ha hb, pair_or hc (by omega), show BitVec.toNat (64 - 17 : W) = 64 - 17 from rfl]
+  generalize hk0 : nw (a + 2 ^ 32 * b) = k0
+  generalize hk1 : nw (c + 2 ^ 32 * t) = k1
+  obtain ⟨j, hj, ej⟩ := slot_ix 240518168576 (by decide) ((k0 ^^^ (k1 - (4 : W) <<< (32 : Nat)) * 14029467366897019727) * 11400714819323198485) (bits := 17) (by decide) (by decide)
+  rw [show (240518168576 : W) = nw 240518168576 from rfl, ej]
+  refine wp_ev (ld32_rd hC (by omega) (by omega) (by omega)) (wp_popS (wp_seqI (fun vs s' => vs = [nw (240518168576 + 4 * j), k1, k0, nw mx, nw t, nw a, nw b, nw c] ∧ s = s') ?_ ?_))
+  · refine wp_ite (fun _ => wp_pure ⟨rfl, rfl⟩) fun h0 => ?_
+    obtain ⟨e, he⟩ := (h.gch.at_ j hj).resolve_left fun c => h0 (by rw [c]; rfl)
+    generalize rd s.mem (240518168576 + 4 * j) = n at he
+    have rn := (h.rows.Rng he).ad
+    rw [show (8 : W) = nw 8 from rfl, sh4 rn.1, nw_add]
+    refine wp_ev (ld64_nw hC (by omega) (by omega) (by omega)) (wp_ite (fun q1 => ?_) fun _ => wp_pure ⟨rfl, rfl⟩)
+    refine wp_ev (ld64_nw hC (by omega) (by omega) (by omega)) (wp_ite (fun q2 => wp_pure ?_) fun _ => wp_pure ⟨rfl, rfl⟩)
+    exact MkN.same h (h.hit ha hb hc t8 hu he (q1.trans hk0.symm) (q2.trans hk1.symm)) rfl rfl
+  rintro _ _ ⟨rfl, rfl⟩
+  simp only [List.getD_cons_zero, List.getD_cons_succ]
+  refine wp_popS (wp_seqM (fun vs s' => ∃ w, vs = [w, nw (240518168576 + 4 * j), k1, k0, nw mx, nw t, nw a, nw b, nw c] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ (w = 0 ∨ MkN p s g E w s')) ?_ ?_)
+  · refine wp_ite (fun q' => ?_) fun _ => wp_pure ⟨0, rfl, rfl, rfl, .inl rfl⟩
+    have q' := ((big (k := N1) (by decide)).2).1 q'
+    refine wp_call ((hS.nd _ s.dec g t a b c h (by omega) ha hb hc ⟨fun x y => ⟨(lab x y).1.1, (lab x y).2.1⟩, fun x => (lc x).1, fun x => (lb (.inl x)).1, fun x y => by have := m1 x y; omega, fun x => by have := m2 x; omega, fun x => by
+      rcases x with x | x
+      · have := m3 x; omega
+      · exact absurd x q14⟩).imp ?_ fun _ _ _ x => wp_throw x)
+    rintro w s' ⟨e1, e2, e3⟩
+    refine wp_pure ⟨w, rfl, e1, e2, e3.imp id ?_⟩
+    rintro ⟨r, rfl, k1, k2, k3, -, k5⟩
+    obtain ⟨e, he⟩ := Option.ne_none_iff_exists'.mp (h.rows.all1 r k1 k2)
+    exact MkN.same h (h.hit ha hb hc t8 hu he k3 (k5 h4)) e1 e2
+  rintro _ ⟨m', c', f'⟩ ⟨w, rfl, e1, e2, e3⟩
+  obtain rfl : m' = s.mem := e1
+  obtain rfl : f' = s.ffi := e2
+  simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
+  refine wp_seqM (fun vs s' => ∃ w, vs = [w, nw (240518168576 + 4 * j), k1, k0, nw mx, nw t, nw a, nw b, nw c] ∧ MkN p s g E w s') ?_ ?_
+  · refine wp_ite (fun _ => wp_call ?_) fun h0 => wp_pure ⟨w, rfl, e3.resolve_left h0⟩
     rw [sk_mk_eq]
-    exact (mk_wp (s := (St.mk s.mem c' s.ffi).dec) hY (.inl ⟨rfl, rfl⟩) h hf t8 h4 ha hb hc (hr _ hsk) hu ⟨fun c => absurd c (by decide), fun c => absurd c hnv⟩).imp (fun _ _ x => wp_pure x) fun _ _ _ x => wp_throw x
-  refine wp_seqI (fun vs s' => vs = [nw mx, nw t, nw a, nw b, nw c] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ (by rintro _ s' ⟨rfl, e1, e2⟩; exact fin s' e1 e2)
-  refine wp_ite (fun q' => ?_) fun _ => wp_pure ⟨rfl, rfl, rfl⟩
-  have q' := ((big (k := N1) (by decide)).2).1 q'
-  refine wp_call ((hS.nd _ s.dec g t a b c h (by omega) ha hb hc ⟨fun x y => ⟨(lab x y).1.1, (lab x y).2.1⟩, fun x => (lc x).1, fun x => (lb (.inl x)).1, fun x y => by have := m1 x y; omega, fun x => by have := m2 x; omega, fun x => by
-    rcases x with x | x
-    · have := m3 x; omega
-    · exact absurd x q14⟩).imp ?_ fun _ _ _ x => x)
-  rintro w s' ⟨e1, e2, e3⟩
-  refine wp_ite (fun _ => wp_pure ⟨rfl, e1, e2⟩) fun h0 => wp_pure ?_
-  rcases e3 with e3 | ⟨r, rfl, k1, k2, k3, -, k5⟩
-  · exact absurd e3 h0
-  obtain ⟨e, he⟩ := Option.ne_none_iff_exists'.mp (h.rows.all1 r k1 k2)
-  exact MkN.same h (h.hit ha hb hc t8 hu he k3 (k5 h4)) e1 e2
+    exact (mk_wp (s := (St.mk s.mem c' s.ffi).dec) hY (.inl ⟨rfl, rfl⟩) h hf t8 h4 ha hb hc (hr _ hsk) hu ⟨fun c => absurd c (by decide), fun c => absurd c hnv⟩).imp (fun w _ x => wp_pure ⟨w, rfl, x⟩) fun _ _ _ x => wp_throw x
+  rintro _ s' ⟨w, rfl, x⟩
+  simp only [List.getD_cons_zero, List.getD_cons_succ]
+  exact wp_upd (st32_w hC _ (by omega) (by omega) (by omega)) (wp_pure (MkN.front hY.fr hC hj x rfl rfl))
 end
 
 end ConPanqueque.Lift.Sh

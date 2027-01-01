@@ -36,25 +36,6 @@ theorem slot_ix (T : Nat) (hT : T + 536870912 < 2 ^ 64) (h : W) {bits : Nat} (b1
   refine ⟨h.toNat / 2 ^ (64 - bits), hj, ?_⟩
   rw [← nw_self h, nw_shr h.isLt, nw64 h.isLt, nw_shl (by omega), nw_add]
 
-theorem and63 (h : W) : h &&& 63 = nw (h.toNat % 64) := by
-  have := nw_and (n := h.toNat) (k := 6) h.isLt
-  rwa [nw_self] at this
-
-/-- The six bits of the hash and the number. -/
-theorem tag_val (h : W) {d : Nat} (hd : d < 2 ^ 26) : (h &&& 63) <<< (26 : Nat) ||| nw d = nw (d + 2 ^ 26 * (h.toNat % 64)) := by
-  have hh := Nat.mod_lt h.toNat (show 0 < 64 by decide)
-  rw [and63, nw_shl (by omega), BitVec.or_comm, nw_or hd (by omega)]
-
-/-- A slot with these six bits. -/
-theorem tag_xor (h : W) {x y : Nat} (hx : x < 2 ^ 32) (e : nw x ^^^ (h &&& 63) <<< (26 : Nat) = nw y) (hy : y < 2 ^ 26) : x % 2 ^ 26 = y := by
-  have hh := Nat.mod_lt h.toNat (show 0 < 64 by decide)
-  have e := congrArg (fun w : W => w.toNat % 2 ^ 26) e
-  simp only [and63] at e
-  rw [nw_shl (by omega)] at e
-  simp only [BitVec.toNat_xor] at e
-  rw [nw64 (by omega), nw64 (by omega), nw64 (by omega), Nat.xor_mod_two_pow, Nat.mul_mod_right, Nat.xor_zero, Nat.mod_eq_of_lt hy] at e
-  exact e
-
 /-- The constants of a range: its table, the cells with the shift, the number at which it grows, the next number; the number before its first. -/
 structure Kd where
   T : Nat
@@ -101,20 +82,20 @@ theorem Inv.hash1 (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) (hi : κ.In g nx) 
   refine ⟨?_, hs⟩
   rcases hi with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · simp only [kK] at e hk
-    refine h.hash hP hC (fun k k1 k2 => ?_) hk (h.hn.congr (Nat.le_refl _) (by decide) (e _ (by decide) (by decide) (by decide) (by decide)) fun j h1 h2 => e j (by omega) (by omega) (by omega) (by omega))
+    refine h.hash hP hC (fun k k1 k2 => ?_) hk (h.hn.congr (Nat.le_refl _) (by decide) (e _ (by decide) (by decide) (by decide) (by decide)) fun j h1 h2 => e j (by omega) (by omega) (by omega) (by omega)) (h.gch.congr fun j h1 h2 => e j (by omega) (by omega) (by omega) (by omega)) (h.lch.congr fun j h1 h2 => e j (by omega) (by omega) (by omega) (by omega))
     unfold HsW at k2; exact e k k1 (by omega) (by omega) (by omega)
   · simp only [kN] at e hk
-    refine h.hash hP hC (fun k k1 k2 => ?_) (h.hk.congr (Nat.le_refl _) (by decide) (e _ (by decide) (by decide) (by decide) (by decide)) fun j h1 h2 => e j (by omega) (by omega) (by omega) (by omega)) hk
+    refine h.hash hP hC (fun k k1 k2 => ?_) (h.hk.congr (Nat.le_refl _) (by decide) (e _ (by decide) (by decide) (by decide) (by decide)) fun j h1 h2 => e j (by omega) (by omega) (by omega) (by omega)) hk (h.gch.congr fun j h1 h2 => e j (by omega) (by omega) (by omega) (by omega)) (h.lch.congr fun j h1 h2 => e j (by omega) (by omega) (by omega) (by omega))
     unfold HsW at k2; exact e k k1 (by omega) (by omega) (by omega)
 
 /-- A slot is given a number. -/
-theorem Hsh.set {T lo nx sh j v n : Nat} (h : Hsh m T lo nx sh) (hv : v % 2 ^ 26 = n - lo) (hlo : lo < n) (hn : n < nx) (e1 : m' (nw sh) = m (nw sh)) (ej : rd m' (T + 4 * j) = v)
+theorem Hsh.set {T lo nx sh j v : Nat} (h : Hsh m T lo nx sh) (hlo : lo < v) (hn : v < nx) (e1 : m' (nw sh) = m (nw sh)) (ej : rd m' (T + 4 * j) = v)
     (e : ∀ i, i ≠ j → i < 2 ^ 27 → rd m' (T + 4 * i) = rd m (T + 4 * i)) : Hsh m' T lo nx sh := by
   obtain ⟨bits, b1, b2, b3, b4⟩ := h.ex
   refine ⟨bits, b1, b2, by rw [e1]; exact b3, fun i hi => ?_⟩
   have hp : 2 ^ bits ≤ 2 ^ 27 := Nat.pow_le_pow_right (by decide) b2
   by_cases c : i = j
-  · subst c; exact .inr ⟨n, hlo, hn, by rw [ej]; exact hv⟩
+  · subst c; rw [ej]; exact .inr ⟨hlo, hn⟩
   · rw [e i c (by omega)]; exact b4 i hi
 end
 
@@ -146,8 +127,8 @@ noncomputable def clrP (C : Ctx) (κ : Kd) (a0 : W) : PM σ W :=
               [nw κ.T + (4 : W) <<< BitVec.toNat a0, nw κ.T, a0]).seqS
           fun x =>
           PM.upd (fun x_1 => st64 C x_1 (nw κ.sh) (64 - x.getD 2 0))
-            (if BitVec.toNat (x.getD 2 0 - 1) < 64 then
-              PM.upd (fun x_1 => st64 C x_1 (nw κ.sl) (nw κ.lo + (1 : W) <<< BitVec.toNat (x.getD 2 0 - 1)))
+            (if BitVec.toNat (x.getD 2 0 - 2) < 64 then
+              PM.upd (fun x_1 => st64 C x_1 (nw κ.sl) (nw κ.lo + (3 : W) <<< BitVec.toNat (x.getD 2 0 - 2)))
                 (PM.pure (SR.retv 0))
             else PM.fault)).retS
     else PM.fault
@@ -183,8 +164,8 @@ theorem clr_wp {C : Ctx} (hC : Dm C) {κ : Kd} (hκ : κ.Ok) {X : MlS → W → 
         exact absurd e (by decide)
       · omega
     subst hi'
-    show wp (PM.upd (fun x_1 => st64 C x_1 (nw κ.sh) (64 - nw bits)) (if (nw bits - 1).toNat < 64 then PM.upd (fun x_1 => st64 C x_1 (nw κ.sl) (nw κ.lo + (1 : W) <<< (nw bits - 1).toNat)) (PM.pure (SR.retv 0)) else PM.fault)) _ _ _
-    have e1 : (nw bits - 1).toNat = bits - 1 := by rw [show (1 : W) = nw 1 from rfl, nw_sub (by omega) (by omega), nw64 (by omega)]
+    show wp (PM.upd (fun x_1 => st64 C x_1 (nw κ.sh) (64 - nw bits)) (if (nw bits - 2).toNat < 64 then PM.upd (fun x_1 => st64 C x_1 (nw κ.sl) (nw κ.lo + (3 : W) <<< (nw bits - 2).toNat)) (PM.pure (SR.retv 0)) else PM.fault)) _ _ _
+    have e1 : (nw bits - 2).toNat = bits - 2 := by rw [show (2 : W) = nw 2 from rfl, nw_sub (by omega) (by omega), nw64 (by omega)]
     rw [e1, ite_eq_left (by omega)]
     refine wp_upd (st64_nw hC _ h8 h1 (by omega)) (wp_upd (st64_nw hC _ l8 l1 (by omega)) (wp_pure ⟨hf, ⟨fun j hj => rd_zero ?_ (by omega), ?_, fun k k1 k2 k3 k4 => ?_⟩⟩))
     · show upd1 (upd1 s1.mem _ _) _ _ _ = 0
@@ -228,17 +209,17 @@ def nxS (C : Ctx) (κ : Kd) (e : W) (x : List W) : PM σ SR :=
   if (x.set 0 (x.getD 0 0 + nw 4)).getD 0 0 = e then PM.pure (SR.norm ((x.set 0 (x.getD 0 0 + nw 4)).set 0 (nw κ.T)))
   else PM.pure (SR.norm (x.set 0 (x.getD 0 0 + nw 4)))
 
-/-- The number at `x[7]` gets a slot. -/
+/-- The number at `x[6]` gets a slot, if it is not the one behind its younger part (`x[0]`). -/
 noncomputable def insP (C : Ctx) (κ : Kd) (x : List W) : PM σ SR :=
-  if BitVec.toNat (x.getD 3 0) < 64 then
-    PM.popS (fun vs => vs.tail.tail)
-      ((PM.while (fun x1 x2 => ld32 C x2.mem (x1.getD 0 0)) (fun x => nxS C κ (x.getD 4 0) x)
-            ((nw κ.T + ((x.getD 1 0 ^^^ (x.getD 0 0 - nw 4 <<< (32 : Nat)) * 14029467366897019727) * 11400714819323198485) >>> BitVec.toNat (x.getD 3 0) <<< (2 : Nat)) ::
-              (x.getD 1 0 ^^^ (x.getD 0 0 - nw 4 <<< (32 : Nat)) * 14029467366897019727) * 11400714819323198485 :: x)).seqS
-        fun x =>
-        PM.upd (fun x_1 => st32 C x_1 (x.getD 0 0) ((x.getD 1 0 &&& 63) <<< (26 : Nat) ||| x.getD 7 0 - nw κ.lo))
-          (PM.pure (SR.norm (x.set 7 (x.getD 7 0 + nw 1)))))
-  else PM.fault
+  (if x.getD 0 0 ≠ x.getD 6 0 then
+    if BitVec.toNat (x.getD 4 0) < 64 then
+      PM.popS (fun vs => vs.tail.tail)
+        ((PM.while (fun x1 x2 => ld32 C x2.mem (x1.getD 0 0)) (fun x => nxS C κ (x.getD 5 0) x)
+              ((nw κ.T + ((x.getD 2 0 ^^^ (x.getD 1 0 - nw 4 <<< (32 : Nat)) * 14029467366897019727) * 11400714819323198485) >>> BitVec.toNat (x.getD 4 0) <<< (2 : Nat)) ::
+                (x.getD 2 0 ^^^ (x.getD 1 0 - nw 4 <<< (32 : Nat)) * 14029467366897019727) * 11400714819323198485 :: x)).seqS
+          fun x => PM.upd (fun x_1 => st32 C x_1 (x.getD 0 0) (x.getD 8 0)) (PM.pure (SR.norm x)))
+    else PM.fault
+  else PM.pure (SR.norm x)).seqS fun x => PM.pure (SR.norm (x.set 6 (x.getD 6 0 + nw 1)))
 
 /-- The text of `sk_grow` and `sn_grow`. -/
 noncomputable def growP (C : Ctx) (κ : Kd) : PM σ W :=
@@ -253,9 +234,12 @@ noncomputable def growP (C : Ctx) (κ : Kd) : PM σ W :=
                         (fun x =>
                           PM.ev (fun x_1 => ld64 C x_1.mem (x.getD 3 0 <<< (4 : Nat))) fun v =>
                             PM.ev (fun s => ld64 C s.mem (x.getD 3 0 <<< (4 : Nat) + nw 8)) fun v_1 =>
-                              PM.popS (fun vs => vs.tail.tail)
-                                ((if (v_1 &&& 1099511627775) >>> (32 : Nat) = nw 4 then PM.pure (SR.norm (nw 4 <<< (32 : Nat) :: v :: x))
-                                    else PM.pure (SR.norm ((v_1 &&& 1099511627775) :: v :: x))).seqS (insP C κ)))
+                              PM.popS (fun vs => vs.tail.tail.tail)
+                                ((if (v_1 &&& 1099511627775) >>> (32 : Nat) = nw 4 then
+                                      (if v &&& 4294967295 < v >>> (32 : Nat) then PM.pure (SR.norm (v >>> (32 : Nat) :: nw 4 <<< (32 : Nat) :: v :: x))
+                                        else PM.pure (SR.norm ((v &&& 4294967295) :: nw 4 <<< (32 : Nat) :: v :: x))).seqS
+                                        fun x => PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))
+                                    else PM.pure (SR.norm (0 :: (v_1 &&& 1099511627775) :: v :: x))).seqS (insP C κ)))
                         ((nw κ.T + nw 4 <<< BitVec.toNat (x.getD 0 0)) :: (nw 64 - x.getD 0 0) :: v :: (nw κ.lo + nw 1) :: x)).seqS
                     fun _ => PM.pure (SR.retv 0))
               else PM.fault).retS
@@ -297,29 +281,30 @@ theorem grow_wp {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) {κ :
   simp only [List.getD_cons_zero, List.getD_cons_succ]
   rw [nw_shl (by omega), nw_add]
   refine wp_ev (ld64_nw hC (by omega) (by omega) (by omega)) (wp_ev (ld64_nw hC (by omega) (by omega) (by omega)) (wp_popS (wp_seqS ?_)))
-  suffices H : ∀ a b : W, wp (insP p.C κ [a, b, nw (κ.T + 2 ^ (b0 + 1) * 4), nw (64 - (b0 + 1)), nw nx, nw id, nw (b0 + 1)]) (popQ (fun vs => vs.tail.tail) (loopQ (fun vs s' => ∃ id, κ.lo < id ∧ id ≤ nx ∧ vs = [nw (κ.T + 2 ^ (b0 + 1) * 4), nw (64 - (b0 + 1)), nw nx, nw id, nw (b0 + 1)] ∧ s'.ffi = s.ffi ∧ Inv p s'.mem g ∧ Stq s.mem s'.mem g g)
-      (seqQ (fun _ => PM.pure (SR.retv 0)) (popQ (fun vs => vs.tail.tail.tail.tail) (retQ fun _ s' => s'.ffi = s.ffi ∧ Inv p s'.mem g ∧ Stq s.mem s'.mem g g)) X))) X s2.dec by
-    exact wp_ite (fun _ => wp_pure (H _ _)) fun _ => wp_pure (H _ _)
-  intro a b
+  suffices H : ∀ y a b : W, ∀ z : St σ, z.mem = s2.mem → z.ffi = s2.ffi → wp (insP p.C κ [y, a, b, nw (κ.T + 2 ^ (b0 + 1) * 4), nw (64 - (b0 + 1)), nw nx, nw id, nw (b0 + 1)]) (popQ (fun vs => vs.tail.tail.tail) (loopQ (fun vs s' => ∃ id, κ.lo < id ∧ id ≤ nx ∧ vs = [nw (κ.T + 2 ^ (b0 + 1) * 4), nw (64 - (b0 + 1)), nw nx, nw id, nw (b0 + 1)] ∧ s'.ffi = s.ffi ∧ Inv p s'.mem g ∧ Stq s.mem s'.mem g g)
+      (seqQ (fun _ => PM.pure (SR.retv 0)) (popQ (fun vs => vs.tail.tail.tail.tail) (retQ fun _ s' => s'.ffi = s.ffi ∧ Inv p s'.mem g ∧ Stq s.mem s'.mem g g)) X))) X z by
+    exact wp_ite (fun _ => wp_seqS (wp_ite (fun _ => wp_pure (wp_pure (H _ _ _ _ rfl rfl))) fun _ => wp_pure (wp_pure (H _ _ _ _ rfl rfl)))) fun _ => wp_pure (H _ _ _ _ rfl rfl)
+  intro y a b z hz hzf
   unfold insP
   simp only [List.getD_cons_zero, List.getD_cons_succ]
+  refine wp_seqS (wp_ite (fun _ => ?_) fun _ => wp_pure (wp_pure ⟨id + 1, by omega, by omega, by show [_, _, _, nw id + nw 1, _] = _; rw [nw_add], hzf.trans hf2, by rw [hz]; exact i2, by rw [hz]; exact q2⟩))
   rw [nw64 (by omega), ite_eq_left (by omega)]
   generalize (b ^^^ (a - nw 4 <<< (32 : Nat)) * 14029467366897019727) * 11400714819323198485 = hs
   obtain ⟨j0, hj0, ej0⟩ := slot_ix κ.T (by omega) hs (bits := b0 + 1) (by omega) hb
   rw [ej0]
   refine wp_popS (wp_seqS ?_)
-  refine wp_while (fun vs s' => ∃ j, j < 2 ^ (b0 + 1) ∧ vs = [nw (κ.T + 4 * j), hs, a, b, nw (κ.T + 2 ^ (b0 + 1) * 4), nw (64 - (b0 + 1)), nw nx, nw id, nw (b0 + 1)] ∧ s'.ffi = s2.ffi ∧ s'.mem = s2.mem) ?_ ⟨j0, hj0, rfl, rfl, rfl⟩
+  refine wp_while (fun vs s' => ∃ j, j < 2 ^ (b0 + 1) ∧ vs = [nw (κ.T + 4 * j), hs, y, a, b, nw (κ.T + 2 ^ (b0 + 1) * 4), nw (64 - (b0 + 1)), nw nx, nw id, nw (b0 + 1)] ∧ s'.ffi = s2.ffi ∧ s'.mem = s2.mem) ?_ ⟨j0, hj0, rfl, hzf, hz⟩
   rintro vs s3 ⟨j, hj, rfl, hf3, hm3⟩
   refine ⟨_, ld32_rd hC (by omega) (by omega) (by omega), fun _ => ?_, fun _ => ?_⟩
-  · show wp (PM.upd (fun x_1 => st32 p.C x_1 (nw (κ.T + 4 * j)) ((hs &&& 63) <<< (26 : Nat) ||| nw id - nw κ.lo)) (PM.pure (SR.norm [nw (κ.T + 4 * j), hs, a, b, nw (κ.T + 2 ^ (b0 + 1) * 4), nw (64 - (b0 + 1)), nw nx, nw id + nw 1, nw (b0 + 1)]))) _ _ _
-    have h63 := Nat.mod_lt hs.toNat (show 0 < 64 by decide)
-    rw [nw_sub (by omega) (by omega), tag_val _ (by omega), nw_add]
+  · show wp (PM.upd (fun x_1 => st32 p.C x_1 (nw (κ.T + 4 * j)) (nw id)) (PM.pure (SR.norm [nw (κ.T + 4 * j), hs, y, a, b, nw (κ.T + 2 ^ (b0 + 1) * 4), nw (64 - (b0 + 1)), nw nx, nw id, nw (b0 + 1)]))) _ _ _
     refine wp_upd (st32_w hC _ (by omega) (by omega) (by omega)) (wp_pure ?_)
-    obtain ⟨i4, q4⟩ := i2.hash1 (m' := w32 s3.mem (κ.T + 4 * j) (nw (id - κ.lo + 2 ^ 26 * (hs.toNat % 64)))) hY.fr hC hi
+    show wp (PM.pure (SR.norm [y, a, b, nw (κ.T + 2 ^ (b0 + 1) * 4), nw (64 - (b0 + 1)), nw nx, nw id + nw 1, nw (b0 + 1)])) _ X _
+    refine wp_pure ?_
+    obtain ⟨i4, q4⟩ := i2.hash1 (m' := w32 s3.mem (κ.T + 4 * j) (nw id)) hY.fr hC hi
       (fun k k1 k2 _ _ => by rw [w32_ne _ (by omega) k1 (by omega), hm3])
-      ((i2.hsh hi).set (j := j) (v := id - κ.lo + 2 ^ 26 * (hs.toNat % 64)) (by omega) d1 hid (by rw [w32_ne _ (by omega) (by omega) (by omega), hm3])
+      ((i2.hsh hi).set (j := j) (v := id) d1 hid (by rw [w32_ne _ (by omega) (by omega) (by omega), hm3])
         (by rw [rd_self _ (by omega), nw64 (by omega), Nat.mod_eq_of_lt (by omega)]) fun i i1 i2 => by rw [rd_ne _ (by omega) (by omega) (by omega) (by omega) (by omega), hm3])
-    exact ⟨id + 1, by omega, by omega, rfl, hf3.trans hf2, i4, q2.trans q4⟩
+    exact ⟨id + 1, by omega, by omega, by show [_, _, _, nw id + nw 1, _] = _; rw [nw_add], hf3.trans hf2, i4, q2.trans q4⟩
   · unfold nxS
     simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, nw_add]
     refine wp_ite (fun _ => wp_pure ⟨0, by omega, rfl, hf3, hm3⟩) fun c => wp_pure ⟨j + 1, ?_, by rw [show κ.T + 4 * j + 4 = κ.T + 4 * (j + 1) by omega], hf3, hm3⟩
