@@ -4,7 +4,7 @@ import ConPanqueque.Lift.Checker.ShLvl
 # the cells of the head machine
 
 A run keeps its arguments and its environments in cells of eight bytes in the scratch stack.  A cell holds the number of a term, or a term with an environment
-that has not been put in yet.  **`Den`** gives each cell in use the term it stands for; **`Env`** says that the words are that.  Building a cell
+that has not been put in yet.  **`Den`** gives each cell in use the term it stands for; **`CEnv`** says that the words are that.  Building a cell
 changes its word, never what it stands for: **`Stn`** is the step that may do so.  **`sc_en_wp`**: an entry is made.
 -/
 
@@ -38,7 +38,7 @@ def Ent (m : W → W) (D : Nat → Option Expr) (A : Atoms) (d : Den) (w : W) (E
   ∃ x t l n v I Y, w = clo x t l ∧ D x = some Y ∧ Frm d t n v ∧ Lvc m A d t x l I ∧ NM.rng Y ≤ n ∧ (l = 0 → NM.rng Y ≠ 0) ∧ E = inl I v n Y 0
 
 /-- **The cells in use are what they stand for.** -/
-def Env (m : W → W) (D : Nat → Option Expr) (A : Atoms) (d : Den) : Prop :=
+def CEnv (m : W → W) (D : Nat → Option Expr) (A : Atoms) (d : Den) : Prop :=
   ∀ c E, d.c c = some E → c % 8 = 0 ∧ 143881404416 ≤ c ∧ c + 8 ≤ 148176371712 ∧ NM.rng E = 0 ∧ Ent m D A d (m (nw c)) E
 
 /-- **A step that may build cells**; the parameters are anything. -/
@@ -51,7 +51,7 @@ structure Stm (d : Den) (m m' : W → W) (g g' : Gs) : Prop where
   pl : ∀ n T, g.D n = some (.fvar n T) → rd m' (col n + 4) = rd m (col n + 4)
   top : m' (nw 68719477760) = m (nw 68719477760)
   cel : ∀ k, 143881404416 ≤ k → k < 148176371712 → d.c k = none → m' (nw k) = m (nw k)
-  env : Env m g.D g.A d → Env m' g'.D g'.A d
+  env : CEnv m g.D g.A d → CEnv m' g'.D g'.A d
 
 /-- The parameters as they were. -/
 structure Stn (d : Den) (m m' : W → W) (g g' : Gs) : Prop extends Stm d m m' g g' where
@@ -68,7 +68,7 @@ theorem Ent.mono {D D' : Nat → Option Expr} {A A' : Atoms} (hD : Le D D') (hA 
   · exact .inl ⟨n, h1, hD _ _ h2⟩
   · exact .inr ⟨x, t, l, n, v, I, Y, h1, hD _ _ h2, h3, h4.mono hA e ⟨by have := h3.lo; omega, h3.hi.1⟩, h5⟩
 
-theorem Env.mono {D D' : Nat → Option Expr} {A A' : Atoms} (hD : Le D D') (hA : A.Ext A') (e : ∀ k, 143881404416 ≤ k → k < 148176371712 → m' (nw k) = m (nw k)) (h : Env m D A d) : Env m' D' A' d := fun c E hc => by
+theorem CEnv.mono {D D' : Nat → Option Expr} {A A' : Atoms} (hD : Le D D') (hA : A.Ext A') (e : ∀ k, 143881404416 ≤ k → k < 148176371712 → m' (nw k) = m (nw k)) (h : CEnv m D A d) : CEnv m' D' A' d := fun c E hc => by
   obtain ⟨h1, h2, h3, h4, h5⟩ := h c E hc
   exact ⟨h1, h2, h3, h4, by rw [e c h2 (by omega)]; exact h5.mono hD hA fun k a b _ => e k a b⟩
 
@@ -124,7 +124,7 @@ variable {σ : Type} {p : Pm} {R : (W → W) → Gs → Prop} {φ : HolFfiState 
 def Ens (p : Pm) (R : (W → W) → Gs → Prop) (φ : HolFfiState σ) (N : Nat) (d : Den) (g : Gs) (E : Expr) (w : W) (s' : St σ) : Prop := ∃ g', At p R φ N s' g' ∧ Up g g' ∧ Ent s'.mem g'.D g'.A d w E
 
 /-- The value of a variable. -/
-theorem Env.look (hC : Dm p.C) {m : W → W} {D : Nat → Option Expr} {A : Atoms} (h : Env m D A d) {t n : Nat} {v : Nat → Expr} (hF : Frm d t n v) {i : Nat} (hi : i < n) :
+theorem CEnv.look (hC : Dm p.C) {m : W → W} {D : Nat → Option Expr} {A : Atoms} (h : CEnv m D A d) {t n : Nat} {v : Nat → Expr} (hF : Frm d t n v) {i : Nat} (hi : i < n) :
     nw t - (nw i + 1) <<< (3 : Nat) = nw (t - 8 * (i + 1)) ∧ ld64 p.C m (nw (t - 8 * (i + 1))) = some (m (nw (t - 8 * (i + 1)))) ∧ NM.rng (v i) = 0 ∧ Ent m D A d (m (nw (t - 8 * (i + 1)))) (v i) := by
   have h1 := hF.lo; have h2 := hF.hi
   obtain ⟨a1, a2, a3, a4, a5⟩ := h _ _ (hF.at_ i hi)
@@ -138,7 +138,7 @@ theorem Ent.node {m : W → W} {D : Nat → Option Expr} {A : Atoms} (hlt : ∀ 
   · have := h3.lo; have := h3.al
     exact absurd c (clo_ne (hlt h2) h3.hi.1 (by rcases h4 with h | h <;> omega) h3.al (by omega))
 
-theorem sc_en_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clw R) (hφ : DropOk φ relName) (hE : ∀ m g, R m g → Env m g.D g.A d) {s : St σ} {g : Gs} (hA : At p R φ N s g) {x t l n : Nat} {v : Nat → Expr} {I : NM.Inst} {Y : Expr} (hx : g.D x = some Y)
+theorem sc_en_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clw R) (hφ : DropOk φ relName) (hE : ∀ m g, R m g → CEnv m g.D g.A d) {s : St σ} {g : Gs} (hA : At p R φ N s g) {x t l n : Nat} {v : Nat → Expr} {I : NM.Inst} {Y : Expr} (hx : g.D x = some Y)
     (hF : Frm d t n v) (hL : Lvc s.mem g.A d t x l I) (hr : NM.rng Y ≤ n) {lw : W} (hl : (l = 0 ∧ lw = 0) ∨ (l = 1 ∧ lw = s.mem (nw t))) : wp (Nm.l_sc_en p.C (nw x) (nw t) lw) (Ens p R φ N d g (inl I v n Y 0)) X s := by
   have hC := hY.dm
   have x32 := hA.inv.rows.lt32 hx

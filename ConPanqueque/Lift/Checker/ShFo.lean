@@ -136,7 +136,7 @@ end
 variable {p : Pm} {R : (W → W) → Gs → Prop} {φ : HolFfiState σ} {N : Nat} {X : MlS → W → St σ → Prop} {d : Den}
 
 /-- **A cell is built**: its word is the number of what it stands for. -/
-theorem At.build (hY : Hyp p X) (hR : ClE d R) (hE : ∀ m g, R m g → Env m g.D g.A d) {s : St σ} {g : Gs} (hA : At p R φ N s g) {c r : Nat} {E : Expr} (hc : d.c c = some E) (hr : g.D r = some E) :
+theorem At.build (hY : Hyp p X) (hR : ClE d R) (hE : ∀ m g, R m g → CEnv m g.D g.A d) {s : St σ} {g : Gs} (hA : At p R φ N s g) {c r : Nat} {E : Expr} (hc : d.c c = some E) (hr : g.D r = some E) :
     st64 p.C s.mem (nw c) (nw r) = some (upd1 s.mem (nw c) (nw r)) ∧ At p R φ N { s with mem := upd1 s.mem (nw c) (nw r) } g := by
   obtain ⟨c1, c2, c3, c4, -⟩ := hE _ _ hA.r c E hc
   have e : ∀ k, k < 2 ^ 64 → k ≠ c → upd1 s.mem (nw c) (nw r) (nw k) = s.mem (nw k) := fun k hk h => by rw [upd_nw _ _ (by omega) hk, ite_eq_right h]
@@ -156,22 +156,22 @@ theorem At.build (hY : Hyp p X) (hR : ClE d R) (hE : ∀ m g, R m g → Env m g.
 /-! ### What the five functions do -/
 
 def FoS (p : Pm) (φ : HolFfiState σ) (X : MlS → W → St σ → Prop) (d : Den) (N : Nat) : Prop :=
-  ∀ R, ClE d R → (∀ m g, R m g → Env m g.D g.A d) → ∀ (s : St σ) (g : Gs) (w : W) (E : Expr), At p R φ N s g → Ent s.mem g.D g.A d w E → wp (Nm.l_sc_fo p.C w) (Ans p R φ N g E) X s
+  ∀ R, ClE d R → (∀ m g, R m g → CEnv m g.D g.A d) → ∀ (s : St σ) (g : Gs) (w : W) (E : Expr), At p R φ N s g → Ent s.mem g.D g.A d w E → wp (Nm.l_sc_fo p.C w) (Ans p R φ N g E) X s
 
 def LpS (p : Pm) (φ : HolFfiState σ) (X : MlS → W → St σ → Prop) (d : Den) (N : Nat) : Prop :=
-  ∀ R, ClE d R → (∀ m g, R m g → Env m g.D g.A d) → ∀ (t n : Nat) (v : Nat → Expr), Frm d t n v → ∀ (s : St σ) (g : Gs) (k e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → k < 65520 → k + 1 ≤ NM.rng E →
+  ∀ R, ClE d R → (∀ m g, R m g → CEnv m g.D g.A d) → ∀ (t n : Nat) (v : Nat → Expr), Frm d t n v → ∀ (s : St σ) (g : Gs) (k e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → k < 65520 → k + 1 ≤ NM.rng E →
     E.looseBVarsBounded (k + n) = true → wp (Nm.l_sc_lp p.C (nw e) (nw (t - 8 + 8 * k)) (kk k)) (Ans p R φ N g (ins v n E k)) X s
 
 def LplS (p : Pm) (φ : HolFfiState σ) (X : MlS → W → St σ → Prop) (d : Den) (N : Nat) : Prop :=
-  ∀ R, ClE d R → (∀ m g, R m g → Env m g.D g.A d) → ∀ (t n i : Nat) (v : Nat → Expr) (I : NM.Inst), Frm d t n v → Lvi R i I → ∀ (s : St σ) (g : Gs) (k e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → e < N1 → k < 65520 → k + 1 ≤ NM.rng E →
+  ∀ R, ClE d R → (∀ m g, R m g → CEnv m g.D g.A d) → ∀ (t n i : Nat) (v : Nat → Expr) (I : NM.Inst), Frm d t n v → Lvi R i I → ∀ (s : St σ) (g : Gs) (k e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → e < N1 → k < 65520 → k + 1 ≤ NM.rng E →
     E.looseBVarsBounded (k + n) = true → wp (Nm.l_sc_lpl p.C (nw e) (nw (t - 8 + 8 * k)) (kk k) (nw i)) (Ans p R φ N g (inl I v n E k)) X s
 
 def IlS (p : Pm) (φ : HolFfiState σ) (X : MlS → W → St σ → Prop) (d : Den) (N : Nat) : Prop :=
-  ∀ R, ClE d R → (∀ m g, R m g → Env m g.D g.A d) → ∀ (t n γ : Nat) (v : Nat → Expr) (f : Expr → Nat → Expr) (P : Expr → Nat → Prop), Frm d t n v → (∀ m g, R m g → m (nw 68720001032) = nw t) → IgF f P n v → Wkg R γ f →
+  ∀ R, ClE d R → (∀ m g, R m g → CEnv m g.D g.A d) → ∀ (t n γ : Nat) (v : Nat → Expr) (f : Expr → Nat → Expr) (P : Expr → Nat → Prop), Frm d t n v → (∀ m g, R m g → m (nw 68720001032) = nw t) → IgF f P n v → Wkg R γ f →
     ∀ (s : St σ) (g : Gs) (k e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → k ≤ 65520 → k + 1 ≤ NM.rng E → E.looseBVarsBounded (k + n) = true ∧ P E k → wp (Nm.l_sc_il p.C (nw e) (nw k)) (Ans p R φ N g (f E k)) X s
 
 def IllS (p : Pm) (φ : HolFfiState σ) (X : MlS → W → St σ → Prop) (d : Den) (N : Nat) : Prop :=
-  ∀ R, ClE d R → (∀ m g, R m g → Env m g.D g.A d) → ∀ (t n γ i : Nat) (v : Nat → Expr) (I : NM.Inst), Frm d t n v → (∀ m g, R m g → m (nw 68720001032) = nw t) → Lvi R i I → (∀ m g, R m g → m (nw 68720001168) = nw i) → Wkg R γ (inl I v n) →
+  ∀ R, ClE d R → (∀ m g, R m g → CEnv m g.D g.A d) → ∀ (t n γ i : Nat) (v : Nat → Expr) (I : NM.Inst), Frm d t n v → (∀ m g, R m g → m (nw 68720001032) = nw t) → Lvi R i I → (∀ m g, R m g → m (nw 68720001168) = nw i) → Wkg R γ (inl I v n) →
     ∀ (s : St σ) (g : Gs) (k e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → e < N1 → k ≤ 65520 → E.looseBVarsBounded (k + n) = true → wp (Nm.l_sc_ill p.C (nw e) (nw k)) (Ans p R φ N g (inl I v n E k)) X s
 
 /-- A call with less clock. -/
@@ -179,7 +179,7 @@ theorem less {P : Nat → Prop} (_ : ∀ N', N' < N → P N') {m : PM σ W} {s :
   h.imp (fun _ _ h => h.le (Nat.le_of_lt hc)) fun _ _ _ x => x
 
 section
-variable (hY : Hyp p X) (hR : ClE d R) (hE : ∀ m g, R m g → Env m g.D g.A d) (ih : ∀ N', N' < N → FoS p φ X d N')
+variable (hY : Hyp p X) (hR : ClE d R) (hE : ∀ m g, R m g → CEnv m g.D g.A d) (ih : ∀ N', N' < N → FoS p φ X d N')
 include hY hR hE ih
 
 /-- The word of a cell is built. -/
@@ -371,16 +371,16 @@ theorem ill_step (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ 
       all_goals exact h.elim
 
 /-- **A walk inside of a run**: what it needs (`R2`), and that all is as before when the parameters are put back. -/
-theorem walk_in (hY : Hyp p X) (hR : ClE d R) (hE : ∀ m g, R m g → Env m g.D g.A d) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) (f : Expr → Nat → Expr) {x : List W} {K : List W → PM σ SR} {Q : SR → St σ → Prop}
+theorem walk_in (hY : Hyp p X) (hR : ClE d R) (hE : ∀ m g, R m g → CEnv m g.D g.A d) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) (f : Expr → Nat → Expr) {x : List W} {K : List W → PM σ SR} {Q : SR → St σ → Prop}
     (hK : ∀ s2 : St σ, (∀ k, k < 2 ^ 64 → k ≠ 68720001024 → k ≠ 68720001104 → s2.mem (nw k) = s.mem (nw k)) →
       (∀ m3 : W → W, (∀ k, k < 2 ^ 64 → ¬ (k = 68720001032 ∨ k = 68720001168) → m3 (nw k) = s2.mem (nw k)) →
-        ∃ (g2 : Gs) (R2 : (W → W) → Gs → Prop), g2.D = g.D ∧ g2.A = g.A ∧ ClE d R2 ∧ (∀ m g, R2 m g → Env m g.D g.A d) ∧ At p R2 φ N { s2 with mem := m3 } g2 ∧ Wkg R2 (g.gn + 1) f ∧ (∀ m' g', R2 m' g' → (∀ k, Par k → m' (nw k) = m3 (nw k)) ∧ Stm d s.mem m' g g') ∧
+        ∃ (g2 : Gs) (R2 : (W → W) → Gs → Prop), g2.D = g.D ∧ g2.A = g.A ∧ ClE d R2 ∧ (∀ m g, R2 m g → CEnv m g.D g.A d) ∧ At p R2 φ N { s2 with mem := m3 } g2 ∧ Wkg R2 (g.gn + 1) f ∧ (∀ m' g', R2 m' g' → (∀ k, Par k → m' (nw k) = m3 (nw k)) ∧ Stm d s.mem m' g g') ∧
           ∀ (s4 : St σ) (g4 : Gs) (m5 : W → W), At p R2 φ N s4 g4 → (∀ k, k < 2 ^ 64 → ¬ Par k → m5 (nw k) = s4.mem (nw k)) → (∀ k, Par k → m5 (nw k) = s.mem (nw k)) → At p R φ N { s4 with mem := m5 } g4 ∧ Up g g4) →
       wp (K x) Q X s2) : wp (((Nm.l_sc_walk p.C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS K) Q X s := by
   refine wp_seqS (wp_callN hA.clk (fun _ => sc_walk_wp (s := s.dec) hY hA.inv (hφ.same hA.ffi) (mng f)) fun _ s2 hc2 ⟨i2, a2, f2, e2, o2⟩ => wp_pure (hK s2 o2 fun m3 h3 => ?_))
   obtain ⟨i3, a3⟩ := i2.par (m' := m3) hY.fr hY.dm fun k hk hn => h3 k hk fun c => hn (by unfold Par; omega)
   have a23 : Sta s.mem m3 g (g.walk (mng f)) := a2.trans a3
-  have e3 : Env m3 g.D g.A d := (a23.stm (d := d)).env (hE _ _ hA.r)
+  have e3 : CEnv m3 g.D g.A d := (a23.stm (d := d)).env (hE _ _ hA.r)
   refine ⟨g.walk (mng f), fun m' g' => Stn d m3 m' (g.walk (mng f)) g', rfl, rfl, fun _ _ _ _ h1 h2 => h1.trans h2, fun m g h => h.env e3, ⟨i3, Stn.refl _ _, by show SameF φ s2.ffi; rw [f2]; exact hA.ffi, hc2⟩,
     fun m g' h => ⟨by rw [h.par _ (.inl rfl), h3 _ (by decide) (by omega)]; exact e2, by rw [h.wk (g.gn + 1) (Nat.le_refl _)]; exact if_pos rfl⟩, fun m' g' h => ⟨h.par, a23.stm.trans h.toStm⟩, fun s4 g4 m5 h4 h5 h6 => ?_⟩
   obtain ⟨i5, a5⟩ := h4.inv.par (m' := m5) hY.fr hY.dm h5
@@ -404,7 +404,7 @@ theorem fo_step (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p
   rw [clo_lo x32 f2.1 l2, clo_top x32 f2.1 l2 f3 t0]
   refine wp_neg (clo_ne x32 f2.1 l2 f3 t0) ?_
   have hR1 : ClE d fun m' g' => R m' g' ∧ Stn d s.mem m' g g' := hR.and s.mem g
-  have hE1 : ∀ m' g', (R m' g' ∧ Stn d s.mem m' g g') → Env m' g'.D g'.A d := fun m' g' h => hE _ _ h.1
+  have hE1 : ∀ m' g', (R m' g' ∧ Stn d s.mem m' g g') → CEnv m' g'.D g'.A d := fun m' g' h => hE _ _ h.1
   have hA1 : At p (fun m' g' => R m' g' ∧ Stn d s.mem m' g g') φ N s g := ⟨hA.inv, ⟨hA.r, Stn.refl _ _⟩, hA.ffi, hA.clk⟩
   have out : ∀ {e : Expr} w s', Ans p (fun m' g' => R m' g' ∧ Stn d s.mem m' g g') φ N g e w s' → Ans p R φ N g e w s' := fun w s' ⟨g', r, h1, h2, h3, h4⟩ => ⟨g', r, h1, h2, ⟨h3.inv, h3.r.1, h3.ffi, h3.clk⟩, h4⟩
   obtain ⟨ty, _, _, h1, _, t1, _, _, k1⟩ := hA.inv.hd hC hx
@@ -530,7 +530,7 @@ theorem fo_grp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p)
     exact ⟨fo_step hctx hY hS hφ i1 i2 i3 i4 i5, lp_step hctx hY hS hφ i1 i2, lpl_step hctx hY hS hφ i1 i2 i3, il_step hctx hY hS hφ i1 i4, ill_step hctx hY hS hφ i4 i5⟩
 
 /-- **`sc_fo`**: the term a word stands for, built. -/
-theorem sc_fo_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hφ : DropOk φ relName) (hR : ClE d R) (hE : ∀ m g, R m g → Env m g.D g.A d) {s : St σ} {g : Gs} {w : W} {E : Expr} (hA : At p R φ N s g) (hw : Ent s.mem g.D g.A d w E) :
+theorem sc_fo_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hφ : DropOk φ relName) (hR : ClE d R) (hE : ∀ m g, R m g → CEnv m g.D g.A d) {s : St σ} {g : Gs} {w : W} {E : Expr} (hA : At p R φ N s g) (hw : Ent s.mem g.D g.A d w E) :
     wp (Nm.l_sc_fo p.C w) (Ans p R φ N g E) X s := (fo_grp hctx hY hS hφ d N).1 R hR hE s g w E hA hw
 end
 
