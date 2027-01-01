@@ -95,7 +95,7 @@ fun sn_grow() {
   var bits = (64 - (ld64 G_SNS)) + 1;
   if bits >+ 27 { throw Err E_CAP; }
   sn_clear(bits);
-  var id = N3; var e = ld64 G_SNN; var sh = 64 - bits; var end = SNTB + (4 << bits);
+  var id = N3 + 1; var e = ld64 G_SNN; var sh = 64 - bits; var end = SNTB + (4 << bits);
   while id <+ e {
     var k0 = ld64 (id << 4); var k1 = (ld64 ((id << 4) + 8)) & 0xFFFFFFFFFF;
     if (k1 >>> 32) == N_APP { k1 = N_APP << 32; }
@@ -118,7 +118,7 @@ fun sk_grow() {
   var bits = (64 - (ld64 G_SKS)) + 1;
   if bits >+ 27 { throw Err E_CAP; }
   sk_clear(bits);
-  var id = N1; var e = ld64 G_SKN; var sh = 64 - bits; var end = SKTB + (4 << bits);
+  var id = N1 + 1; var e = ld64 G_SKN; var sh = 64 - bits; var end = SKTB + (4 << bits);
   while id <+ e {
     var k0 = ld64 (id << 4); var k1 = (ld64 ((id << 4) + 8)) & 0xFFFFFFFFFF;
     if (k1 >>> 32) == N_APP { k1 = N_APP << 32; }
@@ -210,7 +210,7 @@ fun sk_app(a, b) {
   // often the application was made right after its younger part
   var y = a; if b >+ y { y = b; }
   y = (y + 1) << 4;
-  if (ld64 y) == k0 { if (ld8 (y + 12)) == N_APP { if (y >>> 4) <+ (ld64 G_SKN) { return y >>> 4; } } }
+  if (ld64 y) == k0 { if (ld8 (y + 12)) == N_APP { if (y >>> 4) <+ (ld64 G_SKN) { if (y >>> 4) >+ N1 { return y >>> 4; } } } }
   var h = k0 * GOLD;
   var s = SKTB + ((h >>> (ld64 G_SKS)) << 2);
   var tg = (h & 63) << 26;
