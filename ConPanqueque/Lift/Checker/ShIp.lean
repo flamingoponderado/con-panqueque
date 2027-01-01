@@ -33,10 +33,11 @@ structure Hw (n : Nat) (E : Expr) (h : W) : Prop where
   k : ∀ k, k < 65536 → (kk k ≤ h ↔ k + 1 ≤ NM.rng E)
   t : h &&& 255 = 1 ↔ ∃ i, E = .bvar i
   l : n < N1 → h &&& 256 = 0 → E.hasLevelParam = false
+  r : h >>> (16 : Nat) = nw (NM.rng E)
 
 theorem Hw.of {n t fl rg : Nat} {E : Expr} (ht : t < 256) (hfl : fl < 256) (hr : rg = NM.rng E) (hv : t = 1 ↔ ∃ i, E = .bvar i) (hl : n < N1 → fl % 2 = 0 → E.hasLevelParam = false) : Hw n E (nw (t + 256 * fl + 65536 * rg)) := by
   have := NM.rng_le E
-  refine ⟨fun k hk => ?_, ?_, fun h1 h2 => hl h1 ?_⟩
+  refine ⟨fun k hk => ?_, ?_, fun h1 h2 => hl h1 ?_, by rw [nw_shr (by omega)]; exact congrArg nw (by omega)⟩
   · unfold kk; rw [nw_le (by omega) (by omega)]; omega
   · rw [show (255 : W) = nw (2 ^ 8 - 1) from rfl, nw_and (by omega), show (1 : W) = nw 1 from rfl, nw_iff (by omega) (by omega), ← hv]; omega
   · have e := congrArg (fun w : W => w.getLsbD 8) h2

@@ -36,6 +36,13 @@ theorem Inv.rdApp (hC : Dm p.C) (h : Inv p m g) {F X : Expr} (hn : g.D n = some 
   cases r with
   | app h1 h2 h3 h4 h5 _ => exact ⟨w.rdT hC q, a, b, c, w.rdA hC q, w.rdB hC q, w.rdC hC q, h1, h2, h3, h4, h5⟩
 
+/-- An application is known by its kind. -/
+theorem Inv.tag4 (hC : Dm p.C) (h : Inv p m g) {E : Expr} (hn : g.D n = some E) (ht : ld8 p.C m (nw n <<< (4 : Nat) + 12) = some 4) : ∃ F X, E = .app F X := by
+  obtain ⟨a, b, c, t, fl, rg, w, r, -⟩ := h.rows.row n _ hn
+  have e := (w.rdT hC (h.rows.Rng hn)).symm.trans ht
+  obtain rfl : t = 4 := (nw_iff (b := 4) (by have := w.t; omega) (by omega)).1 (Option.some.inj e)
+  cases r; exact ⟨_, _, rfl⟩
+
 theorem Inv.rdLam (hC : Dm p.C) (h : Inv p m g) {T B : Expr} (hn : g.D n = some (.lam T B)) :
     ld8 p.C m (nw n <<< (4 : Nat) + 12) = some (nw 5) ∧ ∃ a b, ld32 p.C m (nw n <<< (4 : Nat)) = some (nw a) ∧ ld32 p.C m (nw n <<< (4 : Nat) + 4) = some (nw b) ∧ g.D a = some T ∧ g.D b = some B ∧ a < n ∧ b < n := by
   obtain ⟨a, b, c, t, fl, rg, w, r, -⟩ := h.rows.row n _ hn
