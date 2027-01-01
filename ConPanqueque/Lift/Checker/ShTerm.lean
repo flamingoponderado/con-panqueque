@@ -1,4 +1,5 @@
 import ConPanqueque.Lift.Checker.ShMkT
+import ConPanqueque.Lift.Checker.LvlNames
 
 /-!
 # the functions that make a term
@@ -38,6 +39,27 @@ structure Svc (σ : Type) (p : Pm) : Prop where
   nd : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (t a b c : Nat), Inv p s.mem g → t < 13 → a < 2 ^ 32 → b < 2 ^ 32 → c < 2 ^ 32 → Chp t a b c →
     wp (Nm.l_nd_get p.C (nw t) (nw a) (nw b) (nw c)) (fun w s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ (w = 0 ∨ ∃ r, w = nw r ∧ N0 < r ∧ r < p.B ∧ s.mem (nw (16 * r)) = nw (a + 2 ^ 32 * b) ∧
       (t = 4 → ld8 p.C s.mem (nw (16 * r + 12)) = some (nw 4)) ∧ (t ≠ 4 → s.mem (nw (16 * r + 8)) &&& nw 1099511627775 = nw (c + 2 ^ 32 * t)))) X s
+  /-- the rows of the levels -/
+  lr : ∀ m g, Inv p m g → Lvl.LvRep p.C m g.A
+  /-- `lv_mk` -/
+  lv : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (t x y : Nat) (L : Level), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → Lvl.LvDen g.A g.A.nl t x y L →
+    wp (Nm.l_lv_mk p.C (nw t) (nw x) (nw y)) (Nx p s g fun g' w => ∃ j, w = nw j ∧ j < g'.A.nl ∧ g'.A.lvl j = L) X s
+  /-- `lv_never_zero` -/
+  nz : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (l : Nat), Inv p s.mem g → l < g.A.nl →
+    wp (Nm.l_lv_never_zero p.C (nw l)) (fun w s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ (w = 0 ↔ (g.A.lvl l).isNeverZero = false)) X s
+  /-- `lv_eq` -/
+  le : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (x y : Nat), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → x < g.A.nl → y < g.A.nl →
+    wp (Nm.l_lv_eq p.C (nw x) (nw y)) (Nx p s g fun _ w => w ≠ 0 → Level.isEquiv (g.A.lvl x) (g.A.lvl y) = true) X s
+  /-- `lvs_eq` -/
+  les : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (x y : Nat), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → x < g.A.nls → y < g.A.nls →
+    wp (Nm.l_lvs_eq p.C (nw x) (nw y)) (Nx p s g fun _ w => w ≠ 0 → Level.isEquivList (g.A.lvls x) (g.A.lvls y) = true) X s
+  /-- `inst_mk` -/
+  im : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (q u : Nat) (ps : List Name), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → Lvl.NmL p.C s.mem g.A q ps → u < g.A.nls →
+    wp (Nm.l_inst_mk p.C (nw q) (nw u)) (Nx p s g fun g' w => ∃ i, w = nw i ∧ i < g'.A.nin ∧ g'.A.inst i = NM.Inst.mk' ps (g.A.lvls u)) X s
+  /-- `ll_mk`, of levels in the scratch stack -/
+  ll : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs) (b : Nat) (l : List Nat), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → b % 4 = 0 → 143881404416 ≤ b → b + 4 * l.length ≤ 148176371712 →
+    (∀ j x, l[j]? = some x → rd s.mem (b + 4 * j) = x ∧ x < g.A.nl) →
+    wp (Nm.l_ll_mk p.C (nw b) (nw l.length) 0) (Nx p s g fun g' w => ∃ r, w = nw r ∧ r < g'.A.nls ∧ g'.A.lvls r = l.map g.A.lvl) X s
 
 section
 variable {p : Pm} {m : W → W} {g : Gs}
