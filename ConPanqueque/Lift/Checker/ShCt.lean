@@ -26,8 +26,8 @@ structure RlR (p : Pm) (m : W → W) (g : Gs) (r rP : Nat) (rl : RecRule) : Prop
     | .nested lvls pins => f = 1 ∧ ls < g.A.nls ∧ g.A.lvls ls = lvls ∧ o + pins.length < 2 ^ 28 ∧ ∀ k e, pins[k]? = some e → ∃ n, ld32 p.C m (103079215104 + nw (o + k) <<< (2 : Nat)) = some (nw n) ∧ Pt0 g n rP e
     | .levels lvls => f = 2 ∧ ls < g.A.nls ∧ g.A.lvls ls = lvls
 
-/-- **The row `w` of the constant `c`.** -/
-structure CnR (p : Pm) (m : W → W) (g : Gs) (c w : Nat) : Prop where
+/-- **The row `w` of the constant `c`**; `r`: where its rules are. -/
+structure CnR (p : Pm) (m : W → W) (g : Gs) (c w r : Nat) : Prop where
   ix : ld32 p.C m (98784247808 + nw c <<< (2 : Nat)) = some (nw w)
   lt : w < 2 ^ 25
   kd : ld8 p.C m (94489280512 + nw w <<< (7 : Nat)) = some (nw (kindOf (p.env.find? (g.A.name c))))
@@ -42,7 +42,7 @@ structure CnR (p : Pm) (m : W → W) (g : Gs) (c w : Nat) : Prop where
   dfn : ∀ cv v hint, p.env.find? (g.A.name c) = some (.defnInfo cv v hint) → ∃ n, ld32 p.C m (94489280512 + nw w <<< (7 : Nat) + 8) = some (nw n) ∧ Pt0 g n 0 v
   ctor : ∀ cv nP nF T, p.env.find? (g.A.name c) = some (.ctorInfo cv nP nF T) → nP < 2 ^ 32 ∧ nF < 2 ^ 32 ∧ ∃ t, ld32 p.C m (94489280512 + nw w <<< (7 : Nat) + 36) = some (nw nP) ∧
     ld32 p.C m (94489280512 + nw w <<< (7 : Nat) + 40) = some (nw nF) ∧ ld32 p.C m (94489280512 + nw w <<< (7 : Nat) + 44) = some (nw t) ∧ t < 2 ^ 27 ∧ g.A.name t = T
-  recu : ∀ cv mI rP isK rules, p.env.find? (g.A.name c) = some (.recInfo cv mI rP isK rules) → mI < 2 ^ 32 ∧ rP ≤ mI ∧ ∃ r, ld32 p.C m (94489280512 + nw w <<< (7 : Nat) + 48) = some (nw mI) ∧
+  recu : ∀ cv mI rP isK rules, p.env.find? (g.A.name c) = some (.recInfo cv mI rP isK rules) → mI < 2 ^ 32 ∧ rP ≤ mI ∧ ld32 p.C m (94489280512 + nw w <<< (7 : Nat) + 48) = some (nw mI) ∧
     ld32 p.C m (94489280512 + nw w <<< (7 : Nat) + 52) = some (nw rP) ∧ ld32 p.C m (94489280512 + nw w <<< (7 : Nat) + 72) = some (nw r) ∧ ld32 p.C m (94489280512 + nw w <<< (7 : Nat) + 76) = some (nw rules.length) ∧
     r + rules.length < 2 ^ 25 ∧ ∀ j rl, rules[j]? = some rl → RlR p m g (r + j) rP rl
   tbl : ∀ t, p.env.findTable? (g.A.name c) = some t → t.numParams < 2 ^ 32 ∧ t.numFields < 2 ^ 32 ∧ ∃ tc q o, ld32 p.C m (94489280512 + nw w <<< (7 : Nat) + 80) = some (nw tc) ∧ tc < 2 ^ 27 ∧ g.A.name tc = t.ctor ∧
@@ -59,7 +59,7 @@ def prms : List (Nat × Name) := [(68719477248, natName), (68719477256, natZeroN
 /-- **What the core asks of the old program about constants.** -/
 structure Cts (σ : Type) (p : Pm) : Prop where
   wf : EnvWF p.env
-  row : ∀ m g, Inv p m g → ∀ c, c < 2 ^ 27 → ∃ w, CnR p m g c w
+  row : ∃ Rl : Nat → Nat, ∀ m g, Inv p m g → ∀ c, c < 2 ^ 27 → ∃ w, CnR p m g c w (Rl c)
   /-- the constructor of a projection table is stored -/
   tc : ∀ s t, p.env.findTable? s = some t → ∃ cv nP nF T, p.env.find? t.ctor = some (.ctorInfo cv nP nF T)
   /-- the length of a list of names, and its members -/
@@ -135,7 +135,8 @@ theorem sc_projf_wp (hY : Hyp p X) (hT : Cts σ p) {s : St σ} {g : Gs} (hA : At
   obtain rfl := (tgt t1 (by decide)).1 (Classical.not_not.1 q)
   generalize hf : E.getAppFn = F at hh r
   cases r with | const k1 l1 =>
-  obtain ⟨w, hw⟩ := hT.row _ _ hA.inv sn hs
+  obtain ⟨Rl, row⟩ := hT.row
+  obtain ⟨w, hw⟩ := row _ _ hA.inv sn hs
   obtain ⟨fl, f1, f2, -⟩ := hw.fl
   refine wp_ev hw.ix (wp_ev f1 (wp_ite (fun _ => no hA) fun q => ?_))
   obtain ⟨tb, htb⟩ := f2 q
@@ -154,7 +155,7 @@ theorem sc_projf_wp (hY : Hyp p X) (hT : Cts σ p) {s : St σ} {g : Gs} (hA : At
   have hi2 : i < tb.numFields := by have := mt (nw_le (a := tb.numFields) (b := i) (by omega) (by omega)).2 q2; omega
   obtain ⟨cv, nP, nF, T, hct⟩ := hT.tc _ _ htb
   rw [← tcn] at hct
-  obtain ⟨w', hw'⟩ := hT.row _ _ hA1.inv a k1
+  obtain ⟨w', hw'⟩ := row _ _ hA1.inv a k1
   obtain ⟨_, _, ar, _, -, -, -, -, -, g1, g2, g3, -⟩ := hw'.gen _ hct
   refine wp_ev r2 (wp_ev hw'.ix (wp_ev g1 (wp_ite (fun _ => nol) fun q3 => ?_)))
   have har := (g3 E.getAppArgs.length).1 (by have := mt (nw_lt (a := ar) (b := E.getAppArgs.length) (by omega) (by omega)).2 q3; omega)
