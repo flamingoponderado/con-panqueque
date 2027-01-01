@@ -162,10 +162,10 @@ theorem sc_nargs_wp (hY : Hyp p X) {s : St σ} {g : Gs} (hA : At p R φ N s g) {
     show [nw k + 1, nw a] = _
     rw [show (1 : W) = nw 1 from rfl, nw_add]
 
-/-- **`sc_args`**: the arguments at `b`; only their places are written. -/
-theorem sc_args_wp (hY : Hyp p X) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p (fun m' g' => g' = g ∧ m' = s.mem) φ N s g) {e b : Nat} {E : Expr} (he : g.D e = some E) (hb : b % 8 = 0) (hb1 : 143881404416 ≤ b) (hb2 : b ≤ 148176371712) :
-    wp (Nm.l_sc_args p.C (nw e) (nw b)) (fun w s' => w = nw E.getAppArgs.length ∧ b + 4 * E.getAppArgs.length + 64 ≤ 148176367616 ∧ Args s'.mem g.D b E.getAppArgs ∧ Inv p s'.mem g ∧ SameF φ s'.ffi ∧ s'.clock ≤ N ∧
-      ∀ k, k < 2 ^ 64 → ¬ (b ≤ k ∧ k < b + 4 * E.getAppArgs.length) → s'.mem (nw k) = s.mem (nw k)) X s := by
+/-- **`sc_args`**: the arguments at `b`; only their places are written.  `b` may stand in the middle of a word: its first half stays. -/
+theorem sc_args4_wp (hY : Hyp p X) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p (fun m' g' => g' = g ∧ m' = s.mem) φ N s g) {e b : Nat} {E : Expr} (he : g.D e = some E) (hb : b % 4 = 0) (hb1 : 143881404416 ≤ b) (hb2 : b ≤ 148176371712) :
+    wp (Nm.l_sc_args p.C (nw e) (nw b)) (fun w s' => w = nw E.getAppArgs.length ∧ b + 4 * E.getAppArgs.length + 64 ≤ 148176367616 ∧ (∀ j a, E.getAppArgs[j]? = some a → g.D (rd s'.mem (b + 4 * j)) = some a) ∧ Inv p s'.mem g ∧ SameF φ s'.ffi ∧ s'.clock ≤ N ∧
+      (∀ k, k < 2 ^ 64 → ¬ (b - b % 8 ≤ k ∧ k < b + 4 * E.getAppArgs.length) → s'.mem (nw k) = s.mem (nw k)) ∧ ∀ k, k % 4 = 0 → k < b → rd s'.mem k = rd s.mem k) X s := by
   have hC := hY.dm
   have e32 := hA.inv.rows.lt32 he
   refine wp_retS (wp_callN hA.clk (fun _ => sc_nargs_wp hY hA.dec he) ?_)
@@ -176,8 +176,8 @@ theorem sc_args_wp (hY : Hyp p X) (hφ : DropOk φ relName) {s : St σ} {g : Gs}
   refine wp_ite (fun _ => wp_throw (hY.ex _ _ g hA1.inv (hφ.same hA1.ffi))) fun c => wp_popS (wp_seqS ?_)
   have c : b + 4 * n + 64 ≤ 148176367616 := by have := mt (nw_lt (a := 148176367616) (b := b + 4 * n + 64) (by omega) (by omega)).2 c; omega
   refine wp_while (fun vs s' => ∃ i e' E' ds, vs = [nw (b + 4 * i), nw n, nw e', nw b] ∧ g.D e' = some E' ∧ E'.getAppArgs.length = i ∧ E.getAppArgs = E'.getAppArgs ++ ds ∧ Inv p s'.mem g ∧ SameF φ s'.ffi ∧ s'.clock ≤ N ∧
-    (∀ k, k < 2 ^ 64 → ¬ (b ≤ k ∧ k < b + 4 * n) → s'.mem (nw k) = s.mem (nw k)) ∧ ∀ j (h : j < ds.length), g.D (rd s'.mem (b + 4 * (i + j))) = some ds[j]) ?_
-    ⟨n, e, E, [], rfl, he, hn, (List.append_nil _).symm, hA1.inv, hA1.ffi, hA1.clk, fun k _ _ => by rw [m1]; rfl, fun j h => absurd h (by simp)⟩
+    ((∀ k, k < 2 ^ 64 → ¬ (b - b % 8 ≤ k ∧ k < b + 4 * n) → s'.mem (nw k) = s.mem (nw k)) ∧ ∀ k, k % 4 = 0 → k < b → rd s'.mem k = rd s.mem k) ∧ ∀ j (h : j < ds.length), g.D (rd s'.mem (b + 4 * (i + j))) = some ds[j]) ?_
+    ⟨n, e, E, [], rfl, he, hn, (List.append_nil _).symm, hA1.inv, hA1.ffi, hA1.clk, ⟨fun k _ _ => by rw [m1]; rfl, fun k _ _ => by rw [m1]; rfl⟩, fun j h => absurd h (by simp)⟩
   rintro _ s2 ⟨i, e', E', ds, rfl, h1, h2, h3, h4, h5, h6, h7, h8⟩
   have hl : i + ds.length = n := by rw [← hn, h3, List.length_append, h2]
   refine ⟨if nw (b + 4 * i) ≠ nw b then 1 else 0, rfl, fun q => ?_, fun q => ?_⟩
@@ -185,8 +185,9 @@ theorem sc_args_wp (hY : Hyp p X) (hφ : DropOk φ relName) {s : St σ} {g : Gs}
     subst q
     have h0 : E'.getAppArgs = [] := List.length_eq_zero_iff.1 h2
     rw [h0, List.nil_append] at h3
-    refine wp_pure ⟨rfl, c, ⟨hb, hb1, by omega, fun j hj => ?_⟩, h4, h5, h6, h7⟩
-    have := h8 j (by rw [← h3]; exact hj)
+    refine wp_pure ⟨rfl, c, fun j a hj => ?_, h4, h5, h6, h7⟩
+    obtain ⟨hj', rfl⟩ := List.getElem?_eq_some_iff.1 hj
+    have := h8 j (by rw [← h3]; exact hj')
     rw [Nat.zero_add] at this
     rw [this]; exact congrArg some (by simp only [h3])
   · have i0 : i ≠ 0 := fun q' => q (by subst q'; exact ite_eq_right fun h => h rfl)
@@ -196,11 +197,11 @@ theorem sc_args_wp (hY : Hyp p X) (hφ : DropOk φ relName) {s : St σ} {g : Gs}
     have e32' := h4.rows.lt32 h1
     rw [args_app] at h2
     have e2 : nw (b + 4 * i) - 4 = nw (b + 4 * (i - 1)) := by rw [show (4 : W) = nw 4 from rfl, nw_sub (by omega) (by omega)]; exact congrArg nw (by omega)
-    have wn : ∀ k, k < 2 ^ 64 → ¬ (b ≤ k ∧ k < b + 4 * n) → w32 s2.mem (b + 4 * (i - 1)) (nw y) (nw k) = s2.mem (nw k) := fun k hk h => w32_ne _ (by omega) hk (by omega)
+    have wn : ∀ k, k < 2 ^ 64 → ¬ (b - b % 8 ≤ k ∧ k < b + 4 * n) → w32 s2.mem (b + 4 * (i - 1)) (nw y) (nw k) = s2.mem (nw k) := fun k hk h => w32_ne _ (by omega) hk (by omega)
     have i4 : Inv p (w32 s2.mem (b + 4 * (i - 1)) (nw y)) g := h4.quiet hY.fr hC fun k hk h => wn k hk fun q => h (by unfold Qt; omega)
     obtain ⟨-, a', _, _, r1', -, -, d1', -⟩ := i4.rdApp hC h1
     refine wp_ev (s := s2.dec) r2 (wp_upd (m := w32 s2.mem (b + 4 * (i - 1)) (nw y)) (by show st32 p.C s2.mem (nw (b + 4 * i) - 4) (nw y) = _; rw [e2]; exact st32_w hC _ (by omega) (by omega) (by omega)) (wp_ev r1' (wp_pure
-      ⟨i - 1, a', F, Y :: ds, by rw [← e2]; rfl, d1', by omega, by rw [h3, Expr.getAppArgs, List.append_assoc]; rfl, i4, h5, Nat.le_trans (Nat.sub_le _ _) h6, fun k hk h => (wn k hk h).trans (h7 k hk h), fun j hj => ?_⟩)))
+      ⟨i - 1, a', F, Y :: ds, by rw [← e2]; rfl, d1', by omega, by rw [h3, Expr.getAppArgs, List.append_assoc]; rfl, i4, h5, Nat.le_trans (Nat.sub_le _ _) h6, ⟨fun k hk h => (wn k hk h).trans (h7.1 k hk h), fun k k4 h => (rd_ne _ (by omega) (by omega) (by omega) k4 (by omega)).trans (h7.2 k k4 h)⟩, fun j hj => ?_⟩)))
     show g.D (rd (w32 s2.mem (b + 4 * (i - 1)) (nw y)) (b + 4 * (i - 1 + j))) = _
     cases j with
     | zero => rw [Nat.add_zero, rd_w32_self (by omega) (h4.rows.lt32 d2)]; exact d2
@@ -208,6 +209,14 @@ theorem sc_args_wp (hY : Hyp p X) (hφ : DropOk φ relName) {s : St σ} {g : Gs}
       have hj : j < ds.length := by simpa using hj
       rw [rd_ne _ (by omega) (by omega) (by omega) (by omega) (by omega), show i - 1 + (j + 1) = i + j by omega]
       exact h8 j hj
+
+/-- The same at the start of a word. -/
+theorem sc_args_wp (hY : Hyp p X) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p (fun m' g' => g' = g ∧ m' = s.mem) φ N s g) {e b : Nat} {E : Expr} (he : g.D e = some E) (hb : b % 8 = 0) (hb1 : 143881404416 ≤ b) (hb2 : b ≤ 148176371712) :
+    wp (Nm.l_sc_args p.C (nw e) (nw b)) (fun w s' => w = nw E.getAppArgs.length ∧ b + 4 * E.getAppArgs.length + 64 ≤ 148176367616 ∧ Args s'.mem g.D b E.getAppArgs ∧ Inv p s'.mem g ∧ SameF φ s'.ffi ∧ s'.clock ≤ N ∧
+      ∀ k, k < 2 ^ 64 → ¬ (b ≤ k ∧ k < b + 4 * E.getAppArgs.length) → s'.mem (nw k) = s.mem (nw k)) X s := by
+  refine (sc_args4_wp hY hφ hA he (by omega) hb1 hb2).imp ?_ fun _ _ _ h => h
+  rintro w s' ⟨h1, h2, h3, h4, h5, h6, h7, -⟩
+  exact ⟨h1, h2, ⟨hb, hb1, by omega, fun j hj => h3 j _ (List.getElem?_eq_getElem hj)⟩, h4, h5, h6, fun k hk h => h7 k hk fun q => h (by omega)⟩
 
 /-- **`sc_app`**: `F` applied to the arguments at `b`. -/
 theorem sc_app_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Cla R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {f b : Nat} {F : Expr} {as : List Expr} (hf : g.D f = some F) (hF : NM.rng F = 0)
