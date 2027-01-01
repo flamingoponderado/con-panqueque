@@ -757,16 +757,18 @@ int main(int argc, char **argv) {
       madvise((void *)(end + (2UL << 20)), (stack & ~0x1FFFFFUL) - (2UL << 20), MADV_HUGEPAGE);   /* (its lowest word is written at the start) */
       /* the first 2 MiB of these are written by every input with something to check: the rows of the values (4 GiB,
          2 GiB), the frames' rows (134), the tables of the values, frames and memo rows and these rows (2 GiB apart
-         from 169 GiB on, 258 MiB behind their start) */
+         from 169 GiB on, 258 MiB behind their start).  (An input below 64 KiB mostly needs little of them, and giving
+         out a large page takes longer than that: only the values' second rows, the frames' rows and the first table) */
       static const unsigned first2[] = {2 * 512, 4 * 512, 134 * 512, 169 * 512 + 129, 171 * 512 + 129, 173 * 512 + 129, 175 * 512 + 129};
       for (size_t i = 0; i < sizeof first2 / sizeof *first2; i++) {
+        if (st.st_size < 65536 && (i < 1 || i > 3)) continue;
         unsigned long a = (unsigned long)first2[i] << 21;
         madvise((void *)a, 2UL << 20, MADV_HUGEPAGE);
         if (i >= 3 && i < 6) thp_touch(a, a + 1);
       }
-      /* larger inputs: the spines and the nodes' hash table; from 1 MiB on also the rows of the nodes and of the
-         input's numbers for them */
-      static const unsigned char full[] = {32, 99, 131, 133};
+      /* larger inputs: the spines and the nodes' hash table; from 1 MiB on also the rows of the nodes, of the
+         input's numbers for them, and of the core on shared terms (232) */
+      static const unsigned char full[] = {32, 99, 131, 133, 232};
       if (st.st_size >= 65536) for (size_t i = 0; i < (st.st_size >= (1L << 20) ? sizeof full : 2); i++) madvise((void *)((unsigned long)full[i] << 30), 2UL << 20, MADV_HUGEPAGE);
       /* (one process: 2 MiB of the hash table hold the nodes of about 1 MiB of input; before a fork they would be copied) */
       if (st.st_size >= (512L << 10) && st.st_size < (2L << 20)) thp_touch(99UL << 30, (99UL << 30) + (st.st_size >= (1L << 20) ? 4UL << 20 : 1));

@@ -1,7 +1,7 @@
 # The new machine's checker
 
 A complete checker for lean4export files (format 3.1.0 and 3.2.0) in Pancake: input reader,
-environment-machine core, inductive blocks, axioms, quotients, pinned definitions, and a pool of
+a core on shared terms, an environment-machine core behind it, inductive blocks, axioms, quotients, pinned definitions, and a pool of
 worker processes.
 
 **Verified, but nobody has reviewed the proofs.** The theorems reach the compiled x86-64 machine
@@ -32,31 +32,40 @@ being read; the theorems cover that. `NM_NOEARLY=1` makes them wait until it has
 ## Speed
 
 Against [doppio](https://github.com/leanprover/doppio) (release of 2026-12-24, `83734e6`, the one on the Lean Kernel
-Arena), on 2026-12-31, on a quiet Ryzen 7 7700 (8 cores) with Debian 13. Both were started with the arena's
+Arena), on 2027-01-01, on a quiet Ryzen 7 7700 (8 cores) with Debian 13. Both were started with the arena's
 command lines, this program with eight processes; doppio has one thread. The runs alternated. Wall time in
 milliseconds, medians, best run in brackets:
 
 | input | this program | doppio | this program, one process |
 |---|---|---|---|
-| reachability | 407 (403) | 499 (495) | 473 (473) |
-| init | 787 (783) | 1688 (1674) | 2582 (2581) |
-| std | 1339 (1332) | 2706 (2679) | 4649 (4646) |
-| con-leche | 1694 (1687) | 2831 (2823) | 5028 (5011) |
-| cedar (both decline it) | 1608 (1600) | 1941 (1940) | 3055 (3052) |
-| navier-stokes-euler | 3808 (3777) | 7678 (7667) | 14429 (14399) |
-| cslib | 6319 (6316) | 12815 (12794) | 20086 (19973) |
-| Mathlib | 15851 (15814) | 36312 (36304) | 53995 (53802) |
+| reachability | 451 (445) | 518 (510) | 488 (487) |
+| init | 786 (785) | 1704 (1701) | 1701 (1689) |
+| std | 1323 (1312) | 2745 (2745) | 2827 (2812) |
+| con-leche | 1536 (1528) | 2901 (2895) | 3534 (3529) |
+| cedar (both decline it) | 1584 (1580) | 1998 (1994) | 2277 (2275) |
+| navier-stokes-euler | 3412 (3399) | 7746 (7740) | 9118 (9088) |
+| cslib | 6390 (6366) | 12966 (12945) | 15597 (15578) |
+| Mathlib | 15714 (15628) | 36488 (36433) | 44477 (44425) |
 
-There were 3 to 5 rounds for each (2 for Mathlib with one process). On the arena's 492 small inputs (up to 5 rounds) it is
-ahead on every one by median, with eight processes and with one. The geometric mean of the ratio of the times is 0.67 in
-both cases. The closest are `proj-lazy-struct` (0.98), `args-before-unfold-tree` (0.97) and `magma-string-n4` (0.97 with one
-process). Most of the small inputs take 2 to 5 ms, and there the time to start a program counts most.
+There were 3 rounds for each (2 for Mathlib with one process). On the arena's 492 small inputs (up to 5 rounds) it is
+ahead on every one by median, with eight processes and with one. The geometric mean of the ratio of the times is 0.64 in
+both cases. The closest are `church-numerals` and `proj-lazy-struct`: 0.95 to 1.00, and 1.02 for the second in a longer
+series (41 rounds), so these two are level. Most of the small inputs take 2 to 5 ms, and there the time to start a program
+counts most.
 
 The first column is wall time with eight processes against one thread. **With one process this program is slower than
-doppio on the large libraries**, by a factor of 1.5 to 1.9, as the last column shows. Eight processes also use more
-processor time in total than one.
+doppio on most of the large libraries**, by a factor of up to 1.25; on init and reachability it is level or ahead. Eight
+processes also use more processor time in total than one.
 
-Conversion unfolds a definition with the head machine (`m_step` in `src/12_red_m.pk`). One step passes the
+The arena ranks by the user instructions for Mathlib. With eight processes they are 381 G (version 0.2.4: 589 G).
+
+A definition or a theorem is checked on shared terms first (`src/61_sc.pk`): equal terms are one node, and a term keeps its
+type and its normal forms. What this core does not settle (a difference it finds, a case it does not have, its
+budget used up) goes to the older core on environments, so it never rejects anything itself. Its budget and its room for new
+terms grow with the input's size. Without that, a small input that it cannot settle would take many times longer than with the
+older core alone. The design is that of [doppio](https://github.com/leanprover/doppio).
+
+On environments, conversion unfolds a definition with the head machine (`m_step` in `src/12_red_m.pk`). One step passes the
 abbreviations behind it, so most forms in between are never stored. It passes 16 of them at most: a structural
 recursion consists of nothing but abbreviations, and a step without a limit runs such a loop to its end.
 
@@ -76,11 +85,12 @@ cycles on cslib and Mathlib). The theorem holds for every choice.
 |---|---|
 | `src/00_defs.pk`, `01_tab.pk` | memory layout; hash tables |
 | `src/02_lvl.pk`, `03_big.pk` | universe levels; natural numbers of any size |
-| `src/10_store.pk`, `11_eval.pkt`, `12_red.pk`, `13_tc.pk`, `14_cv.pk` | the core: environments and values, evaluation, reduction, inference, conversion |
+| `src/10_store.pk`, `11_eval.pkt`, `12_red.pk`, `13_tc.pk`, `14_cv.pk` | the core on environments: environments and values, evaluation, reduction, inference, conversion |
 | `src/12_red_m.pk` | the head machine: weak head normal forms, and the steps of conversion, without evaluating the arguments |
 | `fe/*.pkt` | the input reader (`make gen` writes `src/50_fe_*.pk` from it), with `src/51_fe_canon.pk` |
 | `src/52_prelude.pk` | the built-in prelude as program text (made by `tools/pregen.py`) |
 | `src/53_basis.pk` | the pinned constants and blocks as program text (made by `tools/gen_pins.py`) |
+| `src/61_sc.pk` | the core on shared terms, which is tried first at every definition and theorem |
 | `src/60_xo.pk`, `70_rk_base.pk` | judgements on open terms for the record checkers |
 | `src/72_ind*.pk` | inductive blocks, see `docs/NOTES-ind.md` |
 | `src/73_rk_drive.pk` | the order of the records, the worker pool |

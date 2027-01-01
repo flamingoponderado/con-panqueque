@@ -169,7 +169,7 @@ theorem tag47 {t : Nat} (ht : t < 2 ^ 8) : (((if (4 : W) ≤ nw t then (1 : W) e
 /-! ## The last closed terms -/
 
 /-- A slot is given a term. -/
-theorem Inv.front {p : Pm} {m : W → W} {g : Gs} (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {j r : Nat} {e : Expr} (hj : j < 131072) (hr : g.D r = some e) (hv : ¬ e.hasFvar = true) :
+theorem Inv.front {p : Pm} {m : W → W} {g : Gs} (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {j r : Nat} {e : Expr} (hj : j < 16384) (hr : g.D r = some e) (hv : ¬ e.hasFvar = true) :
     Inv p (w32 m (240518168576 + 4 * j) (nw r)) g ∧ Stq m (w32 m (240518168576 + 4 * j) (nw r)) g g := by
   have r1 := (h.rows.Rng hr).ad.1
   have o : ∀ k, k < 2 ^ 64 → ¬ (240518168576 ≤ k ∧ k < 240518692864) → w32 m (240518168576 + 4 * j) (nw r) (nw k) = m (nw k) := fun k k1 k2 => w32_ne _ (by omega) k1 (by omega)
@@ -181,7 +181,7 @@ theorem Inv.front {p : Pm} {m : W → W} {g : Gs} (hP : Fr p.P) (hC : Dm p.C) (h
   · rw [rd_ne _ (by omega) (by omega) (by omega) (by omega) (by omega)]; exact h.gch.at_ i hi
 
 /-- The answer is remembered. -/
-theorem MkN.front {p : Pm} (hP : Fr p.P) (hC : Dm p.C) {g : Gs} {s s' z : St σ} {E : Nat → Expr} {w : W} {j : Nat} (hj : j < 131072) (hv : ∀ n, ¬ (E n).hasFvar = true) (h : MkN p s g E w s') (hz : z.mem = w32 s'.mem (240518168576 + 4 * j) w) (hf : z.ffi = s'.ffi) : MkN p s g E w z := by
+theorem MkN.front {p : Pm} (hP : Fr p.P) (hC : Dm p.C) {g : Gs} {s s' z : St σ} {E : Nat → Expr} {w : W} {j : Nat} (hj : j < 16384) (hv : ∀ n, ¬ (E n).hasFvar = true) (h : MkN p s g E w s') (hz : z.mem = w32 s'.mem (240518168576 + 4 * j) w) (hf : z.ffi = s'.ffi) : MkN p s g E w z := by
   obtain ⟨g', n, rfl, h2, h3, h4, h5⟩ := h
   obtain ⟨i1, i2⟩ := h3.front hP hC hj h2 (hv n)
   exact ⟨g', n, rfl, h2, by rw [hz]; exact i1, by rw [hz]; exact h4.trans i2, hf.trans h5⟩
@@ -212,10 +212,10 @@ theorem sc_mka_wp {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) (hS
     rw [sn_app_eq]
     exact (app_wp (s := s.dec) hY (.inr ⟨rfl, rfl⟩) h hf ha hb la.2.1 lb.2.1 (by simp only [kN]; omega) (by rw [hfv]; exact ⟨fun _ => by omega, fun _ => rfl⟩)).imp (fun _ _ x => wp_pure x) fun _ _ _ x => wp_throw x
   have q : ¬ N3 ≤ mx := fun c => q (((big (k := N3) (by decide)).1).2 c)
-  rw [pair_or ra.1 rb.1, show BitVec.toNat (64 - 17 : W) = 64 - 17 from rfl]
+  rw [pair_or ra.1 rb.1, show BitVec.toNat (64 - 14 : W) = 64 - 14 from rfl]
   generalize hk0 : nw (a + 2 ^ 32 * b) = k0
   generalize k0 * 11400714819323198485 = hs
-  obtain ⟨j, hj, ej⟩ := slot_ix 240518168576 (by decide) hs (bits := 17) (by decide) (by decide)
+  obtain ⟨j, hj, ej⟩ := slot_ix 240518168576 (by decide) hs (bits := 14) (by decide) (by decide)
   rw [show (240518168576 : W) = nw 240518168576 from rfl, ej]
   refine wp_ev (ld32_rd hC (by omega) (by omega) (by omega)) (wp_popS (wp_seqI (fun vs s' => vs = [nw (240518168576 + 4 * j), k0, nw mx, nw a, nw b] ∧ s = s') ?_ ?_))
   · refine wp_ite (fun _ => wp_pure ⟨rfl, rfl⟩) fun h0 => ?_
@@ -341,10 +341,10 @@ theorem sc_mk_wp {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) (hS 
     · have := m1 c.1 c.2.1; omega
     · have := m2 c.1; omega
     · have := m3 c.1; omega
-  rw [pair_or ha hb, pair_or hc (by omega), show BitVec.toNat (64 - 17 : W) = 64 - 17 from rfl]
+  rw [pair_or ha hb, pair_or hc (by omega), show BitVec.toNat (64 - 14 : W) = 64 - 14 from rfl]
   generalize hk0 : nw (a + 2 ^ 32 * b) = k0
   generalize hk1 : nw (c + 2 ^ 32 * t) = k1
-  obtain ⟨j, hj, ej⟩ := slot_ix 240518168576 (by decide) ((k0 ^^^ (k1 - (4 : W) <<< (32 : Nat)) * 14029467366897019727) * 11400714819323198485) (bits := 17) (by decide) (by decide)
+  obtain ⟨j, hj, ej⟩ := slot_ix 240518168576 (by decide) ((k0 ^^^ (k1 - (4 : W) <<< (32 : Nat)) * 14029467366897019727) * 11400714819323198485) (bits := 14) (by decide) (by decide)
   rw [show (240518168576 : W) = nw 240518168576 from rfl, ej]
   refine wp_ev (ld32_rd hC (by omega) (by omega) (by omega)) (wp_popS (wp_seqI (fun vs s' => vs = [nw (240518168576 + 4 * j), k1, k0, nw mx, nw t, nw a, nw b, nw c] ∧ s = s') ?_ ?_))
   · refine wp_ite (fun _ => wp_pure ⟨rfl, rfl⟩) fun h0 => ?_

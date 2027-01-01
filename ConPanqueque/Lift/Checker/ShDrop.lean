@@ -348,7 +348,7 @@ structure RsK (C : Ctx) (m m' : W → W) : Prop where
   nn : m' (nw 68720001080) = nw (N3 + 1)
   hk : Hsh m' 244813135872 N1 (N1 + 1) 68720001152
   hn : Hsh m' 243739394048 N3 (N3 + 1) 68720001088
-  gc : ∀ i, i < 131072 → rd m' (240518168576 + 4 * i) = 0
+  gc : ∀ i, i < 16384 → rd m' (240518168576 + 4 * i) = 0
   scl : ∃ f, T64.Map64 C m' tSCL.d tSCL.p tSCL.cap f ∧ ∀ k, f k = 0
   tb : Four C m' fun f => ∀ k, f k = 0
   off : ∀ k, k < 2 ^ 64 → ¬ RkA k → m' (nw k) = m (nw k)
@@ -364,7 +364,7 @@ noncomputable def skR2 {σ : Type} (C : Ctx) (x : List W) : PM σ SR :=
                   (PM.upd (fun x_1 => st64 C x_1 (x.getD 1 0 + 16) 0)
                     (PM.upd (fun x_1 => st64 C x_1 (x.getD 1 0 + 24) 0)
                       (PM.pure (SR.norm (x.set 1 (x.getD 1 0 + 32))))))))
-            ((240518168576 + (4 : W) <<< (17 : Nat)) :: 240518168576 :: x))).seqS
+            ((240518168576 + (4 : W) <<< (14 : Nat)) :: 240518168576 :: x))).seqS
       fun x =>
       PM.ev (fun s => ld64 C s.mem 68720001152) fun v =>
         ((Nm.l_sk_clear C (64 - v)).call (fun x_1 => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
@@ -399,15 +399,15 @@ theorem skR2_wp (hC : Dm C) {s : St σ} (hf : DropOk s.ffi relName) (hs : ∃ bi
   have e1 : ∀ k, k < 2 ^ 64 → k ≠ 68720001144 → m1 (nw k) = s.mem (nw k) := fun k h1 h2 => by rw [← hm1]; exact upd1_ne _ _ (nw_ne h1 (by decide) h2)
   have e0 : m1 (nw 68720001144) = nw (N1 + 1) := by rw [← hm1]; exact upd1_self _ _ _
   refine wp_seqS (wp_popS ?_)
-  refine wp_while (fun vs s' => ∃ i, i ≤ 16384 ∧ vs = [nw (240518168576 + 32 * 16384), nw (240518168576 + 32 * i)] ∧ s'.ffi = s.ffi ∧ (∀ k, k % 8 = 0 → 240518168576 ≤ k → k < 240518168576 + 32 * i → s'.mem (nw k) = 0) ∧
+  refine wp_while (fun vs s' => ∃ i, i ≤ 2048 ∧ vs = [nw (240518168576 + 32 * 2048), nw (240518168576 + 32 * i)] ∧ s'.ffi = s.ffi ∧ (∀ k, k % 8 = 0 → 240518168576 ≤ k → k < 240518168576 + 32 * i → s'.mem (nw k) = 0) ∧
     ∀ k, k < 2 ^ 64 → ¬ (240518168576 ≤ k ∧ k < 240518692864) → s'.mem (nw k) = m1 (nw k)) ?_ ⟨0, Nat.zero_le _, rfl, rfl, fun k _ _ _ => by omega, fun _ _ _ => rfl⟩
   rintro _ s2 ⟨i, hi, rfl, f2, hz, ho⟩
-  refine ⟨if nw (240518168576 + 32 * i) < nw (240518168576 + 32 * 16384) then 1 else 0, rfl, fun q => ?_, fun q => ?_⟩
+  refine ⟨if nw (240518168576 + 32 * i) < nw (240518168576 + 32 * 2048) then 1 else 0, rfl, fun q => ?_, fun q => ?_⟩
   rotate_left
-  · have q : nw (240518168576 + 32 * i) < nw (240518168576 + 32 * 16384) := Classical.byContradiction fun c => q (ite_eq_right c)
+  · have q : nw (240518168576 + 32 * i) < nw (240518168576 + 32 * 2048) := Classical.byContradiction fun c => q (ite_eq_right c)
     rw [nw_lt (by omega) (by omega)] at q
     show wp (PM.upd (fun x_1 => st64 C x_1 (nw (240518168576 + 32 * i)) 0) (PM.upd (fun x_1 => st64 C x_1 (nw (240518168576 + 32 * i) + 8) 0) (PM.upd (fun x_1 => st64 C x_1 (nw (240518168576 + 32 * i) + 16) 0) (PM.upd (fun x_1 => st64 C x_1 (nw (240518168576 + 32 * i) + 24) 0)
-      (PM.pure (SR.norm [nw (240518168576 + 32 * 16384), nw (240518168576 + 32 * i) + 32])))))) _ _ _
+      (PM.pure (SR.norm [nw (240518168576 + 32 * 2048), nw (240518168576 + 32 * i) + 32])))))) _ _ _
     rw [show (8 : W) = nw 8 from rfl, show (16 : W) = nw 16 from rfl, show (24 : W) = nw 24 from rfl, show (32 : W) = nw 32 from rfl, nw_add, nw_add, nw_add, nw_add]
     refine wp_upd (st64_nw hC _ (by omega) (by omega) (by omega)) (wp_upd (st64_nw hC _ (by omega) (by omega) (by omega)) (wp_upd (st64_nw hC _ (by omega) (by omega) (by omega)) (wp_upd (st64_nw hC _ (by omega) (by omega) (by omega)) (wp_pure
       ⟨i + 1, by omega, by rw [show 240518168576 + 32 * i + 32 = 240518168576 + 32 * (i + 1) by omega], f2, fun k k1 k2 k3 => ?_, fun k k1 k2 => ?_⟩))))
@@ -425,9 +425,9 @@ theorem skR2_wp (hC : Dm C) {s : St σ} (hf : DropOk s.ffi relName) (hs : ∃ bi
     · show upd1 (upd1 (upd1 (upd1 s2.mem _ _) _ _) _ _) _ _ _ = _
       rw [upd_nw _ _ (by omega) (by omega), ite_eq_right (by omega), upd_nw _ _ (by omega) (by omega), ite_eq_right (by omega), upd_nw _ _ (by omega) (by omega), ite_eq_right (by omega), upd_nw _ _ (by omega) (by omega), ite_eq_right (by omega)]
       exact ho k k1 k2
-  have q : ¬ nw (240518168576 + 32 * i) < nw (240518168576 + 32 * 16384) := fun c => absurd q (by rw [ite_eq_left c]; decide)
+  have q : ¬ nw (240518168576 + 32 * i) < nw (240518168576 + 32 * 2048) := fun c => absurd q (by rw [ite_eq_left c]; decide)
   rw [nw_lt (by omega) (by omega)] at q
-  obtain rfl : i = 16384 := by omega
+  obtain rfl : i = 2048 := by omega
   have f2' : DropOk s2.ffi relName := by rw [f2]; exact hf
   have sf0 : SameF s.ffi s2.ffi := by rw [f2]; exact .refl _
   have o2 : ∀ k, k < 2 ^ 64 → k ≠ 68720001144 → ¬ (240518168576 ≤ k ∧ k < 240518692864) → s2.mem (nw k) = s.mem (nw k) := fun k h1 h2 h3 => (ho k h1 h3).trans (e1 k h1 h2)

@@ -5,7 +5,7 @@ import ConPanqueque.Lift.Checker.ShPerm
 /-!
 # `sc_init`: the core on shared terms at its start
 
-**`sc_init_wp`**: in a memory where nothing was written of the words of the core (`CoreW`), `sc_init` makes its five tables, writes its cells and empties its stores (`sk_reset`).
+**`sc_init_wp`**: in a memory where nothing was written of the words of the core (`CoreW`), `sc_init` makes its five tables, and writes its cells; its stores are empty, because nothing was written there.
 After it the invariant between two declarations (`CoreI`) holds for the empty environment: there is no shared term yet.
 -/
 
@@ -77,74 +77,78 @@ theorem sc_init_wp (hA : DomAll C) {s : St σ} (hv : Virgin s.mem 227903799296) 
   refine h3.new hR nSCF 12 nSCK.p (by decide) fun s4 h4 => ?_
   refine h4.new hR nSCK 12 237567475712 (by decide) fun s5 h5 => ?_
   have o5 : ∀ q : W, q ≠ TABP → ¬ (68720001280 ≤ q.toNat ∧ q.toNat < 68720001600) → s5.mem q = s.mem q := fun q q1 q2 => h5.out q q1 fun t ht c => by have := scNT_num t ht; omega
-  refine wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide))
-    (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) ?_)))))
+  refine wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) ?_)))))))))
   generalize hm6 : upd1 _ _ _ = m6
-  have e6 : ∀ k, k < 2 ^ 64 → m6 (nw k) = if k = 68720001088 then nw 47 else if k = 68720001152 then nw 46 else if k = 68720001136 then 0 else if k = 68720001120 then 0 else if k = 68720001104 then 1 else if k = 68720001024 then 1 else s5.mem (nw k) := fun k hk => by
+  have e6 : ∀ k, k < 2 ^ 64 → m6 (nw k) = if k = 68720001096 then nw (N3 + 3072) else if k = 68720001080 then nw (N3 + 1) else if k = 68720001160 then nw (N1 + 3072) else if k = 68720001144 then nw (N1 + 1) else if k = 68720001088 then nw 52 else if k = 68720001152 then nw 52 else if k = 68720001136 then 0 else if k = 68720001120 then 0 else if k = 68720001104 then 1 else if k = 68720001024 then 1 else s5.mem (nw k) := fun k hk => by
     rw [← hm6]
-    refine (upd_nw (a := 68720001088) _ _ (by decide) hk).trans ?_
+    refine (upd_nw (a := 68720001096) _ _ (by decide) hk).trans ?_
+    refine ite_congr rfl (fun _ => rfl) fun _ => (upd_nw (a := 68720001080) _ _ (by decide) hk).trans ?_
+    refine ite_congr rfl (fun _ => rfl) fun _ => (upd_nw (a := 68720001160) _ _ (by decide) hk).trans ?_
+    refine ite_congr rfl (fun _ => rfl) fun _ => (upd_nw (a := 68720001144) _ _ (by decide) hk).trans ?_
+    refine ite_congr rfl (fun _ => rfl) fun _ => (upd_nw (a := 68720001088) _ _ (by decide) hk).trans ?_
     refine ite_congr rfl (fun _ => rfl) fun _ => (upd_nw (a := 68720001152) _ _ (by decide) hk).trans ?_
     refine ite_congr rfl (fun _ => rfl) fun _ => (upd_nw (a := 68720001136) _ _ (by decide) hk).trans ?_
     refine ite_congr rfl (fun _ => rfl) fun _ => (upd_nw (a := 68720001120) _ _ (by decide) hk).trans ?_
     refine ite_congr rfl (fun _ => rfl) fun _ => (upd_nw (a := 68720001104) _ _ (by decide) hk).trans ?_
     exact ite_congr rfl (fun _ => rfl) fun _ => upd_nw (a := 68720001024) _ _ (by decide) hk
   clear hm6
-  refine T64.seq_call ?_
-  rw [sk_reset_eq]
-  have e1136 : m6 (nw 68720001136) = 0 := e6 _ (by decide)
-  refine wp_ev (a := 0) ((ld64_nw hC (k := 68720001136) (by decide) (by decide) (by decide)).trans (congrArg some e1136)) (wp_retS (wp_seqS ?_))
-  unfold skR1
-  rw [show (246960619520 + (0 : W) <<< (3 : Nat) : W) = 246960619520 from by decide]
-  refine wp_popS (wp_seqS (wp_while (fun vs s' => vs = [246960619520, 246960619520] ∧ s'.mem = m6 ∧ s'.ffi = s5.ffi) ?_ ⟨rfl, rfl, rfl⟩))
-  rintro _ s6 ⟨rfl, q6, p6⟩
-  refine ⟨0, rfl, fun _ => ?_, fun q => absurd rfl q⟩
-  refine wp_upd (st64_nw hC (k := 68720001136) 0 (by decide) (by decide) (by decide)) (wp_pure ?_)
-  rw [q6]
-  have e7 : ∀ k, k < 2 ^ 64 → upd1 m6 (nw 68720001136) 0 (nw k) = m6 (nw k) := fun k hk => by
-    rw [upd_nw _ _ (by decide) hk]
-    split
-    · rename_i c; rw [c, e1136]
-    · rfl
-  generalize upd1 m6 (nw 68720001136) 0 = m7 at e7
-  have mp : ∀ t ∈ scNT, ∀ k, (t.d.toNat ≤ k ∧ k < t.d.toNat + 64) ∨ (227903799296 ≤ k ∧ k < 237567475712) → k < 2 ^ 64 → m7 (nw k) = s5.mem (nw k) := fun t ht k hk h6 => by
+  have mp : ∀ t ∈ scNT, ∀ k, (t.d.toNat ≤ k ∧ k < t.d.toNat + 64) ∨ (227903799296 ≤ k ∧ k < 237567475712) → k < 2 ^ 64 → m6 (nw k) = s5.mem (nw k) := fun t ht k hk h6 => by
     have := scNT_num t ht
-    rw [e7 k h6, e6 k h6, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
-  have tb : ∀ t ∈ scNT, T64.Map64 C m7 t.d t.p t.cap fun _ => 0 := fun t ht => by
+    rw [e6 k h6, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+  have tb : ∀ t ∈ scNT, T64.Map64 C m6 t.d t.p t.cap fun _ => 0 := fun t ht => by
     have hg : t.Good ∧ t.sh = 4 ∧ 227903799296 ≤ t.p.toNat ∧ t.p.toNat + 2 * 2 ^ (t.cap + t.sh) ≤ 237567475712 := by revert t; decide
-    have q := (h5.fresh t ht).frame hR (m' := m7) hg.1 fun a ha => by
+    have q := (h5.fresh t ht).frame hR (m' := m6) hg.1 fun a ha => by
       rw [← nw_self a]; exact mp t ht _ (by omega) a.isLt
     unfold Start.Fresh' Start.Fresh at q
     rw [hg.2.1] at q; exact q
-  refine (skR2_wp (s := ⟨m7, s6.clock, s6.ffi⟩) hC (by rw [p6]; exact hf.same h5.same) ⟨18, by decide, by decide, (e7 _ (by decide)).trans (e6 _ (by decide))⟩ ⟨17, by decide, by decide, (e7 _ (by decide)).trans (e6 _ (by decide))⟩ ⟨_, tb nSCL (by decide)⟩
-    ⟨⟨_, tb nSCP (by decide), trivial⟩, ⟨_, tb nSCE (by decide), trivial⟩, ⟨_, tb nSCF (by decide), trivial⟩, ⟨_, tb nSCK (by decide), trivial⟩⟩).imp ?_ fun _ _ _ x => x
-  rintro _ s8 ⟨rfl, f8, r⟩
-  have f8 : SameF s.ffi s8.ffi := h5.same.trans (by rw [← p6]; exact f8)
-  have hco : ∀ A, CoreI C Env.empty s8.mem A (2 ^ 31 + 1) := fun A => core_start A r (fun k k1 k2 k3 k4 k5 k6 => by
-      unfold RkA at k4; unfold CoreW at k3
-      show m7 (nw k) = 0
-      rw [e7 k k1, e6 k k1]
-      refine (ite_eq_right (by omega)).trans ((ite_eq_right (by omega)).trans ?_)
-      split
-      · rfl
-      split
-      · rfl
-      rw [o5 _ (ne_of_toNat (by rw [Sh.nw64 k1]; show k ≠ 68719476832; omega)) (by rw [Sh.nw64 k1]; omega)]
-      exact hz k k1 k2 (by unfold CoreW; omega)) ((e7 _ (by decide)).trans (e6 _ (by decide)))
-  have out : ∀ q : W, ¬ ScW q → q ≠ TABP → s8.mem q = s.mem q := fun q q1 q2 => by
+  -- what the program has not written is zero
+  have z6 : ∀ k, k < 2 ^ 64 → k % 8 = 0 → CoreW k → ¬ (68720001280 ≤ k ∧ k < 68720001600) → k ∉ [68720001024, 68720001080, 68720001088, 68720001096, 68720001104, 68720001144, 68720001152, 68720001160] → m6 (nw k) = 0 := fun k k1 k2 k3 k4 k5 => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at k5
+    have k3' := k3
+    unfold CoreW at k3
+    rw [e6 k k1]
+    refine (ite_eq_right (by omega)).trans ((ite_eq_right (by omega)).trans ((ite_eq_right (by omega)).trans ((ite_eq_right (by omega)).trans ((ite_eq_right (by omega)).trans ((ite_eq_right (by omega)).trans ?_)))))
+    split
+    · rfl
+    split
+    · rfl
+    rw [ite_eq_right (by omega), ite_eq_right (by omega), o5 _ (ne_of_toNat (by rw [Sh.nw64 k1]; show k ≠ 68719476832; omega)) (by rw [Sh.nw64 k1]; omega)]
+    exact hz k k1 k2 k3'
+  have zf : ∀ k, k < 2 ^ 64 → k % 8 = 0 → CoreW k → 68720001600 ≤ k ∨ k < 68720001024 → m6 (nw k) = 0 := fun k k1 k2 k3 k4 => z6 k k1 k2 k3 (by omega) (by
+    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]; omega)
+  have r : RsK C m6 m6 := {
+    nk := e6 68720001144 (by decide)
+    nn := e6 68720001080 (by decide)
+    hk := ⟨12, by decide, by decide, e6 68720001152 (by decide), fun j hj => .inl (by
+      have hj : j < 4096 := hj
+      exact Sh.rd_zero (zf _ (by omega) (by omega) (by unfold CoreW; omega) (by omega)) (by omega))⟩
+    hn := ⟨12, by decide, by decide, e6 68720001088 (by decide), fun j hj => .inl (by
+      have hj : j < 4096 := hj
+      exact Sh.rd_zero (zf _ (by omega) (by omega) (by unfold CoreW; omega) (by omega)) (by omega))⟩
+    gc := fun i hi => Sh.rd_zero (zf _ (by omega) (by omega) (by unfold CoreW; omega) (by omega)) (by omega)
+    scl := ⟨_, tb nSCL (by decide), fun _ => rfl⟩
+    tb := ⟨⟨_, tb nSCP (by decide), fun _ => rfl⟩, ⟨_, tb nSCE (by decide), fun _ => rfl⟩, ⟨_, tb nSCF (by decide), fun _ => rfl⟩, ⟨_, tb nSCK (by decide), fun _ => rfl⟩⟩
+    off := fun _ _ _ => rfl }
+  have f8 : SameF s.ffi s5.ffi := h5.same
+  have hco : ∀ A, CoreI C Env.empty m6 A (2 ^ 31 + 1) := fun A => core_start A r (fun k k1 k2 k3 k4 k5 k6 => by
+    unfold RkA at k4
+    exact z6 k k1 k2 k3 (by omega) (by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]; omega)) (e6 68720001104 (by decide))
+  have out : ∀ q : W, ¬ ScW q → q ≠ TABP → m6 q = s.mem q := fun q q1 q2 => by
     have k1 := q.isLt
-    have q3 := q1
     unfold ScW at q1
     refine Eq.trans ?_ (o5 q q2 (by omega))
     rw [← nw_self q]
-    refine (r.off _ k1 (by unfold RkA; omega)).trans ((e7 _ k1).trans ((e6 _ k1).trans ?_))
-    rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+    refine (e6 _ k1).trans ?_
+    rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
   have hm : ∀ {a l : W}, 2 ^ 30 ≤ a.toNat ∧ a.toNat % 8 = 0 ∧ a.toNat + l.toNat ≤ 335007449088 → MapB C a l.toNat := fun h => DomAll.map hA h.1 h.2.1 h.2.2
   refine wp_seqS (wp_call_keep (hh.same f8) (MapB.zero C 0) (hm (by decide)) fun _ g1 => wp_pure ?_)
   refine wp_seqS (wp_call_keep (hh.same (f8.trans g1)) (MapB.zero C 0) (hm (by decide)) fun _ g2 => wp_pure ?_)
   refine wp_seqS (wp_call_keep (hh.same ((f8.trans g1).trans g2)) (MapB.zero C 0) (hm (by decide)) fun _ g3 => wp_pure ?_)
   refine wp_seqS (wp_call_keep (hh.same (((f8.trans g1).trans g2).trans g3)) (MapB.zero C 0) (hm (by decide)) fun _ g4 => wp_pure ?_)
   refine wp_seqS (wp_call_keep (hh.same ((((f8.trans g1).trans g2).trans g3).trans g4)) (MapB.zero C 0) (hm (by decide)) fun _ g5 => wp_pure ?_)
-  exact wp_pure (hK _ ((((f8.trans g1).trans g2).trans g3).trans (g4.trans g5)) hco out)
+  refine wp_seqS (wp_call_keep (hh.same (((((f8.trans g1).trans g2).trans g3).trans g4).trans g5)) (MapB.zero C 0) (hm (by decide)) fun _ g6 => wp_pure ?_)
+  refine wp_seqS (wp_call_keep (hh.same ((((((f8.trans g1).trans g2).trans g3).trans g4).trans g5).trans g6)) (MapB.zero C 0) (hm (by decide)) fun _ g7 => wp_pure ?_)
+  exact wp_pure (hK _ ((((((f8.trans g1).trans g2).trans g3).trans g4).trans g5).trans (g6.trans g7)) hco out)
 
 end ConPanqueque.Lift.Front
 #print axioms ConPanqueque.Lift.Front.sc_init_wp

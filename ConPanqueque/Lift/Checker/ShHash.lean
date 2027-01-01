@@ -228,6 +228,10 @@ noncomputable def growP (C : Ctx) (κ : Kd) : PM σ W :=
   PM.ev (fun s => ld64 C s.mem (nw κ.sh)) fun v =>
       if nw 27 < nw 64 - v + nw 1 then PM.throw (nm [69, 114, 114]) 22
       else
+        PM.ev (fun s => ld64 C s.mem (nw 68719476736)) fun l =>
+        if BitVec.toNat (nw 64 - v + nw 1) < 64 then
+        if nw 8192 + l >>> (5 : Nat) + nw 0 < nw 1 <<< BitVec.toNat (nw 64 - v + nw 1) then PM.throw (nm [69, 114, 114]) 22
+        else
         (((clrP C κ (nw 64 - v + nw 1)).call (fun _ => PM.pure (SR.norm [nw 64 - v + nw 1])) PM.throw).seqS fun x =>
             PM.ev (fun x => ld64 C x.mem (nw κ.cn)) fun v =>
               if BitVec.toNat (x.getD 0 0) < 64 then
@@ -245,6 +249,7 @@ noncomputable def growP (C : Ctx) (κ : Kd) : PM σ W :=
                         ((nw κ.T + nw 4 <<< BitVec.toNat (x.getD 0 0)) :: (nw 64 - x.getD 0 0) :: v :: (nw κ.lo + nw 1) :: x)).seqS
                     fun _ => PM.pure (SR.retv 0))
               else PM.fault).retS
+        else PM.fault
 
 theorem sk_grow_eq (C : Ctx) : Nm.l_sk_grow (σ := σ) C = growP C kK := rfl
 theorem sn_grow_eq (C : Ctx) : Nm.l_sn_grow (σ := σ) C = growP C kN := rfl
@@ -266,6 +271,10 @@ theorem grow_wp {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) {κ :
     · exact absurd ((nw_lt (a := 27) (by omega) (by omega)).2 (by omega)) hb
   have hp : 2 ^ (b0 + 1) ≤ 2 ^ 27 := Nat.pow_le_pow_right (by decide) hb
   have eb : (nw (b0 + 1)).toNat = b0 + 1 := nw64 (by omega)
+  -- a table larger than the input allows: the core gives up
+  refine wp_ev (ld64_nw hC (k := 68719476736) (by decide) (by decide) (by decide)) ?_
+  rw [eb, ite_eq_left (by omega)]
+  refine wp_ite (fun _ => wp_throw (hY.ex _ _ g h hf)) fun _ => ?_
   refine wp_retS (wp_seqS (wp_call ((clr_wp hC hi.ok (by omega) hb).imp ?_ fun _ _ _ x => x)))
   rintro _ s1 ⟨hf1, hc⟩
   obtain ⟨i1, q1⟩ := h.hash1 (m' := s1.mem) hY.fr hC hi hc.off ⟨b0 + 1, by omega, hb, hc.sh, fun j hj => .inl (hc.zero j hj)⟩

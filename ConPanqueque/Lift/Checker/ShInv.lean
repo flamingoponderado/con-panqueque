@@ -175,7 +175,7 @@ structure Log (m : W → W) : Prop where
 
 /-- **The last closed terms made or found**: a slot names a term without a free variable. -/
 structure Gch (m : W → W) (D : Nat → Option Expr) : Prop where
-  at_ : ∀ i, i < 131072 → rd m (240518168576 + 4 * i) = 0 ∨ ∃ e, D (rd m (240518168576 + 4 * i)) = some e ∧ rd m (240518168576 + 4 * i) < N3
+  at_ : ∀ i, i < 16384 → rd m (240518168576 + 4 * i) = 0 ∨ ∃ e, D (rd m (240518168576 + 4 * i)) = some e ∧ rd m (240518168576 + 4 * i) < N3
 
 /-- **The last lists of levels that were instantiated.** -/
 structure Lch (m : W → W) (A : Atoms) : Prop where

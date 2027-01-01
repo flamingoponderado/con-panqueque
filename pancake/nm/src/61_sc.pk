@@ -45,6 +45,7 @@
 #define SCTW 12
 #define SCVW 14
 #define SCFUEL 200000
+#macro SCROOM(z) (8192 + (((ld64 G_INLEN) >>> 5)) + z)
 #macro SOPN(n) (n >=+ N3)       // has it free variables?
 // A free variable is named by its type and by how many of that type are open already (as in doppio): a body is
 // the same term under whatever binders it stands.  SCU of a variable: 1 + its place among the open ones, 0 if it is not
@@ -69,7 +70,7 @@
 // tables are.  Of a term the number only (its row tells what it is), 2^SGCN slots; of a list two words (the list |
 // the instance << 32, and the result), 2^SLCN entries.
 #define SGCB  (TABB + 81 * GIB)
-#define SGCN  17
+#define SGCN  14
 #define SLCB  (SGCB + 0x10000000)
 #define SLCN  12
 #macro HD(n) ld32 ((n << 4) + 12)   // kind | flags << 8 | range << 16
@@ -77,11 +78,15 @@
 #define SCBIG 256
 fun sc_init() {
   tab_new(T_SCL, 12, 25, 4); tab_new(T_SCP, 12, 26, 4); tab_new(T_SCE, 12, 26, 4); tab_new(T_SCF, 12, 26, 4); tab_new(T_SCK, 12, 26, 4);
-  st G_SCG, 1; st G_SCGN, 1; st G_SOD, 0; st G_SLN, 0; st G_SKS, 64 - 18; st G_SNS, 64 - 17;
-  sk_reset();
+  st G_SCG, 1; st G_SCGN, 1; st G_SOD, 0; st G_SLN, 0; st G_SKS, 64 - 12; st G_SNS, 64 - 12;
+  // (the tables are empty: nothing was written there)
+  st G_SKN, N1 + 1; st G_SKL, N1 + (3 << 10); st G_SNN, N3 + 1; st G_SNL, N3 + (3 << 10);
   @huge(0, 0, SCB + (N0 << 4), 1 * GIB);
-  @huge(0, 0, SCB + (N1 << 4), 1 * GIB);
-  @huge(0, 0, N1 << 4, 1 * GIB);
+  // (each store by its own start: a small input stays on small pages there)
+  @huge(0, 0, SCB + (N1 << 4), 0x8000000);
+  @huge(0, 0, SCB + (N3 << 4), 0x8000000);
+  @huge(0, 0, N1 << 4, 0x8000000);
+  @huge(0, 0, N3 << 4, 0x8000000);
   @huge(0, 0, SNTB, 256 * 0x100000);
   @huge(0, 0, SKTB, 256 * 0x100000);
   return 0;
@@ -104,6 +109,7 @@ fun sn_clear(bits) {
 fun sn_grow() {
   var bits = (64 - (ld64 G_SNS)) + 1;
   if bits >+ 27 { throw Err E_SC; }
+  if (1 << bits) >+ (SCROOM(0)) { throw Err E_SC; }
   sn_clear(bits);
   var id = N3 + 1; var e = ld64 G_SNN; var sh = 64 - bits; var end = SNTB + (4 << bits);
   while id <+ e {
@@ -130,6 +136,7 @@ fun sk_clear(bits) {
 fun sk_grow() {
   var bits = (64 - (ld64 G_SKS)) + 1;
   if bits >+ 27 { throw Err E_SC; }
+  if (1 << bits) >+ (SCROOM(0)) { throw Err E_SC; }
   sk_clear(bits);
   var id = N1 + 1; var e = ld64 G_SKN; var sh = 64 - bits; var end = SKTB + (4 << bits);
   while id <+ e {
@@ -2030,11 +2037,12 @@ fun sc_seta(a, b) {
 }
 
 fun sc_try(ty, vl, kind) {
-  st G_SCF, SCFUEL;
+  { var k = (ld64 G_INLEN) >>> 10; var f = 256 + ((k * k) >>> 5); if f >+ SCFUEL { f = SCFUEL; } st G_SCF, f; };
   // (what an attempt that was given up left open)
   sc_close(ld64 G_SOD);
-  if (ld64 G_SKN) >+ (N1 + SKREG) { sk_reset(); }
-  if (ld64 G_SNN) >+ (N3 + SCREG) { sn_reset(); }
+  var room = (SCROOM(0)) >>> 2;
+  { var k = SKREG; if k >+ room { k = room; } if (ld64 G_SKN) >+ (N1 + k) { sk_reset(); } };
+  { var k = SCREG; if k >+ room { k = room; } if (ld64 G_SNN) >+ (N3 + k) { sn_reset(); } };
   if (NRNG(ty)) != 0 { throw Err E_SC; }
   if (NRNG(vl)) != 0 { throw Err E_SC; }
   var u = sc_sort(ty, 1);
