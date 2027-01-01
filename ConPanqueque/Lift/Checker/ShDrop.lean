@@ -237,14 +237,14 @@ theorem Four.facts {C : Ctx} {env : Env} {m : W → W} {D : Nat → Option Expr}
 
 /-- **`sn_reset`**: the terms with a free variable are dropped. -/
 theorem sn_reset_wp (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) (hf : DropOk s.ffi relName) (hD : ∀ n e, p.D0 n = some e → n < N1) (hop : g.op = []) :
-    wp (Nm.l_sn_reset p.C) (fun _ s' => SameF s.ffi s'.ffi ∧ ∃ g', Inv p s'.mem g' ∧ g'.op = [] ∧ g'.A = g.A) X s := by
+    wp (Nm.l_sn_reset p.C) (fun _ s' => SameF s.ffi s'.ffi ∧ s'.mem (nw 68719477760) = s.mem (nw 68719477760) ∧ ∃ g', Inv p s'.mem g' ∧ g'.op = [] ∧ g'.A = g.A) X s := by
   have hC := hY.dm
   obtain ⟨bits, b1, b2, b3, -⟩ := h.hn.ex
   refine (sn_reset_raw hC hf ⟨bits, b1, b2, b3⟩ h.facts.four).imp ?_ fun _ _ _ x => x
   rintro _ s' ⟨sf, r⟩
   have b := h.rows.hk
   have o : ∀ k, k < 2 ^ 64 → ¬ RkA k → s'.mem (nw k) = s.mem (nw k) := fun k h1 h2 => r.off k h1 fun c => h2 (by unfold RnA at c; unfold RkA; omega)
-  refine ⟨sf, _, h.cut (L := N3) hY.fr hD hop (.inr ⟨rfl, rfl⟩) o (by rw [r.off _ (by decide) (by unfold RnA; decide)]; exact h.nk) r.nn
+  refine ⟨sf, r.off _ (by decide) (by unfold RnA; decide), _, h.cut (L := N3) hY.fr hD hop (.inr ⟨rfl, rfl⟩) o (by rw [r.off _ (by decide) (by unfold RnA; decide)]; exact h.nk) r.nn
     (h.hk.congr (Nat.le_refl _) (by decide) (r.off _ (by decide) (by unfold RnA; decide)) fun k h1 h2 => r.off k (by omega) (by unfold RnA; omega)) r.hn ⟨fun i hi => ?_⟩ (r.tb.facts ?_), hop, rfl⟩
   · rw [rd_congr (m' := s'.mem) (m := s.mem) (k := 240518168576 + 4 * i) (by omega) (r.off _ (by omega) (by unfold RnA; omega))]
     exact (h.gch.at_ i hi).imp id fun ⟨e, h1, h2⟩ => ⟨e, by rw [cutD_lt h2]; exact h1, h2⟩
@@ -484,7 +484,7 @@ variable {σ : Type} {p : Pm} {X : MlS → W → St σ → Prop}
 
 /-- The first part keeps the invariant, and the log is empty after it. -/
 theorem skR1_wp (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) :
-    wp (skR1 p.C (s.mem (nw 68720001136))) (fun r s' => r = .norm [] ∧ s'.ffi = s.ffi ∧ Inv p s'.mem g ∧ s'.mem (nw 68720001136) = 0) X s := by
+    wp (skR1 p.C (s.mem (nw 68720001136))) (fun r s' => r = .norm [] ∧ s'.ffi = s.ffi ∧ Inv p s'.mem g ∧ s'.mem (nw 68720001136) = 0 ∧ s'.mem (nw 68719477760) = s.mem (nw 68719477760)) X s := by
   have hC := hY.dm
   have c0 : col N0 = 249108105216 := rfl
   have c1 : col N1 = 251255588864 := rfl
@@ -521,7 +521,7 @@ theorem skR1_wp (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) :
   have q : ¬ nw (246960619520 + 8 * i) < nw (246960619520 + 8 * n) := fun c => absurd q (by rw [ite_eq_left c]; decide)
   rw [nw_lt (by omega) (by omega)] at q
   obtain rfl : i = n := by omega
-  refine wp_upd (st64_nw hC (k := 68720001136) _ (by decide) (by decide) (by decide)) (wp_pure ⟨rfl, f2, h2.log0 hY.fr hC fun k h1 h3 h4 => ?_, by have e := upd1_self s2.mem (nw 68720001136) 0; dsimp only; exact e⟩)
+  refine wp_upd (st64_nw hC (k := 68720001136) _ (by decide) (by decide) (by decide)) (wp_pure ⟨rfl, f2, h2.log0 hY.fr hC fun k h1 h3 h4 => ?_, by have e := upd1_self s2.mem (nw 68720001136) 0; dsimp only; exact e, by have e := (upd1_ne s2.mem (0 : W) (nw_ne (a := 68719477760) (b := 68720001136) (by decide) (by decide) (by decide))).trans (ho 68719477760 (by decide) (by omega)); dsimp only; exact e⟩)
   obtain ⟨j, j1, j2⟩ := h4
   rw [ho _ (by decide) (by omega), hn] at j1
   rw [ho _ (by omega) (by omega)] at j2
@@ -529,16 +529,16 @@ theorem skR1_wp (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) :
 
 /-- **`sk_reset`**: all terms that are not permanent are dropped. -/
 theorem sk_reset_wp (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) (hf : DropOk s.ffi relName) (hD : ∀ n e, p.D0 n = some e → n < N1) (hop : g.op = []) :
-    wp (Nm.l_sk_reset p.C) (fun _ s' => SameF s.ffi s'.ffi ∧ ∃ g', Inv p s'.mem g' ∧ g'.op = [] ∧ g'.A = g.A) X s := by
+    wp (Nm.l_sk_reset p.C) (fun _ s' => SameF s.ffi s'.ffi ∧ s'.mem (nw 68719477760) = s.mem (nw 68719477760) ∧ ∃ g', Inv p s'.mem g' ∧ g'.op = [] ∧ g'.A = g.A) X s := by
   have hC := hY.dm
   rw [sk_reset_eq]
   refine wp_ev (ld64_nw hC (k := 68720001136) (by decide) (by decide) (by decide)) (wp_retS (wp_seqS ((skR1_wp hY h).imp ?_ fun _ _ _ x => x)))
-  rintro _ s2 ⟨rfl, f2, h2, hl⟩
+  rintro _ s2 ⟨rfl, f2, h2, hl, ht⟩
   obtain ⟨b1, x1, x2, x3, -⟩ := h2.hk.ex
   obtain ⟨b2, y1, y2, y3, -⟩ := h2.hn.ex
   refine (skR2_wp hC (by rw [f2]; exact hf) ⟨b1, x1, x2, x3⟩ ⟨b2, y1, y2, y3⟩ (h2.facts.scl.imp fun _ q => q.1) h2.facts.four).imp ?_ fun _ _ _ x => x
   rintro _ s3 ⟨rfl, sf, r⟩
-  refine ⟨by rw [← f2]; exact sf, _, h2.cut (L := N1) hY.fr hD hop (.inl ⟨rfl, rfl, by rw [hl]; rfl⟩) r.off r.nk r.nn r.hk r.hn ⟨fun i hi => .inl (r.gc i hi)⟩ (r.tb.facts ?_), hop, rfl⟩
+  refine ⟨by rw [← f2]; exact sf, (r.off _ (by decide) (by unfold RkA; decide)).trans ht, _, h2.cut (L := N1) hY.fr hD hop (.inl ⟨rfl, rfl, by rw [hl]; rfl⟩) r.off r.nk r.nn r.hk r.hn ⟨fun i hi => .inl (r.gc i hi)⟩ (r.tb.facts ?_), hop, rfl⟩
   obtain ⟨f, q1, q2⟩ := r.scl
   exact ⟨f, q1, fun _ _ _ _ c => absurd (q2 _) c⟩
 end
