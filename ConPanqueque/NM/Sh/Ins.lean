@@ -337,6 +337,24 @@ theorem bounded_of_rng' : ∀ {e : Expr} {k : Nat}, rng e < 65535 → rng e ≤ 
     exact ⟨⟨i1 (by omega) (by omega), i2 (by omega) (by omega)⟩, i3 h1.2 h1.1⟩
   | proj s i e i1 => intro k hk h; simp only [rng] at h hk; simp only [Expr.looseBVarsBounded]; exact i1 hk h
 
+/-- **The range of a term with terms put in** that have none themselves. -/
+theorem rng_ins {v : Nat → Expr} {n : Nat} (hv : ∀ j, j < n → rng (v j) = 0) : ∀ {e : Expr} {k : Nat}, rng e < 65535 → rng e ≤ k + n → rng (ins v n e k) < 65535 ∧ rng (ins v n e k) ≤ k := by
+  intro e
+  induction e with
+  | bvar i =>
+    intro k h1 h2; simp only [rng] at h1 h2; rw [ins]
+    by_cases c : i < k
+    · rw [if_pos c]; simp only [rng]; omega
+    · rw [if_neg c, if_pos (by omega), hv _ (by omega)]; omega
+  | app f a ihf iha => intro k h1 h2; simp only [rng] at h1 h2; have := ihf (k := k) (by omega) (by omega); have := iha (k := k) (by omega) (by omega); simp only [ins, rng]; omega
+  | lam t b iht ihb | forallE t b iht ihb =>
+    intro k h1 h2; simp only [rng] at h1 h2; have := rng_le b; have := iht (k := k) (by omega) (by omega); have := ihb (k := k + 1) (by omega) (by omega); simp only [ins, rng]; omega
+  | letE t x b iht ihv ihb =>
+    intro k h1 h2; simp only [rng] at h1 h2; have := rng_le b; have := iht (k := k) (by omega) (by omega); have := ihv (k := k) (by omega) (by omega); have := ihb (k := k + 1) (by omega) (by omega)
+    simp only [ins, rng]; omega
+  | proj s i e ih => intro k h1 h2; simp only [rng] at h1 h2; simp only [ins, rng]; exact ih h1 h2
+  | _ => intro k _ _; simp [ins, rng]
+
 theorem bounded_of_rng {e : Expr} {k : Nat} (hk : k < 65535) (h : rng e ≤ k) : e.looseBVarsBounded k = true := bounded_of_rng' (by omega) h
 
 end NM.Sh

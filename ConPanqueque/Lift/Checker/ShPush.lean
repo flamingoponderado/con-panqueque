@@ -272,7 +272,7 @@ theorem Inv.push (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {n a b c t rg sk' s
       constructor
       · rw [z0]; intro c; exact absurd c (by decide)
       · rw [z0]; intro c; exact absurd rfl c
-      · rw [z4]; intro _ c; exact absurd rfl c
+      · rw [z4]; intro _ _ c; exact absurd rfl c
       · rw [z8]; intro _ c; exact absurd rfl c
       · rw [z12]; intro _ c; exact absurd rfl c
       · intro c; omega

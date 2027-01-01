@@ -77,7 +77,7 @@ end
 
 /-- **`r` is the number of a term with the fact `j`** about a term `e`: it has no variable that `e` has not, free or loose. -/
 def Fct (env : Env) (D : Nat → Option Expr) (e : Expr) (j : Expr → J) (r : Nat) : Prop :=
-  ∃ R, D r = some R ∧ Der env (j R) ∧ LeavesSub R e ∧ R.looseBVarsBounded 0 = true
+  ∃ R, D r = some R ∧ Der env (j R) ∧ LeavesSub R e ∧ NM.rng R = 0
 
 theorem Fct.mono {env : Env} {D D' : Nat → Option Expr} {e : Expr} {j : Expr → J} {r : Nat} (h : Fct env D e j r) (hD : Le D D') : Fct env D' e j r :=
   let ⟨R, h1, h2⟩ := h; ⟨R, hD _ _ h1, h2⟩
@@ -93,11 +93,11 @@ def Lg (m : W → W) (k : Nat) : Prop := ∃ i, i < (m (nw 68720001136)).toNat �
 
 /-- **What is kept at the term `e` with the number `n`.**  First word: its type, found with checks (from `N0` on) or without (less `N0`);
 then, of an application, the head normal form after one unfolding.  Second word: the head normal form (of a constant: its value); that
-with unfolding.  The cells of a variable hold its place among the open ones and a counter. -/
+with unfolding.  The cells of a variable hold its place among the open ones and a counter; the second word of a term with loose variables its size. -/
 structure Cell (env : Env) (m : W → W) (D : Nat → Option Expr) (n : Nat) (e : Expr) : Prop where
   ty1 : N0 ≤ rd m (col n) → Fct env D e (.ty true e ·) (rd m (col n))
   ty0 : rd m (col n) ≠ 0 → rd m (col n) < N0 → Fct env D e (.ty false e ·) (rd m (col n) + N0)
-  un : isApp e = true → rd m (col n + 4) ≠ 0 → Fct env D e (.rd e ·) (rd m (col n + 4))
+  un : isApp e = true → NM.rng e = 0 → rd m (col n + 4) ≠ 0 → Fct env D e (.rd e ·) (rd m (col n + 4))
   co : isVar e = false → rd m (col n + 8) ≠ 0 → Fct env D e (.rd e ·) (rd m (col n + 8))
   wh : isVar e = false → rd m (col n + 12) ≠ 0 → Fct env D e (.rd e ·) (rd m (col n + 12))
   lty : n < N1 → N1 ≤ rd m (col n) ∨ N1 ≤ rd m (col n) + N0 ∧ rd m (col n) < N0 → Lg m (col n)
@@ -261,7 +261,7 @@ theorem Cell.mono {D' : Nat → Option Expr} {n : Nat} {e : Expr} (h : Cell env 
   { h with
     ty1 := fun a => (h.ty1 a).mono hD
     ty0 := fun a b => (h.ty0 a b).mono hD
-    un := fun a b => (h.un a b).mono hD
+    un := fun a b c => (h.un a b c).mono hD
     co := fun a b => (h.co a b).mono hD
     wh := fun a b => (h.wh a b).mono hD }
 
