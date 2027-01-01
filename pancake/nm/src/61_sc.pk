@@ -38,7 +38,7 @@
 #define T_SCP (SCG + 0x140) // equal pairs
 #define T_SCE (SCG + 0x180) // pairs found different
 #define T_SCK (SCG + 0x200) // (term << 32 | type): the term has that type if it is one
-#define T_SCF (SCG + 0x1C0) // (field << 32 | structure) -> that field of its head normal form
+#define T_SCF (SCG + 0x1C0) // (field << 59 | its structure's name << 32 | term) -> that field of the term's head normal form
 #define SCLG  (TABB + 87 * GIB)
 #define G_SLN (SCG + 112)
 // how often the levels of a constant's type and value wait before the copy is made (counted in SCU, 4 bits each)
@@ -389,6 +389,8 @@ fun sn_mk(tag, a, b, c) {
 }
 
 // ---- substitution: the n terms at p (closed, the outermost variable's first) for the loose variables of e
+// a range (NRNG) stops at 65535, so it says something only under fewer binders
+#define SCDEEP 0xFFF0
 #macro SCMH(e, k) (SCM + (((((e | (k << 32)) * GOLD) >>> (64 - SCMB))) << 4))
 fun sc_ig(e, k) {
   var t = NTAG(e);
@@ -399,6 +401,7 @@ fun sc_ig(e, k) {
   }
   var m = SCMH(e, k); var key = e | (k << 32); var g = ld64 G_SCG;
   if (ld64 m) == key { var w = ld64 (m + 8); if (w >>> 32) == g { return w & 0xFFFFFFFF; } }
+  if k >=+ SCDEEP { throw Err E_CAP; }
   var r = 0;
   if t == N_PROJ { var x = sc_ig(NB(e), k); r = sc_mk(N_PROJ, NA(e), x, NC(e)); } else {
     var x = NA(e); if (NRNG(x)) >+ k { if (NTAG(x)) == N_BVAR { var i = (NA(x)) - k; if i <+ (ld64 G_SCK) { x = ld32 ((ld64 G_SCP) - (i << 2)); } else { x = sc_ig(x, k); } } else { x = sc_ig(x, k); } }
@@ -442,6 +445,7 @@ fun sc_ag(e, k) {
   }
   var m = SCMH(e, k); var key = e | (k << 32); var g = ld64 G_SCG;
   if (ld64 m) == key { var w = ld64 (m + 8); if (w >>> 32) == g { return w & 0xFFFFFFFF; } }
+  if k >=+ SCDEEP { throw Err E_CAP; }
   var r = 0;
   if t == N_PROJ { var x = sc_ag(NB(e), k); if x == (NB(e)) { r = e; } else { r = sc_mk(N_PROJ, NA(e), x, NC(e)); } } else {
     var x = sc_ag(NA(e), k);
@@ -514,6 +518,7 @@ fun sc_igl(e, k) {
   var t = NTAG(e);
   var m = SCMH(e, k); var key = e | (k << 32); var g = ld64 G_SCG;
   if (ld64 m) == key { var w = ld64 (m + 8); if (w >>> 32) == g { return w & 0xFFFFFFFF; } }
+  if k >=+ SCDEEP { throw Err E_CAP; }
   var r = 0;
   if t == N_PROJ { var x = sc_igl(NB(e), k); r = sc_mk(N_PROJ, NA(e), x, NC(e)); } else {
     var x = sc_igl(NA(e), k);
@@ -558,6 +563,7 @@ fun sc_dml(e, p, n, k, v, lv) {
       { var r = sc_dml(NB(e), p, n, k, NB(v), lv); if r == 0 { return 0; } };
       e = NC(e); v = NC(v);
     } else { e = NB(e); v = NB(v); }
+    if k >=+ SCDEEP { return 0; }
     k = k + 1;
   }
   return 0;
@@ -587,6 +593,7 @@ fun sc_dm(e, p, n, k, v) {
       { var r = sc_dm(NB(e), p, n, k, NB(v)); if r == 0 { return 0; } };
       e = NC(e); v = NC(v);
     } else { e = NB(e); v = NB(v); }
+    if k >=+ SCDEEP { return 0; }
     k = k + 1;
   }
   return 0;
@@ -693,6 +700,7 @@ fun sc_il(e, k) {
   }
   var m = SCMH(e, k); var key = e | (k << 32); var g = ld64 G_SCG;
   if (ld64 m) == key { var w = ld64 (m + 8); if (w >>> 32) == g { return w & 0xFFFFFFFF; } }
+  if k >=+ SCDEEP { throw Err E_CAP; }
   var r = 0;
   if t == N_PROJ { var x = sc_il(NB(e), k); r = sc_mk(N_PROJ, NA(e), x, NC(e)); } else {
     var x = NA(e); if (NRNG(x)) >+ k { if (NTAG(x)) == N_BVAR { var w = ld64 ((ld64 G_SCP) - ((((NA(x)) - k) + 1) << 3)); if (w >>> 32) == 0 { x = w; } else { x = sc_il(x, k); } } else { x = sc_il(x, k); } }
@@ -718,6 +726,7 @@ fun sc_ill(e, k) {
   var t = NTAG(e);
   var m = SCMH(e, k); var key = e | (k << 32); var g = ld64 G_SCG;
   if (ld64 m) == key { var w = ld64 (m + 8); if (w >>> 32) == g { return w & 0xFFFFFFFF; } }
+  if k >=+ SCDEEP { throw Err E_CAP; }
   var r = 0;
   if t == N_PROJ { var x = sc_ill(NB(e), k); r = sc_mk(N_PROJ, NA(e), x, NC(e)); } else {
     var x = sc_ill(NA(e), k);
@@ -765,11 +774,11 @@ fun sc_fld(s, i, u) {
   var t = NTAG(u);
   if (t != N_APP) & (t != N_CONST) & (t != N_LET) & (t != N_PROJ) { return sc_projf(s, i, u); }
   { var w = SCN(u); if w { return sc_projf(s, i, w); } };
-  var key = (i << 32) | u;
-  var r = tab_get(T_SCF, key);
-  if r { return r; }
+  // (five bits for the field; of the later ones nothing is kept)
+  var key = ((((i << 27) | s) << 32)) | u; var r = 0;
+  if i <+ 32 { r = tab_get(T_SCF, key); if r { return r; } }
   if (CFLAGS(s)) & CF_TBL { r = sc_run(u, 1, (s << 32) | (i + 1)); }
-  if r { tab_put(T_SCF, key, r); return r; }
+  if r { if i <+ 32 { tab_put(T_SCF, key, r); } return r; }
   var w = sc_whnf(u);
   return sc_projf(s, i, w);
 }
@@ -1254,7 +1263,7 @@ fun sc_guard(s, us, i) {
   if rs == NONE32 { throw Err E_CAP; }
   { var z = sc_lz(rs); if z == 0 { return 0; } };
   var c = CTCTOR(s);
-  var key = sc_mk(N_CONST, c, us, 0); key = (key << 32) | i;
+  var key = sc_mk(N_CONST, s, us, 0); key = (key << 32) | i;
   { var h = tab_get(T_SCK, key); if h { return 0; } };
   if (LLLEN(us)) != (CNLPS(c)) { throw Err E_CAP; }
   var inst = inst_mk(CLPS(c), us);
