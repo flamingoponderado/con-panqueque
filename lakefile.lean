@@ -7,7 +7,7 @@ check that they are about the present text of it, the tests, and the sources of 
 `scripts/check_lean_files.py` checks that no Lean file is left out. -/
 
 package «con-panqueque» where
-  version := v!"0.2.6"
+  version := v!"0.2.7"
   -- Our files are not module-system files, though Mathlib is.
   allowNonModules := true
 
