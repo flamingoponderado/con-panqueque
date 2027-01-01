@@ -112,7 +112,7 @@ structure Cells (env : Env) (m : W → W) (D : Nat → Option Expr) (B : Nat) : 
 
 /-- **A hash table of numbers** between `lo` and `nx`, at `T`; `sh` is the cell with its shift. -/
 structure Hsh (m : W → W) (T lo nx sh : Nat) : Prop where
-  ex : ∃ bits, 1 ≤ bits ∧ bits ≤ 27 ∧ m (nw sh) = nw (64 - bits) ∧
+  ex : ∃ bits, 3 ≤ bits ∧ bits ≤ 27 ∧ m (nw sh) = nw (64 - bits) ∧
     ∀ j, j < 2 ^ bits → rd m (T + 4 * j) = 0 ∨ ∃ n, lo < n ∧ n < nx ∧ rd m (T + 4 * j) % 2 ^ 26 = n - lo
 
 /-- What the results of a walk are: of the term `E` under `k` binders the term `R`. -/
@@ -123,8 +123,8 @@ structure Walks (m : W → W) (D : Nat → Option Expr) (wk : Nat → Option Mng
   num : m (nw 68720001104) = nw gn ∧ gn < 4294967280
   new : ∀ x, gn < x → wk x = none
   slot : ∀ i, i < 8192 → (m (nw (242665652224 + 16 * i + 8))).toNat / 2 ^ 32 ≤ gn ∧
-    ∀ φ, wk ((m (nw (242665652224 + 16 * i + 8))).toNat / 2 ^ 32) = some φ → ∀ e k E, e < 2 ^ 32 → k < 2 ^ 32 → m (nw (242665652224 + 16 * i)) = nw (e + 2 ^ 32 * k) → D e = some E →
-      ∃ R, D ((m (nw (242665652224 + 16 * i + 8))).toNat % 2 ^ 32) = some R ∧ φ E k R
+    ∀ φ, wk ((m (nw (242665652224 + 16 * i + 8))).toNat / 2 ^ 32) = some φ → ∀ e k, e < 2 ^ 32 → k < 2 ^ 32 → m (nw (242665652224 + 16 * i)) = nw (e + 2 ^ 32 * k) →
+      ∃ E R, D e = some E ∧ D ((m (nw (242665652224 + 16 * i + 8))).toNat % 2 ^ 32) = some R ∧ φ E k R
 
 /-- The level substitution with the number `i`. -/
 def instE (A : Atoms) (i : Nat) (e : Expr) : Expr := e.instantiateLevelParams (A.inst i).ps (A.inst i).us
@@ -190,17 +190,26 @@ the log, the terms' cells; the rows of the terms made on the way. -/
 def OwnK (k : Nat) : Prop := (68720001024 ≤ k ∧ k < 68720001600) ∨ k = 68719477760 ∨ (143881404416 ≤ k ∧ k < 148176371712) ∨ (227903799296 ≤ k ∧ k < 237567475712) ∨
   (242665652224 ≤ k ∧ k < 251524024320) ∨ (36507222016 ≤ k ∧ k < 36775657472)
 
+/-- What is fixed while a declaration is checked: the old program's invariant, the environment, the permanent terms and their next number. -/
+structure Pm where
+  P : (W → W) → Atoms → Prop
+  C : Ctx
+  env : Env
+  B : Nat
+  D0 : Nat → Option Expr
+
 /-- **The invariant.** -/
-structure Inv (P : (W → W) → Atoms → Prop) (C : Ctx) (env : Env) (B : Nat) (m : W → W) (g : Gs) : Prop where
-  old : P m g.A
-  rows : Rows m g.D g.A B g.sk g.sn
+structure Inv (p : Pm) (m : W → W) (g : Gs) : Prop where
+  old : p.P m g.A
+  perm : Le p.D0 g.D
+  rows : Rows m g.D g.A p.B g.sk g.sn
   nk : m (nw 68720001144) = nw g.sk
   nn : m (nw 68720001080) = nw g.sn
-  cells : Cells env m g.D B
+  cells : Cells p.env m g.D p.B
   hk : Hsh m 244813135872 N1 g.sk 68720001152
   hn : Hsh m 243739394048 N3 g.sn 68720001088
   walks : Walks m g.D g.wk g.gn
-  facts : Facts C env m g.D g.A
+  facts : Facts p.C p.env m g.D g.A
   opn : Opn m g.D g.op
   log : Log m
 
