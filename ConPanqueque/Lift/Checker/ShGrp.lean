@@ -17,10 +17,10 @@ structure Cg (R : (W → W) → Gs → Prop) (op : List Nat) (t : Nat) : Prop wh
   cl : Clp R
   op : ∀ m g, R m g → g.op = op ∧ OpnS m op
   ss : ∀ m g, R m g → ssp m = t
-  ok : t % 8 = 0 ∧ 143881404416 ≤ t ∧ t ≤ 148176371712
+  ok : t % 8 = 0 ∧ 143881404416 ≤ t ∧ t ≤ 148176367616
 
 theorem Cg.ssOk {R : (W → W) → Gs → Prop} {op : List Nat} {t : Nat} (h : Cg R op t) {m : W → W} {g : Gs} (hr : R m g) : SsOk m := by
-  unfold SsOk; rw [h.ss _ _ hr]; exact h.ok
+  have := h.ok; unfold SsOk; rw [h.ss _ _ hr]; omega
 
 /-- **A term that the core works on**: no loose variable, and every free one is open. -/
 def Sb (op : List Nat) (e : Expr) : Prop := NM.rng e = 0 ∧ ∀ l ∈ e.fvarLeaves, l.1 ∈ op
@@ -118,7 +118,7 @@ structure Grp (p : Pm) (φ : HolFfiState σ) (X : MlS → W → St σ → Prop) 
     rec < 2 ^ 27 → p.env.find? (g.A.name rec) = some (.recInfo cv mI rP isK rules) → rl ∈ rules → (∀ m g', Inv p m g' → g'.A.name = g.A.name → RlR p m g' r rP rl) → cj < 2 ^ 27 → p.env.find? (g.A.name cj) = some (.ctorInfo cvj cnP cnF T) →
     us < g.A.nls → i < g.A.nin → g.A.inst i = NM.Inst.mk' cv.levelParams ur → ur.length = cv.levelParams.length → As.length = mI → Ms.length = cnP + rl.nfields → (∀ m g', R m g' → Args m g'.D b (As ++ Ms)) → (∀ a ∈ As ++ Ms, Sb op a) →
     wp (Nm.l_sc_certs p.C (nw r) (nw i) (nw rec) (nw cj) (nw us) (nw mj) (nw b) (nw (b + 4 * mI)) (nw cnP)) (Bo p R φ N g (CertP p.env isK T cvj cnP cv ur (g.A.lvls us) rl rP mI As Ms)) X s
-  dstep : ∀ R op t, Cg R op t → ∀ (s : St σ) (g : Gs) (e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → Sb op E → (∀ k us, E = .const k us → ∃ cv v h, p.env.find? k = some (.defnInfo cv v h) ∧ us.length = cv.levelParams.length) →
+  dstep : ∀ R op t, Cg R op t → ∀ (s : St σ) (g : Gs) (e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → Sb op E → (∃ k us cv v h, E.getAppFn = .const k us ∧ p.env.find? k = some (.defnInfo cv v h) ∧ us.length = cv.levelParams.length) →
     wp (Nm.l_sc_dstep p.C (nw e)) (Fc p R φ N g E (.rd E ·)) X s
   uc : ∀ R op t, Cg R op t → ∀ (s : St σ) (g : Gs) (e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → Sb op E →
     wp (Nm.l_sc_uc p.C (nw e)) (fun w s' => ∃ g', At p R φ N s' g' ∧ Up g g' ∧ (w = 0 ∨ ∃ c us cv v h, w = nw c ∧ c < 2 ^ 27 ∧ E.getAppFn = .const (g.A.name c) us ∧ p.env.find? (g.A.name c) = some (.defnInfo cv v h) ∧ us.length = cv.levelParams.length)) X s
