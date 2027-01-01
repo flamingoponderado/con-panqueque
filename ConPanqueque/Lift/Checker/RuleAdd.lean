@@ -57,7 +57,7 @@ theorem FInv.ruleAdd (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I
     exact ld32_congr (by omega) (ct _ (by have := align8_toNat (98784247808 + nw c <<< (2 : Nat) : W); omega) (by have := align8_toNat (98784247808 + nw c <<< (2 : Nat) : W); omega))
   have pre : EPre (lvlSvc hctx hA.domL hX slot { S with fe := s'.mem }) (recSvc hctx hA hX slot { S with fe := s'.mem } Lp Rl nn cmp l c) nn ty b s' I fs := by
     refine hp.front (S' := { S with fe := s'.mem }) (Lp' := Lp) (Rl' := Rl) (ct' := fs.ct) (cfg' := fs.cfg) (a' := fs.atoms) (envN_of hA) hφ
-      (fun q q1 q2 _ => hs q fun x => x.elim (fun x => q1 (by unfold AreaG; omega)) fun x => q2 (by unfold AreaCt; omega)) (hp0.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl an) (.refl _) ?_ (fun c hc => by
+      (fun q q1 q2 _ => hs q fun x => x.elim (fun x => q1 (by unfold AreaGc; omega)) fun x => q2 (by unfold AreaCt; omega)) (hp0.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl an) (.refl _) ?_ (fun c hc => by
         obtain ⟨w, w1, q⟩ := hct c hc
         have hw := q.lt
         refine ⟨w, (e32 c hc).trans w1, q.keepR (Nat.le_of_eq (congrArg BitVec.toNat ((o _ (ruN (by decide))).trans (hcfg.fe _ (by unfold AreaGc; decide))).symm)) (fun _ _ x => x) (.refl _) (fun k k1 k2 _ => ?_) (fun k k1 => ?_) (fun x x1 x2 x3 => ?_) (fun hk j k hj hr k1 k2 => ?_) (ld64_congr' ?_)⟩

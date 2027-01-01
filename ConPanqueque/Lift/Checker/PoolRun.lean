@@ -76,7 +76,7 @@ theorem run_one (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.Dom
   have et := hsame a t e
   have eo : t.ffi.oracle = s.ffi.oracle := by have := qP s.dec; rw [e] at this; exact this.1
   have r1 : Rdy R f T 5 n Dx st t.dec := hR.ffi (s' := t.dec) et z.iv.dropOk z.iv.kpF
-  refine wp_pure (show wp _ _ _ _ from wp_seqS (wp_call ((runall_any (V := V) (Qr := Oth2 V) (pins := []) (s := t.dec) (ans := ans) (N := N) (PA := PA) (PS := PS) (ord := ordOf C T t0.mem) (g := fsI f) (Q := fun _ _ => Fnd V C PA PS T t0.mem n N ans st) (by rw [hc]; exact rels_ok) (fsI_inv r1.inj) rfl r1.iv r1.nnm r1.rows r1.cnt
+  refine wp_pure (show wp _ _ _ _ from wp_seqS (wp_call ((runall_any (V := V) (Qr := Oth2 V) (pins := []) (s := t.dec) (ans := ans) (N := N) (PA := PA) (PS := PS) (ord := ordOf C T t0.mem) (g := fsI f) (Q := fun _ _ => Fnd V C PA PS T t0.mem n N ans st) (fun q => q) (by rw [hc]; exact rels_ok) (fsI_inv r1.inj) rfl r1.iv r1.nnm r1.rows r1.cnt
     (h1.same eo) (hag.same eo) (hsp.same eo) (fun i w _ hw => ?_) (by rw [show t.dec.mem = t0.mem from et]; exact hsk) (fun r _ e1 g1 s1 kd a1 a2 a3 a4 a5 a6 a7 => oddOk_of (gateOk_of (ibOk (V := V) (pins := []) (R := R))) r (T r) e1 g1 s1 kd a1 a2 a3 a4 a5 a6 a7)
     fun hAn s' i b1 _ b2 b3 b4 b5 => ?_).imp (fun _ t2 q => wp_pure ?_) fun _ _ _ x => wp_throw x)))
   · show (T w.toNat).D = (T ((ld32 C t0.mem _).getD 0).toNat).D

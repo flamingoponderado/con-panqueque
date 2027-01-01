@@ -3,7 +3,7 @@ import ConPanqueque.Lift.Checker.RecStep
 import ConPanqueque.Lift.Checker.ShCts
 import ConPanqueque.Lift.Checker.ShTry
 import ConPanqueque.Lift.Checker.SameTry
-import ConPanqueque.NM.Sh.Accept
+import ConPanqueque.NM.L2.ValQ
 
 /-!
 # the core on shared terms, in the driver
@@ -120,6 +120,22 @@ theorem skp_bnd {g fs0 : State} (h : Bnd g fs0) (hct : CtOK env fs0) : Skp env g
 /-- **What a check says**: the model's record check answers `true`, or the core has settled it. -/
 def Chk (slot : Nat → Nat → Nat) (cmp : LvlCmp) (env : Env) (g fs' : State) (tn vn : Nat) (T V : Expr) (thm : Bool) : Prop :=
   (∃ fs0, Bnd g fs0 ∧ CtOK env fs0 ∧ NR fs0 tn T ∧ NR fs0 vn V ∧ Runs (towRec slot cmp tn vn thm) (recStart fs0) true fs') ∨ (Skp env g fs' ∧ Settled env T V thm)
+
+universe w
+/-- **The rows of the record**, whoever checked it; and related tables go on being there. -/
+theorem Chk.val {V : Type w} [ConLeche.SetTheory V] {tn vn : Nat} {cv : ConstantVal} {value : Expr} {thm : Bool} {T : Expr} (h : Chk slot cmp env g fs' tn vn T value thm) (e : T = cv.type) (hcmp : cmp.OK) (hg : NM.HeaderG env cv) (gv : NM.ValueGuards env cv value)
+    (hc : ∃ t, Carry env g t) : NM.L2.ValQ V env g fs' cv value thm ∧ ∃ t, Carry env fs' t := by
+  subst e
+  rcases h with ⟨fs0, h1, h2, h3, h4, N, seg, mh, mhl, hr⟩ | ⟨h1, h2⟩
+  · have r : NM.L2.Rec2G (lvlOps slot) (lvlInst slot) litOps lvlLo cmp env fs0 fs' cv value thm seg := ⟨hg, gv, tn, vn, N, N, N, mh ++ [], h2, h3, h4, hr (N, N) (Nat.le_refl _) (Nat.le_refl _) []⟩
+    refine ⟨⟨_, ((NM.L2.QP2.bnd h1).seq (NM.L2.QP2.recG (lvlOps_ok slot) (lvlOps_keepsInj slot) (lvlInst_ok slot) litOps_ok lvlLo_ok hcmp r)).mono fun m _ x => x.2⟩, r.carry (lvlOps_ok slot) (lvlOps_keepsInj slot) (lvlInst_ok slot) litOps_ok lvlLo_ok hcmp ?_⟩
+    obtain ⟨t, hc⟩ := hc
+    obtain ⟨hI0, t0, -, -, hT0⟩ := h1.rel hc
+    exact ⟨t0, hI0, env, EnvLe.refl _, hT0⟩
+  · refine ⟨.settled h1 h2 hg gv, ?_⟩
+    obtain ⟨t, hc⟩ := hc
+    obtain ⟨t0, -, -, q⟩ := h1 t hc
+    exact ⟨t0, q⟩
 
 /-! ## The program -/
 
@@ -287,3 +303,4 @@ end
 end ConPanqueque.Lift.Front
 #print axioms ConPanqueque.Lift.Front.try_wp
 #print axioms ConPanqueque.Lift.Front.check_wp
+#print axioms ConPanqueque.Lift.Front.Chk.val

@@ -130,16 +130,17 @@ theorem hint_ok {hh : HintsRec} {r f : W} (h : RkOf hh r f) : (f.toNat < 256 ∧
 def KdOf (kd rk fl : W) (mk : ConstantVal → Expr → ConstantInfo) : Prop :=
   (kd = 3 ∧ mk = fun cv _ => thmC cv) ∨ (kd = 7 ∧ mk = fun cv _ => .axiomInfo cv) ∨ ∃ hint, kd = 2 ∧ mk = (fun cv v => defnC cv v hint) ∧ rk = rkW (hintRank hint) ∧ (∀ r, hintRank hint = some r → r < 18446744073709551615) ∧ (fl &&& 1 = 0 ↔ hintReg hint = false)
 
+universe w
 set_option maxRecDepth 8000 in
 /-- **A record with a value**, at a name without a gate. -/
-theorem val3_wp {Q : W → St σ → Prop} (h : Iv3 R env g s) (h0 : P3 s.mem b e) {kd uns rk fl : W} {cv : CVRec} {v : Nat} {nmf : Nat → M Name} {lvf : Nat → M Level} {exf : Nat → M Expr} {mk : ConstantVal → Expr → ConstantInfo}
+theorem val3_wp (V : Type w) [ConLeche.SetTheory V] {Q : W → St σ → Prop} (h : Iv3 R env g s) (h0 : P3 s.mem b e) {kd uns rk fl : W} {cv : CVRec} {v : Nat} {nmf : Nat → M Name} {lvf : Nat → M Level} {exf : Nat → M Expr} {mk : ConstantVal → Expr → ConstantInfo}
     (ha : ArgsAt C s.mem 133143986176 (cv.levelParams.map nw)) (hlt : ∀ u ∈ cv.levelParams, u < 1073741824) (hlen : cv.levelParams.length < 16777216) (hn : cv.name < 100000000000000)
     (hN : ∀ u ∈ cv.name :: cv.levelParams, ∀ w, ld32 C s.mem (114890375168 + nw u <<< (2 : Nat)) = some w → ∃ c, c < R.nnm ∧ w = nw c ∧ nmf u = .ok (R.f c))
     (hP : ∀ i ∈ [cv.type, v], ∀ w, XpB s.mem b e i w → ∃ n, n < R.nn ∧ w = R.N n ∧ exf i = .ok (R.ab n))
     (hg : ∀ cvp value, uns = 0 → cvOfF nmf lvf exf cv = .ok cvp → exf v = .ok value → (kd = 2 → natOpName cvp.name = false) ∧ (kd = 7 → cvp.name ∉ reduceOpNames))
     (hS : s.mem 68719484768 ≠ 0 → ∀ cvp value, uns = 0 → cvOfF nmf lvf exf cv = .ok cvp → exf v = .ok value → NM.L2.special cvp.name = false → cvp.name ∉ reduceOpNames → NM.HeaderGuards env cvp ∧ NM.ValueGuards env cvp value)
     (hfl : fl.toNat < 256 ∧ fl &&& 16 = 0 ∧ fl &&& 8 = 0) (hk : KdOf kd rk fl mk)
-    (hQ : ∀ s' cvp value g' fs0 seg, uns = 0 → cvOfF nmf lvf exf cv = .ok cvp → exf v = .ok value → Bnd g fs0 → RecS R.cmp env fs0 g' cvp value (decide (kd = 3)) seg →
+    (hQ : ∀ s' cvp value g', uns = 0 → cvOfF nmf lvf exf cv = .ok cvp → exf v = .ok value → NM.HeaderGuards env cvp → NM.ValueGuards env cvp value → NM.L2.ValQ V env g g' cvp value (decide (kd = 3)) →
       Iv3 R (env.consC (mk cvp value)) g' s' → SameF s.ffi s'.ffi → (∀ q, Kp3 q → s'.mem q = s.mem q) → cvp.name ∉ reduceOpNames → Q 0 s')
     (hQ2 : ∀ s' cvp value, s.mem 68719484768 ≠ 0 → uns = 0 → cvOfF nmf lvf exf cv = .ok cvp → exf v = .ok value → Iv3 R (env.consC (mk cvp value)) g s' → SameF s.ffi s'.ffi → (∀ q, Kp3 q → s'.mem q = s.mem q) → Q 0 s') : wp (Nm.l_fe_decl C kd uns (nw cv.name) (nw cv.type) (nw v) (nw cv.levelParams.length) rk fl) Q X s := by
   refine fe_decl3_wp R.hctx R.hA R.hE h0 ha hlt hlen hn fun s1 cw ws tyw vlw hu dn ht hv ha1 hf1 o1 => ?_
@@ -194,16 +195,16 @@ theorem val3_wp {Q : W → St σ → Prop} (h : Iv3 R env g s) (h0 : P3 s.mem b 
     obtain ⟨f', k', S', Lp', fs', j2, j3, j4, j5, j6⟩ := h'
     obtain ⟨z1, z2, z3⟩ := fin hG f' k' rfl j2 j3 j4 j5 j6
     exact hQ2 s' _ _ sk.1 hu e0 v3 z1 z2 z3
-  refine (pk_value_wp (hctx := R.hctx) (hA := R.hA) (hX := R.hE 11) R.hE R.hPr R.hcmp R.hz i6 c1 (fun q => dn.ne (by rw [q]; rfl)) (Nat.lt_of_lt_of_le t1 i1) (Nat.lt_of_lt_of_le v1 i1) hL x2 (by decide) (by rw [show (133143986176 : W).toNat = 133143986176 from rfl]; omega) i5 (by rw [i3]; exact hg _ _ hu e0 v3) (by
+  refine (pk_value_wp V (hctx := R.hctx) (hA := R.hA) (hX := R.hE 11) R.hE R.hPr R.hcmp R.hz i6 c1 (fun q => dn.ne (by rw [q]; rfl)) (Nat.lt_of_lt_of_le t1 i1) (Nat.lt_of_lt_of_le v1 i1) hL x2 (by decide) (by rw [show (133143986176 : W).toNat = 133143986176 from rfl]; omega) i5 (by rw [i3]; exact hg _ _ hu e0 v3) (by
       rw [ho]
       by_cases x : s.mem 68719484768 = 0
       · exact .inl x
       · exact .inr ⟨pw, w1, fun y => sk ⟨x, y⟩⟩)
     hfl.1 hfl.2.1 hfl.2.2 (cv := ⟨R.f c, xs.map R.f, R.ab tn⟩) (value := R.ab vn) (ci := mk ⟨R.f c, xs.map R.f, R.ab tn⟩ (R.ab vn)) (by rw [i3, ab tn t1]) (ab vn v1).symm
     hci).imp (fun _ s' h' => ?_) fun _ _ _ x => x
-  obtain ⟨f', k', ⟨-, nrd⟩, fs0, g', seg, bg, r, S', Lp', ty', b', I', fs', c', j1, j2, j3, j4, j5, j6⟩ := h'
-  obtain ⟨z1, z2, z3⟩ := fin (rec_carry R.hcmp r bg i6.car).1 f' k' j1 j2 j3 j4 j5 j6
-  exact hQ s' _ _ g' fs0 seg hu e0 v3 bg ⟨_, r⟩ z1 z2 z3 (by rw [i3] at nrd; exact nrd)
+  obtain ⟨f', k', ⟨-, nrd⟩, hG, gv, g', vq, S', Lp', ty', b', I', fs', c', j1, j2, j3, j4, j5, j6⟩ := h'
+  obtain ⟨z1, z2, z3⟩ := fin hG f' k' j1 j2 j3 j4 j5 j6
+  exact hQ s' _ _ g' hu e0 v3 hG gv vq z1 z2 z3 (by rw [i3] at nrd; exact nrd)
 end
 end ConPanqueque.Lift.Front
 

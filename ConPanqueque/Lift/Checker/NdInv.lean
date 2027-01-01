@@ -105,7 +105,7 @@ theorem FInv.ndm (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs 
 /-! ### One call -/
 
 /-- The words that a call of `nd_mk` leaves. -/
-def MkF (B : Nat) (m m' : W → W) : Prop := ∀ q, ¬ Ph1 q → ¬ Ph2 B q → ¬ InT q → q ≠ 68719478024 → q ≠ 68719478144 → m' q = m q
+def MkF (B : Nat) (m m' : W → W) : Prop := ∀ q, ¬ Ph1 q → ¬ (Ph2 B q ∧ B < 2 ^ 31 + 2 ^ 27) → ¬ InT q → q ≠ 68719478024 → q ≠ 68719478144 → m' q = m q
 
 theorem Fr.mkF {B : Nat} {m m' : W → W} (h : Fr m m') : MkF B m m' := fun q _ _ a b c => h q a b c
 
@@ -115,7 +115,7 @@ theorem mkF_nw {cnt : Nat} (hc : cnt ≤ 2 ^ 27) {m m' : W → W} (h : MkF (2 ^ 
   have e2 : (68719478144 : W).toNat = 68719478144 := rfl
   refine h q (fun c => ?_) (fun c => ?_) (fun c => ?_) (fun c => ?_) fun c => ?_ <;> refine hq ?_ <;> unfold NW
   · have := c.num; omega
-  · unfold Ph2 at c; omega
+  · obtain ⟨c, c'⟩ := c; unfold Ph2 at c; omega
   · unfold InT at c; omega
   · rw [c, e1]; omega
   · rw [c, e2]; omega
@@ -145,7 +145,7 @@ theorem mkF_lit {cnt : Nat} (hc : cnt ≤ 2 ^ 27) {m m' : W → W} (h : MkF (2 ^
     · omega
     · rcases c with rfl | rfl | rfl <;> revert hr <;> decide
     · exact hn c
-  · unfold Ph2 at c; omega
+  · obtain ⟨c, c'⟩ := c; unfold Ph2 at c; omega
   · unfold InT at c; omega
 
 /-- The table of the ranges. -/
@@ -164,7 +164,7 @@ theorem mkF_rw {cnt : Nat} (hc : cnt ≤ 2 ^ 27) {m m' : W → W} (h : MkF (2 ^ 
     · omega
     · rcases c with rfl | rfl | rfl <;> revert hr <;> decide
     · subst c; revert hr; decide
-  · unfold Ph2 at c; omega
+  · obtain ⟨c, c'⟩ := c; unfold Ph2 at c; omega
   · unfold InT at c; omega
   · subst c; revert hr; decide
   · subst c; revert hr; decide
@@ -177,7 +177,7 @@ theorem mkF_row {cnt : Nat} (hc : cnt ≤ 2 ^ 27) {m m' : W → W} (h : MkF (2 ^
   have go : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 16 * (2 ^ 31 + cnt) → m' q = m q := fun q q1 q2 => by
     have e1 : (68719478024 : W).toNat = 68719478024 := rfl
     have e2 : (68719478144 : W).toNat = 68719478144 := rfl
-    exact h q (fun c => by have := c.num; omega) (fun c => by unfold Ph2 at c; omega) (fun c => by unfold InT at c; omega) (fun c => by rw [c] at q2; omega) fun c => by rw [c] at q2; omega
+    exact h q (fun c => by have := c.num; omega) (fun c => by obtain ⟨c, c'⟩ := c; unfold Ph2 at c; omega) (fun c => by unfold InT at c; omega) (fun c => by rw [c] at q2; omega) fun c => by rw [c] at q2; omega
   exact row_same (by omega) (go _ (by omega) (by omega)) (go _ (by omega) (by omega))
 
 theorem Den.up {cnt B' : Nat} {A A' : Atoms} (hc : cnt ≤ 2 ^ 27) {m m' : W → W} (h : MkF (2 ^ 31 + cnt) m m') (hB : 2 ^ 31 + cnt ≤ B') (hx : A.Ext A') {N : W} {t : Expr} (hd : Den C m A (2 ^ 31 + cnt) N t) : Den C m' A' B' N t :=
@@ -249,7 +249,7 @@ theorem FInv.grow0 {cnt cnt' : Nat} {ps : Nat → List W} {n P : Nat} {sl : Nat 
   have dn : ∀ n, n < nn → Den C s.mem fs.atoms (2 ^ 31 + cnt) (I.N n) (absN fs.atoms fs.nodes n) := den_of_rep hA nod h.wf.nodes (fun n hn => ⟨by have := h.hi n hn; omega, h.hi n hn⟩) h.mono
   refine h.grow hφ (fun q hq => mkF_nw h27 hF hq) (fun q hq => mkF_rw h27 hF (by have := rwOwn_num hq; omega))
     ((mkF_row (N := 2147483648) h27 hF (by decide) (by show 2147483648 < _; omega)).1.trans h.z) hM hLR hcan (fun _ _ q => q) h.wf.nodes (fun _ _ => rfl) ?_ (fun n e x q1 q2 => Nat.lt_of_lt_of_le (h.lt n e x q1 q2) hK)
-    (fun n hn => by have := h.hi n (hsz ▸ hn); omega) (by rw [hsz]; exact h.mono) hden (fun M t hd hf => ?_) fun M t hd => ?_
+    (fun n hn => by have := h.hi n (hsz ▸ hn); omega) (by rw [hsz]; exact h.mono) hden (fun M t hd hf => ?_) (fun M t hd => ?_) (Nat.add_le_add_left hcc _)
   · rw [hsz]
     exact nodeRep_of (I := reN I I.N) hA hsz nod.cap nod.lo (fun n e he => NRow.tr (nod.row n e he).row (Nat.le_refl _) (fun _ _ => rfl) (by
       have hl : n < nn := hsz ▸ (Array.getElem?_eq_some_iff.mp he).1
@@ -284,7 +284,7 @@ theorem FInv.node {cnt : Nat} {ps : Nat → List W} {n P : Nat} {k : Nat} {a b1 
       (fun M t q _ => by obtain ⟨_, _, _, _, r⟩ := q.row; exact r.bd), Nat.le_refl _, k1, fun _ _ q => q, fun _ _ => rfl, up, hd, hF⟩
   -- it is new
   have c27 : cnt < 2 ^ 27 := by have := hM.t.tab.cap; omega
-  have hF : MkF (2 ^ 31 + cnt) s.mem s'.mem := hfr
+  have hF : MkF (2 ^ 31 + cnt) s.mem s'.mem := fun q a b => hfr q a fun x => b ⟨x, Nat.add_lt_add_left c27 _⟩
   have c27' := c27
   replace c27 := Nat.le_of_lt c27
   have hw : (nid cnt).toNat = 2 ^ 31 + cnt := nid_nat c27'

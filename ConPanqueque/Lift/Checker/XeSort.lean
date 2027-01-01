@@ -137,7 +137,7 @@ theorem xe_sort_of_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (
     (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) {tn : Nat} (ht : tn < nn) (hfv : (absN fs.atoms fs.nodes tn).hasFvar = false) :
     wp (Fd C Nm.prog (nm [120, 101, 95, 115, 111, 114, 116, 95, 111, 102]) [I.N tn]) (fun w s' => SameF s.ffi s'.ffi ∧ (∀ q, AreaG q → ¬ XoR q → s'.mem q = s.mem q) ∧ XoOK C s'.mem ∧
       ∃ k fs' I' ty' b' c' S1 s1, w = nw k ∧ k < fs'.atoms.nl ∧ SortRun slot cmp tn (recStart fs) k fs' ∧ fs.atoms.Ext fs'.atoms ∧ fs'.nodes = fs.nodes ∧ fs'.ct = fs.ct ∧ fs'.cfg = fs.cfg ∧ I'.N = I.N ∧
-        FInv hctx hA hX slot cmp B nnm env S1 Lp Rl nn ty b s1 I fs g l c ∧ S1.keep = S.keep ∧ S1.nm = S.nm ∧ SameF s1.ffi s'.ffi ∧ (∀ q, AreaG q → s'.mem q = s1.mem q) ∧
+        FInv hctx hA hX slot cmp B nnm env S1 Lp Rl nn ty b s1 I fs g l c ∧ S1.keep = S.keep ∧ S1.nm = S.nm ∧ SameF s1.ffi s'.ffi ∧ (∀ q, AreaGc q → s'.mem q = s1.mem q) ∧
         EPre (lvlSvc hctx hA.domL hX slot S1) (recSvc hctx hA hX slot S1 Lp Rl nn cmp [] c') nn ty' b' s' I' fs') X s := by
   obtain ⟨cells, hp0, -⟩ := h.pre.far
   have gl : ∀ q : W, q.toNat % 8 = 0 → 68719476736 ≤ q.toNat → q.toNat < 335007449088 → C.dom q = true := fun q a b c => hA q a (by omega) c
@@ -229,8 +229,8 @@ theorem xe_sort_of_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (
   | retv w =>
     obtain ⟨k, fs', I', ty', ⟨⟨t, fs2, b2, b3⟩, hk, rfl⟩, st2⟩ := a
     have st := st1.trans st2
-    have hg : ∀ q, AreaG q → s'.mem q = m1 q := fun q hq => st2.pre.tab.1.1.1.1.2.fe q hq.c
-    exact ⟨a1.trans st.sf, fun q q1 q2 => (hg q q1).trans (m1o q q2), a4.keep hA fun q hq => (hg q hq.g).trans (m1x q hq), k, fs', I', ty', _, _, _, _, rfl, hk, ⟨f0, fs1, t, fs2, b1, b2, b3⟩,
+    have hg : ∀ q, AreaGc q → s'.mem q = m1 q := fun q hq => st2.pre.tab.1.1.1.1.2.fe q hq
+    exact ⟨a1.trans st.sf, fun q q1 q2 => (hg q q1.c).trans (m1o q q2), a4.keep hA fun q hq => (hg q hq.g.c).trans (m1x q hq), k, fs', I', ty', _, _, _, _, rfl, hk, ⟨f0, fs1, t, fs2, b1, b2, b3⟩,
       st.le.atoms, st.nodes, st.le.ct, st.le.cfg, st.ext.N, h1, rfl, rfl, st.sf, hg, st.pre⟩
   | _ => exact a
 

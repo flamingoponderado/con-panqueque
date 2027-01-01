@@ -92,7 +92,7 @@ theorem FInv.addN (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
   rintro w s' ⟨hφ, o, j, a', rfl, j26, hm, hR⟩
   refine ⟨hφ, o, j, a', rfl, j26, hm, ?_⟩
   have la : ∀ q, LlOwn q → LvA q := fun q x => .inr (.inl x.ls)
-  have og : ∀ q, AreaG q → s'.mem q = s.mem q := fun q hq => o q fun x => by have := (la q x).num; unfold AreaG at hq; omega
+  have og : ∀ q, AreaGc q → s'.mem q = s.mem q := fun q hq => o q fun x => by have := (la q x).num; unfold AreaGc at hq; omega
   obtain ⟨cells, hp0, -⟩ := h.pre.far
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, hct⟩, hcfg⟩, hmo⟩, hcls⟩, -⟩, -⟩ := h.pre.tab
   obtain ⟨Sv, F, hM⟩ := hp0.evm.mach
@@ -105,7 +105,7 @@ theorem FInv.addN (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
     refine ⟨w, (ld32_congr (by have := cxC_nat h'; unfold cxC at this; omega) (oc _ ?_ ?_)).trans w1, ?_⟩
     · have := cxC_nat h'; have := align8_toNat (cxC c'); unfold cxC at *; omega
     · have := cxC_nat h'; have := align8_toNat (cxC c'); unfold cxC at *; omega
-    refine q.keep (Nat.le_of_eq (congrArg BitVec.toNat ((og _ (by unfold AreaG; decide)).trans (hcfg.fe _ (by unfold AreaGc; decide))).symm)) (fun _ _ => .inl) hm.ext (fun k k1 k2 _ => ?_) (fun k k1 => ?_) (fun q q1 q2 q3 => ?_) (ld64_congr' ?_)
+    refine q.keep (Nat.le_of_eq (congrArg BitVec.toNat ((og _ (by unfold AreaGc; decide)).trans (hcfg.fe _ (by unfold AreaGc; decide))).symm)) (fun _ _ => .inl) hm.ext (fun k k1 k2 _ => ?_) (fun k k1 => ?_) (fun q q1 q2 q3 => ?_) (ld64_congr' ?_)
     · have := ctA hw k1; have := align8_toNat (94489280512 + w <<< (7 : Nat) + k)
       exact ld32_congr (by omega) (oc _ (by omega) (by omega))
     · have := ctA hw (k := k) (by omega); have := align8_toNat (94489280512 + w <<< (7 : Nat) + k)

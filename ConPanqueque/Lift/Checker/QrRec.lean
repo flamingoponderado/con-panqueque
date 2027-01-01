@@ -226,7 +226,7 @@ theorem FInv.inst1 (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I f
       (∀ q : W, 104152956928 ≤ q.toNat → q.toNat < 105226698752 → s'.mem q = s.mem q) ∧ env.find? (fs.atoms.name c) = none ∧ ∃ i pl k n a', InstQ C S fs I s.mem c (nw kd) 0 0 tn xs i pl k n a' s'.mem ∧
         ∀ s0, s0.mem = s'.mem → wp (Nm.l_c_row C (nw c)) (fun x s2 => s2.mem = s'.mem ∧ s2.ffi = s0.ffi ∧ x = rowA i) X s0) X s1 := by
   obtain ⟨cells, hp, -⟩ := h.pre.far
-  have hB := h.bB
+  have hB := h.bN
   obtain ⟨m1, f1⟩ := e1
   refine (fe_inst_wp (c := c) (kd := nw kd) (fl := 0) (vl := 0) (s := s1) (S := S) hA hA.domL hX (hE 14) (by rw [m1]; exact hp.evm.lvl) (by rw [m1]; exact hp.evm.nod) (fun n q => by have := h.hi n q; omega) h.pre.wf (by rw [f1]; exact h.drop) h.room
     (by rw [m1]; exact h.cin) hcn (by rw [nw_toNat (by omega)]; exact hkd) (by decide) (by decide) ht (by rw [m1]; exact args) (fun x hx => by have := hxs x hx; omega) hlen (by omega) (by omega)).imp ?_ fun _ _ _ x => x

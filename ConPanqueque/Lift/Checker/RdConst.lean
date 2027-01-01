@@ -38,7 +38,7 @@ theorem FInv.llmk (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
   have hinj := putLvls_inj h.inj (xs.map fs.atoms.lvl)
   rw [e2] at q3 q4 q5 hinj
   obtain ⟨ty', st⟩ := h.pre.atoms' (envN_of hA) e1 hx hR o
-  exact ⟨e1, j, a', ty', rfl, Nat.lt_of_lt_of_le hj (Reps_ls0 hR.1).1, hj, q3, q4, q5, hx, o, h.atoms (fs' := { fs with atoms := a' }) st.sf (fun q hq => o q (AreaG.nat hq)) hx hinj rfl rfl rfl rfl rfl rfl rfl st.pre⟩
+  exact ⟨e1, j, a', ty', rfl, Nat.lt_of_lt_of_le hj (Reps_ls0 hR.1).1, hj, q3, q4, q5, hx, o, h.atoms (fs' := { fs with atoms := a' }) st.sf (fun q hq => o q (AreaGc.nat hq)) hx hinj rfl rfl rfl rfl rfl rfl rfl st.pre⟩
 end
 
 /-- **The list of a level alone** is kept. -/

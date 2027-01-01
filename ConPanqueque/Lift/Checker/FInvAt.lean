@@ -21,7 +21,7 @@ theorem AreaGc.nat {q : W} (h : AreaGc q) : ¬ AtA q := fun c => by
   · have := c.num; omega
   · have := c.num; have := c.nhl; omega
 
-theorem AreaG.nat {q : W} (h : AreaG q) : ¬ AtA q := h.c.nat
+theorem AreaG.nat {q : W} (h : AreaG q) : ¬ AtA q := AreaGc.nat h.c
 
 theorem cutN_mono {a a' : Atoms} (h : a.Ext a') {N : Nat} : (cutN a N).Ext (cutN a' N) :=
   ⟨h.nl, h.lvl, h.nls, h.lvls, h.nin, h.inst, h.name, fun k x q => ⟨⟨(h.lit k x q.1).1, q.2⟩, (h.lit k x q.1).2⟩⟩

@@ -164,7 +164,7 @@ variable {Qr : Env → State → Declaration → Env → State → List (List Sn
 set_option maxRecDepth 8000 in
 /-- **The second reading of a record with a value**, at a name without a gate; the other kinds are asked for. -/
 theorem rec3_val {V : Type w} [ConLeche.SetTheory V] {Q : W → St σ → Prop} (h : Iv3 R env g s) (hw : Rw3 R s.mem r D a k l d st) (h0 : P3 s.mem k (k + (dcEs d).length)) {kd : W} (hS : s.mem 68719484768 ≠ 0 → StoOk env D)
-    (hng : ¬ GateD D)
+    (hng : ¬ GateD D) (hO : ∀ {e s d e' s' L}, NM.L2.Oth2 V e s d e' s' L → Qr e s d e' s' L)
     (hI : kd = 6 → wp (Nm.l_fe_r_ind C (nw a)) Q X s.dec) (hAx : ∀ cv u, d ≠ .ax cv u) (hQt : ∀ cv y, d ≠ .quot cv y)
     (hQ : ∀ s' env' g', StpM V (RecS R.cmp) Qr Tr pins (s.mem 68719484768 = 0) env g D env' g' → Iv3 R env' g' s' → SameF s.ffi s'.ffi → (∀ q, Kp3 q → s'.mem q = s.mem q) → Q (nw a + nw (l.length + 1)) s') :
     wp (Nm.l_fe_rread C (nw a) kd) Q X s := by
@@ -183,15 +183,15 @@ theorem rec3_val {V : Type w} [ConLeche.SetTheory V] {Q : W → St σ → Prop} 
   refine rread3_wp R.hctx (hw.rcC R.hE) R.hE h0 hw.ln hI (fun cv v s1 e1 D1 hv => ?_) (fun cv v hh y r f s1 e1 D1 hv hr => ?_) (fun cv v u s1 e1 D1 hv => ?_) (fun cv c ws ty s1 e1 => absurd e1 (hAx _ _)) fun cv y u c ws ty s1 e1 => absurd e1 (hQt _ _)
   · have ec : cvD d = some cv := by rw [e1]; rfl
     have ed : dcEs d = [cv.type, v] := by rw [e1]; rfl
-    refine val3_wp (iv D1.ff) (p3 D1.ff) (nmf := st.name) (lvf := st.level) (exf := st.expr) (mk := fun cv _ => thmC cv) D1.args D1.lt D1.len D1.hn (nm3 D1.ff cv ec) (fun i hi => nd D1.ff i (by rw [ed]; exact hi)) (fun _ _ _ _ _ => ⟨fun c => absurd c (by decide), fun c => absurd c (by decide)⟩) (fun c cvp value _ e2 e3 => by
+    refine val3_wp V (iv D1.ff) (p3 D1.ff) (nmf := st.name) (lvf := st.level) (exf := st.expr) (mk := fun cv _ => thmC cv) D1.args D1.lt D1.len D1.hn (nm3 D1.ff cv ec) (fun i hi => nd D1.ff i (by rw [ed]; exact hi)) (fun _ _ _ _ _ => ⟨fun c => absurd c (by decide), fun c => absurd c (by decide)⟩) (fun c cvp value _ e2 e3 => by
         obtain rfl := declOf_thm (e1 ▸ hw.dc) e2 e3
         exact (hS (rk0 D1.ff c)).1 _ _ (.inl rfl)) ⟨by decide, by decide, by decide⟩ (.inl ⟨rfl, rfl⟩)
-      (fun s2 cvp value g' fs0 seg _ e2 e3 bg rc iv2 f2 kp2 _ => ?_) fun s2 cvp value c _ e2 e3 iv2 f2 kp2 => ?_
+      (fun s2 cvp value g' _ e2 e3 hG gv vq iv2 f2 kp2 _ => ?_) fun s2 cvp value c _ e2 e3 iv2 f2 kp2 => ?_
     rotate_left
     · obtain rfl := declOf_thm (e1 ▸ hw.dc) e2 e3
       exact fin D1.ff ⟨StoD.k ⟨⟨[], _, .nil (P := fun _ => True) fun _ => trivial⟩, (hS (rk0 D1.ff c)).2.1⟩, fun z => absurd z (rk0 D1.ff c)⟩ iv2 f2 kp2
     obtain rfl := declOf_thm (e1 ▸ hw.dc) e2 e3
-    exact fin D1.ff (Stp.m ⟨_, .thm bg rc⟩) iv2 f2 kp2
+    exact fin D1.ff (Stp.m ((vq.thm hG).imp fun _ q => .oth (hO q) (.of ⟨hG, gv⟩ (.inl rfl)))) iv2 f2 kp2
   · have ec : cvD d = some cv := by rw [e1]; rfl
     have ed : dcEs d = [cv.type, v] := by rw [e1]; rfl
     obtain ⟨f1, f2, f3, f4⟩ := hint_ok hr
@@ -199,24 +199,24 @@ theorem rec3_val {V : Type w} [ConLeche.SetTheory V] {Q : W → St σ → Prop} 
       by_cases c : y = "safe"
       · exact c
       · rw [ite_eq_right c] at hu; exact absurd hu (by decide)
-    refine val3_wp (iv D1.ff) (p3 D1.ff) (nmf := st.name) (lvf := st.level) (exf := st.expr) (mk := fun cv v => defnC cv v (hintOf hh)) D1.args D1.lt D1.len D1.hn (nm3 D1.ff cv ec) (fun i hi => nd D1.ff i (by rw [ed]; exact hi)) (fun cvp value hu e2 e3 => ⟨fun _ => by
+    refine val3_wp V (iv D1.ff) (p3 D1.ff) (nmf := st.name) (lvf := st.level) (exf := st.expr) (mk := fun cv v => defnC cv v (hintOf hh)) D1.args D1.lt D1.len D1.hn (nm3 D1.ff cv ec) (fun i hi => nd D1.ff i (by rw [ed]; exact hi)) (fun cvp value hu e2 e3 => ⟨fun _ => by
         obtain rfl := safe hu
         obtain rfl := declOf_defn (e1 ▸ hw.dc) e2 e3
         exact Bool.eq_false_iff.mpr hng, fun c => absurd c (by decide)⟩) (fun c cvp value hu e2 e3 => by
         obtain rfl := safe hu
         obtain rfl := declOf_defn (e1 ▸ hw.dc) e2 e3
         exact (hS (rk0 D1.ff c)).1 _ _ (.inr (.inl ⟨_, rfl⟩))) f1
-      (.inr (.inr ⟨hintOf hh, rfl, rfl, f2, f3, f4⟩)) (fun s2 cvp value g' fs0 seg hu e2 e3 bg rc iv2 f2 kp2 _ => ?_) fun s2 cvp value c hu e2 e3 iv2 f2 kp2 => ?_
+      (.inr (.inr ⟨hintOf hh, rfl, rfl, f2, f3, f4⟩)) (fun s2 cvp value g' hu e2 e3 hG gv vq iv2 f2 kp2 _ => ?_) fun s2 cvp value c hu e2 e3 iv2 f2 kp2 => ?_
     rotate_left
     · obtain rfl := safe hu
       obtain rfl := declOf_defn (e1 ▸ hw.dc) e2 e3
       exact fin D1.ff ⟨StoD.k ⟨⟨[], _, .nil (P := fun _ => True) fun _ => trivial⟩, (hS (rk0 D1.ff c)).2.1⟩, fun z => absurd z (rk0 D1.ff c)⟩ iv2 f2 kp2
     obtain rfl := safe hu
     obtain rfl := declOf_defn (e1 ▸ hw.dc) e2 e3
-    exact fin D1.ff (Stp.m ⟨_, .defn bg rc⟩) iv2 f2 kp2
+    exact fin D1.ff (Stp.m ((vq.defn hG gv).imp fun _ q => .oth (hO q) (.of ⟨hG, gv⟩ (.inr (.inl ⟨_, rfl⟩))))) iv2 f2 kp2
   · have ec : cvD d = some cv := by rw [e1]; rfl
     have ed : dcEs d = [cv.type, v] := by rw [e1]; rfl
-    refine val3_wp (iv D1.ff) (p3 D1.ff) (nmf := st.name) (lvf := st.level) (exf := st.expr) (mk := fun cv _ => .axiomInfo cv) D1.args D1.lt D1.len D1.hn (nm3 D1.ff cv ec) (fun i hi => nd D1.ff i (by rw [ed]; exact hi)) (fun cvp value hu e2 e3 => ⟨fun c => absurd c (by decide), fun _ => by
+    refine val3_wp V (iv D1.ff) (p3 D1.ff) (nmf := st.name) (lvf := st.level) (exf := st.expr) (mk := fun cv _ => .axiomInfo cv) D1.args D1.lt D1.len D1.hn (nm3 D1.ff cv ec) (fun i hi => nd D1.ff i (by rw [ed]; exact hi)) (fun cvp value hu e2 e3 => ⟨fun c => absurd c (by decide), fun _ => by
         have hy : u = false := by cases u; rfl; exact absurd hu (by decide)
         subst hy
         obtain rfl := declOf_opaq (e1 ▸ hw.dc) e2 e3
@@ -225,7 +225,7 @@ theorem rec3_val {V : Type w} [ConLeche.SetTheory V] {Q : W → St σ → Prop} 
         subst hy
         obtain rfl := declOf_opaq (e1 ▸ hw.dc) e2 e3
         exact (hS (rk0 D1.ff c)).1 _ _ (.inr (.inr rfl))) ⟨by decide, by decide, by decide⟩ (.inr (.inl ⟨rfl, rfl⟩))
-      (fun s2 cvp value g' fs0 seg hu e2 e3 bg rc iv2 f2 kp2 nw => ?_) fun s2 cvp value c hu e2 e3 iv2 f2 kp2 => ?_
+      (fun s2 cvp value g' hu e2 e3 hG gv vq iv2 f2 kp2 nw => ?_) fun s2 cvp value c hu e2 e3 iv2 f2 kp2 => ?_
     rotate_left
     · have hy : u = false := by cases u; rfl; exact absurd hu (by decide)
       subst hy
@@ -234,7 +234,7 @@ theorem rec3_val {V : Type w} [ConLeche.SetTheory V] {Q : W → St σ → Prop} 
     have hy : u = false := by cases u; rfl; exact absurd hu (by decide)
     subst hy
     obtain rfl := declOf_opaq (e1 ▸ hw.dc) e2 e3
-    exact fin D1.ff (Stp.m ⟨_, .opq bg rc nw⟩) iv2 f2 kp2
+    exact fin D1.ff (Stp.m ((vq.opq hG gv nw).imp fun _ q => .oth (hO q) (.of ⟨hG, gv⟩ (.inr (.inr rfl))))) iv2 f2 kp2
 end
 end ConPanqueque.Lift.Front
 

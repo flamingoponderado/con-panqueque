@@ -25,9 +25,9 @@ theorem Bst.leqIn {G : Gx σ C X} {g : State} {s : St σ} (Q : Bst G g s) : LeqI
 /-- **The comparison writes its own store only.** -/
 theorem Bst.leq {G : Gx σ C X} {g : State} {s s' : St σ} (Q : Bst G g s) (hs : LeqSt C Q.fs.atoms s.mem s.ffi s') : ∃ Q' : Bst G g s', Q.Le NoW Q' ∧ Q'.fs = Q.fs := by
   have st := Q.inv.pre.leq (envN_of G.hA) Q.leqIn hs
-  have o : ∀ q, AreaG q → s'.mem q = s.mem q := fun q hq => hs.out q fun x => by unfold AreaG at hq; have := LeqOwn.nu x; omega
+  have o : ∀ q, AreaGc q → s'.mem q = s.mem q := fun q hq => hs.out q fun x => by unfold AreaGc at hq; have := LeqOwn.nu x; omega
   have h := Q.inv.atoms (fs' := Q.fs) st.sf o (.refl _) Q.inv.inj rfl rfl rfl rfl rfl rfl rfl st.pre
-  refine ⟨⟨Q.slot, Q.B, Q.S, Q.Lp, Q.Rl, Q.nn, _, Q.b, Q.I, Q.fs, Q.l, Q.c, h⟩, ⟨hs.ffi, rfl, fun _ _ h => h, fun w t hd => ?_, fun _ h => ⟨h, rfl⟩, fun q _ _ hg => o q hg, Nat.le_refl _, fun _ _ => rfl, fun _ _ => rfl, fun _ h => ⟨h, rfl⟩, fun _ h => ⟨h, rfl⟩⟩, rfl⟩
+  refine ⟨⟨Q.slot, Q.B, Q.S, Q.Lp, Q.Rl, Q.nn, _, Q.b, Q.I, Q.fs, Q.l, Q.c, h⟩, ⟨hs.ffi, rfl, fun _ _ h => h, fun w t hd => ?_, fun _ h => ⟨h, rfl⟩, fun q _ _ hg => o q hg.c, Nat.le_refl _, fun _ _ => rfl, fun _ _ => rfl, fun _ h => ⟨h, rfl⟩, fun _ h => ⟨h, rfl⟩⟩, rfl⟩
   exact Nd.den_mem (fun q q1 q2 => hs.out q fun x => by have := LeqOwn.nu x; omega) hd
 
 section

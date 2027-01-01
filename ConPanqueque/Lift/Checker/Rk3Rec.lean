@@ -37,7 +37,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {R : Tb3 σ C X} {env : En
 
 /-- **The second reading of a record that is not odd.** -/
 theorem rec3_any {V : Type w} [SetTheory V] {Q : W → St σ → Prop} (h : Iv3 R env g s) (hw : Rw3 R s.mem r D a k l d st) (h0 : P3 s.mem k (k + (dcEs d).length)) {kd : W} (hS : s.mem 68719484768 ≠ 0 → StoOk env D)
-    (hO : Odd3 D d → wp (Nm.l_fe_rread C (nw a) kd) Q X s)
+    (hOt : ∀ {e s d e' s' L}, NM.L2.Oth2 V e s d e' s' L → Qr e s d e' s' L) (hO : Odd3 D d → wp (Nm.l_fe_rread C (nw a) kd) Q X s)
     (hQ : ∀ s' env' g', StpM V (RecS R.cmp) Qr (TyS R.cmp) pins (s.mem 68719484768 = 0) env g D env' g' → Iv3 R env' g' s' → SameF s.ffi s'.ffi →
       (∀ q, Kp3 q → s'.mem q = s.mem q) → Q (nw a + nw (l.length + 1)) s') : wp (Nm.l_fe_rread C (nw a) kd) Q X s := by
   by_cases o : Odd3 D d
@@ -50,10 +50,10 @@ theorem rec3_any {V : Type w} [SetTheory V] {Q : W → St σ → Prop} (h : Iv3 
     cases u with
     | true => exact (declOf_axu hw.dc).elim
     | false => exact rec3_ax h hw h0 rfl (fun c e x => o (.inr (.inl ⟨c, e, x⟩))) hI fun s' env' g' a => hQ s' env' g' a.m
-  · exact rec3_val h hw h0 hS (fun x => o (.inl x)) hI (fun cv u e => ha ⟨cv, u, e⟩) nq hQ
+  · exact rec3_val h hw h0 hS (fun x => o (.inl x)) hOt hI (fun cv u e => ha ⟨cv, u, e⟩) nq hQ
 
 /-- **The last phase**, but for the odd records. -/
-theorem runall_any {V : Type w} [SetTheory V] {ans : W → BitVec 8} {ord : Nat → Declaration} {T : Nat → RowD} {nb n : Nat} {Q : W → St σ → Prop} {Dx : List Declaration} (hK : NM.L2.RelsOk V (RecS R.cmp) Qr (TyS R.cmp)) (hg : NM.L2.Inv g) (hg0 : g.c = {})
+theorem runall_any {V : Type w} [SetTheory V] {ans : W → BitVec 8} {ord : Nat → Declaration} {T : Nat → RowD} {nb n : Nat} {Q : W → St σ → Prop} {Dx : List Declaration} (hOt : ∀ {e s d e' s' L}, NM.L2.Oth2 V e s d e' s' L → Qr e s d e' s' L) (hK : NM.L2.RelsOk V (RecS R.cmp) Qr (TyS R.cmp)) (hg : NM.L2.Inv g) (hg0 : g.c = {})
     (h : Iv3 R Env.empty g s) (hnn : (s.mem 68719483144).toNat ≤ 268435456) (hI : RowsI R T nb n 314606354432 Dx s.mem) (hM : (s.mem 68719478424).toNat ≤ 33554432)
     {N : W} (h1 : AnsOk ans N s.ffi (nm [99, 108, 97, 105, 109])) {PA PS : W → W → Prop} (hag : TwoOk PA s.ffi (nm [97, 103, 114, 101, 101])) (hsp : TwoOk PS s.ffi (nm [115, 112, 97, 119, 110]))
     (ho : ∀ i w, i < (s.mem 68719478424).toNat → ld32 C s.mem (311921999872 + nw i <<< (2 : Nat)) = some w → (T w.toNat).D = ord i)
@@ -64,7 +64,7 @@ theorem runall_any {V : Type w} [SetTheory V] {ans : W → BitVec 8} {ord : Nat 
         SameF s1.ffi s2.ffi ∧ ∀ q, Kp3 q → s2.mem q = s1.mem q) X s1)
     (hQ : Ann C PA PS s.mem nb n → ∀ s' i, i ≤ (s.mem 68719478424).toNat → (i = 0 ∨ s.mem 68719478424 = N) → (∀ k, k < i → ans (nw k) ≠ 2) → (i = (s.mem 68719478424).toNat ∨ (s.mem 68719478424 = N ∧ ans (nw i) = 2)) → NM.L2.AllG V (Pfx ord i) → (i = (s.mem 68719478424).toNat → ∀ r, nb ≤ r → r < n → (T r).D ∈ Pfx ord i) → Q 0 s') :
     wp (Nm.l_rk_run_all C) Q X s :=
-  runall_wp hK hg hg0 h hnn hI hM h1 hag hsp ho hsk (fun r hr Dy e1 g1 s1 kd i0 iG iS i1 i2 i3 i5 => rec3_any i1 i2 i3 (fun c => i0.sto hK hg hg0 iG (iS c))
+  runall_wp hK hg hg0 h hnn hI hM h1 hag hsp ho hsk (fun r hr Dy e1 g1 s1 kd i0 iG iS i1 i2 i3 i5 => rec3_any i1 i2 i3 (fun c => i0.sto hK hg hg0 iG (iS c)) hOt
     (fun o => (hO r hr e1 g1 s1 kd (i0.mdl hK hg hg0 iG) i1 i2 i3 i5 o fun c => i0.sto hK hg hg0 iG (iS c))) fun s' env' g' a1 a2 a3 a4 => ⟨env', g', a1, a2, a3, a4⟩) hQ
 
 end

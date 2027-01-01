@@ -76,16 +76,6 @@ section
 variable {hctx : CtxOK C Nm.prog Nm.exns} {hA : DomAll C} {hX : ∀ s, X (nm [69, 114, 114]) 11 s} {slot : Nat → Nat → Nat} {cmp : LvlCmp} {B nnm : Nat} {env : Env} {S : SPar}
   {Lp : Nat → Nat} {Rl : Nat → W} {nn : Nat} {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs g : State} {l : List (Nat × Nat)} {c0 : Lsp}
 
-theorem FInv.litK (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c0) : LitK fs.atoms := by
-  obtain ⟨cells, hp0, -⟩ := h.pre.far
-  obtain ⟨_, _, _, _, _, _, _, _, -, -, L⟩ := hp0.evm.lvl.2.2
-  refine fun k x hx => ⟨fun e => ?_, fun e => ?_, fun e => ?_⟩
-  · rcases e with rfl | rfl
-    · exact ⟨_, L.natV x ((L.nat x).1 hx)⟩
-    · obtain ⟨a, b⟩ := (L.big x).1 hx; exact ⟨_, L.bigV x a b⟩
-  · subst e; obtain ⟨⟨a, b⟩, d⟩ := (L.str x).1 hx; obtain ⟨z, z1, -⟩ := L.strV x a b d; exact ⟨z, z1⟩
-  · subst e; obtain ⟨⟨a, b⟩, d⟩ := (L.byt x).1 hx; obtain ⟨z, z1, -⟩ := L.bytV x a b d; exact ⟨z, z1⟩
-
 /-- **The comparisons' reads**, from the driver's invariant and the pins. -/
 theorem FInv.px (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c0) (hP : PinC C s.mem fs.atoms fs.nodes I nn nnm S.nm) :
     PxCtx C s.mem fs.atoms fs.nodes I nn nnm S.nm env := by
@@ -110,7 +100,7 @@ theorem pk_axiom_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hXp : ∀ s, X (n
         ((env' = env ∧ cv.name = sorryAxName) ∨ (env' = env.consC (.axiomInfo cv) ∧ NM.HeaderGuards env cv ∧ NM.AxOk env cv)) ∧
         ∃ S' Lp' ty' b' I' fs' c', I'.N = I.N ∧ fs'.nodes = fs.nodes ∧ fs'.atoms.name = fs.atoms.name ∧ (∀ p ps, S p ps → S' p ps) ∧ (∀ n, n < nn → absN fs'.atoms fs.nodes n = absN fs.atoms fs.nodes n) ∧
           PinC C s'.mem fs'.atoms fs'.nodes I' nn nnm S'.nm ∧ FInv hctx hA hX slot cmp B nnm env' S' Lp' Rl nn ty' b' s' I' fs' g' [] c') X s := by
-  have hB := h.bB
+  have hB := h.bN
   have hcn : c < 2 ^ 27 := Nat.lt_of_lt_of_le hc h.nam.bd
   have hxs' : ∀ x ∈ xs, x < 2 ^ 27 := fun x hx => Nat.lt_of_lt_of_le (hxs x hx) h.nam.bd
   have gl : ∀ q : W, q.toNat % 8 = 0 → 68719476736 ≤ q.toNat → q.toNat < 335007449088 → C.dom q = true := fun q a b c => hA q a (by omega) c

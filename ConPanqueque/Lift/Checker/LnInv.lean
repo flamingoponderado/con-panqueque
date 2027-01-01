@@ -24,7 +24,7 @@ theorem mkF_prs {m m' : W → W} (hB0 : 2 ^ 31 ≤ B) (hB : B ≤ 2 ^ 31 + 2 ^ 2
   have e1 : (68719478024 : W).toNat = 68719478024 := rfl
   have e2 : (68719478144 : W).toNat = 68719478144 := rfl
   unfold Prs at hq
-  refine h q (fun c => ?_) (fun c => by unfold Ph2 at c; omega) (fun c => by unfold InT at c; omega) (fun c => by rw [c] at hq; omega) (fun c => by rw [c] at hq; omega)
+  refine h q (fun c => ?_) (fun c => by have c := c.1; unfold Ph2 at c; omega) (fun c => by unfold InT at c; omega) (fun c => by rw [c] at hq; omega) (fun c => by rw [c] at hq; omega)
   rcases c with ((c | c | c | c) | c) | c | c
   · rcases c with rfl | rfl | c | c
     · revert hq; decide
@@ -80,7 +80,7 @@ theorem lnPost_finv {cnt : Nat} {ps : Nat → List W} {n P : Nat} {k : Nat} {a b
   have h27 : cnt ≤ 2 ^ 27 := by have := h.bnd; omega
   have h1 := FInv.prs (s' := ⟨m0, κ, s.ffi⟩) h (.refl _) hm
   obtain ⟨slot', B', K, nn', ty', N', ns', r1, r2, r3, r4, r5, r6, r7, r8⟩ := h1.node rfl h0 h27 (view_mono hv fun _ _ d => d.prs hm) hk hcn hp
-  exact ⟨w, slot', B', K, nn', ty', N', ns', r1, r2, r3, r4, r5, fun N t d => r6 N t (d.prs hm), r7, fun q q1 q2 q3 q4 q5 q6 _ => (r8 q q2 q3 q4 q5 q6).trans (hm q q1), hx⟩
+  exact ⟨w, slot', B', K, nn', ty', N', ns', r1, r2, r3, r4, r5, fun N t d => r6 N t (d.prs hm), r7, fun q q1 q2 q3 q4 q5 q6 _ => (r8 q q2 (fun x => q3 x.1) q4 q5 q6).trans (hm q q1), hx⟩
 
 end
 end ConPanqueque.Lift.Front

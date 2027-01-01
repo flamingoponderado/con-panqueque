@@ -34,7 +34,7 @@ theorem pk_skip_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s)
     (hsp : NM.L2.special (fs.atoms.name c) = false) (hG : NM.HeaderGuards env cv) (hV : NM.ValueGuards env cv value) :
     wp (Nm.l_pk_value C (nw c) (I.N tn) (I.N vn) kd lpp (nw xs.length) rk fl) (fun _ s' => SameF s.ffi s'.ffi ∧ KStep s.mem s'.mem ∧ ∃ S' Lp' fs', fs'.nodes = fs.nodes ∧ fs'.atoms.name = fs.atoms.name ∧ (∀ p ps, S p ps → S' p ps) ∧
       (∀ n, n < nn → absN fs'.atoms fs.nodes n = absN fs.atoms fs.nodes n) ∧ FInv hctx hA hX slot cmp B nnm (env.consC ci) S' Lp' Rl nn ty b s' I fs' g l c0) X s := by
-  have hB := h.bB
+  have hB := h.bN
   have hcn : c < 2 ^ 27 := Nat.lt_of_lt_of_le hc h.nam.bd
   have hxs' : ∀ x ∈ xs, x < 2 ^ 27 := fun x hx => Nat.lt_of_lt_of_le (hxs x hx) h.nam.bd
   have gl : ∀ q : W, q.toNat % 8 = 0 → 68719476736 ≤ q.toNat → q.toNat < 335007449088 → C.dom q = true := fun q a b c => hA q a (by omega) c
