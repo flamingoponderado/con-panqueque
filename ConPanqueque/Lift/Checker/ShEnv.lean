@@ -13,10 +13,11 @@ open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact ConPanque
 open ConPanqueque.Lift.Memo ConPanqueque.Lift.Stores ConPanqueque.Lift.Vals
 open ConLeche ConLeche.Sem ConLeche.SetModel ConLeche.Model ConLeche.Model.Rules NM.L2 NM.Sh
 
-/-- What the cells stand for; the environments begin at `lo`. -/
+/-- What the cells stand for; the environments begin at `lo`, and the room behind them at `hi`. -/
 structure Den where
   c : Nat → Option Expr
   lo : Nat
+  hi : Nat
 
 /-- The word of a term `x` whose environment ends at `t`; `l` is 1 if levels wait behind it. -/
 def clo (x t l : Nat) : W := nw (x + 2 ^ 32 * ((t - 143881404416) / 8) + 2 ^ 63 * l)
@@ -30,7 +31,7 @@ structure Frm (d : Den) (t n : Nat) (v : Nat → Expr) : Prop where
 
 /-- The levels of an environment: none, or those of the instance behind its last value. -/
 def Lvc (m : W → W) (A : Atoms) (d : Den) (t x l : Nat) (I : NM.Inst) : Prop :=
-  (l = 0 ∧ I = NM.Inst.id) ∨ (l = 1 ∧ x < N1 ∧ ∃ i, i ≠ 0 ∧ i < A.nin ∧ m (nw t) = nw i ∧ d.c t = none ∧ I = A.inst i)
+  (l = 0 ∧ I = NM.Inst.id) ∨ (l = 1 ∧ x < N1 ∧ ∃ i, i ≠ 0 ∧ i < A.nin ∧ m (nw t) = nw i ∧ (d.c t = none ∧ t < d.hi) ∧ I = A.inst i)
 
 /-- **What a word stands for.** -/
 def Ent (m : W → W) (D : Nat → Option Expr) (A : Atoms) (d : Den) (w : W) (E : Expr) : Prop :=
@@ -61,7 +62,7 @@ section
 variable {m m' m'' : W → W} {g g' g'' : Gs} {d : Den}
 
 theorem Lvc.mono {A A' : Atoms} (hA : A.Ext A') (e : ∀ k, 143881404416 ≤ k → k < 148176371712 → d.c k = none → m' (nw k) = m (nw k)) {t x l : Nat} {I : NM.Inst} (ht : 143881404416 ≤ t ∧ t < 148176371712) (h : Lvc m A d t x l I) : Lvc m' A' d t x l I :=
-  h.imp id fun ⟨h1, h2, i, h0, h3, h4, h5, h6⟩ => ⟨h1, h2, i, h0, Nat.lt_of_lt_of_le h3 hA.nin, by rw [e t ht.1 ht.2 h5]; exact h4, h5, by rw [hA.inst i h3]; exact h6⟩
+  h.imp id fun ⟨h1, h2, i, h0, h3, h4, h5, h6⟩ => ⟨h1, h2, i, h0, Nat.lt_of_lt_of_le h3 hA.nin, by rw [e t ht.1 ht.2 h5.1]; exact h4, h5, by rw [hA.inst i h3]; exact h6⟩
 
 theorem Ent.mono {D D' : Nat → Option Expr} {A A' : Atoms} (hD : Le D D') (hA : A.Ext A') (e : ∀ k, 143881404416 ≤ k → k < 148176371712 → d.c k = none → m' (nw k) = m (nw k)) {w : W} {E : Expr} (h : Ent m D A d w E) : Ent m' D' A' d w E := by
   rcases h with ⟨n, h1, h2⟩ | ⟨x, t, l, n, v, I, Y, h1, h2, h3, h4, h5⟩

@@ -452,7 +452,7 @@ theorem fo_step (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p
         rw [ite_eq_right c1, ite_eq_right c3, (hV _ _ h3.r).1 k hk, upd_nw _ _ (by decide) k64, ite_eq_right c3]
         exact o2 k k64 c1 (by unfold Par at hk; omega)
       exact ⟨g4, r, rfl, by rw [hI, inl_id]; exact h2, hb.1, hb.2⟩
-    · obtain ⟨l1, x1, i, i0, j1, j2, j3, rfl⟩ : l = 1 ∧ x < N1 ∧ ∃ i, i ≠ 0 ∧ i < g.A.nin ∧ s1.mem (nw t) = nw i ∧ d.c t = none ∧ I = g.A.inst i := by
+    · obtain ⟨l1, x1, i, i0, j1, j2, j3, rfl⟩ : l = 1 ∧ x < N1 ∧ ∃ i, i ≠ 0 ∧ i < g.A.nin ∧ s1.mem (nw t) = nw i ∧ (d.c t = none ∧ t < d.hi) ∧ I = g.A.inst i := by
         rcases node hB with h | h
         · exact absurd (by rw [h.1]; rfl) c
         · exact h
@@ -502,7 +502,7 @@ theorem fo_step (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p
       rcases hL with h | h
       · rw [h.2]; exact lf_id _
       · omega
-    obtain ⟨l1, x1, i, i0, j1, j2, j3, rfl⟩ : l = 1 ∧ x < N1 ∧ ∃ i, i ≠ 0 ∧ i < g.A.nin ∧ s1.mem (nw t) = nw i ∧ d.c t = none ∧ I = g.A.inst i := by
+    obtain ⟨l1, x1, i, i0, j1, j2, j3, rfl⟩ : l = 1 ∧ x < N1 ∧ ∃ i, i ≠ 0 ∧ i < g.A.nin ∧ s1.mem (nw t) = nw i ∧ (d.c t = none ∧ t < d.hi) ∧ I = g.A.inst i := by
       rcases node hB with h | h
       · exact absurd (by rw [h.1]; rfl) c
       · exact h
