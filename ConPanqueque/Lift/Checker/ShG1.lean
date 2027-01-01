@@ -216,7 +216,7 @@ theorem step_isprop (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : C
   cases rr with | sort l1 =>
   refine wp_ev rA (wp_callN h2.clk (fun _ => sc_lz_wp K.ctx K.hS s2.dec.clock s2.dec a h2.inv (Nat.le_refl _) l1) ?_)
   rintro w s3 hc ⟨e1, e2, e3⟩
-  exact wp_pure ⟨g2, ⟨by rw [e1]; exact h2.inv, by rw [e1]; exact h2.r, by rw [e2]; exact h2.ffi, hc⟩, u1.trans u2, fun q => ⟨C, _, c2, d2, e3 q⟩⟩
+  exact wp_pure ⟨g2, ⟨by rw [e1]; exact h2.inv, by rw [e1]; exact h2.r, by rw [e2]; exact h2.ffi, hc⟩, u1.trans u2, fun q => ⟨C, _, c2, d2, e3.1 q⟩⟩
 
 theorem step_sort (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R op t) (s : St σ) (g : Gs) (e : Nat) (E : Expr) (f : Bool) (hA : At p R φ N s g) (he : g.D e = some E) (hE : Sb op E) :
     wp (Nm.l_sc_sort p.C (nw e) (fw f)) (Srt p R φ N g fun l => Der p.env (.ty f E (.sort l))) X s := by

@@ -46,13 +46,14 @@ def bn (k : Nat) (T C : Expr) : Expr := if k = 5 then .lam T C else .forallE T C
 def bj (k : Nat) (a b : Expr) : J := if k = 5 then .cvu a b else .cv a b
 
 theorem bn_ins {k n j : Nat} {v : Nat → Expr} {T C : Expr} : ins v n (bn k T C) j = bn k (ins v n T j) (ins v n C (j + 1)) := by unfold bn; split <;> rfl
-theorem bn_bd {op : List Nat} {k n : Nat} {T C : Expr} (hn : n < 65000) (h : Bd op n (bn k T C)) : Bd op n T ∧ Bd op (n + 1) C := by
+theorem bn_bd' {op : List Nat} {k n : Nat} {T C : Expr} (h : Bd op n (bn k T C)) : Bd op n T ∧ Bd op (n + 1) C := by
   obtain ⟨h1, h2, h3⟩ := h
   have e1 : NM.rng (bn k T C) = max (NM.rng T) (NM.rng C - 1 + NM.rng C / 65535) := by unfold bn; split <;> rfl
   have e2 : (bn k T C).fvarLeaves = T.fvarLeaves ++ C.fvarLeaves := by unfold bn; split <;> rw [Expr.fvarLeaves]
   have := NM.rng_le C
   rw [e1] at h1 h2; rw [e2] at h3
   exact ⟨⟨by omega, by omega, fun l q => h3 l (List.mem_append_left _ q)⟩, by omega, by omega, fun l q => h3 l (List.mem_append_right _ q)⟩
+theorem bn_bd {op : List Nat} {k n : Nat} {T C : Expr} (_ : n < 65000) (h : Bd op n (bn k T C)) : Bd op n T ∧ Bd op (n + 1) C := bn_bd' h
 theorem bj_refl {env : Env} {k : Nat} {a : Expr} : Der env (bj k a a) := by unfold bj; split; exact .cvuRefl; exact .cvRefl
 theorem bj_cv {env : Env} {k : Nat} {a b : Expr} (h : Der env (bj k a b)) : Der env (.cv a b) := by unfold bj at h; split at h; exact .cvOfU h; exact h
 theorem bj_bind {env : Env} {k i : Nat} {T T' C C' : Expr} (h1 : Opens i T C) (h2 : Opens i T C') (h3 : Der env (.cv T T')) (h4 : Der env (bj k (C.instantiate1 (.fvar i T)) (C'.instantiate1 (.fvar i T)))) :

@@ -85,6 +85,8 @@ structure Cts (σ : Type) (p : Pm) : Prop where
   ll : ∀ m g, Inv p m g → ∀ l, l < g.A.nls → ld32 p.C m (91268055040 + nw l <<< (4 : Nat) + 4) = some (nw (g.A.lvls l).length) ∧ (g.A.lvls l).length < 2 ^ 28
   pr : ∀ m g, Inv p m g → ∀ x ∈ prms, ∃ c, m (nw x.1) = nw c ∧ c < 2 ^ 27 ∧ g.A.name c = x.2
   lit : ∀ m g, Inv p m g → (m (nw 68719476792) ≠ 0 → natLitStored p.env = true) ∧ (m (nw 68719476800) ≠ 0 → byteLitStored p.env = true) ∧ (m (nw 68719476808) ≠ 0 → strLitStored p.env = true)
+  /-- the first bit of the mask of a permanent term: has it the loose variable 0? -/
+  m1 : ∀ m g, Inv p m g → ∀ n e, n < N1 → g.D n = some e → ∃ w, ld32 p.C m (nw n <<< (2 : Nat)) = some w ∧ (w &&& 1 = 0 → e.hasLooseBVarB 0 = false)
   /-- `nat_bool_ok`, `str_table_ok`, `byte_table_ok` -/
   nb : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → wp (Nm.l_nat_bool_ok p.C) (Nx p s g fun _ _ => True) X s
   st : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → wp (Nm.l_str_table_ok p.C) (Nx p s g fun _ w => w ≠ 0 → strTableOk p.env = true) X s

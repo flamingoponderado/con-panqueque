@@ -52,14 +52,14 @@ theorem and1 {a b : Prop} [Decidable a] [Decidable b] : ((if a then 1 else 0) &&
   by_cases h1 : a <;> by_cases h2 : b <;> simp [h1, h2]
 
 theorem sc_lz_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hS : Svc σ p) {g : Gs} : ∀ (N : Nat) (s : St σ) (l : Nat), Inv p s.mem g → s.clock ≤ N → l < g.A.nl →
-    wp (Nm.l_sc_lz p.C (nw l)) (fun w s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ (w ≠ 0 → LZero (g.A.lvl l))) X s := by
+    wp (Nm.l_sc_lz p.C (nw l)) (fun w s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ (w ≠ 0 ↔ LZero (g.A.lvl l))) X s := by
   intro N
   induction N using Nat.strongRecOn with
   | ind N ih =>
     intro s l hA hN hl
     show wp (((PM.while _ _ _).seqS _).retS) _ _ _
     simp only [Fd_sc_lz hctx]
-    refine wp_retS (wp_seqS (wp_while (fun vs s' => ∃ l', vs = [nw l'] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ s'.clock ≤ N ∧ l' < g.A.nl ∧ (LZero (g.A.lvl l') → LZero (g.A.lvl l))) ?_ ⟨l, rfl, rfl, rfl, hN, hl, fun h => h⟩))
+    refine wp_retS (wp_seqS (wp_while (fun vs s' => ∃ l', vs = [nw l'] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ s'.clock ≤ N ∧ l' < g.A.nl ∧ (LZero (g.A.lvl l') ↔ LZero (g.A.lvl l))) ?_ ⟨l, rfl, rfl, rfl, hN, hl, .rfl⟩))
     rintro _ s1 ⟨l1, rfl, m1, f1, n1, hl1, hg⟩
     refine ⟨1, rfl, fun h => absurd h (by decide), fun _ => ?_⟩
     have m1 : s1.dec.mem = s.mem := m1
@@ -69,11 +69,21 @@ theorem sc_lz_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hS : Svc σ p) {g : Gs} : �
     have c2 := (hS.ok _ _ hA).2.1
     obtain ⟨t, x, y, t5, h1, h2, h3, h4⟩ := hS.lrow hA hl1
     rw [← m1] at h1 h2
-    refine wp_ite (fun c => wp_pure ⟨m1, f1, fun _ => hg ?_⟩) fun c => wp_ev h1 ?_
+    refine wp_ite (fun c => wp_pure ⟨m1, f1, fun _ => hg.1 ?_, fun _ => by decide⟩) fun c => wp_ev h1 ?_
     · obtain rfl := (nw_iff (b := 0) (by omega) (by decide)).1 c
       rw [(hS.lr _ _ hA).zero]; exact fun _ => rfl
     have l0 : l1 ≠ 0 := fun h => c (by rw [h]; rfl)
-    refine wp_ite (fun c1 => wp_popS (wp_seqS ?_)) fun _ => wp_pure ⟨m1, f1, fun h => absurd rfl h⟩
+    refine wp_ite (fun c1 => wp_popS (wp_seqS ?_)) fun c1 => wp_pure ⟨m1, f1, fun h => absurd rfl h, fun h => ?_⟩
+    rotate_left
+    · have h := hg.2 h
+      exfalso
+      rcases h4 with ⟨rfl, h4⟩ | ⟨rfl, -, -, h4⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -, -, h4⟩
+      · obtain ⟨r, f, -, -, e2, -⟩ := (hS.lr _ _ hA).ex
+        exact absurd h4 (e2 l1 (Nat.pos_of_ne_zero l0) hl1).nz
+      · have := h fun _ => 0; rw [h4] at this; exact absurd this (Nat.succ_ne_zero _)
+      · exact c1 (or1.2 ⟨by decide, by decide⟩)
+      · exact c1 (or1.2 ⟨by decide, by decide⟩)
+      · have := h fun _ => 1; rw [h4] at this; exact absurd this (by decide : ¬ (1 : Nat) = 0)
     have c1 := or1.1 c1
     have t1 : t ≠ 1 := fun h => c1.1 (by rw [h]; rfl)
     have t4 : t ≠ 4 := fun h => c1.2 (by rw [h]; rfl)
@@ -85,10 +95,17 @@ theorem sc_lz_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hS : Svc σ p) {g : Gs} : �
       rintro w s2 n2 ⟨m2, f2, hw⟩
       have m2 : s2.mem = s.mem := m2.trans m1
       have f2 : s2.ffi = s.ffi := f2.trans f1
-      refine wp_ite (fun _ => wp_pure ⟨m2, f2, fun h => absurd rfl h⟩) fun c => wp_pure (wp_ev (by rw [m2]; exact h3) (wp_pure ⟨y, rfl, m2, f2, n2, by omega, fun h => hg ?_⟩))
-      rw [a3]; intro φ; show max _ _ = 0; rw [hw c φ, h φ]; rfl
-    · refine wp_neg (show ¬ (3 : W) = 2 by decide) (wp_pure (wp_ev (by rw [m1]; exact h3) (wp_pure ⟨y, rfl, m1, f1, n1, by omega, fun h => hg ?_⟩)))
-      rw [a3]; intro φ; show (if _ = 0 then 0 else _) = 0; rw [ite_eq_left (h φ)]
+      refine wp_ite (fun c => wp_pure ⟨m2, f2, fun h => absurd rfl h, fun h => absurd c (hw.2 fun φ => ?_)⟩) fun c => wp_pure (wp_ev (by rw [m2]; exact h3) (wp_pure ⟨y, rfl, m2, f2, n2, by omega, fun h => hg.1 ?_, fun h φ => ?_⟩))
+      · have := hg.2 h φ; rw [a3] at this; exact Nat.le_zero.1 (this ▸ Nat.le_max_left _ _)
+      · rw [a3]; intro φ; show max _ _ = 0; rw [hw.1 c φ, h φ]; rfl
+      · have := hg.2 h φ; rw [a3] at this; exact Nat.le_zero.1 (this ▸ Nat.le_max_right _ _)
+    · refine wp_neg (show ¬ (3 : W) = 2 by decide) (wp_pure (wp_ev (by rw [m1]; exact h3) (wp_pure ⟨y, rfl, m1, f1, n1, by omega, fun h => hg.1 ?_, fun h φ => ?_⟩)))
+      · rw [a3]; intro φ; show (if _ = 0 then 0 else _) = 0; rw [ite_eq_left (h φ)]
+      · have := hg.2 h φ; rw [a3] at this
+        have this : (if (g.A.lvl y).eval φ = 0 then 0 else max ((g.A.lvl x).eval φ) ((g.A.lvl y).eval φ)) = 0 := this
+        by_cases c : (g.A.lvl y).eval φ = 0
+        · exact c
+        · rw [ite_eq_right c] at this; exact Nat.le_zero.1 (this ▸ Nat.le_max_right _ _)
     · exact absurd rfl t4
 
 /-- A level with these values. -/
