@@ -151,8 +151,107 @@ theorem sc_open_wp (hY : Hyp p X) (hS : Svc σ p) (hφ : DropOk φ relName) {s :
     have := o3 (by rw [h2.r.op]; exact h2.r.ops hA.inv.opn q)
     exact ⟨this.1, by rw [← h2.r.op]; exact this.2⟩
   refine wp_ite (fun _ => wp_pure (go v1 _ g1 _ _ d1 h2)) fun _ => mk h2 (u1.D _ _ hd) hlt fun v2 s3 g3 d3 h3 _ => wp_pure (go v2 s3 g3 _ _ d3 h3)
+
+/-! ## Closing -/
+
+theorem nw_pred {c : Nat} (h : c < 2 ^ 32) (m : W → W) (k : Nat) : w32 m k (nw c - 1) = w32 m k (nw ((c + 4294967295) % 2 ^ 32)) := by
+  have e : nw c - 1 = nw (if c = 0 then 2 ^ 64 - 1 else c - 1) := by
+    apply nw_eq; rw [BitVec.toNat_sub, nw64 (by omega), show (1 : W).toNat = 1 from rfl]; split <;> omega
+  rw [e]; exact w32_mod _ _ (by split <;> omega) (by omega) (by split <;> omega)
+
+/-- **`sc_close`**: the last `n` open variables are open no more; every other variable is where it was. -/
+theorem sc_close_wp (hY : Hyp p X) (hS : Svc σ p) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hi : Inv p s.mem g) (hf : SameF φ s.ffi) (hk : s.clock ≤ N) {n : Nat} (hn : n ≤ g.op.length) :
+    wp (Nm.l_sc_close p.C (nw n)) (fun _ s' => ∃ g', At p (fun m g' => Sto s.mem m g g') φ N s' g' ∧ g'.op = g.op.take (g.op.length - n) ∧
+      ∀ v T, g.D v = some (.fvar v T) → rd s'.mem (col v + 4) = if v ∈ g.op.drop (g.op.length - n) then 0 else rd s.mem (col v + 4)) X s := by
+  have hC := hY.dm
+  have cn : ∀ j, col j = 214748366848 + 16 * j := fun _ => rfl
+  have hl := hi.opn.len
+  show wp (PM.ev (fun x => ld64 p.C x.mem 68720001120) _) _ _ _
+  refine wp_ev (ld64_nw hC (k := 68720001120) (by decide) (by decide) (by decide)) ?_
+  rw [hl.1]
+  refine wp_retS (wp_seqS (wp_while (fun vs s1 => ∃ d i g1, vs = [nw d, nw i] ∧ d = g.op.length - n + i ∧ d ≤ g.op.length ∧ At p (fun m g' => Sto s.mem m g g') φ N s1 g1 ∧ g1.op = g.op ∧
+      ∀ v T, g.D v = some (.fvar v T) → rd s1.mem (col v + 4) = if v ∈ g.op.drop d then 0 else rd s.mem (col v + 4)) ?_
+    ⟨g.op.length, n, g, rfl, by omega, Nat.le_refl _, ⟨hi, (Stq.refl _ _).sto, hf, hk⟩, rfl, fun v T _ => by rw [List.drop_length]; exact (ite_eq_right (by simp)).symm⟩))
+  rintro _ s1 ⟨d, i, g1, rfl, hd, hd', hA, ho, hp⟩
+  refine ⟨_, rfl, fun c => ?_, fun c => ?_⟩
+  · -- the list is cut
+    have hi0 : i = 0 := (nw_iff (b := 0) (by omega) (by omega)).1 c
+    subst hi0
+    refine wp_upd (st64_nw hC (k := 68720001120) _ (by decide) (by decide) (by decide)) (wp_pure ?_)
+    have ev : ∀ k, k < 2 ^ 64 → k ≠ 68720001120 → upd1 s1.mem (nw 68720001120) (nw d) (nw k) = s1.mem (nw k) := fun k h1 h2 => by rw [upd_nw _ _ (by omega) h1, ite_eq_right h2]
+    have tk : ∀ j v, (g.op.take d)[j]? = some v → g1.op[j]? = some v := fun j v h => by
+      rw [List.getElem?_take] at h; rw [ho]
+      by_cases c : j < d
+      · rw [ite_eq_left c] at h; exact h
+      · rw [ite_eq_right c] at h; exact nomatch h
+    obtain ⟨i2, s2⟩ := hA.inv.reop (op := g.op.take d) (m' := upd1 s1.mem (nw 68720001120) (nw d)) hY.fr hC (fun k h1 h2 _ => ev k h1 h2)
+      ⟨by rw [upd1_self, List.length_take, Nat.min_eq_left hd'], by rw [List.length_take]; omega⟩
+      (fun j v h => by
+        have hj : j < 2 ^ 24 := by have := (List.getElem?_eq_some_iff.mp (tk j v h)).1; have := hA.inv.opn.len.2; omega
+        rw [rd_congr (m' := upd1 s1.mem (nw 68720001120) (nw d)) (m := s1.mem) (by omega) (ev _ (by omega) (by omega))]; exact hA.inv.opn.at_ j v (tk j v h))
+      fun v T hv h1 => by
+        have h2 := hA.inv.opn.say v T hv h1
+        rw [List.getElem?_take, ← ho]
+        by_cases c : rd s1.mem (col v + 4) - 1 < d
+        · rw [ite_eq_left c]; exact h2
+        · rw [ho] at h2
+          obtain ⟨-, T', h3⟩ := hi.opn.at_ _ _ h2
+          refine absurd ((hp v T' h3).trans (ite_eq_left ?_)) h1
+          exact List.mem_of_getElem? (i := rd s1.mem (col v + 4) - 1 - d) (by rw [List.getElem?_drop, show d + (rd s1.mem (col v + 4) - 1 - d) = rd s1.mem (col v + 4) - 1 by omega]; exact h2)
+    refine ⟨_, ⟨i2, hA.r.trans s2, hA.ffi, hA.clk⟩, by show g.op.take d = _; rw [hd]; rfl, fun v T hv => ?_⟩
+    have hr := hi.rows.Rng hv; unfold Rng at hr
+    show rd (upd1 s1.mem (nw 68720001120) (nw d)) _ = _
+    rw [rd_congr (m' := upd1 s1.mem (nw 68720001120) (nw d)) (m := s1.mem) (by rw [cn]; omega) (ev _ (by rw [cn]; omega) (by rw [cn]; omega)), hp v T hv, hd]; rfl
+  · -- one variable
+    have hi0 : i ≠ 0 := fun h => c (by rw [h]; rfl)
+    have hdl : d - 1 < g.op.length := by omega
+    have e1 : nw d - 1 = nw (d - 1) := by rw [show (1 : W) = nw 1 from rfl, nw_sub (by omega) (by omega)]
+    have e2 : nw i - 1 = nw (i - 1) := by rw [show (1 : W) = nw 1 from rfl, nw_sub (by omega) (by omega)]
+    have hop : g.op[d - 1]? = some g.op[d - 1] := List.getElem?_eq_getElem hdl
+    obtain ⟨o1, T, o2⟩ := hA.inv.opn.at_ (d - 1) _ (by rw [ho]; exact hop)
+    obtain ⟨-, T0, o0⟩ := hi.opn.at_ (d - 1) _ hop
+    generalize hv : g.op[d - 1] = v at *
+    have hr := hA.inv.rows.Rng o2; have v32 := hr.ad.1; unfold Rng at hr
+    simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
+    rw [e1, e2, nw_shl (by omega), show (245886877696 : W) = nw 245886877696 from rfl, nw_add, show 245886877696 + 2 ^ 2 * (d - 1) = 245886877696 + 4 * (d - 1) by omega]
+    refine wp_ev (ld32_rd hC (by omega) (by omega) (by omega)) ?_
+    rw [show s1.dec.mem = s1.mem from rfl, o1, nw_shl (n := v) (k := 4) (by omega), show (214748366848 : W) = nw 214748366848 from rfl, show (4 : W) = nw 4 from rfl, nw_add, nw_add, show 214748366848 + 2 ^ 4 * v + 4 = col v + 4 by rw [cn]]
+    obtain ⟨i2, s2⟩ := hA.inv.putG hY.fr hC (o := 4) (w := 0) o2 ⟨by omega, by omega, fun c => absurd c (by decide), fun c => absurd c (by decide), fun _ c => (nomatch c), fun c => by omega⟩
+      (fun _ c => by unfold Big at c; omega) fun _ T _ h => absurd rfl h
+    refine wp_upd (st32_w hC _ (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega)) ?_
+    have p2 : ∀ u T, g.D u = some (.fvar u T) → rd (w32 s1.mem (col v + 4) (nw 0)) (col u + 4) = if u ∈ g.op.drop (d - 1) then 0 else rd s.mem (col u + 4) := fun u T hu => by
+      have hru := hi.rows.Rng hu; unfold Rng at hru
+      rw [List.drop_eq_getElem_cons hdl, hv, Nat.sub_add_cancel (by omega : 1 ≤ d)]
+      by_cases c : u = v
+      · subst c; rw [rd_w32_self (by rw [cn]; omega) (by omega)]; exact (ite_eq_left (List.mem_cons_self ..)).symm
+      · rw [rd_ne _ (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn, cn]; omega), hp u T hu]
+        simp only [List.mem_cons, c, false_or]
+    have h2 : At p (fun m g' => Sto s.mem m g g') φ N { s1.dec with mem := w32 s1.mem (col v + 4) (nw 0) } g1 := ⟨i2, hA.r.trans s2, hA.ffi, hA.dec.clk⟩
+    obtain ⟨-, -, k, dd, r1, r2, k32, r3, -⟩ := i2.rdFvar hC o2
+    rw [show nw (2 ^ 4 * v) = nw v <<< (4 : Nat) from (nw_shl (by omega)).symm]
+    refine wp_ev r1 (wp_popS (wp_seqS ?_))
+    -- the use count
+    have go : ∀ (u : Nat) (s3 : St σ) (g3 : Gs), g3.D u = some (.fvar u T) → At p (fun m g' => Sto s.mem m g g') φ N s3 g3 → g3.op = g.op → (∀ u T, g.D u = some (.fvar u T) → rd s3.mem (col u + 4) = if u ∈ g.op.drop (d - 1) then 0 else rd s.mem (col u + 4)) →
+        ∃ v0, ld32 p.C s3.mem (214748366848 + nw u <<< (4 : Nat) + 12) = some v0 ∧ ∃ m4, st32 p.C s3.mem (214748366848 + nw u <<< (4 : Nat) + 12) (v0 - 1) = some m4 ∧
+          ∃ g1, At p (fun m g' => Sto s.mem m g g') φ N { s3 with mem := m4 } g1 ∧ g1.op = g.op ∧ ∀ u T, g.D u = some (.fvar u T) → rd m4 (col u + 4) = if u ∈ g.op.drop (d - 1) then 0 else rd s.mem (col u + 4) := fun u s3 g3 d3 h3 o3 p3 => by
+      have hr := h3.inv.rows.Rng d3; have hr' := hr.ad.1; unfold Rng at hr
+      rw [nw_shl (by omega), show (214748366848 : W) = nw 214748366848 from rfl, show (12 : W) = nw 12 from rfl, nw_add, nw_add, show 214748366848 + 2 ^ 4 * u + 12 = col u + 12 by rw [cn]]
+      refine ⟨_, ld32_rd hC (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega), _, st32_w hC _ (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega), g3, ?_⟩
+      have hlt := rd_lt s3.mem (col u + 12)
+      rw [nw_pred hlt]
+      have := h3.inv.put hY.fr hC (o := 12) (w := (rd s3.mem (col u + 12) + 4294967295) % 2 ^ 32) d3 ⟨by omega, by omega, fun c => absurd c (by decide), fun c => absurd c (by decide), fun c => absurd c (by decide), fun _ c => (nomatch c)⟩ (fun c => absurd c (by decide))
+        fun h4 => by have := (h3.inv.rows.fv _ _ d3).2 rfl; omega
+      exact ⟨⟨this.1, h3.r.trans this.2.sto, h3.ffi, h3.clk⟩, o3, fun x T hx => (this.2.pl x T (h3.r.D _ _ hx)).trans (p3 x T hx)⟩
+    refine wp_ite (fun _ => wp_pure ?_) fun _ => wp_ev r2 ?_
+    · obtain ⟨v0, l1, m4, l2, g4, h4, o4, p4⟩ := go v _ g1 o2 h2 ho p2
+      exact wp_ev l1 (wp_upd l2 (wp_pure ⟨d - 1, i - 1, g4, rfl, by omega, by omega, h4, o4, p4⟩))
+    · refine wp_callN (Q' := MkN p _ g1 fun n => .fvar n T) h2.clk (fun _ => mkFv_wp hY hS h2.dec.inv (hφ.same h2.dec.ffi) (k := 0) (by decide) r3) ?_
+      rintro _ s3 c3 ⟨g3, u, rfl, v1, v2, v3, v4⟩
+      obtain ⟨v0, l1, m4, l2, g4, h4, o4, p4⟩ := go u s3 g3 v1 ⟨v2, h2.r.trans v3.sto, by rw [v4]; exact h2.ffi, c3⟩ (v3.op.trans ho) fun x T hx => (v3.pl x T (h2.r.D _ _ hx)).trans (p2 x T hx)
+      exact wp_pure (wp_ev l1 (wp_upd l2 (wp_pure ⟨d - 1, i - 1, g4, rfl, by omega, by omega, h4, o4, p4⟩)))
 end
 
 end ConPanqueque.Lift.Sh
 
 #print axioms ConPanqueque.Lift.Sh.sc_open_wp
+#print axioms ConPanqueque.Lift.Sh.sc_close_wp
