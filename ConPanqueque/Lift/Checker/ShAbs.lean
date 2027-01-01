@@ -119,7 +119,7 @@ theorem sc_ag_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ 
     have hC := hY.dm
     have q := (hA.inv.rows.Rng he).ad; have q' := hA.inv.rows.Rng he; unfold Rng at q'
     have hn0 := hV.n0; have hln := hV.ln
-    have rc : RaOk p R φ N X (absF (plc op n)) (fun _ _ => True) (Nm.l_sc_ag p.C) := fun s g k e E h1 h2 h3 h4 _ =>
+    have rc : RaOk p R φ N X (absF (plc op n)) (fun _ _ => True) (2 ^ 32) (Nm.l_sc_ag p.C) := fun s g k e E h1 h2 h3 h4 _ _ =>
       (ih s.dec.clock h2 s.dec g k e E ⟨h1.inv, h1.r, h1.ffi, Nat.le_refl _⟩ h4 h3).imp (fun w s' h => h.le (Nat.le_of_lt h2)) fun _ _ _ x => x
     rw [sc_ag_eq hctx]
     unfold agP
@@ -161,7 +161,7 @@ theorem sc_ag_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ 
         have ev : absF (plc op n) (.fvar e T) k = .bvar (k + (op.length - 1 - op.idxOf e)) := by rw [NM.Sh.absF, this]
         rw [nw_add, nw_sub (by omega) (by omega), ev, show k + op.length - rd s.mem (col e + 4) = k + (op.length - 1 - op.idxOf e) by omega]
         exact wp_popS (wp_mk hR hA (mkBvar_wp hY hS hA.dec.inv (hφ.same hA.dec.ffi) (by omega)) fun w s' h => wp_pure h)
-    · refine mwP_wp hY hR hφ hW hA he (by omega) fun hk' y z => mcB_wp hY hS hR hφ (absF_hom _) dn_true rc (a1_ok hY hS hR hφ (absF_hom _)) (a4_ok hY hS hR hφ (absF_hom _)) (a5_ok hY hS hR hφ (absF_hom _)) hA he h3 ?_ hk' trivial _ _ _
+    · refine mwP_wp hY hR hφ hW hA he (by omega) fun hk' y z => mcB_wp hY hS hR hφ (absF_hom _) dn_true rc (a1_ok hY hS hR hφ (absF_hom _)) (a4_ok hY hS hR hφ (absF_hom _)) (a5_ok hY hS hR hφ (absF_hom _)) hA he h3 ?_ hk' trivial q.1 _ _ _
       cases E with
       | fvar i T => rw [(hA.inv.rdFvar hC he).1] at h3; exact absurd (Option.some.inj h3).symm c1
       | bvar | sort | const | lit => exact nomatch hf
