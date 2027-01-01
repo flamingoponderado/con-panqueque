@@ -110,7 +110,7 @@ variable {σ : Type} {p : Pm} {X : MlS → W → St σ → Prop} {g : Gs} {s : S
 theorem mkLam_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {a b : Nat} {T B : Expr} (ha : g.D a = some T) (hb : g.D b = some B) :
     wp (Nm.l_sc_mk p.C (nw 5) (nw a) (nw b) (nw 0)) (Mk p s g (.lam T B)) X s := by
   have ra := h.rows.Rng ha; have rb := h.rows.Rng hb
-  refine sc_mk_wp hY hS h hf (.inl (by decide)) (by decide) ra.ad.1 rb.ad.1 (by decide) (fun n q => ?_) ⟨fun _ _ => ⟨ra.2, rb.2⟩, fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_
+  refine sc_mk_wp hY hS h hf (fun _ _ => rfl) (.inl (by decide)) (by decide) ra.ad.1 rb.ad.1 (by decide) (fun n q => ?_) ⟨fun _ _ => ⟨ra.2, rb.2⟩, fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_
   · have q := q.1 (by decide) (by decide); exact .lam ha hb q.1 q.2
   · cases r with
     | lam h1 h2 _ _ => rw [ha] at h1; rw [hb] at h2; cases h1; cases h2; rfl
@@ -118,7 +118,7 @@ theorem mkLam_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk
 theorem mkPi_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {a b : Nat} {T B : Expr} (ha : g.D a = some T) (hb : g.D b = some B) :
     wp (Nm.l_sc_mk p.C (nw 6) (nw a) (nw b) (nw 0)) (Mk p s g (.forallE T B)) X s := by
   have ra := h.rows.Rng ha; have rb := h.rows.Rng hb
-  refine sc_mk_wp hY hS h hf (.inl (by decide)) (by decide) ra.ad.1 rb.ad.1 (by decide) (fun n q => ?_) ⟨fun _ _ => ⟨ra.2, rb.2⟩, fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_
+  refine sc_mk_wp hY hS h hf (fun _ _ => rfl) (.inl (by decide)) (by decide) ra.ad.1 rb.ad.1 (by decide) (fun n q => ?_) ⟨fun _ _ => ⟨ra.2, rb.2⟩, fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_
   · have q := q.1 (by decide) (by decide); exact .pi ha hb q.1 q.2
   · cases r with
     | pi h1 h2 _ _ => rw [ha] at h1; rw [hb] at h2; cases h1; cases h2; rfl
@@ -126,7 +126,7 @@ theorem mkPi_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk 
 theorem mkLet_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {a b c : Nat} {T V B : Expr} (ha : g.D a = some T) (hb : g.D b = some V) (hc : g.D c = some B) :
     wp (Nm.l_sc_mk p.C (nw 7) (nw a) (nw b) (nw c)) (Mk p s g (.letE T V B)) X s := by
   have ra := h.rows.Rng ha; have rb := h.rows.Rng hb; have rc := h.rows.Rng hc
-  refine sc_mk_wp hY hS h hf (.inl (by decide)) (by decide) ra.ad.1 rb.ad.1 rc.ad.1 (fun n q => ?_) ⟨fun _ _ => ⟨ra.2, rb.2⟩, fun _ => rc.2, fun c => absurd c (by decide)⟩ fun n e r => ?_
+  refine sc_mk_wp hY hS h hf (fun _ _ => rfl) (.inl (by decide)) (by decide) ra.ad.1 rb.ad.1 rc.ad.1 (fun n q => ?_) ⟨fun _ _ => ⟨ra.2, rb.2⟩, fun _ => rc.2, fun c => absurd c (by decide)⟩ fun n e r => ?_
   · have q1 := q.1 (by decide) (by decide); exact .letE ha hb hc q1.1 q1.2 (q.2.1 rfl)
   · cases r with
     | letE h1 h2 h3 _ _ _ => rw [ha] at h1; rw [hb] at h2; rw [hc] at h3; cases h1; cases h2; cases h3; rfl
@@ -134,36 +134,36 @@ theorem mkLet_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk
 theorem mkProj_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {a b i : Nat} {E : Expr} (ha : a < 2 ^ 27) (hi : i < 2 ^ 32) (hb : g.D b = some E) :
     wp (Nm.l_sc_mk p.C (nw 12) (nw a) (nw b) (nw i)) (Mk p s g (.proj (g.A.name a) i E)) X s := by
   have rb := h.rows.Rng hb
-  refine sc_mk_wp hY hS h hf (.inl (by decide)) (by decide) (by omega) rb.ad.1 hi (fun n q => .proj ha hb (q.2.2 (.inl rfl))) ⟨fun _ c => absurd c (by decide), fun c => absurd c (by decide), fun _ => rb.2⟩ fun n e r => ?_
+  refine sc_mk_wp hY hS h hf (fun _ _ => rfl) (.inl (by decide)) (by decide) (by omega) rb.ad.1 hi (fun n q => .proj ha hb (q.2.2 (.inl rfl))) ⟨fun _ c => absurd c (by decide), fun c => absurd c (by decide), fun _ => rb.2⟩ fun n e r => ?_
   cases r with
   | proj _ h1 _ => rw [hb] at h1; cases h1; rfl
 
 theorem mkBvar_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {i : Nat} (hi : i < 2 ^ 32) :
     wp (Nm.l_sc_mk p.C (nw 1) (nw i) (nw 0) (nw 0)) (Mk p s g (.bvar i)) X s := by
-  refine sc_mk_wp hY hS h hf (.inl (by decide)) (by decide) hi (by decide) (by decide) (fun n _ => .bvar) ⟨fun c => absurd c (by decide), fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_
+  refine sc_mk_wp hY hS h hf (fun _ _ => rfl) (.inl (by decide)) (by decide) hi (by decide) (by decide) (fun n _ => .bvar) ⟨fun c => absurd c (by decide), fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_
   cases r; rfl
 
 theorem mkSort_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {l : Nat} (hl : l < g.A.nl) (hi : l < 2 ^ 32) :
     wp (Nm.l_sc_mk p.C (nw 2) (nw l) (nw 0) (nw 0)) (Mk p s g (.sort (g.A.lvl l))) X s := by
-  refine sc_mk_wp hY hS h hf (.inl (by decide)) (by decide) hi (by decide) (by decide) (fun n _ => .sort hl) ⟨fun c => absurd c (by decide), fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_
+  refine sc_mk_wp hY hS h hf (fun _ _ => rfl) (.inl (by decide)) (by decide) hi (by decide) (by decide) (fun n _ => .sort hl) ⟨fun c => absurd c (by decide), fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_
   cases r; rfl
 
 theorem mkConst_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {k ls : Nat} (hk : k < 2 ^ 27) (hl : ls < g.A.nls) (hi : ls < 2 ^ 32) :
     wp (Nm.l_sc_mk p.C (nw 3) (nw k) (nw ls) (nw 0)) (Mk p s g (.const (g.A.name k) (g.A.lvls ls))) X s := by
-  refine sc_mk_wp hY hS h hf (.inl (by decide)) (by decide) (by omega) hi (by decide) (fun n _ => .const hk hl) ⟨fun c => absurd c (by decide), fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_
+  refine sc_mk_wp hY hS h hf (fun _ _ => rfl) (.inl (by decide)) (by decide) (by omega) hi (by decide) (fun n _ => .const hk hl) ⟨fun c => absurd c (by decide), fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_
   cases r; rfl
 
 /-- A variable: the number that comes out is its own. -/
 theorem mkFv_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {k d : Nat} {A : Expr} (hk : k < 2 ^ 32) (hd : g.D d = some A) :
     wp (Nm.l_sc_mk p.C (nw 14) (nw k) (nw d) (nw 0)) (MkN p s g fun n => .fvar n A) X s := by
   have rd := h.rows.Rng hd
-  refine sc_mk_wp hY hS h hf (.inr rfl) (by decide) hk rd.ad.1 (by decide) (fun n q => .fvar hd (q.2.2 (.inr rfl))) ⟨fun _ c => absurd c (by decide), fun c => absurd c (by decide), fun _ => rd.2⟩ fun n e r => ?_
+  refine sc_mk_wp hY hS h hf (fun c => absurd rfl c) (.inr rfl) (by decide) hk rd.ad.1 (by decide) (fun n q => .fvar hd (q.2.2 (.inr rfl))) ⟨fun _ c => absurd c (by decide), fun c => absurd c (by decide), fun _ => rd.2⟩ fun n e r => ?_
   cases r with
   | fvar h1 _ => rw [hd] at h1; cases h1; rfl
 
 theorem mkNat_wp (hY : Hyp p X) (hS : Svc σ p) (h : Inv p s.mem g) (hf : DropOk s.ffi relName) {x : Nat} (hx : x < 2 ^ 32) :
     wp (Nm.l_sc_mk p.C (nw 8) (nw x) (nw 0) (nw 0)) (Mk p s g (.lit (.natVal x))) X s := by
-  refine sc_mk_wp hY hS h hf (.inl (by decide)) (by decide) hx (by decide) (by decide) (fun n _ => .nat) ⟨fun _ c => absurd c (by decide), fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_
+  refine sc_mk_wp hY hS h hf (fun _ _ => rfl) (.inl (by decide)) (by decide) hx (by decide) (by decide) (fun n _ => .nat) ⟨fun _ c => absurd c (by decide), fun c => absurd c (by decide), fun c => absurd c (by decide)⟩ fun n e r => ?_
   cases r; rfl
 end
 

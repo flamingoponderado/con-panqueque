@@ -173,9 +173,9 @@ structure Log (m : W → W) : Prop where
   len : (m (nw 68720001136)).toNat ≤ 2 ^ 26
   at_ : ∀ i, i < (m (nw 68720001136)).toNat → ∃ k, m (nw (246960619520 + 8 * i)) = nw k ∧ k % 4 = 0 ∧ col N0 ≤ k ∧ k < col N1
 
-/-- **The last closed terms made or found**: a slot names a term. -/
+/-- **The last closed terms made or found**: a slot names a term without a free variable. -/
 structure Gch (m : W → W) (D : Nat → Option Expr) : Prop where
-  at_ : ∀ i, i < 131072 → rd m (240518168576 + 4 * i) = 0 ∨ ∃ e, D (rd m (240518168576 + 4 * i)) = some e
+  at_ : ∀ i, i < 131072 → rd m (240518168576 + 4 * i) = 0 ∨ ∃ e, D (rd m (240518168576 + 4 * i)) = some e ∧ rd m (240518168576 + 4 * i) < N3
 
 /-- **The last lists of levels that were instantiated.** -/
 structure Lch (m : W → W) (A : Atoms) : Prop where
@@ -287,7 +287,7 @@ theorem Hsh.congr {T lo nx nx' sh : Nat} (h : Hsh m T lo nx sh) (hx : nx ≤ nx'
 theorem Gch.congr (h : Gch m D) (e : ∀ j, 240518168576 ≤ j → j < 240518692864 → m' (nw j) = m (nw j)) : Gch m' D := ⟨fun i hi => by
   rw [rd_congr (m' := m') (m := m) (k := 240518168576 + 4 * i) (by omega) (e _ (by omega) (by omega))]; exact h.at_ i hi⟩
 
-theorem Gch.mono {D' : Nat → Option Expr} (h : Gch m D) (hD : Le D D') : Gch m D' := ⟨fun i hi => (h.at_ i hi).imp id fun ⟨e, he⟩ => ⟨e, hD _ _ he⟩⟩
+theorem Gch.mono {D' : Nat → Option Expr} (h : Gch m D) (hD : Le D D') : Gch m D' := ⟨fun i hi => (h.at_ i hi).imp id fun ⟨e, he, hl⟩ => ⟨e, hD _ _ he, hl⟩⟩
 
 theorem Lch.congr (h : Lch m A) (e : ∀ j, 240786604032 ≤ j → j < 240786669568 → m' (nw j) = m (nw j)) : Lch m' A := ⟨fun i hi => by
   rw [e (240786604032 + 16 * i) (by omega) (by omega), e (240786604032 + 16 * i + 8) (by omega) (by omega)]; exact h.at_ i hi⟩
