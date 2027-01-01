@@ -277,7 +277,7 @@ theorem Fd_sc_instlv {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 a1 : W) : Fd (�
   unfold Fd; rw [Nm.F_sc_instlv h]; rfl
 
 /-- **`sc_instlv`**: a permanent term at the levels of the instance `i`. -/
-theorem sc_instlv_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Cla R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e i : Nat} {E : Expr} (he : g.D e = some E) (e1 : e < N1) (hi : i < g.A.nin) :
+theorem sc_instlv_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : ClS SLv R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e i : Nat} {E : Expr} (he : g.D e = some E) (e1 : e < N1) (hi : i < g.A.nin) :
     wp (Nm.l_sc_instlv p.C (nw e) (nw i)) (Ans p R φ N g (lf (g.A.inst i) E)) X s := by
   have hC := hY.dm
   have e32 := hA.inv.rows.lt32 he
@@ -292,10 +292,10 @@ theorem sc_instlv_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc
   refine wp_ev f2 (wp_ite (fun c => wp_pure ⟨g, e, rfl, ?_, hA, Up.refl _⟩) fun _ => ?_)
   · rw [lf_none (f3 e1 ((nw_bit0 f1).1 c))]; exact he
   rw [ek]
-  refine wp_retS (scl_get_wp hY hR.clo hA (by omega) he fun w s1 h1 hw => wp_ite (fun c => ?_) fun c => wp_pure ?_)
+  refine wp_retS (scl_get_wp hY hR.clw.clo hA (by omega) he fun w s1 h1 hw => wp_ite (fun c => ?_) fun c => wp_pure ?_)
   · refine wp_upd (st64_nw hC (k := 68720001032) _ (by decide) (by decide) (by decide)) (wp_popS ?_)
     have ev : ∀ k, k < 2 ^ 64 → upd1 s1.mem (nw 68720001032) (nw i) (nw k) = if k = 68720001032 then nw i else s1.mem (nw k) := fun k hk => upd_nw _ _ (by decide) hk
-    refine walk_go hY hR hφ h1 (fun k hk hn => by rw [ev k hk, ite_eq_right fun c => hn (by unfold Par; omega)]) (fun E _ => lf (g.A.inst i) E) (e := lf (g.A.inst i) E) (fun w s' h => h) ?_
+    refine walk_go hY (.inl rfl) hR hφ h1 (fun k hk hn => by rw [ev k hk, ite_eq_right fun c => hn (by unfold Par SLv; omega)]) (fun E _ => lf (g.A.inst i) E) (e := lf (g.A.inst i) E) (fun w s' h => h) ?_
     intro s2 g2 R2 c2 hA2 hW hV hU
     refine wp_seqS (wp_callN hA2.clk (fun _ => sc_lg_wp hctx hY hS c2.clo hφ (i := i) (I := g.A.inst i) (fun m g' h => ⟨?_, ?_, ?_⟩) hW N s2.dec g2 e E hA2.dec (hU.D _ _ he) e1) ?_)
     · rw [(hV m g' h).2.1 _ (by unfold Par; omega) (by decide), ev _ (by decide)]; rfl
@@ -311,6 +311,62 @@ theorem sc_instlv_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc
   · rcases hw with h | ⟨r, rfl, -, -, hr⟩
     · exact absurd h c
     · exact ⟨g, r, rfl, hr, h1, Up.refl _⟩
+
+/-! ## `sc_lv1` -/
+
+theorem Fd_sc_lv1 {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 a1 : W) : Fd (σ := σ) C Nm.prog (nm [115, 99, 95, 108, 118, 49]) [a0, a1] = Nm.l_sc_lv1 C a0 a1 := by
+  unfold Fd; rw [Nm.F_sc_lv1 h]; rfl
+
+noncomputable def lv1P (C : Ctx) (a0 a1 : W) : PM σ W :=
+  PM.ev (fun s => ld8 C s.mem (a0 <<< (4 : Nat) + 12)) fun v =>
+    ((if v = 3 then PM.ev (fun s => ld32 C s.mem (a0 <<< (4 : Nat) + 4)) fun y => (Nm.l_sc_ls C y a1).call (fun w => lcP C a0 w) PM.throw else PM.pure (SR.norm [v, a0, a1])).seqS fun x =>
+      (if x.getD 0 0 = 2 then PM.ev (fun s => ld32 C s.mem (x.getD 1 0 <<< (4 : Nat))) fun y => (Nm.l_linst C y (x.getD 2 0)).call (fun w => lsP C w) PM.throw else PM.pure (SR.norm x)).seqS fun x =>
+        PM.ev (fun s => ld64 C s.mem 68720001032) fun v => PM.ev (fun s => ld64 C s.mem 68720001024) fun v1 => PM.popS (fun vs => vs.tail.tail) ((Nm.l_sc_instlv C (x.getD 1 0) (x.getD 2 0)).call (fun w =>
+          PM.upd (fun m => st64 C m 68720001032 v) (PM.upd (fun m => st64 C m 68720001024 v1) (PM.pure (SR.retv w)))) PM.throw)).retS
+
+theorem sc_lv1_eq {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 a1 : W) : Nm.l_sc_lv1 (σ := σ) C a0 a1 = lv1P C a0 a1 := by
+  have e1 : Nm.l_sc_instlv (σ := σ) C = fun x0 x1 => Fd C Nm.prog (nm [115, 99, 95, 105, 110, 115, 116, 108, 118]) [x0, x1] := by funext x0 x1; exact (Fd_sc_instlv h _ _).symm
+  have e2 : Nm.l_sc_ls (σ := σ) C = fun x0 x1 => Fd C Nm.prog (nm [115, 99, 95, 108, 115]) [x0, x1] := by funext x0 x1; exact (Fd_sc_ls h _ _).symm
+  have e3 : Nm.l_linst (σ := σ) C = fun x0 x1 => Fd C Nm.prog (nm [108, 105, 110, 115, 116]) [x0, x1] := by funext x0 x1; exact (Fd_li h _ _).symm
+  unfold lv1P lcP lsP
+  conv => rhs; rw [e1, e2, e3]
+  rfl
+
+/-- **`sc_lv1`**: the same inside of another walk, whose parameters are put back. -/
+theorem sc_lv1_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hR : Clw R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e i : Nat} {E : Expr} (he : g.D e = some E) (e1 : e < N1) (hi : i < g.A.nin) :
+    wp (Nm.l_sc_lv1 p.C (nw e) (nw i)) (Ans p R φ N g (lf (g.A.inst i) E)) X s := by
+  have hC := hY.dm
+  rw [sc_lv1_eq hctx]
+  unfold lv1P
+  obtain ⟨t, t256, ht, t3, t2, -⟩ := hA.inv.rdTg hC he
+  have n3 : nw t = 3 ↔ t = 3 := nw_iff (b := 3) (by omega) (by decide)
+  have n2 : nw t = 2 ↔ t = 2 := nw_iff (b := 2) (by omega) (by decide)
+  refine wp_ev ht (wp_retS (wp_seqS (wp_ite (fun c3 => ?_) fun c3 => wp_pure ?_)))
+  · obtain ⟨c, us, rfl⟩ := t3.1 (n3.1 c3)
+    obtain ⟨-, a, ls, -, r2, -, l1, -, -, rfl⟩ := hA.inv.rdConst hC he
+    exact wp_ev r2 (lc_wp hctx hY hS hR.clo hφ hA he l1 hi fun w s' h => h)
+  show wp (PM.seqS _ _) _ X _
+  refine wp_seqS (wp_ite (fun c2 => ?_) fun c2 => wp_pure ?_)
+  · obtain ⟨u, rfl⟩ := t2.1 (n2.1 c2)
+    obtain ⟨-, l, r1, l1, -, rfl⟩ := hA.inv.rdSort hC he
+    exact wp_ev r1 (ls_wp hY hS hR.clo hφ hA l1 hi fun w s' h => h)
+  refine wp_ev (ld64_nw hC (k := 68720001032) (by decide) (by decide) (by decide)) (wp_ev (ld64_nw hC (k := 68720001024) (by decide) (by decide) (by decide)) (wp_popS ?_))
+  refine wp_callN (Q' := Ans p (fun m g' => Sta s.mem m g g' ∧ ∀ k, Par k → ¬ SLv k → m (nw k) = s.mem (nw k)) φ N g (lf (g.A.inst i) E)) hA.clk (fun _ => sc_instlv_wp (s := s.dec) hctx hY hS (fun m m' g1 g2 h1 h2 h3 => ⟨h1.1.trans h2, fun k hk hn => (h3 k hk hn).trans (h1.2 k hk hn)⟩) hφ
+    ⟨hA.inv, ⟨Sta.refl _ _, fun _ _ _ => rfl⟩, hA.ffi, hA.dec.clk⟩ he e1 hi) ?_
+  rintro _ s1 hc ⟨g1, r, rfl, r1, r2, r3⟩
+  refine wp_upd (st64_nw hC (k := 68720001032) _ (by decide) (by decide) (by decide)) (wp_upd (st64_nw hC (k := 68720001024) _ (by decide) (by decide) (by decide)) (wp_pure ?_))
+  generalize hm : upd1 (upd1 s1.mem (nw 68720001032) (s.mem (nw 68720001032))) (nw 68720001024) (s.mem (nw 68720001024)) = mm
+  have ev : ∀ k, k < 2 ^ 64 → mm (nw k) = if k = 68720001024 then s.mem (nw 68720001024) else if k = 68720001032 then s.mem (nw 68720001032) else s1.mem (nw k) := fun k hk => by rw [← hm, upd_nw _ _ (by omega) hk, upd_nw _ _ (by omega) hk]
+  obtain ⟨i1, i2⟩ := r2.inv.par (m' := mm) hY.fr hC fun k hk hn => by rw [ev k hk, ite_eq_right fun c => hn (by unfold Par; omega), ite_eq_right fun c => hn (by unfold Par; omega)]
+  refine ⟨g1, r, rfl, r1, ⟨i1, hR _ _ _ _ hA.r ⟨r2.r.1.trans i2, fun k hk => ?_⟩, r2.ffi, r2.clk⟩, r3⟩
+  show mm (nw k) = s.mem (nw k)
+  rw [ev k (by unfold Par at hk; omega)]
+  by_cases c1 : k = 68720001024
+  · subst c1; rfl
+  · rw [ite_eq_right c1]
+    by_cases c2 : k = 68720001032
+    · subst c2; rfl
+    · rw [ite_eq_right c2]; exact r2.r.2 k hk (by unfold SLv; omega)
 end
 
 end ConPanqueque.Lift.Sh
@@ -320,3 +376,4 @@ end ConPanqueque.Lift.Sh
 #print axioms ConPanqueque.Lift.Sh.lgB_wp
 #print axioms ConPanqueque.Lift.Sh.sc_lg_wp
 #print axioms ConPanqueque.Lift.Sh.sc_instlv_wp
+#print axioms ConPanqueque.Lift.Sh.sc_lv1_wp

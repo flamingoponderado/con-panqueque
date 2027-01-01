@@ -174,13 +174,20 @@ def Clw (R : (W → W) → Gs → Prop) : Prop := ∀ m m' g g', R m g → Stw m
 theorem Clw.clo {R : (W → W) → Gs → Prop} (h : Clw R) : Clo R := fun m m' g g' h1 h2 => h m m' g g' h1 h2.stw
 theorem Cla.clw {R : (W → W) → Gs → Prop} (h : Cla R) : Clw R := fun m m' g g' h1 h2 => h m m' g g' h1 h2.toSta
 
+/-- `R` is closed under steps with walks that set only the parameters in `S`. -/
+def ClS (S : Nat → Prop) (R : (W → W) → Gs → Prop) : Prop := ∀ m m' g g', R m g → Sta m m' g g' → (∀ k, Par k → ¬ S k → m' (nw k) = m (nw k)) → R m' g'
+theorem ClS.clw {S : Nat → Prop} {R : (W → W) → Gs → Prop} (h : ClS S R) : Clw R := fun m m' g g' h1 h2 => h m m' g g' h1 h2.toSta fun k hk _ => h2.par k hk
+theorem Cla.cls {S : Nat → Prop} {R : (W → W) → Gs → Prop} (h : Cla R) : ClS S R := fun m m' g g' h1 h2 _ => h m m' g g' h1 h2
+/-- The parameters of the walk that puts in levels. -/
+def SLv (k : Nat) : Prop := k = 68720001024 ∨ k = 68720001032
+
 /-- **A walk is begun**, the parameters set (`m1`); what it answers holds of the state before. -/
-theorem walk_go (hY : Hyp p X) (hR : Cla R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {m1 : W → W} (hm : ∀ k, k < 2 ^ 64 → ¬ Par k → m1 (nw k) = s.mem (nw k)) (f : Expr → Nat → Expr) {e : Expr} {Q : SR → St σ → Prop} {x : List W} {K : List W → PM σ SR}
+theorem walk_go (hY : Hyp p X) {S : Nat → Prop} (hS0 : S 68720001024) (hR : ClS S R) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) {m1 : W → W} (hm : ∀ k, k < 2 ^ 64 → ¬ (Par k ∧ S k) → m1 (nw k) = s.mem (nw k)) (f : Expr → Nat → Expr) {e : Expr} {Q : SR → St σ → Prop} {x : List W} {K : List W → PM σ SR}
     (hQ : ∀ w s', Ans p R φ N g e w s' → Q (.retv w) s')
     (hK : ∀ (s2 : St σ) (g2 : Gs) (R2 : (W → W) → Gs → Prop), Clw R2 → At p R2 φ N s2 g2 → Wkg R2 (g.gn + 1) f → (∀ m g', R2 m g' → Sta s.mem m g g' ∧ (∀ k, Par k → k ≠ 68720001024 → m (nw k) = m1 (nw k)) ∧ g'.op = g.op ∧ (OpnS s.mem g.op → OpnS m g.op)) → Up g g2 →
       wp (K x) (fun r s' => ∃ w, r = .retv w ∧ Ans p R2 φ N g2 e w s') X s2) :
     wp (((Nm.l_sc_walk p.C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS K) Q X { s with mem := m1 } := by
-  obtain ⟨i1, a1⟩ := hA.inv.par (m' := m1) hY.fr hY.dm hm
+  obtain ⟨i1, a1⟩ := hA.inv.par (m' := m1) hY.fr hY.dm fun k hk hn => hm k hk fun c => hn c.1
   refine wp_seqS (wp_callN (s := { s with mem := m1 }) (Q' := fun _ s' => Inv p s'.mem (g.walk (mng f)) ∧ Sta m1 s'.mem g (g.walk (mng f)) ∧ s'.ffi = s.ffi ∧ s'.mem (nw 68720001024) = nw (g.gn + 1) ∧
     ∀ k, k < 2 ^ 64 → k ≠ 68720001024 → k ≠ 68720001104 → s'.mem (nw k) = m1 (nw k)) hA.clk (fun _ => sc_walk_wp (s := St.dec { s with mem := m1 }) hY i1 (hφ.same hA.ffi) (mng f)) fun _ s2 hc2 ⟨i2, a2, f2, e2, o2⟩ => wp_pure ?_)
   have hst : ∀ m g', Stw s2.mem m (g.walk (mng f)) g' → Sta s.mem m g g' := fun m g' h => (a1.trans a2).trans h.toSta
@@ -188,7 +195,9 @@ theorem walk_go (hY : Hyp p X) (hR : Cla R) (hφ : DropOk φ relName) {s : St σ
     (fun m g' h => ⟨by rw [h.par _ (.inl rfl)]; exact e2, by rw [h.wk (g.gn + 1) (Nat.le_refl _)]; exact if_pos rfl⟩) (fun m g' h => ⟨hst m g' h, fun k h1 h2 => ?_, h.op, (hst m g' h).ops hA.inv.opn⟩) ⟨Le.refl _, Atoms.Ext.refl _⟩).imp ?_ fun _ _ _ x => x
   · rw [h.par k h1]; exact o2 k (by unfold Par at h1; omega) h2 (by unfold Par at h1; omega)
   · rintro _ s3 ⟨w, rfl, g3, r, rfl, h1, h2, h3⟩
-    exact hQ _ _ ⟨g3, r, rfl, h1, ⟨h2.inv, hR _ _ _ _ hA.r (hst _ _ h2.r), h2.ffi, h2.clk⟩, ⟨h3.D, h3.A⟩⟩
+    refine hQ _ _ ⟨g3, r, rfl, h1, ⟨h2.inv, hR _ _ _ _ hA.r (hst _ _ h2.r) (fun k hk hn => ?_), h2.ffi, h2.clk⟩, ⟨h3.D, h3.A⟩⟩
+    have k0 : k ≠ 68720001024 := fun c => hn (by rw [c]; exact hS0)
+    rw [h2.r.par k hk, o2 k (by unfold Par at hk; omega) k0 (by unfold Par at hk; omega)]; exact hm k (by unfold Par at hk; omega) fun c => hn c.2
 
 theorem plc_some {op : List Nat} {n i j : Nat} (h : plc op n i = some j) : op.idxOf i < op.length ∧ op.length ≤ op.idxOf i + n ∧ op[op.idxOf i]? = some i ∧ j = op.length - 1 - op.idxOf i := by
   unfold plc at h
@@ -236,7 +245,7 @@ theorem sc_abs_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ
     refine wp_upd (st64_nw hC (k := 68720001032) _ (by decide) (by decide) (by decide)) (wp_upd (st64_nw hC (k := 68720001128) _ (by decide) (by decide) (by decide)) ?_)
     generalize hm : upd1 (upd1 s1.mem (nw 68720001032) (nw (g.op.length - n))) (nw 68720001128) (nw mn) = mm
     have ev : ∀ k, k < 2 ^ 64 → mm (nw k) = if k = 68720001128 then nw mn else if k = 68720001032 then nw (g.op.length - n) else s1.mem (nw k) := fun k hk => by rw [← hm, upd_nw _ _ (by omega) hk, upd_nw _ _ (by omega) hk]
-    refine walk_go hY hR hφ hA1 (fun k hk hn => by rw [ev k hk, ite_eq_right fun c => hn (by unfold Par; omega), ite_eq_right fun c => hn (by unfold Par; omega)]) (absF (plc g.op n)) (e := absF (plc g.op n) E 0) (fun w s' h => h) ?_
+    refine walk_go hY (S := Par) (.inl rfl) hR.cls hφ hA1 (fun k hk hn => have hn := fun c => hn ⟨c, c⟩; by rw [ev k hk, ite_eq_right fun c => hn (by unfold Par; omega), ite_eq_right fun c => hn (by unfold Par; omega)]) (absF (plc g.op n)) (e := absF (plc g.op n) E 0) (fun w s' h => h) ?_
     intro s2 g2 R2 c2 hA2 hW hV hU
     refine wp_callN hA2.clk (fun _ => sc_ag_wp hctx hY hS c2.clo hφ (op := g.op) (n := n) (mn := mn) ⟨fun m g' h => ⟨(hV m g' h).2.2.1, (hV m g' h).2.2.2 (by rw [hm1]; exact ho)⟩, fun m g' h => ?_, fun m g' h => ?_, hle, ⟨m1, m2⟩, ⟨hn, hl.2⟩⟩ hW N s2.dec g2 0 e E hA2.dec (hU.D _ _ he) (by omega)) fun w s' _ h => wp_pure ⟨w, rfl, h⟩
     · rw [(hV m g' h).2.1 _ (by unfold Par; omega) (by decide), ev _ (by decide)]; rfl
