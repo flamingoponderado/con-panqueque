@@ -249,7 +249,8 @@ static void finish(void) {
           and it passes a[0] = k, a[1] = m (anything else ends the process).  The answer: a[1] = k; a[0] = 1: this process checks position k; 0: another process does; 2: stop: every
           position from k on that this process knows is another's, or some process failed.
    Workers are forked by the first process, in any of the three calls, while fewer than NM_JOBS run and
-   enough positions are left.  Positions are handed out in increasing order, NM_BLOCK neighbours at a time
+   enough positions are left.  Positions are handed out in increasing order, a block of neighbours at a time: large
+   blocks first, then smaller ones (a 4 x NM_JOBS-th of what is left, at least NM_BLOCK)
    (neighbouring records share values in a process's region), from one counter in a shared page, to a
    process only below its own m; so when the first process is told to stop, every position below its m has
    been answered 1 by exactly one process, unless the pool stops early.
@@ -270,7 +271,7 @@ static struct pool_shared *pool_sh;
 static pid_t pool_kid[POOL_MAX];               /* 0: ended */
 static int pool_me, pool_ids = 1, pool_live, pool_bad, pool_noearly, pool_spawned, pool_early;
 static long pool_jobs = -1;
-static unsigned long pool_own, pool_n, pool_k, pool_lo, pool_hi, pool_block = 64, pool_div = 2, pool_min = 8;
+static unsigned long pool_own, pool_n, pool_k, pool_lo, pool_hi, pool_block = 64, pool_guide = 4, pool_div = 2, pool_min = 8;
 /* NM_POOLSTAT=1 (measurement only): wall and CPU seconds of each process at some points */
 static void pool_stat(const char *w) {
   static int on = -1; static double t0; if (on < 0) on = getenv("NM_POOLSTAT") != NULL;
@@ -288,6 +289,7 @@ static int pool_on(void) {
     /* a process costs about a millisecond (its page tables, the stores it writes again): one for each MiB of input */
     if (!getenv("NM_ALLJOBS")) { long most = *(uint64_t *)GLOB >> 20; if (most < 1) most = 1; if (pool_jobs > most) pool_jobs = most; }
     if ((e = getenv("NM_BLOCK")) && strtol(e, NULL, 10) > 0) pool_block = strtoul(e, NULL, 10);
+    if ((e = getenv("NM_GUIDE"))) pool_guide = strtoul(e, NULL, 10);
     if ((e = getenv("NM_DIV"))) pool_div = strtoul(e, NULL, 10);
     if ((e = getenv("NM_MIN"))) pool_min = strtoul(e, NULL, 10);
     pool_noearly = getenv("NM_NOEARLY") != NULL;
@@ -389,7 +391,11 @@ void fficlaim(unsigned char *c, long clen, unsigned char *a, long alen) {
     if (k >= pool_hi) {
       if (!pool_me) pool_top_up();
       pool_lo = __atomic_load_n(&pool_sh->next, __ATOMIC_SEQ_CST);
-      do pool_hi = pool_lo + pool_block < pool_n ? pool_lo + pool_block : pool_n;
+      do {
+        unsigned long b = pool_guide && pool_lo < pool_n ? (pool_n - pool_lo) / (pool_jobs * pool_guide) : 0;
+        if (b < pool_block) b = pool_block;
+        pool_hi = pool_lo + b < pool_n ? pool_lo + b : pool_n;
+      }
       while (pool_lo < pool_n && pool_sh->failed == ~0UL && !__atomic_compare_exchange_n(&pool_sh->next, &pool_lo, pool_hi, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST));
       if (pool_lo >= pool_n || pool_sh->failed != ~0UL) { pool_lo = pool_n; pool_hi = 0; }
     }
@@ -751,16 +757,18 @@ int main(int argc, char **argv) {
       madvise((void *)(end + (2UL << 20)), (stack & ~0x1FFFFFUL) - (2UL << 20), MADV_HUGEPAGE);   /* (its lowest word is written at the start) */
       /* the first 2 MiB of these are written by every input with something to check: the rows of the values (4 GiB,
          2 GiB), the frames' rows (134), the tables of the values, frames and memo rows and these rows (2 GiB apart
-         from 169 GiB on, 258 MiB behind their start) */
+         from 169 GiB on, 258 MiB behind their start).  (An input below 64 KiB mostly needs little of them, and giving
+         out a large page takes longer than that: only the values' second rows, the frames' rows and the first table) */
       static const unsigned first2[] = {2 * 512, 4 * 512, 134 * 512, 169 * 512 + 129, 171 * 512 + 129, 173 * 512 + 129, 175 * 512 + 129};
       for (size_t i = 0; i < sizeof first2 / sizeof *first2; i++) {
+        if (st.st_size < 65536 && (i < 1 || i > 3)) continue;
         unsigned long a = (unsigned long)first2[i] << 21;
         madvise((void *)a, 2UL << 20, MADV_HUGEPAGE);
         if (i >= 3 && i < 6) thp_touch(a, a + 1);
       }
-      /* larger inputs: the spines and the nodes' hash table; from 1 MiB on also the rows of the nodes and of the
-         input's numbers for them */
-      static const unsigned char full[] = {32, 99, 131, 133};
+      /* larger inputs: the spines and the nodes' hash table; from 1 MiB on also the rows of the nodes, of the
+         input's numbers for them, and of the core on shared terms (232) */
+      static const unsigned char full[] = {32, 99, 131, 133, 232};
       if (st.st_size >= 65536) for (size_t i = 0; i < (st.st_size >= (1L << 20) ? sizeof full : 2); i++) madvise((void *)((unsigned long)full[i] << 30), 2UL << 20, MADV_HUGEPAGE);
       /* (one process: 2 MiB of the hash table hold the nodes of about 1 MiB of input; before a fork they would be copied) */
       if (st.st_size >= (512L << 10) && st.st_size < (2L << 20)) thp_touch(99UL << 30, (99UL << 30) + (st.st_size >= (1L << 20) ? 4UL << 20 : 1));

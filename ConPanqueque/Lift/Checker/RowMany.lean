@@ -28,7 +28,7 @@ variable {hctx : CtxOK C Nm.prog Nm.exns} {hA : DomAll C} {hX : ∀ s, X (nm [69
 theorem FInv.many (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c0) (hφ : SameF s.ffi s'.ffi) {a' : Atoms} {ct' : CTab} {cfg' : LitCfg}
     (hm : ∀ q, ¬ InsV q → ¬ LlOwn q → s'.mem q = s.mem q) (hmore : MoreLs fs.atoms a') (hR : RepsN C S' s'.mem a') (hSk : S'.keep = S.keep) (hSf : S'.fe = s'.mem)
     (hct : CtTab C S' Lp' Rl' nn s'.mem I a' ct') (hmo : CtMore Lp' ct') (hcn : CtNew C s.mem s'.mem fs ct') (ok : CtOK' env' ct' cfg' fs.atoms fs.nodes)
-    (hcfg : CfgTab C s'.mem s'.ffi a' cfg' ct') (hL : LitI s'.mem fs.atoms env') (hcin : CinC C s'.mem) (hle : EnvLe env env') (hrul : RulB C s'.mem Rl' ct') (hcxn : (s'.mem 68719476816).toNat ≤ 2 ^ 28) :
+    (hcfg : CfgTab C s'.mem s'.ffi a' cfg' ct') (hL : LitI s'.mem fs.atoms env') (hcin : CinC C s'.mem) (hle : EnvLe env env') (hlt : NM.EnvLeT env env') (hrul : RulB C s'.mem Rl' ct') (hcxn : (s'.mem 68719476816).toNat ≤ 2 ^ 28) :
     FInv hctx hA hX slot cmp B nnm env' S' Lp' Rl' nn ty b s' I (feSt ct' cfg' a' fs) g l c0 := by
   have hw := h.pre.wf
   have le : ∀ {q : W}, LlOwn q → (68719476752 ≤ q.toNat ∧ q.toNat < 68719476784) ∨ (68719480832 ≤ q.toNat ∧ q.toNat < 68719481152) ∨
@@ -41,7 +41,7 @@ theorem FInv.many (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
     obtain ⟨Sv, F, hM⟩ := hp0.evm.mach
     have cap := hp0.evm.nod.cap
     refine EPre.front (envN_of hA) h.pre hφ (fun q q1 q2 q3 => ?_) (hp0.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl fun q hq' => ?_) hmore.ext hR hct ⟨hcfg, fun q _ => by rw [hSf]⟩ hmo hcn fun q => ?_
-    · unfold AreaG at q1; unfold AreaCt at q2
+    · unfold AreaGc at q1; unfold AreaCt at q2
       exact hm q (by unfold InsV; omega) fun x => q3 (.inr (.inl x.ls))
     · unfold AreaN at hq'
       exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
@@ -69,7 +69,7 @@ theorem FInv.many (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
   have hres : ∀ t : Expr, t.constsResolve env = true → t.constsResolve env' = true := fun _ x =>
     Expr.constsResolve_of_find (fun n hn => by cases e : env.find? n with | none => rw [e] at hn; exact nomatch hn | some ci => rw [hle n ci e]; rfl) x
   have hF : FrS C s'.mem a' B env' := by
-    refine (h.fr.sameL hA h.bB (fun q hq' hn => ?_) hK hres hL).atoms ?_ (fun _ _ => Nd.den_back2 zz hden hxc (cutN_ext _ _)) hnm
+    refine (h.fr.sameL hA h.bN (fun q hq' hn => ?_) hK hres hL).atoms ?_ (fun _ _ => Nd.den_back2 zz hden hxc (cutN_ext _ _)) hnm
     · rcases hq' with x | x | x | x | x
       · exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
       · exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
@@ -135,7 +135,7 @@ theorem FInv.many (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
     nd := by
       obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd
       have hx := hmore.ext
-      exact ⟨cnt, ps, n, P, sl, hn, q.move hA (fun q hq => by have := hq.num; exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)) (fun q q1 q2 => .inl (mn q q1 q2)) hnm ⟨hx.nl, hx.lvl⟩ ⟨hx.nls, hx.lvls⟩
+      exact ⟨cnt, ps, n, P, sl, hn, q.move hA (fun q hq => by have := hq.num; exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)) (fun q q1 q2 => .inl (mn q q1 (by omega))) hnm ⟨hx.nl, hx.lvl⟩ ⟨hx.nls, hx.lvls⟩
         (fun N t hd => mn' (hbk N t hd)) hF.dep.ok hres⟩
     z := zz
     cano := h.cano.mem mn
@@ -145,7 +145,8 @@ theorem FInv.many (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
     stat := h.stat.same hφ
     xo := h.xo.keep hA fun q hq => by unfold XoR at hq; exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
     rul := hrul
-    cxn := hcxn }
+    cxn := hcxn
+    core := h.core.step (fun q hq => by unfold CoreW at hq; exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)) hlt (.of hmore.ext) (Nat.le_refl _) fun _ _ q => (Nd.den_mem mn q).keep hmore.ext (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩ }
 end
 end ConPanqueque.Lift.Front
 #print axioms ConPanqueque.Lift.Front.FInv.many

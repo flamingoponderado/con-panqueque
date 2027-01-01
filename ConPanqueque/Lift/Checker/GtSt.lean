@@ -56,7 +56,7 @@ variable {G : Gx σ C X} {g : State} {s s' : St σ} {V : Type w} [ConLeche.SetTh
 /-- A model node. -/
 theorem Bst.dn (Q : Bst G g s) {n : Nat} (hn : n < Q.nn) : Q.D (Q.I.N n) (absN Q.fs.atoms Q.fs.nodes n) := by
   obtain ⟨cells, hp0, -⟩ := Q.inv.pre.far
-  have hB := Q.inv.bB
+  have hB := Q.inv.bN
   exact den_of_rep G.hA hp0.evm.nod Q.inv.pre.wf.nodes (fun n q => ⟨by have := Q.inv.hi n q; omega, Q.inv.hi n q⟩) Q.inv.mono n hn
 
 /-- The table of constants. -/

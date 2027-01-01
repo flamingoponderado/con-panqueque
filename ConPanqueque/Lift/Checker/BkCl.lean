@@ -67,7 +67,7 @@ theorem LpB.chk {m m' : W → W} {p n : W} {L : List W} (h : LpB C m p n L) (hc 
   refine (ld32_congr (by rw [ad4_toNat (by omega)]; omega) ?_).trans (h.ids.2 i hi)
   rcases hc _ (fun q => h.st i hi (.inl q)) (fun q => h.st i hi (.inr (.inl q))) with e | ⟨a1, a2, -⟩
   · exact e
-  · exact absurd (.inr (.inr ⟨a1, a2⟩)) (h.st i hi)
+  · exact absurd (.inr (.inr ⟨a1, by omega⟩)) (h.st i hi)
 
 /-- The level parameters of the terms. -/
 structure LpR (lpp nlp : W) (Lp : List W) (g : State) (s : St σ) (_ : Bst G g s) : Prop where

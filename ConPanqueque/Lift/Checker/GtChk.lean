@@ -33,7 +33,7 @@ theorem Bst.chk (Q : Bst G g s) (hφ : SameF s.ffi s'.ffi) (hs : ChkStep s.mem s
   ⟨{ Q with S := { Q.S with fe := s'.mem }, inv := Q.inv.step hφ hs.p hF }, ⟨hφ, rfl, fun _ _ h => h, fun _ _ h => (Nd.den_p G.hA hs.p).2 h, fun _ h => ⟨h, rfl⟩, fun q _ q3 _ => by
     rcases hs q (fun x => q3 (.inl x)) (fun x => q3 (.inr (.inl x))) with e | ⟨a, b, -⟩
     · exact e
-    · exact absurd (.inr (.inr ⟨a, b⟩)) q3, Nat.le_refl _, fun _ _ => rfl, fun _ _ => rfl, fun _ h => ⟨h, rfl⟩, fun _ h => ⟨h, rfl⟩⟩, rfl, rfl⟩
+    · exact absurd (.inr (.inr ⟨a, by omega⟩)) q3, Nat.le_refl _, fun _ _ => rfl, fun _ _ => rfl, fun _ h => ⟨h, rfl⟩, fun _ h => ⟨h, rfl⟩⟩, rfl, rfl⟩
 
 theorem Bst.nid (Q : Bst G g s) {w : W} {t : Expr} (hd : Q.D w t) (hf : t.hasFvar = false) : ∃ n, n < Q.nn ∧ Q.I.N n = w ∧ absN Q.fs.atoms Q.fs.nodes n = t := Q.inv.ix hd hf
 
@@ -60,27 +60,20 @@ theorem Bst.syn (Q : Bst G g s) {w : W} {t : Expr} (hd : Q.D w t) : wp (Fd C Nm.
 universe w
 /-- **The engine's check of a closed statement.** -/
 theorem Bst.check (V : Type w) [ConLeche.SetTheory V] (Q : Bst G g s) (Y : Gy G) {c0 a b : W} {stmt proof : Expr} (ha : Q.D a stmt) (hb : Q.D b proof) (h1 : ClB G.env stmt) (h2 : ClB G.env proof) :
-    wp (Fd C Nm.prog (nm [110, 109, 95, 99, 104, 101, 99, 107]) [c0, a, b, 3]) (fun _ s' => ∃ (g' : State) (Q' : Bst G g' s') (sg : List NM.L2.Snap), Q.Le NoW Q' ∧ QP2 V G.env g g' [sg] fun m => NM.Thm m.M stmt) X s := by
+    wp (Fd C Nm.prog (nm [110, 109, 95, 99, 104, 101, 99, 107]) [c0, a, b, 3]) (fun _ s' => ∃ (g' : State) (Q' : Bst G g' s') (sg : List (List NM.L2.Snap)), Q.Le NoW Q' ∧ QP2 V G.env g g' sg fun m => NM.Thm m.M stmt) X s := by
   obtain ⟨tn, ht, rfl, e1⟩ := Q.nid ha h1.nofvar
   obtain ⟨vn, hv, rfl, e2⟩ := Q.nid hb h2.nofvar
   have h := Q.inv
   unfold Fd
   rw [Nm.F_nm_check G.hctx]
-  refine (nm_check_wp (hctx := G.hctx) (hX := G.hE 11) G.hA Y.hcmp Y.hz (G.hE 1) Y.hPr h.pre h.lt h.inj h.stat.stat ht hv).imp (fun _ s7 a => ?_) fun _ _ _ x => x
-  obtain ⟨a1, fs0, fs', I', ty', b', c', a2, ⟨a3, a4, a5, a6⟩, a7, a8, a9, a10, a11, a12, a13, a14⟩ := a
-  obtain ⟨o1, o2⟩ := h.after (fs' := fs0) a3 a4 a5 a6
-  obtain ⟨N, seg, mh, mhl, a7⟩ := a7
+  refine (check_wp h Y.hcmp Y.hz G.hE ht hv (by rw [e1]; exact h1.nofvar) (by rw [e2]; exact h2.nofvar)).imp (fun _ s7 a => ?_) fun _ _ _ x => x
+  obtain ⟨a1, a14, f, fs', I', ty', b', c', ck, a8, a9, a10, a11, a12, a13⟩ := a
   obtain ⟨nm0, hg⟩ := NM.L2.header_num h1
-  have r : Rec2G (lvlOps Q.slot) (lvlInst Q.slot) litOps lvlLo G.cmp G.env fs0 fs' ⟨nm0, [], stmt⟩ proof true seg :=
-    ⟨hg, ⟨h2.loose, h2.nofvar, h2.lps, h2.resolve⟩, tn, vn, N, N, N, mh ++ [], o1, by rw [← e1]; exact o2 tn ht, by rw [← e2]; exact o2 vn hv, a7 (N, N) (Nat.le_refl _) (Nat.le_refl _) []⟩
-  have bg := h.near.bnd a2
-  have cr := r.carry (lvlOps_ok _) (lvlOps_keepsInj _) (lvlInst_ok _) litOps_ok lvlLo_ok Y.hcmp (by
-    obtain ⟨t, hc⟩ := h.car
-    obtain ⟨hI0, t0, -, -, hT0⟩ := bg.rel hc
-    exact ⟨t0, hI0, G.env, .refl _, hT0⟩)
-  have h7 := h.check a1 a14 a8 a9 a10 a11 a12 a13 cr
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s7.mem q = s.mem q := fun q q1 q2 => a14 q (by unfold AreaG; omega)
-  refine ⟨fs', { Q with ty := ty', b := b', I := I', fs := fs', l := [], c := c', inv := h7 }, seg, ⟨a1, a8.name, fun _ _ h => h, fun w t hd => ?_, fun j hj => ⟨Nat.lt_of_lt_of_le hj a8.nl, a8.lvl j hj⟩, fun q _ _ hq => a14 q hq, Nat.le_refl _,
+  rw [e1, e2] at ck
+  obtain ⟨⟨sg, vq⟩, cr⟩ := ck.val (V := V) (cv := ⟨nm0, [], stmt⟩) rfl Y.hcmp hg ⟨h2.loose, h2.nofvar, h2.lps, h2.resolve⟩ h.car
+  have h7 := a13 cr
+  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 36507222016 → s7.mem q = s.mem q := fun q q1 q2 => a14 q (by unfold AreaG; omega)
+  refine ⟨fs', { Q with S := { Q.S with fe := f }, ty := ty', b := b', I := I', fs := fs', l := [], c := c', inv := h7 }, sg, ⟨a1, a8.name, fun _ _ h => h, fun w t hd => ?_, fun j hj => ⟨Nat.lt_of_lt_of_le hj a8.nl, a8.lvl j hj⟩, fun q _ _ hq => a14 q hq, Nat.le_refl _,
     fun n _ => by show I'.N n = _; rw [a12], fun n hn => ((h.after a8 a9 a10 a11).2 n hn).2, fun j hj => ⟨Nat.lt_of_lt_of_le hj a8.nls, a8.lvls j hj⟩, fun j hj => ⟨Nat.lt_of_lt_of_le hj a8.nin, a8.inst j hj⟩⟩, ?_⟩
   · -- a term of a node
     show Den C s7.mem fs'.atoms Q.B w t
@@ -97,9 +90,8 @@ theorem Bst.check (V : Type w) [ConLeche.SetTheory V] (Q : Bst G g s) (Y : Gy G)
     obtain ⟨t', ht'⟩ := h.den w lo rr.bd
     have e : t' = t := Den.uniq (ht'.keep (cutN_ext _ _) (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩) hd
     subst e
-    exact (Nd.den_mem mn ht').keep a8 (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩
-  · have q := (QP2.bnd (V := V) (env := G.env) bg).seq (QP2.thm (V := V) (lvlOps_ok _) (lvlOps_keepsInj _) (lvlInst_ok _) litOps_ok lvlLo_ok Y.hcmp ⟨nm0, r⟩)
-    exact q.mono fun m _ x => x.2
+    exact (Nd.den_memB h.bN mn ht').keep a8 (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩
+  · exact vq.mono fun m _ x => NM.Thm.of_rows x.1
 
 /-- The words of the checks. -/
 def GcW (q : W) : Prop := ChW q ∨ q = 68719478888

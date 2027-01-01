@@ -132,7 +132,7 @@ theorem nm_init_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {kee
     (hh : KeepOk s.ffi hugeName) (hX : ∀ s', X (nm [69, 114, 114]) 11 s') :
     wp (Nm.l_nm_init C) (fun _ s' => SameF s.ffi s'.ffi ∧ Started C s.mem s'.mem ∧
       Big.Kept C off len hs keep B lim s'.mem ∧ ∀ a, ¬ InitOwn a → s'.mem a = s.mem a) X s := by
-  have D : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true := hC.glob
+  have D : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true := fun a a1 a2 a3 => hC.glob a a1 a2 (by omega)
   show wp (Nm.s_nm_init C).1 _ _ _
   dsimp only [Nm.s_nm_init]
   refine wp_retS ?_

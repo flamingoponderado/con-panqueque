@@ -63,7 +63,7 @@ theorem ins_fin (h : FInv hctx hA hX slot cmp B nnm env S0 Lp0 Rl0 nn ty b s I f
     obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hc
     exact (hR.fst y hy).2
   refine hM.fin h hm0 hφ ?_ (fun c tc np nf nl e => ?_) (fun c hc => hT.old c fun x => by have := (hin c x).1; omega) ok
-    (CfgTab.anew hcfg.toCfgTab hφ hM.more.ext (fun q hq' hn => ?_) hL h.inj.name ok ho) hL (EnvLe.push hR.fr)
+    (CfgTab.anew hcfg.toCfgTab hφ hM.more.ext (fun q hq' hn => ?_) hL h.inj.name ok ho) hL (EnvLe.push hR.fr) (NM.EnvLeT.push hR.fr fun t ht => List.mem_map.1 (hR.qL t ht))
   · rw [hT.old 0 fun x => (hin 0 x).2 rfl]; exact hmo.zero
   · by_cases hc : c ∈ D.map (·.1)
     · obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hc

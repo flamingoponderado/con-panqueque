@@ -142,7 +142,7 @@ theorem DepC.num {q : W} (h : DepC q) : q.toNat = 68719483224 ∨ q.toNat = 6871
   exact .inr (.inr (.inr (.inr (.inr h))))
 
 /-- **What the resolution walk does to the memory**: it sets `NF_OK` in some nodes, and writes its cells. -/
-def OkStep (m m' : W → W) : Prop := ∀ q, ¬ DepC q → m' q = m q ∨ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36 ∧ q.toNat % 16 = 8 ∧ m' q = m q ||| okB)
+def OkStep (m m' : W → W) : Prop := ∀ q, ¬ DepC q → m' q = m q ∨ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 36507222016 ∧ q.toNat % 16 = 8 ∧ m' q = m q ||| okB)
 
 theorem OkStep.refl (m : W → W) : OkStep m m := fun _ _ => .inl rfl
 
@@ -155,10 +155,10 @@ theorem OkStep.trans {m m' m'' : W → W} (h : OkStep m m') (k : OkStep m' m'') 
   · exact .inr ⟨a, b, c, by rw [k, h]⟩
   · exact .inr ⟨a, b, c, by rw [k, h, or_okB_idem]⟩
 
-theorem OkStep.set (m : W → W) {N : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) : OkStep m (upd1 m (w1A N) (m (w1A N) ||| okB)) := fun q _ => by
+theorem OkStep.set (m : W → W) {N : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2281701376) : OkStep m (upd1 m (w1A N) (m (w1A N) ||| okB)) := fun q _ => by
   by_cases e : q = w1A N
   · subst e
-    have := w1A_toNat h2
+    have := w1A_toNat (N := N) (by omega)
     exact .inr ⟨by omega, by omega, by omega, upd1_self _ _ _⟩
   · exact .inl (upd1_ne _ _ e)
 

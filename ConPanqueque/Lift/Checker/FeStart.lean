@@ -114,7 +114,7 @@ set_option maxHeartbeats 4000000 in
 /-- **`fe_init`**, from a memory without tables from 172603998208 on. -/
 theorem fe_init_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} (hf : DropOk s.ffi relName) (hv : Virgin s.mem 172603998208) (h0 : s.mem 68719483488 = 0) (hz : ∀ q : W, q.toNat % 8 = 0 → 136366260224 ≤ q.toNat → q.toNat < 136366260480 → s.mem q = 0)
     {Q : W → St σ → Prop} (hK : ∀ s', FeI C s.mem s.ffi s' → Q 0 s') : wp (Nm.l_fe_init C) Q X s := by
-  have D : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true := (DomAll.reg hA).glob
+  have D : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true := fun a a1 a2 a3 => (DomAll.reg hA).glob a a1 a2 (by omega)
   dsimp only [Nm.l_fe_init, Nm.s_fe_init]
   iterate 9 refine wp_st64 (D _ (by decide) (by decide) (by decide)) ?_
   refine wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_

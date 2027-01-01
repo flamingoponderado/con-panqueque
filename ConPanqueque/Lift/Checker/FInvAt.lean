@@ -15,11 +15,13 @@ open NM.L2 (State Atoms CTab LitCfg LvlCmp NEnt NRec absN NodesOK CtOK CtOK' kin
 
 variable {σ : Type}
 
-theorem AreaG.nat {q : W} (h : AreaG q) : ¬ AtA q := fun c => by
-  unfold AreaG at h
+theorem AreaGc.nat {q : W} (h : AreaGc q) : ¬ AtA q := fun c => by
+  unfold AreaGc at h
   rcases c with c | c
   · have := c.num; omega
   · have := c.num; have := c.nhl; omega
+
+theorem AreaG.nat {q : W} (h : AreaG q) : ¬ AtA q := AreaGc.nat h.c
 
 theorem cutN_mono {a a' : Atoms} (h : a.Ext a') {N : Nat} : (cutN a N).Ext (cutN a' N) :=
   ⟨h.nl, h.lvl, h.nls, h.lvls, h.nin, h.inst, h.name, fun k x q => ⟨⟨(h.lit k x q.1).1, q.2⟩, (h.lit k x q.1).2⟩⟩
@@ -30,10 +32,11 @@ variable {hctx : CtxOK C Nm.prog Nm.exns} {hA : DomAll C} {hX : ∀ s, X (nm [69
   {Lp : Nat → Nat} {Rl : Nat → W} {nn : Nat} {ty ty' : Gh} {b b' : W} {s s' : St σ} {I I' : IdMap} {fs fs' g : State} {l : List (Nat × Nat)} {c c' : Lsp}
 
 /-- **A new level, list of levels, or literal keeps the invariant.** -/
-theorem FInv.atoms (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) (hφ : SameF s.ffi s'.ffi) (hm : ∀ q, AreaG q → s'.mem q = s.mem q)
+theorem FInv.atoms (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) (hφ : SameF s.ffi s'.ffi) (hmc : ∀ q, AreaGc q → s'.mem q = s.mem q)
     (hx : fs.atoms.Ext fs'.atoms) (hin : fs'.atoms.Inj) (e1 : fs'.nodes = fs.nodes) (e2 : fs'.ct = fs.ct) (e3 : fs'.cfg = fs.cfg) (e5 : fs'.vals = fs.vals) (e6 : fs'.frames = fs.frames) (e7 : fs'.c = fs.c) (e4 : I'.N = I.N)
     (hp : EPre (lvlSvc hctx hA.domL hX slot S) (recSvc hctx hA hX slot S Lp Rl nn cmp l c) nn ty' b s' I' fs') :
     FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty' b s' I' fs' g l c := by
+  have hm : ∀ q, AreaG q → s'.mem q = s.mem q := fun q hq => hmc q hq.c
   have hw := h.pre.wf
   have hnm : fs'.atoms.name = fs.atoms.name := hx.name
   have okc : NodesOK fs.atoms fs.nodes := hw.nodes
@@ -64,18 +67,19 @@ theorem FInv.atoms (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I f
   have zz : ld8 C s'.mem ((2147483648 : W) <<< (4 : Nat) + 12) = some 0 :=
     (ld8_congr (hm _ (by unfold AreaG; have e : (align8 ((2147483648 : W) <<< (4 : Nat) + 12)).toNat = 34359738376 := by decide
                          omega))).trans h.z
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => hm q (by unfold AreaG; omega)
+  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => hmc q (by unfold AreaGc; omega)
   have hden : Nd.DenC C s'.mem fs.atoms B := fun N h1 h2 => (h.dens N h1 h2).imp fun _ => Nd.den_mem mn
   have hbk : ∀ N t, Den C s'.mem fs'.atoms B N t → Den C s'.mem fs.atoms B N t := fun _ _ => Nd.den_back2 zz hden (.refl _) hx
   have mn' : ∀ {N t}, Den C s'.mem fs.atoms B N t → Den C s.mem fs.atoms B N t := Nd.den_mem fun q q1 q2 => (mn q q1 q2).symm
-  have hF : FrS C s'.mem fs'.atoms B env := (h.fr.same hA h.bB (fun q hq => hm q hq.g) hK (fun _ q => q) rfl rfl rfl).atoms hbk (fun _ _ q => q.keep hx (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩) hnm
+  have hF : FrS C s'.mem fs'.atoms B env := (h.fr.same hA h.bN (fun q hq => hm q hq.g) hK (fun _ q => q) rfl rfl rfl).atoms hbk (fun _ _ q => q.keep hx (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩) hnm
   refine ⟨hp, hF, ct, hin, by rw [e1]; exact h.lt, h.nam.move hnm fun q q1 q2 => hm q (by unfold AreaG; omega), by have := h.room; unfold NameRoom at this ⊢; rw [hnm]; exact this,
     h.cin.keep (hm _ (by unfold AreaG; decide)) fun q q1 q2 => hm q (by unfold AreaG; omega), ?_, by rw [e2]; exact h.tbl0, h.bB, by rw [e4]; exact h.hi, by rw [e4]; exact h.mono,
     fun N h1 h2 => (h.den N h1 h2).imp fun _ hd => (Nd.den_mem mn hd).keep (cutN_mono hx) (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩, fun N t hd => by rw [e4]; exact h.sur N t (mn' (hbk N t hd)),
     by
       obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd
-      exact ⟨cnt, ps, n, P, sl, hn, q.move hA (fun q hq => hm q hq.g) (fun q q1 q2 => .inl (mn q q1 q2)) hnm ⟨hx.nl, hx.lvl⟩ ⟨hx.nls, hx.lvls⟩ (fun N t hd => mn' (hbk N t hd)) hF.dep.ok fun _ x => x⟩, zz, h.cano.mem mn, ⟨h.near.atoms.trans hx, fun n e q => by rw [e1]; exact h.near.nodes n e q, e5.trans h.near.vals, e6.trans h.near.frames, e7.trans h.near.c⟩, h.car, h.drop.same hφ, h.stat.same hφ,
-    h.xo.keep hA fun q hq => hm q hq.g, by rw [e2]; exact h.rul.keep (hm _ (by unfold AreaG; decide)), by rw [hm _ (by unfold AreaG; decide)]; exact h.cxn⟩
+      exact ⟨cnt, ps, n, P, sl, hn, q.move hA (fun q hq => hm q hq.g) (fun q q1 q2 => .inl (mn q q1 (by omega))) hnm ⟨hx.nl, hx.lvl⟩ ⟨hx.nls, hx.lvls⟩ (fun N t hd => mn' (hbk N t hd)) hF.dep.ok fun _ x => x⟩, zz, h.cano.mem mn, ⟨h.near.atoms.trans hx, fun n e q => by rw [e1]; exact h.near.nodes n e q, e5.trans h.near.vals, e6.trans h.near.frames, e7.trans h.near.c⟩, h.car, h.drop.same hφ, h.stat.same hφ,
+    h.xo.keep hA fun q hq => hm q hq.g, by rw [e2]; exact h.rul.keep (hm _ (by unfold AreaG; decide)), by rw [hm _ (by unfold AreaG; decide)]; exact h.cxn,
+    h.core.step (fun q hq => hmc q hq.c) (.refl _) (.of hx) (Nat.le_refl _) fun _ _ q => (Nd.den_mem mn q).keep hx (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩⟩
   · intro c0 h0 hk
     rw [e2] at hk ⊢
     rw [typeLeaf_nodes (s := fs) (t := fs') e1]

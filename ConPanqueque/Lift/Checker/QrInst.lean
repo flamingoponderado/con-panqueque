@@ -57,11 +57,6 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop}
 variable {hctx : CtxOK C Nm.prog Nm.exns} {hA : DomAll C} {hX : ∀ s, X (nm [69, 114, 114]) 11 s} {slot : Nat → Nat → Nat} {cmp : LvlCmp} {B nnm : Nat} {env : Env} {S : SPar}
   {Lp : Nat → Nat} {Rl : Nat → W} {nn : Nat} {ty : Gh} {b : W} {s s' : St σ} {I : IdMap} {fs g : State} {l : List (Nat × Nat)} {c0 : Lsp}
 
-theorem FInv.denN (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c0) : ∀ n, n < nn → Den C s.mem fs.atoms B (I.N n) (absN fs.atoms fs.nodes n) := by
-  obtain ⟨cells, hp0, -⟩ := h.pre.far
-  have hB := h.bB
-  exact den_of_rep hA hp0.evm.nod h.pre.wf.nodes (fun n q => ⟨by have := h.hi n q; omega, h.hi n q⟩) h.mono
-
 theorem FInv.pq (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c0) : PqCtx C s.mem fs.atoms fs.nodes I nn B :=
   ⟨h.pre.rep.1, h.fr.par, h.denN⟩
 

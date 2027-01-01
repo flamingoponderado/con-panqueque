@@ -61,7 +61,7 @@ theorem Boot.zz (h : Boot C m0 φ s) (h0 : Blank m0) {q : W} (a : q.toNat % 8 = 
   refine h.z h0 a (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (fun c => ?_) (fun c => ?_) fun c => ?_
   · unfold LbW at c; omega
   · have := c.num; omega
-  · unfold LatW at c; omega
+  · unfold LatW LatW0 ScW at c; omega
 
 /-- Single cells that stay zero. -/
 def zcL : List W := [68719476792, 68719476800, 68719476808, 68719476840, 68719476848, 68719483136, 68719483400, 68719478448, 68719484776, 68719478848, 68719478856, 68719478864, 68719478624]
@@ -74,7 +74,7 @@ theorem Boot.zc (h : Boot C m0 φ s) (h0 : Blank m0) (q : W) (hq : q ∈ zcL := 
     h.z h0 q3 (by omega) (by omega) (by omega) (by omega) hx2 hx3 (by omega) q4 q5 q6
   simp only [zcL, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  all_goals exact go _ (by decide) (by decide) (by decide) (by unfold LbW; decide) (fun c => absurd c.num (by decide)) (by unfold LatW; decide) (by decide) (by decide)
+  all_goals exact go _ (by decide) (by decide) (by decide) (by unfold LbW; decide) (fun c => absurd c.num (by decide)) (by unfold LatW LatW0 ScW; decide) (by decide) (by decide)
 
 theorem Boot.z32 (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) {q : W} (a : q.toNat % 4 = 0)
     (r : (2 ^ 33 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (86973087760 ≤ q.toNat ∧ q.toNat < 114890375168) ∨ (114890375176 ≤ q.toNat ∧ q.toNat < 115964116992) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 136366260224) ∨ (136367312928 ≤ q.toNat ∧ q.toNat < 138512695296) ∨ (300647711232 ≤ q.toNat ∧ q.toNat < 300647776256) ∨
@@ -223,7 +223,7 @@ theorem Boot.pre (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : Dom
       (.of (.zero (fun q q8 hq => by have := AreaMa.num hq; exact hA q q8 (by omega) (by omega)) (fun q q8 hq q1 => by
         have hq := AreaMa.num hq
         have q1 : q.toNat ≠ 68719479296 := fun x => q1 (BitVec.eq_of_toNat_eq x)
-        exact h.z h0 q8 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (fun c => by unfold LbW at c; omega) (fun c => by have := c.num; omega) fun c => by unfold LatW at c; omega) p1.mp) (fsI_inv hi).wf))
+        exact h.z h0 q8 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (fun c => by unfold LbW at c; omega) (fun c => by have := c.num; omega) fun c => by unfold LatW LatW0 ScW at c; omega) p1.mp) (fsI_inv hi).wf))
 
 /-- No node is there: the invariant of the nodes. -/
 theorem Boot.frI (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (hn : ∀ i, 1 ≤ i → i < 86 → name i = WNm.getD i .anonymous) : FrS C s.mem (atomsI name) (2 ^ 31 + 1) Env.empty := by
@@ -325,7 +325,8 @@ theorem Boot.finv (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : Do
       · exact ⟨_, h.tabs nXSC (by decide)⟩
       · exact ⟨_, h.tabs nXSB (by decide)⟩⟩
     rul := ⟨1, (ld64_at hA _ (by decide) (by decide) (by decide)).trans (congrArg some h.fe.c2), by decide, fun c _ q => absurd (show (0 : Nat) = 6 from q) (by decide), fun T tc np nf nl q => nomatch q⟩
-    cxn := by rw [h.fe.c1]; decide }
+    cxn := by rw [h.fe.c1]; decide
+    core := h.core _ }
 
 /-- The constants of the reader before the first text. -/
 def RdC.zero (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (cmp : LvlCmp) (f : Nat → Name) (m : W → W) : RdC σ C X where

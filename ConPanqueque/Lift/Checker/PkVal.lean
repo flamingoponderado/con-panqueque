@@ -1,6 +1,7 @@
 import ConPanqueque.Lift.Checker.RecInst
 import ConPanqueque.Lift.Checker.XeSort
 import ConPanqueque.Lift.Checker.PkNames
+import ConPanqueque.Lift.Checker.NmTry
 
 /-!
 # a theorem or a definition
@@ -35,24 +36,7 @@ theorem instrT_wp (hA : DomAll C) {s : St σ} (hf : RetOk s.ffi instrName) {vs :
   · have := align8_toNat x
     rw [← e']; exact BitVec.eq_of_toNat_eq (by omega)
 
-/-- **An accepted record continues the chain.** -/
-theorem rec_carry {slot : Nat → Nat → Nat} {cmp : LvlCmp} (hcmp : cmp.OK) {env : Env} {g fs0 fs' : State} {cv : ConstantVal} {value : Expr} {isThm : Bool} {seg : List Snap}
-    (hr : Rec2 (lvlOps slot) (lvlInst slot) litOps lvlLo cmp env fs0 fs' cv value isThm seg) (hb : Bnd g fs0) (hc : ∃ t, Carry env g t) :
-    NM.HeaderGuards env cv ∧ ∃ t, Carry env fs' t := by
-  obtain ⟨t, hc⟩ := hc
-  obtain ⟨hI0, t0, -, -, hT0⟩ := hb.rel hc
-  obtain ⟨hg, _, _, _, st', -, -, -, -, hI, hT⟩ := NM.L2.rec2_run (lvlOps_ok slot) (lvlOps_keepsInj slot) (lvlInst_ok slot) litOps_ok lvlLo_ok hcmp hr hI0 hT0 (fun j => seg[j - t0.clk]?)
-    fun i x hx => by show seg[t0.clk + i - t0.clk]? = _; rw [Nat.add_sub_cancel_left]; exact hx
-  exact ⟨hg, st', hI, env, EnvLe.refl _, hT⟩
-
-/-- **From the engine's run to the model's record.** -/
-theorem rec_of_runs {slot : Nat → Nat → Nat} {cmp : LvlCmp} {env : Env} {fs0 fs' : State} {cv : ConstantVal} {value : Expr} {isThm : Bool} {tn vn : Nat}
-    (hg : (NM.headerB env cv && NM.valueB env cv value) = true) (hct : CtOK env fs0) (ht : NR fs0 tn cv.type) (hv : NR fs0 vn value)
-    (hr : Runs (towRec slot cmp tn vn isThm) (recStart fs0) true fs') : ∃ seg, Rec2 (lvlOps slot) (lvlInst slot) litOps lvlLo cmp env fs0 fs' cv value isThm seg := by
-  obtain ⟨N, seg, mh, mhl, h⟩ := hr
-  exact ⟨seg, hg, tn, vn, N, N, N, mh ++ [], hct, ht, hv, h (N, N) (Nat.le_refl _) (Nat.le_refl _) []⟩
-
-theorem FrS.scr (hD : DomAll C) {A : Atoms} {B : Nat} {env : Env} {m m' : W → W} (hB : B ≤ 3221225472) (hF : FrS C m A B env) (hm : ∀ q, ¬ Scr q → m' q = m q) : FrS C m' A B env := by
+theorem FrS.scr (hD : DomAll C) {A : Atoms} {B : Nat} {env : Env} {m m' : W → W} (hB : B ≤ 2281701376) (hF : FrS C m A B env) (hm : ∀ q, ¬ Scr q → m' q = m q) : FrS C m' A B env := by
   have sn : ∀ {q}, Scr q → _ := fun x => Scr.num x
   refine hF.same hD hB (fun q hq => hm q fun x => ?_) (hF.dep.kinds.congr fun q h1 h2 => hm q fun x => by have := sn x; omega) (fun _ x => x) rfl rfl rfl
   have := sn x
@@ -99,7 +83,7 @@ variable {A : Atoms} {B : Nat} {env : Env} {s s1 s2 : St σ}
 theorem Kst.chk (h : Kst C A B env s s1) (h1 : SameF s1.ffi s2.ffi) (h2 : ChkStep s1.mem s2.mem) (h3 : FrS C s2.mem A B env) : Kst C A B env s s2 := by
   exact ⟨h.sf.trans h1, h.st.trans h2.p, h3, fun q hq => (h2.prs hq).trans (h.pr q hq)⟩
 
-theorem Kst.cell (hA : DomAll C) (hB : B ≤ 3221225472) (h : Kst C A B env s s1) (h1 : SameF s1.ffi s2.ffi) {p : W} (hp : p = 68719483448 ∨ p = 68719483544)
+theorem Kst.cell (hA : DomAll C) (hB : B ≤ 2281701376) (h : Kst C A B env s s1) (h1 : SameF s1.ffi s2.ffi) {p : W} (hp : p = 68719483448 ∨ p = 68719483544)
     (h2 : ∀ q, q ≠ p → s2.mem q = s1.mem q) : Kst C A B env s s2 := by
   have e : ∀ q, ¬ Scr q → s2.mem q = s1.mem q := fun q hq => h2 q fun x => hq (by rw [x]; exact .inr (hp.imp id .inl))
   exact ⟨h.sf.trans h1, h.st.trans (.scr e), h.fr.scr hA hB e, fun q hq => (h2 q (by rintro rfl; unfold Prs at hq; revert hq; rcases hp with rfl | rfl <;> decide)).trans (h.pr q hq)⟩
@@ -144,19 +128,20 @@ theorem nodup_len {f : Nat → Name} {xs : List Nat} (h : Name.nodup (xs.map f) 
 /-- What a record may write in the front end's memory. -/
 def KStep (m m' : W → W) : Prop := ∀ q, AreaG q → ¬ ChgP q → q.toNat ≠ 68719476848 → q.toNat ≠ 68719477984 → ¬ (98784247808 ≤ q.toNat ∧ q.toNat < 99321118720) → m' q = m q
 
+universe w
 set_option maxRecDepth 8000 in
 /-- **`pk_value`**, at a name without a gate. -/
-theorem pk_value_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hXp : ∀ s, X (nm [69, 114, 114]) 11 s) (hcmp : cmp.OK)
+theorem pk_value_wp (V : Type w) [ConLeche.SetTheory V] (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hXp : ∀ s, X (nm [69, 114, 114]) 11 s) (hcmp : cmp.OK)
     (hz : ∀ (a b : Atoms) (l : Nat), cmp.zero (mix a b) l = cmp.zero a l)
     (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c0) {c tn vn : Nat} (hc : c < nnm) (c00 : c ≠ 0) (ht : tn < nn) (hv : vn < nn)
     {kd lpp rk fl : W} {xs : List Nat} (hL : LpA C s.mem lpp (nw xs.length) (xs.map nw)) (hxs : ∀ x ∈ xs, x < nnm) (p1 : 132070244352 ≤ lpp.toNat) (p2 : lpp.toNat + 4 * xs.length ≤ 138512695296)
     (hP : PinC C s.mem fs.atoms fs.nodes I nn nnm S.nm) (hng : (kd = 2 → natOpName (fs.atoms.name c) = false) ∧ (kd = 7 → fs.atoms.name c ∉ reduceOpNames)) (hrk : s.mem 68719484768 = 0 ∨ ∃ pw, ld64 C s.mem (115964116992 + nw c <<< (4 : Nat) + 8) = some pw ∧ pw >>> (48 : Nat) ≠ 0) (hfl : fl.toNat < 256) (hf : fl &&& 16 = 0) (hf8 : fl &&& 8 = 0)
     {cv : ConstantVal} {value : Expr} {ci : ConstantInfo} (hcv : cv = ⟨fs.atoms.name c, xs.map fs.atoms.name, absN fs.atoms fs.nodes tn⟩) (hval : value = absN fs.atoms fs.nodes vn)
     (hci : (kd = 3 ∧ ci = thmC cv) ∨ (kd = 7 ∧ ci = .axiomInfo cv) ∨ ∃ hint, kd = 2 ∧ ci = defnC cv value hint ∧ rk = rkW (hintRank hint) ∧ (∀ r, hintRank hint = some r → r < 18446744073709551615) ∧ (fl &&& 1 = 0 ↔ hintReg hint = false)) :
-    wp (Nm.l_pk_value C (nw c) (I.N tn) (I.N vn) kd lpp (nw xs.length) rk fl) (fun _ s' => SameF s.ffi s'.ffi ∧ KStep s.mem s'.mem ∧ (fs.atoms.name c ≠ sorryAxName ∧ fs.atoms.name c ∉ reduceOpNames) ∧ ∃ fs0 g' seg, Bnd g fs0 ∧
-      Rec2 (lvlOps slot) (lvlInst slot) litOps lvlLo cmp env fs0 g' cv value (decide (kd = 3)) seg ∧ ∃ S' Lp' ty' b' I' fs' c', I'.N = I.N ∧ fs'.nodes = fs.nodes ∧ fs'.atoms.name = fs.atoms.name ∧ (∀ p ps, S p ps → S' p ps) ∧ (∀ n, n < nn → absN fs'.atoms fs.nodes n = absN fs.atoms fs.nodes n) ∧
+    wp (Nm.l_pk_value C (nw c) (I.N tn) (I.N vn) kd lpp (nw xs.length) rk fl) (fun _ s' => SameF s.ffi s'.ffi ∧ KStep s.mem s'.mem ∧ (fs.atoms.name c ≠ sorryAxName ∧ fs.atoms.name c ∉ reduceOpNames) ∧ NM.HeaderGuards env cv ∧ NM.ValueGuards env cv value ∧ ∃ g', NM.L2.ValQ V env g g' cv value (decide (kd = 3)) ∧
+      ∃ S' Lp' ty' b' I' fs' c', I'.N = I.N ∧ fs'.nodes = fs.nodes ∧ fs'.atoms.name = fs.atoms.name ∧ (∀ p ps, S p ps → S' p ps) ∧ (∀ n, n < nn → absN fs'.atoms fs.nodes n = absN fs.atoms fs.nodes n) ∧
         FInv hctx hA hX slot cmp B nnm (env.consC ci) S' Lp' Rl nn ty' b' s' I' fs' g' [] c') X s := by
-  have hB := h.bB
+  have hB := h.bN
   have hcn : c < 2 ^ 27 := Nat.lt_of_lt_of_le hc h.nam.bd
   have ec : (nw c).toNat = c := nw_toNat (by omega)
   have hxs' : ∀ x ∈ xs, x < 2 ^ 27 := fun x hx => Nat.lt_of_lt_of_le (hxs x hx) h.nam.bd
@@ -257,21 +242,19 @@ theorem pk_value_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hXp : ∀ s, X (n
     exact this
   -- `nm_check`
   refine wp_seqI (fun vs s' => vs = [w, ek, (0 : W), nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ ∃ s6 s7 : St σ, (∀ q, AreaG q → s7.mem q = s6.mem q) ∧ Kst C fs.atoms B env s s6 ∧ SameF s6.ffi s7.ffi ∧
-      ∃ S' ty' b' I' fs0 fs' c', FInv hctx hA hX slot cmp B nnm env S' Lp Rl nn ty' b' s7 I' fs' fs' [] c' ∧ I'.N = I.N ∧ fs'.nodes = fs.nodes ∧ fs'.atoms.name = fs.atoms.name ∧ S'.nm = S.nm ∧ Bnd g fs0 ∧
-        (∃ seg, Rec2 (lvlOps slot) (lvlInst slot) litOps lvlLo cmp env fs0 fs' cv value (decide (kd = 3)) seg) ∧ (∀ n, n < nn → NR fs' n (absN fs.atoms fs.nodes n)) ∧ Kst C fs'.atoms B env s7 s') ?_ ?_
+      ∃ S' ty' b' I' fs' c', FInv hctx hA hX slot cmp B nnm env S' Lp Rl nn ty' b' s7 I' fs' fs' [] c' ∧ I'.N = I.N ∧ fs'.nodes = fs.nodes ∧ fs'.atoms.name = fs.atoms.name ∧ S'.nm = S.nm ∧
+        NM.L2.ValQ V env g fs' cv value (decide (kd = 3)) ∧ (∀ n, n < nn → NR fs' n (absN fs.atoms fs.nodes n)) ∧ Kst C fs'.atoms B env s7 s') ?_ ?_
   · have k6 := k4
     have h6 := h.step k6.sf k6.st k6.fr
     rw [Nm.F_nm_check hctx]
-    refine wp_call ((nm_check_wp hA hcmp hz (hE 1) hXp h6.pre.dec h6.lt h6.inj h6.stat.stat ht hv).imp (fun _ s7 a => wp_pure ?_) fun _ _ _ x => wp_throw x)
-    obtain ⟨a1, fs0, fs', I', ty', b', c', a2, ⟨a3, a4, a5, a6⟩, a7, a8, a9, a10, a11, a12, a13, a14⟩ := a
-    obtain ⟨o1, o2⟩ := h6.after (fs' := fs0) a3 a4 a5 a6
-    obtain ⟨seg, r⟩ := rec_of_runs (cv := cv) (value := value) (by rw [hH, hV]; rfl) o1 (by rw [hcv]; exact o2 tn ht) (by rw [hval]; exact o2 vn hv) a7
-    have bg := h.near.bnd a2
-    rw [show decide (ek = 3) = decide (kd = 3) from decide_eq_decide.mpr (iff_of_eq ek3)] at r
-    have h7 := h6.check a1 a14 a8 a9 a10 a11 a12 a13 (rec_carry hcmp r bg h.car).2
-    exact ⟨rfl, s4, s7, a14, k6, a1, _, ty', b', I', fs0, fs', c', h7, a12, a9, a8.name, rfl, bg, ⟨seg, r⟩, (h6.after a8 a9 a10 a11).2,
+    refine wp_call ((check_wp (s := s4.dec) { h6 with pre := h6.pre.dec } hcmp hz hE ht hv (by have := (NM.headerB_sound hH).nofvar; rw [hcv] at this; exact this) (by have := (NM.valueB_sound hV).nofvar; rw [hval] at this; exact this)).imp (fun _ s7 a => wp_pure ?_) fun _ _ _ x => wp_throw x)
+    obtain ⟨a1, a14, f, fs', I', ty', b', c', ck, a8, a9, a10, a11, a12, a13⟩ := a
+    rw [show decide (ek = 3) = decide (kd = 3) from decide_eq_decide.mpr (iff_of_eq ek3), ← hval] at ck
+    obtain ⟨vq, cr⟩ := ck.val (V := V) (by rw [hcv]) hcmp (NM.headerB_sound hH).toHeaderG (NM.valueB_sound hV) h.car
+    have h7 := a13 cr
+    exact ⟨rfl, s4, s7, a14, k6, a1, _, ty', b', I', fs', c', h7, a12, a9, a8.name, rfl, vq, (h6.after a8 a9 a10 a11).2,
       ⟨.refl _, fun _ _ _ _ => .inl rfl, h7.fr, fun _ _ => rfl⟩⟩
-  rintro vs s8 ⟨rfl, s6, s7, m7, k6, f7, S', ty', b', I', fs0, fs', c', h7, a12, a9, an, sn, bg, ⟨seg, r⟩, nr, k8⟩
+  rintro vs s8 ⟨rfl, s6, s7, m7, k6, f7, S', ty', b', I', fs', c', h7, a12, a9, an, sn, vq, nr, k8⟩
   try nrm
   have h8 := h7.step k8.sf k8.st k8.fr
   -- the front end's memory so far
@@ -309,7 +292,7 @@ theorem pk_value_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hXp : ∀ s, X (n
   have kk : ek = nw (kindOf (some ci)) ∧ PlainC ci ∧ ci.name = fs.atoms.name c ∧ ci.toConstantVal = cv := by
     rcases hci with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨hint, rfl, rfl, -⟩ <;> exact ⟨by rw [hek]; rfl, trivial, by rw [hcv]; rfl, rfl⟩
   obtain ⟨kk1, kk2, kk3, kk4⟩ := kk
-  have hG := (rec_carry hcmp r bg h.car).1
+  have hG := NM.headerB_sound hH
   refine wp_seqI (fun vs s' => vs = [if kd = 2 then I.N vn else 0, w, ek, (0 : W), nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ SameF s8.ffi s'.ffi ∧
       ∃ i pl k n a', InstQ C { S' with fe := s8.mem } fs' I' s8.mem c ek fl (if kd = 2 then I.N vn else 0) tn xs i pl k n a' s'.mem)
     (wp_call ((show wp (Nm.l_fe_inst C (nw c) ek fl (I.N tn) (if kd = 2 then I.N vn else 0) lpp (nw xs.length)) _ _ _ by
@@ -357,7 +340,7 @@ theorem pk_value_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hXp : ∀ s, X (n
       · exact nomatch e
       · obtain ⟨-, rfl, rfl⟩ := ConstantInfo.defnInfo.inj e
         exact ⟨by rw [hval]; exact nr vn hv, rfl, rfl⟩
-  refine wp_pure ⟨?_, fun q q1 q2 q3 q4 q5 => ?_, ⟨nsy, nrd⟩, fs0, fs', seg, bg, r, S2, Lp2, ty', b', I', fs2, c', a12, h10.2.1.trans a9, h10.2.2.1.trans an, fun p ps q => h10.2.2.2.1 p ps (by show S'.nm p ps; rw [sn]; exact q), fun n hn => by
+  refine wp_pure ⟨?_, fun q q1 q2 q3 q4 q5 => ?_, ⟨nsy, nrd⟩, hG, NM.valueB_sound hV, fs', vq, S2, Lp2, ty', b', I', fs2, c', a12, h10.2.1.trans a9, h10.2.2.1.trans an, fun p ps q => h10.2.2.2.1 p ps (by show S'.nm p ps; rw [sn]; exact q), fun n hn => by
     have := h10.2.2.2.2 n hn; rw [a9] at this; rw [this]; have := (nr n hn).2; rw [a9] at this; exact this, h10.1⟩
   · show SameF s.ffi s10.ffi; rw [f10]; exact ((k6.sf.trans f7).trans k8.sf).trans f9
   · show s10.mem q = _

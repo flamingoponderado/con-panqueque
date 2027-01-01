@@ -41,7 +41,7 @@ theorem pk_gated_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hXp : ∀ s, X (n
     wp (Nm.l_pk_value C (nw c) (I.N tn) (I.N vn) kd lpp (nw xs.length) rk fl) (fun _ s' => env.find? cv.name = none ∧ ∃ g' L, Oth2 V env g D (env.consC ci) g' L ∧ SameF s.ffi s'.ffi ∧
       (∀ q, AreaG q → ¬ ChgP q → ¬ QuW q → ¬ GtWr q → ¬ InW q → s'.mem q = s.mem q) ∧ ∃ Q : Bst (⟨hctx, hA, hE, cmp, nnm, env.consC ci⟩ : Gx σ C X) g' s', nn ≤ Q.nn ∧ (∀ n, n < nn → Q.I.N n = I.N n) ∧ Q.fs.atoms.name = fs.atoms.name ∧
         (∀ n, n < nn → absN Q.fs.atoms Q.fs.nodes n = absN fs.atoms fs.nodes n) ∧ PinC C s'.mem Q.fs.atoms Q.fs.nodes Q.I Q.nn nnm Q.S.nm ∧ Ev3 C (env.consC ci) s'.mem) X s := by
-  have hB := h.bB
+  have hB := h.bN
   have hcn : c < 2 ^ 27 := Nat.lt_of_lt_of_le hc h.nam.bd
   have ec : (nw c).toNat = c := nw_toNat (by omega)
   have hxs' : ∀ x ∈ xs, x < 2 ^ 27 := fun x hx => Nat.lt_of_lt_of_le (hxs x hx) h.nam.bd
@@ -145,25 +145,16 @@ theorem pk_gated_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hXp : ∀ s, X (n
   obtain ⟨k0, hg0⟩ := hH.num
   -- `nm_check`
   refine wp_seqI (fun vs s' => vs = [w, ek, al, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ SameF s4.ffi s'.ffi ∧ (∀ q, AreaG q → s'.mem q = s4.mem q) ∧
-      ∃ S' ty' b' I' fs0 fs' c', FInv hctx hA (hE 11) slot cmp B nnm env S' Lp Rl nn ty' b' s' I' fs' fs' [] c' ∧ I'.N = I.N ∧ fs'.nodes = fs.nodes ∧ fs'.atoms.name = fs.atoms.name ∧ S'.nm = S.nm ∧ Bnd g fs0 ∧
-        (∃ seg, NM.L2.Rec2G (lvlOps slot) (lvlInst slot) litOps lvlLo cmp env fs0 fs' ⟨NM.L2.numNm k0, cv.levelParams, cv.type⟩ value false seg) ∧ (∀ n, n < nn → NR fs' n (absN fs.atoms fs.nodes n))) ?_ ?_
+      ∃ S' ty' b' I' fs' c', FInv hctx hA (hE 11) slot cmp B nnm env S' Lp Rl nn ty' b' s' I' fs' fs' [] c' ∧ I'.N = I.N ∧ fs'.nodes = fs.nodes ∧ fs'.atoms.name = fs.atoms.name ∧ S'.nm = S.nm ∧
+        NM.L2.ValQ V env g fs' ⟨NM.L2.numNm k0, cv.levelParams, cv.type⟩ value false ∧ (∀ n, n < nn → NR fs' n (absN fs.atoms fs.nodes n))) ?_ ?_
   · have h6 := h.step k4.sf k4.st k4.fr
     rw [Nm.F_nm_check hctx]
-    refine wp_call ((nm_check_wp hA hcmp hz (hE 1) hXp h6.pre.dec h6.lt h6.inj h6.stat.stat ht hv).imp (fun _ s7 a => wp_pure ?_) fun _ _ _ x => wp_throw x)
-    obtain ⟨a1, fs0, fs', I', ty', b', c', a2, ⟨a3, a4, a5, a6⟩, a7, a8, a9, a10, a11, a12, a13, a14⟩ := a
-    obtain ⟨o1, o2⟩ := h6.after (fs' := fs0) a3 a4 a5 a6
-    rw [decide_eq_false ek3] at a7
-    obtain ⟨N, seg, mh, mhl, hr⟩ := a7
-    have r : NM.L2.Rec2G (lvlOps slot) (lvlInst slot) litOps lvlLo cmp env fs0 fs' ⟨NM.L2.numNm k0, cv.levelParams, cv.type⟩ value false seg :=
-      ⟨hg0, ⟨gv.closed, gv.nofvar, gv.lps, gv.resolve⟩, tn, vn, N, N, N, mh ++ [], o1, by rw [hcv]; exact o2 tn ht, by rw [hval]; exact o2 vn hv, hr (N, N) (Nat.le_refl _) (Nat.le_refl _) []⟩
-    have bg := h.near.bnd a2
-    have hc0 : ∃ t, NM.L2.Carry env fs0 t := by
-      obtain ⟨t, hc⟩ := h.car
-      obtain ⟨hI0, t0, -, -, hT0⟩ := bg.rel hc
-      exact ⟨t0, hI0, env, NM.L2.EnvLe.refl _, hT0⟩
-    have h7 := h6.check a1 a14 a8 a9 a10 a11 a12 a13 (r.carry (lvlOps_ok slot) (lvlOps_keepsInj slot) (lvlInst_ok slot) litOps_ok lvlLo_ok hcmp hc0)
-    exact ⟨rfl, a1, a14, _, ty', b', I', fs0, fs', c', h7, a12, a9, a8.name, rfl, bg, ⟨seg, r⟩, (h6.after a8 a9 a10 a11).2⟩
-  rintro vs s8 ⟨rfl, f8, m8, S', ty', b', I', fs0, fs', c', h8, a12, a9, an, sn, bg, ⟨seg, r⟩, nr⟩
+    refine wp_call ((check_wp (s := s4.dec) { h6 with pre := h6.pre.dec } hcmp hz hE ht hv (by have := hH.nofvar; rw [hcv] at this; exact this) (by have := gv.nofvar; rw [hval] at this; exact this)).imp (fun _ s7 a => wp_pure ?_) fun _ _ _ x => wp_throw x)
+    obtain ⟨a1, a14, f, fs', I', ty', b', c', ck, a8, a9, a10, a11, a12, a13⟩ := a
+    rw [decide_eq_false ek3, ← hval] at ck
+    obtain ⟨vq, cr⟩ := ck.val (V := V) (cv := ⟨NM.L2.numNm k0, cv.levelParams, cv.type⟩) (by rw [hcv]) hcmp hg0 ⟨gv.closed, gv.nofvar, gv.lps, gv.resolve⟩ h.car
+    exact ⟨rfl, a1, a14, _, ty', b', I', fs', c', a13 cr, a12, a9, a8.name, rfl, vq, (h6.after a8 a9 a10 a11).2⟩
+  rintro vs s8 ⟨rfl, f8, m8, S', ty', b', I', fs', c', h8, a12, a9, an, sn, ⟨sg0, vq⟩, nr⟩
   -- the front end's memory so far
   have so : ∀ q : W, AreaG q → ¬ ChgP q → s8.mem q = s.mem q := fun q q1 q2 => by
     by_cases hq : Prs q
@@ -190,7 +181,7 @@ theorem pk_gated_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hXp : ∀ s, X (n
   cases r with
   | retv r0 =>
     obtain ⟨g', sg, P, q1, q2, q3, q4, Q, q5, q6, q7, q8, q9, q10⟩ := (show GtR V Q0 D cv value (env.consC ci) s' from hr)
-    refine ⟨hH.fresh, g', _, ⟨_, ((QP2.bnd bg).seq (QP2.recG (lvlOps_ok slot) (lvlOps_keepsInj slot) (lvlInst_ok slot) litOps_ok lvlLo_ok hcmp r)).seq q1 |>.mono fun m _ x => ⟨x.1.2.1, x.2⟩, q2⟩, (k4.sf.trans f8).trans q3,
+    refine ⟨hH.fresh, g', _, ⟨_, (vq.seq q1).mono fun m _ x => ⟨x.1.1, x.2⟩, q2⟩, (k4.sf.trans f8).trans q3,
       fun q a1 a2 a3 a4 a5 => (q4 q a1 a3 a4 a5).trans (so q a1 a2), Q, q5, fun n hn => (q6 n hn).trans (by show I'.N n = _; rw [a12]), q7.trans an, fun n hn => (q8 n hn).trans (ab' n hn), q9, q10⟩
   | _ => exact hr.elim
 end

@@ -36,9 +36,9 @@ structure Words (m : W → W) (d p : W) (ib cap sh : Nat) : Prop where
   w56 : m (d + 56) = BitVec.ofNat 64 ib
 
 theorem tab_new_words {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {d p : W} {ib cap sh : Nat}
-    (hG : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true)
-    (hd : d.toNat % 8 = 0) (d1 : 68719476840 ≤ d.toNat) (d2 : d.toNat + 64 ≤ 68719484928)
-    (hV : Virgin s.mem p) (hp : 68719484928 ≤ p.toNat) (hi : 1 ≤ ib) (hic : ib ≤ cap) (hc : cap + sh ≤ 32)
+    (hG : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68720002048 → C.dom a = true)
+    (hd : d.toNat % 8 = 0) (d1 : 68719476840 ≤ d.toNat) (d2 : d.toNat + 64 ≤ 68720002048)
+    (hV : Virgin s.mem p) (hp : 68720002048 ≤ p.toNat) (hi : 1 ≤ ib) (hic : ib ≤ cap) (hc : cap + sh ≤ 32)
     (hroom : p.toNat + 2 * 2 ^ (cap + sh) ≤ 264140488704) :
     wp (Nm.l_tab_new C d (BitVec.ofNat 64 ib) (BitVec.ofNat 64 cap) (BitVec.ofNat 64 sh))
       (fun _ s' => s'.ffi = s.ffi ∧ Words s'.mem d p ib cap sh ∧
@@ -125,7 +125,7 @@ def Fresh (C : Ctx) (m : W → W) (d p : W) (cap sh : Nat) : Prop :=
   else T64.Map64 C m d p cap fun _ => 0
 
 theorem fresh_of {C : Ctx} {m : W → W} {d p : W} {ib cap sh : Nat} (hG : Region.Dom C)
-    (hd : d.toNat % 8 = 0) (d1 : 68719476840 ≤ d.toNat) (d2 : d.toNat + 64 ≤ 68719484928)
+    (hd : d.toNat % 8 = 0) (d1 : 68719476840 ≤ d.toNat) (d2 : d.toNat + 64 ≤ 68720002048)
     (hp : 148176371712 ≤ p.toNat) (hal : p.toNat % 8 = 0)
     (hs : (sh = 2 ∧ ib = 16) ∨ (sh = 3 ∧ 3 ≤ ib) ∨ (sh = 4 ∧ 2 ≤ ib)) (hic : ib ≤ cap) (hc : cap ≤ 28)
     (hroom : p.toNat + 2 * 2 ^ (cap + sh) ≤ 264140488704)
@@ -208,7 +208,7 @@ structure NT where
 
 /-- It lies where tables lie. -/
 def NT.Good (t : NT) : Prop :=
-  t.d.toNat % 8 = 0 ∧ 68719476840 ≤ t.d.toNat ∧ t.d.toNat + 64 ≤ 68719484928 ∧ 148176371712 ≤ t.p.toNat ∧
+  t.d.toNat % 8 = 0 ∧ 68719476840 ≤ t.d.toNat ∧ t.d.toNat + 64 ≤ 68720002048 ∧ 148176371712 ≤ t.p.toNat ∧
     t.p.toNat % 8 = 0 ∧ (t.sh = 2 ∨ t.sh = 3 ∨ t.sh = 4) ∧ t.cap ≤ 28 ∧
     t.p.toNat + 2 * 2 ^ (t.cap + t.sh) ≤ 264140488704
 

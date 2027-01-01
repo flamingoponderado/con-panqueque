@@ -66,7 +66,7 @@ theorem FInv.xo' (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs 
       ¬ (287762808832 ≤ q.toNat ∧ q.toNat < 287763070976) → q.toNat ≠ 68719478352 → s'.mem q = s.mem q := fun q a b c d e => hs q fun x => by unfold XoR at x; omega
   have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => o q (by omega) (by omega) (by omega) (by omega) (by omega)
   have hF : FrS C s'.mem fs.atoms B env := by
-    refine h.fr.same hA h.bB (fun q hq => ?_) (h.fr.dep.kinds.congr fun q h1 h2 => o q (by omega) (by omega) (by omega) (by omega) (by omega)) (fun _ x => x) rfl rfl rfl
+    refine h.fr.same hA h.bN (fun q hq => ?_) (h.fr.dep.kinds.congr fun q h1 h2 => o q (by omega) (by omega) (by omega) (by omega) (by omega)) (fun _ x => x) rfl rfl rfl
     rcases hq with x | x | x | x | x
     · exact o q (by omega) (by omega) (by omega) (by omega) (by omega)
     · exact o q (by omega) (by omega) (by omega) (by omega) (by omega)
@@ -89,9 +89,9 @@ theorem FInv.xo' (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs 
     exact ld32_congr (by omega) (ct _ (by have := align8_toNat (98784247808 + nw c <<< (2 : Nat) : W); unfold AreaCt; omega))
   have pre : EPre (lvlSvc hctx hA.domL hX slot { S with fe := s'.mem }) (recSvc hctx hA hX slot { S with fe := s'.mem } Lp Rl nn cmp l c) nn ty b s' I fs := by
     refine hp.front (S' := { S with fe := s'.mem }) (Lp' := Lp) (Rl' := Rl) (ct' := fs.ct) (cfg' := fs.cfg) (a' := fs.atoms) (envN_of hA) hφ
-      (fun q q1 _ _ => hs q fun x => q1 x.g) (hp0.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl an) (.refl _) ?_ (fun c hc => by
+      (fun q q1 _ _ => hs q fun x => q1 x.g.c) (hp0.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl an) (.refl _) ?_ (fun c hc => by
         obtain ⟨w, w1, q⟩ := hct.keep (m' := s'.mem) (I' := I) rfl (.refl _) ct c hc
-        exact ⟨w, w1, { q with pool := by rw [show poolE { S with fe := s'.mem } = poolE S from congrArg BitVec.toNat ((hs _ (by unfold XoR; decide)).trans (hcfg.fe _ (by unfold AreaG; decide)))]; exact q.pool }⟩)
+        exact ⟨w, w1, { q with pool := by rw [show poolE { S with fe := s'.mem } = poolE S from congrArg BitVec.toNat ((hs _ (by unfold XoR; decide)).trans (hcfg.fe _ (by unfold AreaGc; decide)))]; exact q.pool }⟩)
       ⟨cfg_step hcfg.toCfgTab hφ (.refl _) h.fr.dep.lits hF.dep.lits fun q q1 q2 => o q (by omega) (by omega) (by omega) (by omega) (by omega), fun _ _ => rfl⟩ hmo ?_
     · exact ⟨hS.1.frame hA.domL fun q hq => fr q (.inl hq), fun p ps q => (hS.2.1 p ps q).frame hS.1.n26 (.refl _) fun x hx => fr x (.inl (.inr (.inl hx.ls))), hS.2.2.frame hA.domL.reg rfl rfl fun q hq => fr q (.inr hq)⟩
     · refine ⟨⟨fun _ _ => rfl, h.tbl0⟩, h.tok, fun c w hc hk w1 => ⟨(e32 c hc).trans w1, ?_⟩, fun c _ h1 h2 => absurd h1 h2, fun c c' w hc hc' k1 k2 w1 w2 => ?_, hcls.ar⟩
@@ -118,7 +118,7 @@ theorem FInv.xo' (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs 
     sur := fun N t hd => h.sur N t (Nd.den_mem (fun q q1 q2 => (mn q q1 q2).symm) hd)
     nd := by
       obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd
-      exact ⟨cnt, ps, n, P, sl, hn, q.move hA (fun q hq => hs q fun x => by have := hq.num; unfold XoR at x; omega) (fun q q1 q2 => .inl (mn q q1 q2)) rfl ⟨Nat.le_refl _, fun _ _ => rfl⟩ ⟨Nat.le_refl _, fun _ _ => rfl⟩
+      exact ⟨cnt, ps, n, P, sl, hn, q.move hA (fun q hq => hs q fun x => by have := hq.num; unfold XoR at x; omega) (fun q q1 q2 => .inl (mn q q1 (by omega))) rfl ⟨Nat.le_refl _, fun _ _ => rfl⟩ ⟨Nat.le_refl _, fun _ _ => rfl⟩
         (fun N t hd => Nd.den_mem (fun q q1 q2 => (mn q q1 q2).symm) hd) hF.dep.ok fun _ x => x⟩
     cano := h.cano.mem mn
     z := (ld8_congr (o _ (by decide) (by decide) (by decide) (by decide) (by decide))).trans h.z
@@ -128,7 +128,8 @@ theorem FInv.xo' (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs 
     stat := h.stat.same hφ
     xo := hxo
     rul := h.rul.keep (hs _ (by unfold XoR; decide))
-    cxn := by rw [hs _ (by unfold XoR; decide)]; exact h.cxn }
+    cxn := by rw [hs _ (by unfold XoR; decide)]; exact h.cxn
+    core := h.core.step (fun q hq => hs q fun x => by unfold XoR at x; unfold CoreW at hq; omega) (.refl _) (.refl _) (Nat.le_refl _) fun _ _ => Nd.den_mem mn }
 
 set_option maxRecDepth 8000 in
 /-- **`xe_sort_of`** at a term without free variables. -/
@@ -136,7 +137,7 @@ theorem xe_sort_of_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (
     (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) {tn : Nat} (ht : tn < nn) (hfv : (absN fs.atoms fs.nodes tn).hasFvar = false) :
     wp (Fd C Nm.prog (nm [120, 101, 95, 115, 111, 114, 116, 95, 111, 102]) [I.N tn]) (fun w s' => SameF s.ffi s'.ffi ∧ (∀ q, AreaG q → ¬ XoR q → s'.mem q = s.mem q) ∧ XoOK C s'.mem ∧
       ∃ k fs' I' ty' b' c' S1 s1, w = nw k ∧ k < fs'.atoms.nl ∧ SortRun slot cmp tn (recStart fs) k fs' ∧ fs.atoms.Ext fs'.atoms ∧ fs'.nodes = fs.nodes ∧ fs'.ct = fs.ct ∧ fs'.cfg = fs.cfg ∧ I'.N = I.N ∧
-        FInv hctx hA hX slot cmp B nnm env S1 Lp Rl nn ty b s1 I fs g l c ∧ S1.keep = S.keep ∧ S1.nm = S.nm ∧ SameF s1.ffi s'.ffi ∧ (∀ q, AreaG q → s'.mem q = s1.mem q) ∧
+        FInv hctx hA hX slot cmp B nnm env S1 Lp Rl nn ty b s1 I fs g l c ∧ S1.keep = S.keep ∧ S1.nm = S.nm ∧ SameF s1.ffi s'.ffi ∧ (∀ q, AreaGc q → s'.mem q = s1.mem q) ∧
         EPre (lvlSvc hctx hA.domL hX slot S1) (recSvc hctx hA hX slot S1 Lp Rl nn cmp [] c') nn ty' b' s' I' fs') X s := by
   obtain ⟨cells, hp0, -⟩ := h.pre.far
   have gl : ∀ q : W, q.toNat % 8 = 0 → 68719476736 ≤ q.toNat → q.toNat < 335007449088 → C.dom q = true := fun q a b c => hA q a (by omega) c
@@ -228,8 +229,8 @@ theorem xe_sort_of_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (
   | retv w =>
     obtain ⟨k, fs', I', ty', ⟨⟨t, fs2, b2, b3⟩, hk, rfl⟩, st2⟩ := a
     have st := st1.trans st2
-    have hg : ∀ q, AreaG q → s'.mem q = m1 q := fun q hq => st2.pre.tab.1.1.1.1.2.fe q hq
-    exact ⟨a1.trans st.sf, fun q q1 q2 => (hg q q1).trans (m1o q q2), a4.keep hA fun q hq => (hg q hq.g).trans (m1x q hq), k, fs', I', ty', _, _, _, _, rfl, hk, ⟨f0, fs1, t, fs2, b1, b2, b3⟩,
+    have hg : ∀ q, AreaGc q → s'.mem q = m1 q := fun q hq => st2.pre.tab.1.1.1.1.2.fe q hq
+    exact ⟨a1.trans st.sf, fun q q1 q2 => (hg q q1.c).trans (m1o q q2), a4.keep hA fun q hq => (hg q hq.g.c).trans (m1x q hq), k, fs', I', ty', _, _, _, _, rfl, hk, ⟨f0, fs1, t, fs2, b1, b2, b3⟩,
       st.le.atoms, st.nodes, st.le.ct, st.le.cfg, st.ext.N, h1, rfl, rfl, st.sf, hg, st.pre⟩
   | _ => exact a
 

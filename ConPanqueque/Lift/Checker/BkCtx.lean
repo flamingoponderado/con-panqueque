@@ -48,29 +48,30 @@ theorem Bst.ctx (V : Type w) [ConLeche.SetTheory V] (Q : Bst G g s) (Y : Gy G) {
     obtain ⟨hI0, t0, -, -, hT0⟩ := bg.rel hc
     exact ⟨t0, hI0, G.env, .refl _, hT0⟩)
   -- outside the arena nothing of the front end has changed
-  have hout : ∀ q, AreaG q → ¬ Arn q → s7.mem q = s.mem q := fun q q1 q2 => a11.rest q q1 fun j hj e => q2 (by
+  have hout : ∀ q, AreaGc q → ¬ Arn q → s7.mem q = s.mem q := fun q q1 q2 => a11.rest q q1 fun j hj e => q2 (by
     have := ad4_toNat (p := out) (i := j) (by omega)
     have := align8_toNat (ad4 out j)
     subst e; unfold Arn; omega)
   -- the state with the old arena
   have hx : (cutN Q.fs.atoms Q.S.keep).Ext fs'.atoms := a12
   let s8 : St σ := ⟨fun q => if Arn q then s.mem q else s7.mem q, s7.clock, s7.ffi⟩
-  have m8 : ∀ q, AreaG q → s8.mem q = s.mem q := fun q q1 => by
+  have m8 : ∀ q, AreaGc q → s8.mem q = s.mem q := fun q q1 => by
     show (if _ then _ else _) = _
     split
     · rfl
     · rename_i c; exact hout q q1 c
   have m87 : ∀ q, ¬ Arn q → s8.mem q = s7.mem q := fun q q1 => by show (if _ then _ else _) = _; rw [ite_eq_right q1]
-  have hL7 : LitI s7.mem Q.fs.atoms G.env := LitI_keep h.fr.dep.lits fun q q1 q2 q3 => hout q (by unfold AreaG; omega) (by unfold Arn; omega)
+  have hL7 : LitI s7.mem Q.fs.atoms G.env := LitI_keep h.fr.dep.lits fun q q1 q2 q3 => hout q (by unfold AreaGc; omega) (by unfold Arn; omega)
   have e8 := EPre.arena G.hA (s' := s8) a17 (.refl _) m87 hL7 (by rw [a14]; exact h.tbl0) (by
     intro c0 h0 hk
     rw [a14] at hk ⊢
     rw [typeLeaf_nodes (s := Q.fs) (t := fs') a13]
     exact h.tok c0 h0 hk)
-  have h8 := h.checkF (f := s8.mem) (s' := s8) a1 m8 hx a13 a14 a15 a16 e8 cr
-  have h7 := h8.blk (s' := s7) (.refl _) (fun q hq => (m87 q fun x => hq (.arn x)).symm) (h.xo.keep G.hA fun q hq => hout q hq.g fun x => by unfold XoR at hq; unfold Arn at x; omega)
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s7.mem q = s.mem q := fun q q1 q2 => hout q (by unfold AreaG; omega) (by unfold Arn; omega)
-  refine ⟨fs', { Q with S := _, ty := ty', b := b', I := I', fs := fs', l := [], c := c', inv := h7 }, seg, ls, q, ⟨a1, hx.name, fun _ _ h => h, fun w t hd => ?_, fun j hj => ⟨Nat.lt_of_lt_of_le hj hx.nl, hx.lvl j hj⟩, fun q _ q2 q3 => hout q q3 q2, Nat.le_refl _,
+  have h8 := h.checkF (f := s8.mem) (s' := s8) a1 (fun q hq => m8 q hq.c) hx a13 a14 a15 a16 e8 cr
+    (h.core.step (fun q hq => m8 q hq.c) (.refl _) ⟨hx.nl, hx.lvl, hx.nls, hx.lvls, hx.nin, hx.inst, hx.name⟩ (Nat.le_refl _) fun _ _ => h.denK (fun q hq => m8 q hq.c) hx)
+  have h7 := h8.blk (s' := s7) (.refl _) (fun q hq => (m87 q fun x => hq (.arn x)).symm) (h.xo.keep G.hA fun q hq => hout q hq.g.c fun x => by unfold XoR at hq; unfold Arn at x; omega)
+  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s7.mem q = s.mem q := fun q q1 q2 => hout q (by unfold AreaGc; omega) (by unfold Arn; omega)
+  refine ⟨fs', { Q with S := _, ty := ty', b := b', I := I', fs := fs', l := [], c := c', inv := h7 }, seg, ls, q, ⟨a1, hx.name, fun _ _ h => h, fun w t hd => ?_, fun j hj => ⟨Nat.lt_of_lt_of_le hj hx.nl, hx.lvl j hj⟩, fun q _ q2 q3 => hout q q3.c q2, Nat.le_refl _,
     fun n _ => by show I'.N n = _; rw [a16], fun n hn => ((h.after hx a13 a14 a15).2 n hn).2, fun j hj => ⟨Nat.lt_of_lt_of_le hj hx.nls, hx.lvls j hj⟩, fun j hj => ⟨Nat.lt_of_lt_of_le hj hx.nin, hx.inst j hj⟩⟩, a8, a9, a11, a10, ?_⟩
   · -- a term of a node
     show Den C s7.mem fs'.atoms Q.B w t
@@ -105,7 +106,7 @@ theorem Kx.ctx (x : Kx V G g0 s) (Y : Gy G) {n k : Nat} {a b md out : W} {A B : 
   refine (x.Q.ctx V Y (md := md) ha hb h1 h2 hn (by omega) o2 (by omega)).imp (fun r s7 ⟨g', Q', sg, ls, q, q1, q2, q3, q4, q5, q6⟩ => ?_) fun _ _ _ x => x
   have hm : ∀ q, BvW q → ¬ Arn q → s7.mem q = s.mem q := fun q a1 a2 => q1.mem q a1.nqu a2 a1.g
   refine ⟨⟨g', _, _, Q', x.top, x.qp.seq q6, fun t ht => (x.tab t ht).imp fun _ q => q.frame (mLay G.hA t ht) fun a ha => ?_, (hm _ (by unfold BvW; decide) (by unfold Arn; decide)).trans x.topE, x.t8, x.tl, x.th, x.gh, x.sea.move q1.den fun a ha => hm a ha.bv fun a2 => by unfold SeA at ha; unfold Arn at a2; omega⟩,
-    ls.map Q'.fs.atoms.lvl, ls.map nw, q, ⟨q1.mono fun q hq => .inl (.arn hq), fun _ p => p.1, Nat.le_refl _, fun q a1 a2 => q4.rest q a1.g fun j hj e => ?_, fun q a1 _ => hm q a1.bk fun a2 => by unfold Pst at a1; unfold Arn at a2; omega, fun _ => rfl⟩,
+    ls.map Q'.fs.atoms.lvl, ls.map nw, q, ⟨q1.mono fun q hq => .inl (.arn hq), fun _ p => p.1, Nat.le_refl _, fun q a1 a2 => q4.rest q a1.g.c fun j hj e => ?_, fun q a1 _ => hm q a1.bk fun a2 => by unfold Pst at a1; unfold Arn at a2; omega, fun _ => rfl⟩,
     q2, rfl, by rw [List.length_map, q3], by rw [List.length_map, q3], fun j hj => ?_, fun j hj hj' => ?_, fun _ p => p⟩
   · have := ad4_toNat (p := out) (i := j) (by omega)
     have := align8_toNat (ad4 out j)

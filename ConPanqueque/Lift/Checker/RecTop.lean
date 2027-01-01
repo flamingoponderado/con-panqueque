@@ -3,10 +3,10 @@ import ConPanqueque.Lift.Checker.RecChk
 import ConPanqueque.NM.L2.Bound
 
 /-!
-# `nm_check`
+# the two halves of `nm_check`
 
-**`boundary_wp`**: `nm_boundary`, a step `Bnd` of the model. **`nm_check_wp`**: from the invariant that a record leaves, `nm_check` returns only if the model's record check, started where
-`Bnd` says, answers `true`; and it leaves the invariant, and the memory of the front end as it was.
+**`boundary_wp`**: `nm_boundary`, a step `Bnd` of the model. **`nm_tail_wp`**: from the invariant that it leaves, the engine returns only if the model's record check answers `true`; and it leaves the
+invariant, and the memory of the front end as it was.  What `nm_check` does between the two, the core on shared terms, is in `NmTry`.
 -/
 
 namespace ConPanqueque.Lift.Stores
@@ -112,38 +112,21 @@ theorem boundary_wp (hA : DomAll C) (hz : ∀ (a b : NM.L2.Atoms) (l : Nat), cmp
       fun s2 b' c0 hb hφ hm e1 e3 e4 e5 h0 => ?_⟩)
     exact rec_reset hA hz h hl f2' r2 r3 r4 r5 hb (r1.trans hφ) hm e1 e3 e4 e5 h0 e6
 
-/-- **The check of a theorem or definition.** -/
-theorem nm_check_wp (hA : DomAll C) (hcmp : cmp.OK) (hz : ∀ (a b : NM.L2.Atoms) (l : Nat), cmp.zero (mix a b) l = cmp.zero a l)
-    (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hXp : ∀ s, X (nm [69, 114, 114]) 11 s) {l : List (Nat × Nat)} {c : Lsp}
-    (h : EPre (lvlSvc hctx hA.domL hX slot S) (recSvc hctx hA hX slot S Lp Rl nn cmp l c) nn ty b s I fs) (hl : LitLt fs.nodes S.keep) (hinj : fs.atoms.Inj)
-    (hst : KeepOk s.ffi Region.statName) {tn vn : Nat} (ht : tn < nn) (hv : vn < nn) {c0 kd : W} :
-    wp (Nm.l_nm_check C c0 (I.N tn) (I.N vn) kd) (fun _ s' => SameF s.ffi s'.ffi ∧ ∃ fs0 fs' I' ty' b' c', Bnd fs fs0 ∧ ((cutN fs.atoms S.keep).Ext fs0.atoms ∧ fs0.nodes = fs.nodes ∧ fs0.ct = fs.ct ∧ fs0.cfg = fs.cfg) ∧ Runs (towRec slot cmp tn vn (decide (kd = 3))) (recStart fs0) true fs' ∧ (cutN fs.atoms S.keep).Ext fs'.atoms ∧
-      fs'.nodes = fs.nodes ∧ fs'.ct = fs.ct ∧ fs'.cfg = fs.cfg ∧ I'.N = I.N ∧ EPre (lvlSvc hctx hA.domL hX slot S) (recSvc hctx hA hX slot S Lp Rl nn cmp [] c') nn ty' b' s' I' fs' ∧
-      ∀ q, AreaG q → s'.mem q = s.mem q) X s := by
-  have gl := hA.reg.glob
-  show wp (Nm.s_nm_check C c0 (I.N tn) (I.N vn) kd).1 _ _ _
-  dsimp only [Nm.s_nm_check]
-  refine wp_retS (wp_seqS (wp_call ((boundary_wp hA hz h.dec hl hinj hst).imp ?_ fun _ _ _ q => wp_throw q)))
-  rintro _ s1 ⟨r1, fs0, I0, ty0, r2, r8, r3, r4, r5, r6, r7⟩
-  refine wp_pure ?_
-  refine wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) ?_)))))))
-  generalize hm : upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 s1.mem 68719477760 143881404416) 68719477808 0) 68719479336 65536) 68719479344 0) 68719479352 512) 68719479328 18446744073709551615) 68719477848 0) 68719477928 0 = m
-  have hp := r7 ⟨m, s1.clock, s1.ffi⟩ 143881404416 ⟨0, fun _ => 0⟩ ⟨by decide, by decide, by decide⟩ (.refl _) (fun q q1 q2 => by
-      show m q = _
-      rw [← hm, upd1_ne, upd1_ne, upd1_ne, upd1_ne, upd1_ne, upd1_ne, upd1_ne, upd1_ne]
-      · intro x; subst x; exact q1 (by unfold Few; decide)
-      · exact q2
-      all_goals intro x; subst x; exact q1 (by unfold Few; decide)) (by rw [← hm]; rfl) (by rw [← hm]; rfl) (by rw [← hm]; rfl) (by rw [← hm]; rfl) rfl
+/-- **The engine's check**, the rest of `nm_check`: from where the scratch stack is empty, it returns only if the model's record check answers `true`. -/
+theorem nm_tail_wp (hA : DomAll C) (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hXp : ∀ s, X (nm [69, 114, 114]) 11 s) {fs0 : State} {c : Lsp}
+    (hp : EPre (lvlSvc hctx hA.domL hX slot S) (recSvc hctx hA hX slot S Lp Rl nn cmp [] c) nn ty 143881404416 s I (recStart fs0)) {tn vn : Nat} (ht : tn < nn) (hv : vn < nn) {c0 kd : W} :
+    wp (recBody C [c0, I.N tn, I.N vn, kd]) (retQ fun _ s' => SameF s.ffi s'.ffi ∧ ∃ fs' I' ty' b' c', Runs (towRec slot cmp tn vn (decide (kd = 3))) (recStart fs0) true fs' ∧ fs0.atoms.Ext fs'.atoms ∧
+      fs'.nodes = fs0.nodes ∧ fs'.ct = fs0.ct ∧ fs'.cfg = fs0.cfg ∧ I'.N = I.N ∧ EPre (lvlSvc hctx hA.domL hX slot S) (recSvc hctx hA hX slot S Lp Rl nn cmp [] c') nn ty' b' s' I' fs' ∧
+      ∀ q, AreaGc q → s'.mem q = s.mem q) X s := by
   have H := cvTabs_of (Lp := Lp) (Rl := Rl) (cmp := cmp) (nn := nn) hcmp hX1 hXp (envN_of (hctx := hctx) (hX := hX) (slot := slot) (S := S) hA) hA.domB hA.domBl hA.domS hA.ct
-  have q := recBody_wp (s := ⟨m, s1.clock, s1.ffi⟩) H (engine_ok hA hcmp hX1 hXp s1.clock) [] (Nat.le_refl _) hp ht hv (c0 := c0) (kd := kd)
-  rw [r6] at q
+  have q := recBody_wp H (engine_ok hA hcmp hX1 hXp s.clock) [] (Nat.le_refl _) hp ht hv (c0 := c0) (kd := kd)
   refine wp.imp q (fun r s' a => ?_) fun _ _ _ x => x
   cases r with
   | retv w =>
     obtain ⟨_, fs', I', ty', a1, a2⟩ := a
-    exact ⟨r1.trans a2.sf, fs0, fs', I', ty', _, _, r2, ⟨r8, r3, r4, r5⟩, a1, r8.trans a2.le.atoms, a2.nodes.trans r3, a2.le.ct.trans r4, a2.le.cfg.trans r5, a2.ext.N.trans r6, a2.pre,
-      fun q hq => (a2.pre.tab.1.1.1.1.2.fe q hq).trans (h.tab.1.1.1.1.2.fe q hq).symm⟩
+    exact ⟨a2.sf, fs', I', ty', _, _, a1, a2.le.atoms, a2.nodes, a2.le.ct, a2.le.cfg, a2.ext.N, a2.pre,
+      fun q hq => (a2.pre.tab.1.1.1.1.2.fe q hq).trans (hp.tab.1.1.1.1.2.fe q hq).symm⟩
   | _ => exact a
 end
 end ConPanqueque.Lift.Stores
-#print axioms ConPanqueque.Lift.Stores.nm_check_wp
+#print axioms ConPanqueque.Lift.Stores.nm_tail_wp

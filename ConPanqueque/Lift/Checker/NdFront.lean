@@ -76,7 +76,7 @@ theorem nrm1_ok (x : W) : nrm1 (x ||| okB) = nrm1 x := by
 
 /-- **A step that leaves the words alone.** -/
 theorem NdF.move {C : Ctx} (hA : DomAll C) {m m' : W → W} {A A' : Atoms} {env env' : Env} {B cnt : Nat} {ps : Nat → List W} {n P : Nat} {sl : Nat → W} {hn : Nat} (h : NdF C m A env B cnt ps n P sl hn)
-    (e : ∀ q, NdA q → m' q = m q) (ew : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → m' q = m q ∨ (q.toNat % 16 = 8 ∧ m' q = m q ||| okB))
+    (e : ∀ q, NdA q → m' q = m q) (ew : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 36507222016 → m' q = m q ∨ (q.toNat % 16 = 8 ∧ m' q = m q ||| okB))
     (hnm : A'.name = A.name) (hl : A.nl ≤ A'.nl ∧ ∀ i, i < A.nl → A'.lvl i = A.lvl i) (hls : A.nls ≤ A'.nls ∧ ∀ i, i < A.nls → A'.lvls i = A.lvls i)
     (hb : ∀ N t, Den C m' A' B N t → Den C m A B N t) (ho : ∀ N t, Den C m' A' B N t → m' (w1A N) &&& okB ≠ 0 → t.constsResolve env' = true)
     (hr : ∀ t : Expr, t.constsResolve env = true → t.constsResolve env' = true) : NdF C m' A' env' B cnt ps n P sl hn := by
@@ -154,6 +154,12 @@ theorem den_mem {C : Ctx} {m m' : W → W} {A : Atoms} {B : Nat} (e : ∀ q : W,
     have a0 := (node_ad (N := N) (by omega)).1; have a1 := w1A_toNat (N := N) (by omega)
     exact row_same n2 (e _ (by omega) (by omega)) (e _ (by omega) (by omega))
 
+/-- … for the permanent rows alone. -/
+theorem den_memB {C : Ctx} {m m' : W → W} {A : Atoms} {B : Nat} (hB : B ≤ 2281701376) (e : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 36507222016 → m' q = m q) {N : W} {t : Expr} (hd : Den C m A B N t) : Den C m' A B N t :=
+  hd.keep (.refl _) (Nat.le_refl _) fun N n1 n2 n3 => by
+    have a0 := (node_ad (N := N) (by omega)).1; have a1 := w1A_toNat (N := N) (by omega)
+    exact row_same n2 (e _ (by omega) (by omega)) (e _ (by omega) (by omega))
+
 theorem den_p {C : Ctx} (hD : DomAll C) {m m' : W → W} (h : PStep m m') {A : Atoms} {B : Nat} {N : W} {t : Expr} : Den C m' A B N t ↔ Den C m A B N t := by
   constructor
   · exact fun hd => hd.keep (.refl _) (Nat.le_refl _) fun N n1 n2 _ => by obtain ⟨a, b, c, d, -⟩ := h.node hD n1 n2; exact ⟨a.symm, b.symm, c.symm, d.symm⟩
@@ -170,6 +176,12 @@ def RowC (C : Ctx) (m : W → W) (B : Nat) : Prop := ∀ (N : W) (k : Nat) (a b 
 
 theorem RowC.mem {C : Ctx} {m m' : W → W} {B : Nat} (h : RowC C m B) (e : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → m' q = m q) : RowC C m' B := fun N k a b c h1 hk r => by
   have n2 := r.hi
+  have a0 := (node_ad (N := N) (by omega)).1; have a1 := w1A_toNat (N := N) (by omega)
+  obtain ⟨e1, e2, e3, e4⟩ := row_same (C := C) n2 (e _ (by omega) (by omega)) (e _ (by omega) (by omega))
+  exact h N k a b c h1 hk ⟨r.lo, r.hi, r.bd, e1.symm.trans r.tg, e3.symm.trans r.a, e4.symm.trans r.b, e2.symm.trans r.c⟩
+
+theorem RowC.memB {C : Ctx} {m m' : W → W} {B : Nat} (hB : B ≤ 2281701376) (h : RowC C m B) (e : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 36507222016 → m' q = m q) : RowC C m' B := fun N k a b c h1 hk r => by
+  have n2 := r.hi; have n3 := r.bd
   have a0 := (node_ad (N := N) (by omega)).1; have a1 := w1A_toNat (N := N) (by omega)
   obtain ⟨e1, e2, e3, e4⟩ := row_same (C := C) n2 (e _ (by omega) (by omega)) (e _ (by omega) (by omega))
   exact h N k a b c h1 hk ⟨r.lo, r.hi, r.bd, e1.symm.trans r.tg, e3.symm.trans r.a, e4.symm.trans r.b, e2.symm.trans r.c⟩

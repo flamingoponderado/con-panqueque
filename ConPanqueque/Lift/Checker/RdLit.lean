@@ -35,7 +35,7 @@ theorem FInv.num (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs 
   obtain ⟨k, x, a', ty', e1, e2, e3⟩ := h2 n w s' hw
   obtain ⟨x1, x2, x3, x4⟩ := litOps_ok.mkNat _ _ _ _ _ e1
   exact ⟨k, x, a', ty', e2, x2, x3, x1, hw.2.1, h.atoms (fs' := { fs with atoms := a' }) e3.sf (fun q hq => hw.2.1 q
-    (fun d => AreaG.nat hq (.inr (.inl (d.imp id .inr)))) fun d => AreaG.nat hq (.inr (.inr (.inl d)))) x1 (x4 h.inj) rfl rfl rfl rfl rfl rfl rfl e3.pre⟩
+    (fun d => AreaGc.nat hq (.inr (.inl (d.imp id .inr)))) fun d => AreaGc.nat hq (.inr (.inr (.inl d)))) x1 (x4 h.inj) rfl rfl rfl rfl rfl rfl rfl e3.pre⟩
 
 /-- **A new blob** between two lines. -/
 theorem FInv.blob (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) {f : Bool} {k : Nat} {v : Literal} {p : W} {ls : List Nat} (hk : k = 4 ∨ k = 5)
@@ -67,7 +67,7 @@ theorem FInv.blob (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
     · exact Reps.push (hr.1.frame hD o1) _ _ _
   obtain ⟨ty', q⟩ := h.pre.atoms' (envN_of hA) w1 hx (a' := a') (hr.next hR' hx (fun q c => o1 q (.inr (.inl c.ls))) ⟨N, off, L, nb', P', F', B', e', h1.frame hD.reg o3, g6, g5⟩)
     fun q c => w2 q fun d => c (.inr (nb2 q d))
-  exact ⟨x, a', ty', g2, g3, g4, hv, hx, w2, h.atoms (fs' := { fs with atoms := a' }) q.sf (fun q hq => w2 q fun d => AreaG.nat hq (.inr (nb2 q d))) hx (hin h.inj) rfl rfl rfl rfl rfl rfl rfl q.pre⟩
+  exact ⟨x, a', ty', g2, g3, g4, hv, hx, w2, h.atoms (fs' := { fs with atoms := a' }) q.sf (fun q hq => w2 q fun d => AreaGc.nat hq (.inr (nb2 q d))) hx (hin h.inj) rfl rfl rfl rfl rfl rfl rfl q.pre⟩
 
 /-- The names' invariant does not see the scratch arrays. -/
 theorem FInv.scratch (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) (hφ : SameF s.ffi s'.ffi)

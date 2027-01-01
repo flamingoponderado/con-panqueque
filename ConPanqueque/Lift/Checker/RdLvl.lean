@@ -42,7 +42,7 @@ theorem FInv.lvmk (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
   have hR : RepsN C S s'.mem a' := hS.next (hr.lvl hD e3 px e4) px.ext (fun q c => e4 q fun d => d.sep.1 c.ls)
     (hS.2.2.frame hD.reg px.lit px.litR fun q c => e4 q fun d => LvA.nlt (.inl (.inl d)) c)
   obtain ⟨ty', st⟩ := h.pre.atoms' (envN_of hA) e1 px.ext hR fun q hq => e4 q fun c => hq (.inl (.inl (.inl c)))
-  exact ⟨e1, j, a', ty', rfl, by omega, hlt, hv, px.ext, e4, h.atoms (fs' := { fs with atoms := a' }) st.sf (fun q hq => e4 q fun d => AreaG.nat hq (.inl (.inl (.inl d)))) px.ext hinj rfl rfl rfl rfl rfl rfl rfl st.pre⟩
+  exact ⟨e1, j, a', ty', rfl, by omega, hlt, hv, px.ext, e4, h.atoms (fs' := { fs with atoms := a' }) st.sf (fun q hq => e4 q fun d => AreaGc.nat hq (.inl (.inl (.inl d)))) px.ext hinj rfl rfl rfl rfl rfl rfl rfl st.pre⟩
 
 /-- The words of the sets that a call may write. -/
 theorem PvOwn.ph1 {q : W} (h : PvOwn q) : Ph1 q ∧ q ≠ 68719478152 := by

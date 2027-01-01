@@ -53,7 +53,7 @@ theorem FInv.namesU (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I 
   have o := hs
   have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => o q (by unfold NmU NmV RkW; omega)
   have hF : FrS C s'.mem fs.atoms B env := by
-    refine h.fr.same hA h.bB (fun q hq => ?_) (h.fr.dep.kinds.congr fun q h1 h2 => o q (by unfold NmU NmV RkW; omega)) (fun _ x => x) rfl rfl rfl
+    refine h.fr.same hA h.bN (fun q hq => ?_) (h.fr.dep.kinds.congr fun q h1 h2 => o q (by unfold NmU NmV RkW; omega)) (fun _ x => x) rfl rfl rfl
     rcases hq with x | x | x | x | x
     · exact o q (by unfold NmU NmV RkW; omega)
     · exact o q (by unfold NmU NmV RkW; omega)
@@ -76,9 +76,9 @@ theorem FInv.namesU (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I 
     exact ld32_congr (by omega) (ct _ (by have := align8_toNat (98784247808 + nw c <<< (2 : Nat) : W); unfold AreaCt; omega))
   have pre : EPre (lvlSvc hctx hA.domL hX slot { S with fe := s'.mem }) (recSvc hctx hA hX slot { S with fe := s'.mem } Lp Rl nn cmp l c) nn ty b s' I fs := by
     refine hp.front (S' := { S with fe := s'.mem }) (Lp' := Lp) (Rl' := Rl) (ct' := fs.ct) (cfg' := fs.cfg) (a' := fs.atoms) (envN_of hA) hφ
-      (fun q q1 _ _ => hs q fun x => q1 x.g) (hp0.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl an) (.refl _) ?_ (fun c hc => by
+      (fun q q1 _ _ => hs q fun x => q1 x.g.c) (hp0.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl an) (.refl _) ?_ (fun c hc => by
         obtain ⟨w, w1, q⟩ := hct.keep (m' := s'.mem) (I' := I) rfl (.refl _) ct c hc
-        exact ⟨w, w1, { q with pool := by rw [show poolE { S with fe := s'.mem } = poolE S from congrArg BitVec.toNat ((o _ (by unfold NmU NmV RkW; decide)).trans (hcfg.fe _ (by unfold AreaG; decide)))]; exact q.pool }⟩)
+        exact ⟨w, w1, { q with pool := by rw [show poolE { S with fe := s'.mem } = poolE S from congrArg BitVec.toNat ((o _ (by unfold NmU NmV RkW; decide)).trans (hcfg.fe _ (by unfold AreaGc; decide)))]; exact q.pool }⟩)
       ⟨cfg_step hcfg.toCfgTab hφ (.refl _) h.fr.dep.lits hF.dep.lits fun q q1 q2 => o q (by unfold NmU NmV RkW; omega), fun _ _ => rfl⟩ hmo ?_
     · exact ⟨hS.1.frame hA.domL fun q hq => fr q (.inl hq), fun p ps q => (hS.2.1 p ps q).frame hS.1.n26 (.refl _) fun x hx => fr x (.inl (.inr (.inl hx.ls))), hS.2.2.frame hA.domL.reg rfl rfl fun q hq => fr q (.inr hq)⟩
     · refine ⟨⟨fun _ _ => rfl, h.tbl0⟩, h.tok, fun c w hc hk w1 => ⟨(e32 c hc).trans w1, ?_⟩, fun c _ h1 h2 => absurd h1 h2, fun c c' w hc hc' k1 k2 w1 w2 => ?_, hcls.ar⟩
@@ -105,7 +105,7 @@ theorem FInv.namesU (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I 
     sur := fun N t hd => h.sur N t (Nd.den_mem (fun q q1 q2 => (mn q q1 q2).symm) hd)
     nd := by
       obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd
-      exact ⟨cnt, ps, n, P, sl, hn, q.move hA (fun q hq => o q (by have := hq.num; unfold NmU NmV RkW; omega)) (fun q q1 q2 => .inl (mn q q1 q2)) rfl ⟨Nat.le_refl _, fun _ _ => rfl⟩ ⟨Nat.le_refl _, fun _ _ => rfl⟩
+      exact ⟨cnt, ps, n, P, sl, hn, q.move hA (fun q hq => o q (by have := hq.num; unfold NmU NmV RkW; omega)) (fun q q1 q2 => .inl (mn q q1 (by omega))) rfl ⟨Nat.le_refl _, fun _ _ => rfl⟩ ⟨Nat.le_refl _, fun _ _ => rfl⟩
         (fun N t hd => Nd.den_mem (fun q q1 q2 => (mn q q1 q2).symm) hd) hF.dep.ok fun _ x => x⟩
     cano := h.cano.mem mn
     z := (ld8_congr (o _ (by unfold NmU NmV RkW; decide))).trans h.z
@@ -118,7 +118,8 @@ theorem FInv.namesU (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I 
       have := xOwnR ht ha
       unfold NmU NmV RkW; omega
     rul := h.rul.keep (o _ (by unfold NmU NmV RkW; decide))
-    cxn := by rw [o _ (by unfold NmU NmV RkW; decide)]; exact h.cxn }
+    cxn := by rw [o _ (by unfold NmU NmV RkW; decide)]; exact h.cxn
+    core := h.core.step (fun q hq => o q (by unfold CoreW at hq; unfold NmU NmV RkW; omega)) (.refl _) (.refl _) (Nat.le_refl _) fun _ _ => Nd.den_mem mn }
 
 
 /-- **The driver does not see the names' memory.** -/

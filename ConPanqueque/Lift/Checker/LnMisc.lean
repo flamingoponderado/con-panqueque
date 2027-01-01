@@ -54,7 +54,7 @@ theorem flag_fg (hA : DomAll C) (hF : FrS C s.mem A B env) {N : W} {t : Expr} (h
   unfold Prs at q1; rw [c] at q1; omega
 
 /-- The counter. -/
-theorem hits_fg (hA : DomAll C) (hB : B ≤ 3221225472) (hF : FrS C s.mem A B env) (v : W) : FgS C A B env s { s with mem := upd1 s.mem 68719483192 v } := by
+theorem hits_fg (hA : DomAll C) (hB : B ≤ 2281701376) (hF : FrS C s.mem A B env) (v : W) : FgS C A B env s { s with mem := upd1 s.mem 68719483192 v } := by
   have hp : Prs 68719483192 := by unfold Prs; decide
   have hs : ∀ q, ¬ Scr q → upd1 s.mem 68719483192 v q = s.mem q := fun q hq => upd1_ne _ _ fun c => hq (by rw [c]; exact .inr (.inr (.inr hp)))
   exact ⟨.refl _, .scr hs, hF.scr hA hB hs, fun q _ c => upd1_ne _ _ c, fun q c _ _ => upd1_ne _ _ fun e => c (by rw [e]; exact hp)⟩
@@ -80,7 +80,7 @@ theorem fe_misc_wp (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I f
   obtain ⟨slot', B', K, nn', ty', N', ns', r1, r2, r3, r4, r5, r6, r7, r8⟩ := hw
   obtain ⟨B0', B27'⟩ := r1.bnd
   have F1 : FrS C s1.mem fs.atoms B' env := r1.fr
-  have hB' : B' ≤ 3221225472 := by omega
+  have hB' : B' ≤ 2281701376 := by omega
   obtain ⟨_, _, _, _, rw1, -⟩ := r7.view
   have w1 := rw1.lo; have w2 := rw1.hi
   have dw := (dom_w1 (C := C) hA w1 w2).1
@@ -153,7 +153,7 @@ theorem fe_misc_wp (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I f
     refine line_call (Q' := popQ List.tail (popQ List.tail (retQ Q))) (Q := Q) (hK _ ?_) fun _ _ q => q
     have r1' := (r1.step (s' := s2) G.ffi G.st G.fr).prs (s' := St.dec ⟨m5, s2.clock, s2.ffi⟩) (.refl _) pr
     refine ⟨w, slot', B', K, nn', ty', N', ns', r1', r2, r3, r4, r5, fun N t d => ((den_p hA G.st).2 (r6 N t d)).prs pr, ((den_p hA G.st).2 r7).prs pr, fun x x1 x2 x3 x4 x5 x6 x7 => ?_, ?_, fun N hN hN2 => ?_, fun x x1 x2 x3 x3' x4 x5 => ?_⟩
-    · exact (pr x x1).trans ((G.out x x1 (fun c => x2 (.inr (.inl c))) x7).trans (r8 x x2 x3 x4 x5 x6))
+    · exact (pr x x1).trans ((G.out x x1 (fun c => x2 (.inr (.inl c))) x7).trans (r8 x x2 (fun z => x3 z.1) x4 x5 x6))
     · intro j hj
       have a5 := xiA_nat hj; have a6 := align8_toNat (xiA j)
       refine (ld32_congr (m := m3) (by omega) (hx5.out _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)))).trans ?_

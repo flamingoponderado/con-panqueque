@@ -49,7 +49,7 @@ def FRCB : W := 148178468864
 
 /-- The mapped memory that `region_reset` uses. -/
 structure Dom (C : Ctx) : Prop where
-  glob : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true
+  glob : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68720002048 → C.dom a = true
   rows : ∀ a : W, a.toNat % 8 = 0 → 2 ^ 31 ≤ a.toNat → a.toNat < 2 ^ 33 → C.dom a = true
   tyf : ∀ a : W, a.toNat % 8 = 0 → 312995741696 + 2 ^ 29 ≤ a.toNat → a.toNat < 312995741696 + 2 ^ 30 →
     C.dom a = true
@@ -326,8 +326,8 @@ theorem region_reset_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ}
       ∀ a, ¬ RegOwn a → ¬ BO a → s'.mem a = s.mem a) X s := by
   have hG := allTabs_group hC
   have rd : ∀ (m : W → W) (a : W), a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 →
-      ld64 C m a = some (m a) := fun m a h1 h2 h3 => by rw [ld64, ite_eq_left (hC.glob a h1 h2 h3)]
-  have D : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true := hC.glob
+      ld64 C m a = some (m a) := fun m a h1 h2 h3 => by rw [ld64, ite_eq_left (hC.glob a h1 h2 (by omega))]
+  have D : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true := fun a a1 a2 a3 => hC.glob a a1 a2 (by omega)
   have v0 := h.vn0; have v1 := h.vn1
   show wp (Nm.s_region_reset C).1 _ _ _
   dsimp only [Nm.s_region_reset]

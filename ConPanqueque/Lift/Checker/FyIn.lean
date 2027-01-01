@@ -114,7 +114,7 @@ theorem FyIn.withCls (h : FyIn C T) {ops : AtomOps} {io : InstOps} {cmp : LvlCmp
 theorem FyIn.withCfg {F : W → W} (h : FyIn C T) : FyIn C fun e => (T e).withCfg C F :=
   ⟨fun hj => h.get hj.1, fun hj h1 h2 h3 => ⟨h.put hj.1 h1 h2 h3, by
     obtain ⟨l, rfl⟩ := h2.tab
-    exact hj.2.keep h1 (.refl _) fun q hq => h2.out q (fun c => by have := c.cases; unfold Lit.AreaG at hq; omega) fun c => by have := c.num; unfold Lit.AreaG at hq; omega⟩⟩
+    exact hj.2.keep h1 (.refl _) fun q hq => h2.out q (fun c => by have := c.cases; unfold Lit.AreaGc at hq; omega) fun c => by have := c.num; unfold Lit.AreaGc at hq; omega⟩⟩
 
 theorem FyIn.withLsp (h : FyIn C T) {c : Lsp} : FyIn C fun e => (T e).withLsp c :=
   ⟨fun hj => h.get hj.1, fun hj h1 h2 h3 => ⟨h.put hj.1 h1 h2 h3, hj.2.frame fun q hq => h2.out q (fun c => hq.sep.1 (.inl c)) fun c => c.sep.2.2.2.2.2.2.2.2 hq⟩⟩

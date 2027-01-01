@@ -60,12 +60,12 @@ theorem Bst.lvStep (Q : Bst G g s) {a' : Atoms} (e1 : SameF s.ffi s'.ffi) (hx : 
   obtain ⟨ty', st⟩ := Q.inv.pre.atoms (envN_of G.hA) e1 hx hr hg hk o
   have hs1 : SSBn = 143881404416 := rfl
   have hs2 : GSS.toNat = 68719477760 := rfl
-  have far : ∀ q, AreaG q → ¬ AreaT q ∧ q ≠ GSS := fun q hq => by
+  have far : ∀ q, AreaGc q → ¬ AreaT q ∧ q ≠ GSS := fun q hq => by
     refine ⟨fun h => ?_, fun h => ?_⟩
-    · unfold AreaT at h; unfold AreaG at hq; omega
-    · subst h; unfold AreaG at hq; omega
-  have h := Q.inv.atoms (fs' := { Q.fs with atoms := a' }) st.sf (fun q hq => o q (AreaG.nat hq) (far q hq).1 (far q hq).2) hx hi rfl rfl rfl rfl rfl rfl rfl st.pre
-  refine ⟨⟨Q.slot, Q.B, Q.S, Q.Lp, Q.Rl, Q.nn, ty', Q.b, Q.I, _, Q.l, Q.c, h⟩, ⟨e1, hx.name, fun _ _ h => h, fun w t hd => ?_, fun j hj => ⟨Nat.lt_of_lt_of_le hj hx.nl, hx.lvl j hj⟩, fun q hq _ hg => o q (fun x => hq (.inr (.inl x))) (far q hg).1 (far q hg).2, Nat.le_refl _, fun _ _ => rfl, fun n hn => ?_, fun j hj => ⟨Nat.lt_of_lt_of_le hj hx.nls, hx.lvls j hj⟩, fun j hj => ⟨Nat.lt_of_lt_of_le hj hx.nin, hx.inst j hj⟩⟩, rfl⟩
+    · unfold AreaT at h; unfold AreaGc at hq; omega
+    · subst h; unfold AreaGc at hq; omega
+  have h := Q.inv.atoms (fs' := { Q.fs with atoms := a' }) st.sf (fun q hq => o q (AreaGc.nat hq) (far q hq).1 (far q hq).2) hx hi rfl rfl rfl rfl rfl rfl rfl st.pre
+  refine ⟨⟨Q.slot, Q.B, Q.S, Q.Lp, Q.Rl, Q.nn, ty', Q.b, Q.I, _, Q.l, Q.c, h⟩, ⟨e1, hx.name, fun _ _ h => h, fun w t hd => ?_, fun j hj => ⟨Nat.lt_of_lt_of_le hj hx.nl, hx.lvl j hj⟩, fun q hq _ hg => o q (fun x => hq (.inr (.inl x))) (far q hg.c).1 (far q hg.c).2, Nat.le_refl _, fun _ _ => rfl, fun n hn => ?_, fun j hj => ⟨Nat.lt_of_lt_of_le hj hx.nls, hx.lvls j hj⟩, fun j hj => ⟨Nat.lt_of_lt_of_le hj hx.nin, hx.inst j hj⟩⟩, rfl⟩
   · exact (Nd.den_mem (fun q q1 q2 => o q (fun x => by have := x.num'; omega) (fun x => by unfold AreaT at x; omega) fun x => by subst x; omega) hd).keep hx (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩
   · exact NM.L2.absN_ext Q.inv.wf.nodes hx (fun _ _ h => h) n _ (Array.getElem?_eq_getElem (by rw [Q.inv.sz]; exact hn))
 
@@ -108,7 +108,7 @@ theorem Bst.instMk (Q : Bst G g s) {p j : Nat} {ps : List Name} (hp : Q.S.nm p p
   have hR : RepsN C Q.S s2.mem a' := hS.next e3 x1 (fun q c => e4 q fun d => d.num.1 c) (hS.2.2.frame G.hA.domL.reg hl.1 hl.2 fun q c => e4 q fun d => LvA.nlt (IcOwn.lv d) c)
   have o : ∀ q, ¬ AtA q → s2.mem q = s.mem q := fun q hq => e4 q fun c => hq (.inl (IcOwn.lv c))
   obtain ⟨ty', st⟩ := Q.inv.pre.atoms' (envN_of G.hA) e1 x1 hR o
-  obtain ⟨Q', q1, q2⟩ := Q.atoms e1 x1 o (Q.inv.atoms (fs' := { Q.fs with atoms := a' }) st.sf (fun q hq => o q (AreaG.nat hq)) x1 (x4 Q.inv.inj) rfl rfl rfl rfl rfl rfl rfl st.pre)
+  obtain ⟨Q', q1, q2⟩ := Q.atoms e1 x1 o (Q.inv.atoms (fs' := { Q.fs with atoms := a' }) st.sf (fun q hq => o q (AreaGc.nat hq)) x1 (x4 Q.inv.inj) rfl rfl rfl rfl rfl rfl rfl st.pre)
   exact ⟨Q', i, q1, rfl, by omega, ⟨by rw [q2]; exact x2, by rw [q2]; exact x3⟩, by rw [q2, x1.inst 0 h2.pos]; exact h2.id⟩
 end
 

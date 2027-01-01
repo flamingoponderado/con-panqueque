@@ -58,7 +58,7 @@ theorem TabZ.num {q : W} (h : TabZ q) : (68719483072 ≤ q.toNat ∧ q.toNat < 6
 
 /-- **What the tests do to the memory.** -/
 def ChkStep (m m' : W → W) : Prop := ∀ q, ¬ DepC q → ¬ TabZ q →
-  m' q = m q ∨ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36 ∧ q.toNat % 16 = 8 ∧ m' q = m q ||| okB)
+  m' q = m q ∨ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 36507222016 ∧ q.toNat % 16 = 8 ∧ m' q = m q ||| okB)
 
 theorem ChkStep.refl (m : W → W) : ChkStep m m := fun _ _ _ => .inl rfl
 

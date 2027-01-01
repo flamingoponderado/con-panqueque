@@ -85,7 +85,7 @@ theorem gtTl_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : FInv hctx hA hX s
   have kd4 : 0 < kindOf (some ci) ∧ kindOf (some ci) < 4 := by
     cases ci <;> first | exact (hpl : False).elim | exact ⟨by simp [kindOf], by simp [kindOf]⟩
   obtain ⟨cells8, hp8, -⟩ := h.pre.far
-  have hB := h.bB
+  have hB := h.bN
   have hh8 : ∀ n, n < nn → (I.N n).toNat < 2 ^ 32 := fun n q => by have := h.hi n q; omega
   unfold gtTl
   refine wp_popS (wp_seqI (fun vs s' => vs = [if kd = 2 then I.N vn else 0, w, ek, gt, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ s' = s)

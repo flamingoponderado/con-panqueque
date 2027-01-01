@@ -49,6 +49,7 @@ exception Err : 1;      // a check failed (value = code, see E_*); caught by the
 #define N_STR 10
 #define N_BYTES 11
 #define N_PROJ 12
+#define N_FV2 14
 #define NF_LP 1
 #define NF_OK 2
 #define OVF 0x8000000000000000
@@ -337,5 +338,6 @@ exception Err : 1;      // a check failed (value = code, see E_*); caught by the
 #define E_FRONT 14        // a front-door check failed
 #define E_PARSE 15
 #define E_MEMO 21          // a VWCC / VW memo cell held a different id at a write (internal error, exit 3)
+#define E_SC 22           // the core on shared terms (61_sc.pk) gives up: the declaration is checked by nm_check's own way
 #define E_DEFER 16        // (no longer thrown: arithmetic above 2^32 is 03_big.pk)
 #define E_LOOSE 16        // loose bound variable met by the engine

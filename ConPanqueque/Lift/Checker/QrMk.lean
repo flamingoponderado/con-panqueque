@@ -47,7 +47,7 @@ theorem mkF_nond {cnt : Nat} (hc : cnt ≤ 2 ^ 27) {m m' : W → W} (h : MkF (2 
     · unfold LitC at c
       rcases c with rfl | rfl | rfl <;> omega
     · subst c; omega
-  · unfold Ph2 at c; omega
+  · have c := c.1; unfold Ph2 at c; omega
   · unfold InT at c; omega
   · subst c; omega
   · subst c; omega
@@ -115,7 +115,7 @@ theorem FInv.mk1 (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs 
 theorem FInv.ix (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) {w : W} {t : Expr} (hd : Den C s.mem fs.atoms B w t) (hf : t.hasFvar = false) : ∃ n, n < nn ∧ I.N n = w ∧ absN fs.atoms fs.nodes n = t := by
   obtain ⟨n, n1, n2⟩ := h.sur w t hd hf
   obtain ⟨cells, hp0, -⟩ := h.pre.far
-  have hB := h.bB
+  have hB := h.bN
   have hh : ∀ n, n < nn → (I.N n).toNat < 2 ^ 32 ∧ (I.N n).toNat < B := fun n q => ⟨by have := h.hi n q; omega, h.hi n q⟩
   have d := den_of_rep hA hp0.evm.nod h.pre.wf.nodes hh h.mono n n1
   rw [n2] at d

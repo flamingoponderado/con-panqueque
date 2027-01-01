@@ -2,8 +2,8 @@
 
 A verified checker for Lean 4 proofs, written in [Pancake](https://cakeml.org/pancake) and verified in
 Lean with [Flapjack](https://github.com/flamingoponderado/flapjack)'s Lean port of the
-Pancake language and compiler. The program ([pancake/nm](pancake/nm)) is an environment machine over
-hash-consed terms, and its soundness theorem ([ConPanqueque](ConPanqueque)) reaches the compiled x86-64 machine code.
+Pancake language and compiler. The program ([pancake/nm](pancake/nm)) checks on shared (hash-consed) terms, with an
+environment machine for what that does not settle, and its soundness theorem ([ConPanqueque](ConPanqueque)) reaches the compiled x86-64 machine code.
 
 A sibling of
 [con-pastel](https://github.com/flamingoponderado/con-pastel), which
@@ -151,7 +151,11 @@ makes it fast was learned from other checkers and from the literature. No code w
   that versions from 0.2.3 on measure themselves against. Taken from its design: a machine for weak head normal
   forms whose states are a head and a stack of arguments that are not evaluated; keeping the values of recursors;
   a memo table over the machine's states; leaving out the zero digits in products of large numbers; and asking
-  the system for large pages.
+  the system for large pages. The core that every definition and theorem goes to first
+  ([`61_sc.pk`](pancake/nm/src/61_sc.pk)) follows doppio's central design: it checks on shared terms, where equal terms are
+  the same node. Its types are kept with the terms; several variables are substituted at once; an argument's type is matched
+  with the domain before the substitution is carried out; variables are named by their type; universe levels wait until they
+  are needed; and temporary terms are dropped together. The proofs of this core are our own.
 - **[con-leche](https://github.com/leanprover/con-leche)** supplies the set-theoretic model,
   the per-rule model lemmas, the pure checker that the record kinds follow, and the idea of
   proving acceptance sound directly against a model.

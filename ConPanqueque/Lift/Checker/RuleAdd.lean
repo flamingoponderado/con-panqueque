@@ -34,7 +34,7 @@ theorem FInv.ruleAdd (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I
   obtain rfl : r1 = r0 := nw_inj (by omega) (by omega) (Option.some.inj (h1.symm.trans hr0))
   have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => o q (by unfold RuW; omega)
   have hF : FrS C s'.mem fs.atoms B env := by
-    refine h.fr.same hA h.bB (fun q hq => ?_) (h.fr.dep.kinds.congr fun q h1 h2 => o q (by unfold RuW; omega)) (fun _ x => x) rfl rfl rfl
+    refine h.fr.same hA h.bN (fun q hq => ?_) (h.fr.dep.kinds.congr fun q h1 h2 => o q (by unfold RuW; omega)) (fun _ x => x) rfl rfl rfl
     rcases hq with x | x | x | x | x
     · exact o q (by unfold RuW; omega)
     · exact o q (by unfold RuW; omega)
@@ -57,10 +57,10 @@ theorem FInv.ruleAdd (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I
     exact ld32_congr (by omega) (ct _ (by have := align8_toNat (98784247808 + nw c <<< (2 : Nat) : W); omega) (by have := align8_toNat (98784247808 + nw c <<< (2 : Nat) : W); omega))
   have pre : EPre (lvlSvc hctx hA.domL hX slot { S with fe := s'.mem }) (recSvc hctx hA hX slot { S with fe := s'.mem } Lp Rl nn cmp l c) nn ty b s' I fs := by
     refine hp.front (S' := { S with fe := s'.mem }) (Lp' := Lp) (Rl' := Rl) (ct' := fs.ct) (cfg' := fs.cfg) (a' := fs.atoms) (envN_of hA) hφ
-      (fun q q1 q2 _ => hs q fun x => x.elim (fun x => q1 (by unfold AreaG; omega)) fun x => q2 (by unfold AreaCt; omega)) (hp0.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl an) (.refl _) ?_ (fun c hc => by
+      (fun q q1 q2 _ => hs q fun x => x.elim (fun x => q1 (by unfold AreaGc; omega)) fun x => q2 (by unfold AreaCt; omega)) (hp0.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl an) (.refl _) ?_ (fun c hc => by
         obtain ⟨w, w1, q⟩ := hct c hc
         have hw := q.lt
-        refine ⟨w, (e32 c hc).trans w1, q.keepR (Nat.le_of_eq (congrArg BitVec.toNat ((o _ (ruN (by decide))).trans (hcfg.fe _ (by unfold AreaG; decide))).symm)) (fun _ _ x => x) (.refl _) (fun k k1 k2 _ => ?_) (fun k k1 => ?_) (fun x x1 x2 x3 => ?_) (fun hk j k hj hr k1 k2 => ?_) (ld64_congr' ?_)⟩
+        refine ⟨w, (e32 c hc).trans w1, q.keepR (Nat.le_of_eq (congrArg BitVec.toNat ((o _ (ruN (by decide))).trans (hcfg.fe _ (by unfold AreaGc; decide))).symm)) (fun _ _ x => x) (.refl _) (fun k k1 k2 _ => ?_) (fun k k1 => ?_) (fun x x1 x2 x3 => ?_) (fun hk j k hj hr k1 k2 => ?_) (ld64_congr' ?_)⟩
         · have := ctA hw k1; have := align8_toNat (94489280512 + w <<< (7 : Nat) + k)
           exact ld32_congr (by omega) (ct _ (by omega) (by omega))
         · have := ctA hw (k := k) (by omega); have := align8_toNat (94489280512 + w <<< (7 : Nat) + k)
@@ -100,7 +100,7 @@ theorem FInv.ruleAdd (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I
     sur := fun N t hd => h.sur N t (Nd.den_mem (fun q q1 q2 => (mn q q1 q2).symm) hd)
     nd := by
       obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd
-      exact ⟨cnt, ps, n, P, sl, hn, q.move hA (fun q hq => o q (by have := hq.num; unfold RuW; omega)) (fun q q1 q2 => .inl (mn q q1 q2)) rfl ⟨Nat.le_refl _, fun _ _ => rfl⟩ ⟨Nat.le_refl _, fun _ _ => rfl⟩
+      exact ⟨cnt, ps, n, P, sl, hn, q.move hA (fun q hq => o q (by have := hq.num; unfold RuW; omega)) (fun q q1 q2 => .inl (mn q q1 (by omega))) rfl ⟨Nat.le_refl _, fun _ _ => rfl⟩ ⟨Nat.le_refl _, fun _ _ => rfl⟩
         (fun N t hd => Nd.den_mem (fun q q1 q2 => (mn q q1 q2).symm) hd) hF.dep.ok fun _ x => x⟩
     cano := h.cano.mem mn
     z := (ld8_congr (o _ (ruN (by decide)))).trans h.z
@@ -113,7 +113,8 @@ theorem FInv.ruleAdd (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I
       have := xOwnR ht ha
       unfold RuW; omega
     rul := ⟨r1 + 1, hr1, hr2, fun c c1 c2 => Nat.le_succ_of_le (hold c c1 c2), h4⟩
-    cxn := by rw [o _ (ruN (by decide))]; exact h.cxn }
+    cxn := by rw [o _ (ruN (by decide))]; exact h.cxn
+    core := h.core.step (fun q hq => o q (by unfold CoreW at hq; unfold RuW; omega)) (.refl _) (.refl _) (Nat.le_refl _) fun _ _ => Nd.den_mem mn }
 
 
 end

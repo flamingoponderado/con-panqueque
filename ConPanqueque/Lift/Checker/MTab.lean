@@ -121,7 +121,7 @@ theorem MIn.withLeq (h : MIn C T) : MIn C (T.withLeq C hD) :=
 theorem MIn.withCt (h : MIn C T) : MIn C (T.withCt C S Lp Rl nn) :=
   ⟨fun hj => h.get hj.1, fun hj h1 h2 h3 h4 => ⟨h.put hj.1 h1 h2 h3 h4, by exact hj.2.keep rfl (.refl _) fun q hq => h3 q (fun c => by unfold MaOwn at c; unfold AreaCt at hq; omega)⟩⟩
 theorem MIn.withCfg {F : W → W} (h : MIn C T) : MIn C (T.withCfg C F) :=
-  ⟨fun hj => h.get hj.1, fun hj h1 h2 h3 h4 => ⟨h.put hj.1 h1 h2 h3 h4, by exact hj.2.keep h1 (.refl _) fun q hq => h3 q (fun c => by unfold MaOwn at c; unfold AreaG at hq; omega)⟩⟩
+  ⟨fun hj => h.get hj.1, fun hj h1 h2 h3 h4 => ⟨h.put hj.1 h1 h2 h3 h4, by exact hj.2.keep h1 (.refl _) fun q hq => h3 q (fun c => by unfold MaOwn at c; unfold AreaGc at hq; omega)⟩⟩
 theorem MIn.withCls (h : MIn C T) : MIn C (T.withCls C ops io cmp) :=
   ⟨fun hj => h.get hj.1, fun hj h1 h2 h3 h4 => ⟨h.put hj.1 h1 h2 h3 h4, by exact hj.2.keep ⟨(.refl _), rfl⟩ (fun _ => rfl) fun q hq => h3 q (fun c => by unfold MaOwn at c; unfold AreaCt at hq; omega)⟩⟩
 theorem MIn.withSip (h : MIn C T) : MIn C (T.withSip l) :=

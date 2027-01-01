@@ -22,7 +22,7 @@ variable {σ : Type}
 /-- **The words written at `out`, and the rest of the front end's memory.** -/
 structure OutM (C : Ctx) (out : W) (ls : List Nat) (m0 m : W → W) : Prop where
   at_ : ∀ j (h : j < ls.length), ld32 C m (ad4 out j) = some (nw ls[j])
-  rest : ∀ q, AreaG q → (∀ j, j < ls.length → q ≠ align8 (ad4 out j)) → m q = m0 q
+  rest : ∀ q, AreaGc q → (∀ j, j < ls.length → q ≠ align8 (ad4 out j)) → m q = m0 q
   r32 : ∀ q : W, q.toNat % 4 = 0 → AreaG (align8 q) → (∀ j, j < ls.length → q ≠ ad4 out j) → ld32 C m q = ld32 C m0 q
 
 section
@@ -38,11 +38,11 @@ theorem out_at (h1 : out.toNat % 4 = 0) (h2 : 283467841536 ≤ out.toNat) (h3 : 
   unfold Arn; omega
 
 theorem OutM.eng (h : OutM C out ls m0 m) (h1 : out.toNat % 4 = 0) (h2 : 283467841536 ≤ out.toNat) (h3 : out.toNat + 4 * n ≤ 287762808832) (hl : ls.length ≤ n)
-    (e : ∀ q, AreaG q → m' q = m q) : OutM C out ls m0 m' :=
+    (e : ∀ q, AreaGc q → m' q = m q) : OutM C out ls m0 m' :=
   ⟨fun j hj => by
     obtain ⟨a1, a2, -⟩ := out_at h1 h2 h3 (Nat.lt_of_lt_of_le hj hl)
-    exact (ld32_congr a1 (e _ a2.g)).trans (h.at_ j hj),
-   fun q q1 q2 => (e q q1).trans (h.rest q q1 q2), fun q q1 q2 q3 => (ld32_congr q1 (e _ q2)).trans (h.r32 q q1 q2 q3)⟩
+    exact (ld32_congr a1 (e _ a2.g.c)).trans (h.at_ j hj),
+   fun q q1 q2 => (e q q1).trans (h.rest q q1 q2), fun q q1 q2 q3 => (ld32_congr q1 (e _ q2.c)).trans (h.r32 q q1 q2 q3)⟩
 
 theorem OutM.snoc (h : OutM C out ls m0 m) (h1 : out.toNat % 4 = 0) (h2 : 283467841536 ≤ out.toNat) (h3 : out.toNat + 4 * n ≤ 287762808832) (hl : ls.length < n)
     {u : Nat} (hu : u < 2 ^ 32) (e1 : ld32 C m' (ad4 out ls.length) = some (lo32 (nw u)))
@@ -119,9 +119,9 @@ theorem nm_ctx_wp (hA : DomAll C) (hcmp : cmp.OK) (hz0 : ∀ (a b : Atoms) (l : 
   -- the memory of the front end, between two points of the engine
   have feE : ∀ {S1 : SPar} {c1 c2 : Lsp} {t1 t2 : Gh} {b1 b2 : W} {x1 x2 : St σ} {J1 J2 : IdMap} {g1 g2 : State},
       EPre (lvlSvc hctx hA.domL hX slot S1) (recSvc hctx hA hX slot S1 Lp Rl nn cmp [] c1) nn t1 b1 x1 J1 g1 → EPre (lvlSvc hctx hA.domL hX slot S1) (recSvc hctx hA hX slot S1 Lp Rl nn cmp [] c2) nn t2 b2 x2 J2 g2 →
-      ∀ q, AreaG q → x2.mem q = x1.mem q := fun p1 p2 q hq => (p2.tab.1.1.1.1.2.fe q hq).trans (p1.tab.1.1.1.1.2.fe q hq).symm
-  have fe0 : ∀ q, AreaG q → m q = s.mem q := fun q hq => (hp.tab.1.1.1.1.2.fe q hq).trans (h.tab.1.1.1.1.2.fe q hq).symm
-  have litE : ∀ {m1 m2 : W → W}, (∀ q, AreaG q → m2 q = m1 q) → LitI m1 A env → LitI m2 A env := fun e p => ConPanqueque.Lift.Nd.LitI_keep p fun q q1 _ q3 => e q (by unfold AreaG; omega)
+      ∀ q, AreaGc q → x2.mem q = x1.mem q := fun p1 p2 q hq => (p2.tab.1.1.1.1.2.fe q hq).trans (p1.tab.1.1.1.1.2.fe q hq).symm
+  have fe0 : ∀ q, AreaGc q → m q = s.mem q := fun q hq => (hp.tab.1.1.1.1.2.fe q hq).trans (h.tab.1.1.1.1.2.fe q hq).symm
+  have litE : ∀ {m1 m2 : W → W}, (∀ q, AreaGc q → m2 q = m1 q) → LitI m1 A env → LitI m2 A env := fun e p => ConPanqueque.Lift.Nd.LitI_keep p fun q q1 _ q3 => e q (by unfold AreaGc; omega)
   -- the engine, whatever the front end's memory
   have tabs : ∀ S' : SPar, _ := fun S' => cvTabs_of (Lp := Lp) (Rl := Rl) (cmp := cmp) (nn := nn) hcmp hX1 hXp (envN_of (hctx := hctx) (hX := hX) (slot := slot) (S := S') hA) hA.domB hA.domBl hA.domS hA.ct
   have engs : ∀ S' : SPar, _ := fun S' => engine_ok (Lp := Lp) (Rl := Rl) (S := S') (slot := slot) (nn := nn) (hctx := hctx) (hX := hX) hA hcmp hX1 hXp s1.clock
