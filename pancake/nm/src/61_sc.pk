@@ -238,6 +238,7 @@ fun sk_app(a, b) {
   if n >=+ (ld64 G_SKL) { sk_grow(); }
   return n;
 }
+// (an application is made by sk_app)
 fun sk_mk(tag, a, b, c) {
   var k0 = a | (b << 32); var k1 = c | (tag << 32);
   var h = SCH(k0, k1);
@@ -247,12 +248,9 @@ fun sk_mk(tag, a, b, c) {
     var x = ld32 s;
     if x == 0 { break; }
     x = x ^ tg;
-    if x <+ 0x04000000 {
+    if x <+ 0x01000000 {
       var q = (x + N1) << 4;
-      if (ld64 q) == k0 {
-        if tag == N_APP { if (ld8 (q + 12)) == N_APP { return q >>> 4; } }
-        else { if ((ld64 (q + 8)) & 0xFFFFFFFFFF) == k1 { return q >>> 4; } }
-      }
+      if (ld64 q) == k0 { if ((ld64 (q + 8)) & 0xFFFFFFFFFF) == k1 { return q >>> 4; } }
     }
     s = s + 4;
     if s == (SKTB + (4 << (64 - (ld64 G_SKS)))) { s = SKTB; }
@@ -262,23 +260,21 @@ fun sk_mk(tag, a, b, c) {
   st32 s, tg | (n - N1);
   var rng = 0;
   if tag == N_BVAR { rng = a + 1; if rng >+ 65535 { rng = 65535; } }
-  if ((tag >=+ N_APP) & (tag <=+ N_LET)) | (tag == N_PROJ) {
-    if tag == N_PROJ { rng = NRNG(b); } else {
-      rng = NRNG(a);
-      var rb = NRNG(b);
-      if tag == N_APP { if (NTAG(a)) == N_APP { c = NC(a); } else { c = a; } } else {
-        if tag == N_LET {
-          var rc = NRNG(c);
-          if rc { if rc != 65535 { rc = rc - 1; } }
-          if rc >+ rb { rb = rc; }
-        } else { if rb { if rb != 65535 { rb = rb - 1; } } }
-      }
-      if rb >+ rng { rng = rb; }
-    }
+  if tag == N_PROJ { rng = NRNG(b); }
+  if (tag == N_LAM) | (tag == N_PI) {
+    rng = NRNG(a);
+    var rb = NRNG(b); if rb { if rb != 65535 { rb = rb - 1; } }
+    if rb >+ rng { rng = rb; }
+  }
+  if tag == N_LET {
+    rng = NRNG(a);
+    var rb = NRNG(b); if rb >+ rng { rng = rb; }
+    var rc = NRNG(c); if rc { if rc != 65535 { rc = rc - 1; } }
+    if rc >+ rng { rng = rc; }
   }
   st G_SKN, n + 1;
-  st (n << 4), a | (b << 32);
-  st (n << 4) + 8, c | (tag << 32) | (rng << 48);
+  st (n << 4), k0;
+  st (n << 4) + 8, k1 | (rng << 48);
   st SCB + (n << 4), 0; st SCB + (n << 4) + 8, 0;
   if n >=+ (ld64 G_SKL) { sk_grow(); }
   return n;
@@ -316,7 +312,7 @@ fun sn_app(a, b) {
   // often the application was made right after its younger part
   var y = a; if b >+ y { y = b; }
   y = (y + 1) << 4;
-  if (ld64 y) == k0 { if (ld8 (y + 12)) == N_APP { if (y >>> 4) <+ (ld64 G_SNN) { return y >>> 4; } } }
+  if (ld64 y) == k0 { if (ld8 (y + 12)) == N_APP { if (y >>> 4) <+ (ld64 G_SNN) { if (y >>> 4) >+ N3 { return y >>> 4; } } } }
   var h = k0 * GOLD;
   var s = SNTB + ((h >>> (ld64 G_SNS)) << 2);
   var tg = (h & 63) << 26;
@@ -353,12 +349,9 @@ fun sn_mk(tag, a, b, c) {
     var x = ld32 s;
     if x == 0 { break; }
     x = x ^ tg;
-    if x <+ 0x04000000 {
+    if x <+ 0x01000000 {
       var q = (x + N3) << 4;
-      if (ld64 q) == k0 {
-        if tag == N_APP { if (ld8 (q + 12)) == N_APP { return q >>> 4; } }
-        else { if ((ld64 (q + 8)) & 0xFFFFFFFFFF) == k1 { return q >>> 4; } }
-      }
+      if (ld64 q) == k0 { if ((ld64 (q + 8)) & 0xFFFFFFFFFF) == k1 { return q >>> 4; } }
     }
     s = s + 4;
     if s == (SNTB + (4 << (64 - (ld64 G_SNS)))) { s = SNTB; }
@@ -367,23 +360,22 @@ fun sn_mk(tag, a, b, c) {
   if n >=+ (N3 + 0x007FFFF0) { throw Err E_CAP; }
   st32 s, tg | (n - N3);
   var rng = 0;
-  if tag != N_FV2 {
-    if tag == N_PROJ { rng = NRNG(b); } else {
-      rng = NRNG(a);
-      var rb = NRNG(b);
-      if tag == N_APP { if (NTAG(a)) == N_APP { c = NC(a); } else { c = a; } } else {
-        if tag == N_LET {
-          var rc = NRNG(c);
-          if rc { if rc != 65535 { rc = rc - 1; } }
-          if rc >+ rb { rb = rc; }
-        } else { if rb { if rb != 65535 { rb = rb - 1; } } }
-      }
-      if rb >+ rng { rng = rb; }
-    }
+  if tag == N_BVAR { rng = a + 1; if rng >+ 65535 { rng = 65535; } }
+  if tag == N_PROJ { rng = NRNG(b); }
+  if (tag == N_LAM) | (tag == N_PI) {
+    rng = NRNG(a);
+    var rb = NRNG(b); if rb { if rb != 65535 { rb = rb - 1; } }
+    if rb >+ rng { rng = rb; }
+  }
+  if tag == N_LET {
+    rng = NRNG(a);
+    var rb = NRNG(b); if rb >+ rng { rng = rb; }
+    var rc = NRNG(c); if rc { if rc != 65535 { rc = rc - 1; } }
+    if rc >+ rng { rng = rc; }
   }
   st G_SNN, n + 1;
-  st (n << 4), a | (b << 32);
-  st (n << 4) + 8, c | (tag << 32) | (rng << 48);
+  st (n << 4), k0;
+  st (n << 4) + 8, k1 | (rng << 48);
   st SCB + (n << 4), 0; st SCB + (n << 4) + 8, 0;
   if n >=+ (ld64 G_SNL) { sn_grow(); }
   return n;
