@@ -1529,7 +1529,7 @@ fun sc_certs(rl, inst, rec, cj, us, mj, args, margs, cnp) {
     k = 0;
     while k <+ (mi - rp) {
       var ok = sc_eq(ld32 (b + ((cnp + k) << 2)), ld32 (args + ((rp + k) << 2)));
-      if ok == 0 { return 0; }
+      if ok == 0 { st G_SS, b; return 0; }
       k = k + 1;
     }
     st G_SS, b;

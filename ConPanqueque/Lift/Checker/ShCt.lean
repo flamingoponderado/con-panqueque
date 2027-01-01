@@ -76,6 +76,8 @@ def prms : List (Nat × Name) := [(68719477248, natName), (68719477256, natZeroN
 structure Cts (σ : Type) (p : Pm) : Prop where
   wf : EnvWF p.env
   row : ∃ Rl : Nat → Nat, ∀ m g, Inv p m g → ∀ c, c < 2 ^ 27 → ∃ w, CnR p m g c w (Rl c)
+  /-- the list of the level parameters of a constant has one number -/
+  lp : ∃ Ql : Nat → Nat, ∀ m g, Inv p m g → ∀ c w r ci, c < 2 ^ 27 → p.env.find? (g.A.name c) = some ci → CnR p m g c w r → ld32 p.C m (94489280512 + nw w <<< (7 : Nat) + 12) = some (nw (Ql c)) ∧ Ql c < 2 ^ 32
   /-- a name has one number -/
   inj : ∀ m g, Inv p m g → ∀ a b, a < 2 ^ 27 → b < 2 ^ 27 → g.A.name a = g.A.name b → a = b
   /-- the length of a list of names, and its members -/
