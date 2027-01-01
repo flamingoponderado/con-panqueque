@@ -629,6 +629,8 @@ fun sc_projf(s, i, c) {
   var na = sc_nargs(c); var np = CTNP(s); var nf = CTNF(s);
   if na != (np + nf) { return 0; }
   if i >=+ nf { return 0; }
+  if (CARITY(NA(h))) <+ na { return 0; }
+  if (LLLEN(NB(h))) != (LLLEN(CTLPS(s))) { return 0; }
   var k = (nf - 1) - i;
   while k { c = NA(c); k = k - 1; }
   return NB(c);
@@ -872,6 +874,7 @@ fun sc_run(e, dl, want) {
     var mi = CMI(c);
     if ((se - sp) >>> 3) <=+ mi { break; }
     if (LLLEN(NB(x))) != (CNLPS(c)) { break; }
+    if (CARITY(c)) <=+ mi { break; }
     var pm = sp + (mi << 3);
     var m0 = ld64 pm; m0 = sc_fo(m0); st pm, m0;
     var mj = sc_major(c, m0);
@@ -915,7 +918,7 @@ fun sc_run(e, dl, want) {
     var s = want >>> 32;
     if (NTAG(x)) == N_CONST { if (NA(x)) == (CTCTOR(s)) { if ((se - sp) >>> 3) == ((CTNP(s)) + (CTNF(s))) {
       var i = (want & 0xFFFFFFFF) - 1;
-      if i <+ (CTNF(s)) { r = ld64 (sp + (((CTNP(s)) + i) << 3)); r = sc_fo(r); }
+      if (i <+ (CTNF(s))) & ((CARITY(NA(x))) >=+ ((CTNP(s)) + (CTNF(s)))) & ((LLLEN(NB(x))) == (LLLEN(CTLPS(s)))) { r = ld64 (sp + (((CTNP(s)) + i) << 3)); r = sc_fo(r); }
     } } }
   } else { r = sc_rb(x, top, sp, se, lv); }
   st G_SS, ss0;
@@ -1060,6 +1063,7 @@ fun sc_etaf(rec, w) {
     if (CKIND(ind)) != K_IND { return 0; }
     if ((CFLAGS(ind)) & (CF_ETA | CF_TBL)) != (CF_ETA | CF_TBL) { return 0; }
     if (CTCTOR(ind)) != ctor { return 0; }
+    if (CLPS(ctor)) != (CLPS(ind)) { return 0; }
     var tm = sc_inf(w, 0);
     var tw = sc_whnf(tm);
     var h = sc_hd(tw);
@@ -1398,9 +1402,17 @@ fun sc_inf1(e, full) {
     var body = sc_pty(e, full);
     return sc_inst(body, b, ld64 G_SCPN);
   }
-  if (t == N_NAT) | (t == N_BIG) { return sc_mk(N_CONST, ld64 G_P_NAT, 0, 0); }
-  if t == N_STR { return sc_mk(N_CONST, ld64 G_P_STRING, 0, 0); }
-  if t == N_BYTES { return sc_mk(N_CONST, ld64 G_P_BYTEARRAY, 0, 0); }
+  if (t == N_NAT) | (t == N_BIG) { if (ld64 G_NATLIT) == 0 { throw Err E_LIT; } return sc_mk(N_CONST, ld64 G_P_NAT, 0, 0); }
+  if t == N_STR {
+    if (ld64 G_STRLIT) == 0 { throw Err E_LIT; }
+    { var ok = str_table_ok(); if ok == 0 { throw Err E_LIT; } };
+    return sc_mk(N_CONST, ld64 G_P_STRING, 0, 0);
+  }
+  if t == N_BYTES {
+    if (ld64 G_BYTELIT) == 0 { throw Err E_LIT; }
+    { var ok = byte_table_ok(); if ok == 0 { throw Err E_LIT; } };
+    return sc_mk(N_CONST, ld64 G_P_BYTEARRAY, 0, 0);
+  }
   throw Err E_DECLINE;
   return 0;
 }
@@ -1623,6 +1635,7 @@ fun sc_seta(a, b) {
   if (CKIND(ind)) != K_IND { return 0; }
   if ((CFLAGS(ind)) & (CF_ETA | CF_TBL)) != (CF_ETA | CF_TBL) { return 0; }
   if (CTCTOR(ind)) != c { return 0; }
+  if (CLPS(c)) != (CLPS(ind)) { return 0; }
   var np = CTNP(ind); var nf = CTNF(ind);
   var s = ld64 G_SS;
   var n = sc_args(b, s);
