@@ -155,7 +155,11 @@ makes it fast was learned from other checkers and from the literature. No code w
   ([`61_sc.pk`](pancake/nm/src/61_sc.pk)) follows doppio's central design: it checks on shared terms, where equal terms are
   the same node. Its types are kept with the terms; several variables are substituted at once; an argument's type is matched
   with the domain before the substitution is carried out; variables are named by their type; universe levels wait until they
-  are needed; and temporary terms are dropped together. The proofs of this core are our own.
+  are needed; and temporary terms are dropped together. Two more ideas are doppio's as well: a term's number leads straight
+  to its node (here it is the node's address, in doppio an offset from the start of the nodes), and the type of the constant
+  at the head of a term often shows at once that the term is no proof. The proofs of this core are our own.
+- **[leaner](https://github.com/CarterT27/leaner-public)** (Apache-2.0) uses the declared type of the constant at the head to
+  recognise proofs. Our test above uses the same information to recognise terms that are none.
 - **[con-leche](https://github.com/leanprover/con-leche)** supplies the set-theoretic model,
   the per-rule model lemmas, the pure checker that the record kinds follow, and the idea of
   proving acceptance sound directly against a model.

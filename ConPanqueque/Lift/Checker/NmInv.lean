@@ -51,7 +51,7 @@ variable {hctx : CtxOK C Nm.prog Nm.exns} {hA : DomAll C} {hX : ∀ s, X (nm [69
 theorem FInv.namesU (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) (hφ : SameF s.ffi s'.ffi) (hs : ∀ q, ¬ NmU q → s'.mem q = s.mem q) (hnam : NamC C s'.mem fs.atoms nnm') :
     FInv hctx hA hX slot cmp B nnm' env { S with fe := s'.mem } Lp Rl nn ty b s' I fs g l c := by
   have o := hs
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => o q (by unfold NmU NmV RkW; omega)
+  have mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 2 ^ 32 → s'.mem q = s.mem q := fun q q1 q2 => o q (by unfold NmU NmV RkW; omega)
   have hF : FrS C s'.mem fs.atoms B env := by
     refine h.fr.same hA h.bN (fun q hq => ?_) (h.fr.dep.kinds.congr fun q h1 h2 => o q (by unfold NmU NmV RkW; omega)) (fun _ x => x) rfl rfl rfl
     rcases hq with x | x | x | x | x
@@ -101,7 +101,7 @@ theorem FInv.namesU (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I 
     bB := h.bB
     hi := h.hi
     mono := h.mono
-    den := fun N h1 h2 => (h.den N h1 h2).imp fun _ => Nd.den_mem mn
+    den := fun N h1 h2 h0 => (h.den N h1 h2 h0).imp fun _ => Nd.den_mem mn
     sur := fun N t hd => h.sur N t (Nd.den_mem (fun q q1 q2 => (mn q q1 q2).symm) hd)
     nd := by
       obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd

@@ -32,7 +32,7 @@ universe w
 variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g0 : State} {s s' : St σ}
 variable {pl : Nat} {B : BlE} {ns : List Nat} {F : Name → Nat → W} {cv : List Expr} {p : W} {cap : Nat} {es : List QE} {b : Nat}
 
-theorem Kx.D.tag6 {x : Kx V G g0 s} {N : W} {t : Expr} (h : x.D N t) : ∃ tg : Nat, ld8 C s.mem (N <<< (4 : Nat) + 12) = some (nw tg) ∧ (nw tg = 6 ↔ ∃ f a, t = .forallE f a) := by
+theorem Kx.D.tag6 {x : Kx V G g0 s} {N : W} {t : Expr} (h : x.D N t) : ∃ tg : Nat, ld8 C s.mem (N + 12) = some (nw tg) ∧ (nw tg = 6 ↔ ∃ f a, t = .forallE f a) := by
   obtain ⟨tg, a, b, c, r, hk, v⟩ := Den.view h
   refine ⟨tg, r.tg, ?_⟩
   have e : nw tg = 6 ↔ tg = 6 := ⟨fun q => nw_inj (a := tg) (b := 6) (by omega) (by decide) q, fun q => by rw [q]; rfl⟩
@@ -102,7 +102,7 @@ theorem Kx.Phb.isRec {x : Kx V G g0 s} (h : x.Phb pl B ns) (hmn : x.Nma (s.mem 2
       ⟨y.dec, w, _, rfl, fun k => (y1 k).trans y.le_dec (Nat.le_refl _), y2, (y.le_dec (k := 0) (Z := NoW)).den w2, by rw [ect]⟩
     rintro vs s3 ⟨z, N, t, rfl, z1, z2, z3, z4⟩
     obtain ⟨tg, t1, t2⟩ := z3.tag6
-    refine ⟨_, by show (ld8 C s3.mem (N <<< (4 : Nat) + 12)).bind _ = _; rw [t1]; rfl, fun q => ?_, fun q => ?_⟩
+    refine ⟨_, by show (ld8 C s3.mem (N + 12)).bind _ = _; rw [t1]; rfl, fun q => ?_, fun q => ?_⟩
     · have q : ¬ nw tg = 6 := if1.1 q
       show wp _ _ _ _
       have hf : (B.ctv j).1.type.piDomsMentionAny B.names = false := by

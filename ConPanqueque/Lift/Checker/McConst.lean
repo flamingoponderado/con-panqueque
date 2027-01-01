@@ -160,7 +160,7 @@ theorem constCtor_wp (K : RC) {kn na sp r tr hk n e : W} {s1 : St σ} (h : CI kn
     rwa [show (y + 1).toNat - 2 ^ 31 = y.toNat - 2 ^ 31 + 1 by omega] at this
   rintro ys s3 ⟨rfl, rfl⟩
   refine wp_ite (fun q => ?_) fun _ => wp_pure (hn h0)
-  have q : y.toNat < 2 ^ 28 := q
+  have q : y.toNat < 402653184 := q
   obtain ⟨v, hv, rfl, rfl⟩ : ∃ v, VOK fs' v ∧ y = I'.V v ∧ R = absV fs' v := by
     cases hy with
     | lit h1 h2 => omega

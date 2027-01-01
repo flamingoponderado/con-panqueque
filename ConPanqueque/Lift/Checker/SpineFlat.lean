@@ -15,7 +15,7 @@ variable {σ : Type}
 
 theorem VFlat.id_range {I : IdMap} {S : ValSt} {nf nn : Nat} {vals : Array VRec}
     (h : VFlat I S nf nn vals) {v : Nat} (h0 : 0 < v) (h1 : v < vals.size) :
-    2 ^ 27 < (I.V v).toNat ∧ (I.V v).toNat < S.n := by
+    2 ^ 28 < (I.V v).toNat ∧ (I.V v).toNat < S.n := by
   have := h.ids.V_lo v h0 h1
   exact ⟨by omega, h.lt v h0 h1⟩
 

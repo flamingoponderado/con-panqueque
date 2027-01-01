@@ -16,7 +16,7 @@ variable {σ : Type}
 
 /-- **`nd_get`**: 0, or a node with the key. -/
 theorem nd_get_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} {s : St σ} {cnt : Nat} {sl : Nat → W} {hn : Nat} (T1 : NdS C s.mem sl cnt hn) {k : Nat} {a b c : W} (hk13 : k ≤ 13)
-    (ha : a.toNat < 2 ^ 32) (hb : b.toNat < 2 ^ 32) (hc : c.toNat < 2 ^ 32) (hkc : kch (mkey k a b c) = 0 ∨ (2 ^ 31 ≤ kch (mkey k a b c) ∧ kch (mkey k a b c) < 2 ^ 31 + cnt)) :
+    (ha : a.toNat < 2 ^ 32) (hb : b.toNat < 2 ^ 32) (hc : c.toNat < 2 ^ 32) (hkc : kch (mkey k a b c) = 0 ∨ (2 ^ 31 ≤ kch (mkey k a b c) ∧ kch (mkey k a b c) < 2 ^ 31 + 16 * cnt ∧ kch (mkey k a b c) % 16 = 0)) :
     wp (Nm.l_nd_get C (nw k) a b c) (fun w s' => Still s s' ∧ (w = 0 ∨ ∃ n, w = nid n ∧ 0 < n ∧ n < cnt ∧ keyOf s.mem n = mkey k a b c)) X s := by
   have hc27 := T1.tab.cap; have hpos := T1.pos
   have hkn : (nw k).toNat = k := nw_toNat (by omega)
@@ -75,8 +75,8 @@ theorem nd_get_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} {
     · have hz : kch ky ≠ 0 := fun e => g (BitVec.eq_of_toNat_eq (hM.trans e))
       have hr := hkc.resolve_left hz
       have hl : loc ky + 16 < 2 ^ 29 := by unfold loc; omega
-      have h27 : kch ky < 2 ^ 31 + 2 ^ 27 := by omega
-      have q1 := loc_slot hM hr.1 h27
+      have h27 : kch ky < 4026531840 := by omega
+      have q1 := loc_slot hM hr.1 h27 hr.2.2
       have q2 := slA_end hl
       have q3 : path ky hn 0 = loc ky := (path_kid hz (Nat.zero_lt_succ 15)).trans (Nat.add_zero _)
       have q4 : endA ky 0 = slA (loc ky + 16) := by unfold endA; rw [ite_eq_right hz, ite_eq_left (Nat.zero_lt_succ 15)]
@@ -109,9 +109,9 @@ theorem Dm.of {C : Ctx} (hA : DomAll C) : Dm C := fun k h1 h2 h3 => hA _ (by rw 
 
 /-- **`nd_get`, as the core uses it.** -/
 theorem nd_get_row {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} {s : St σ} {cnt : Nat} {sl : Nat → W} {hn : Nat} (T1 : Nd.NdS C s.mem sl cnt hn) {t a b c : Nat} (ht : t < 13)
-    (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) (hc : c < 2 ^ 32) (hh : Chp (2 ^ 31 + cnt) t a b c) :
-    wp (Nm.l_nd_get C (nw t) (nw a) (nw b) (nw c)) (fun w s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ (w = 0 ∨ ∃ r, w = nw r ∧ N0 < r ∧ r < 2 ^ 31 + cnt ∧ s.mem (nw (16 * r)) = nw (a + 2 ^ 32 * b) ∧
-      (t = 4 → ld8 C s.mem (nw (16 * r + 12)) = some (nw 4)) ∧ (t ≠ 4 → s.mem (nw (16 * r + 8)) &&& nw 1099511627775 = nw (c + 2 ^ 32 * t)))) X s := by
+    (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) (hc : c < 2 ^ 32) (hh : Chp (2 ^ 31 + 16 * cnt) t a b c) :
+    wp (Nm.l_nd_get C (nw t) (nw a) (nw b) (nw c)) (fun w s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ (w = 0 ∨ ∃ r, w = nw r ∧ N0 < r ∧ r < 2 ^ 31 + 16 * cnt ∧ r % 16 = 0 ∧ s.mem (nw r) = nw (a + 2 ^ 32 * b) ∧
+      (t = 4 → ld8 C s.mem (nw (r + 12)) = some (nw 4)) ∧ (t ≠ 4 → s.mem (nw (r + 8)) &&& nw 1099511627775 = nw (c + 2 ^ 32 * t)))) X s := by
   have a1 : (nw a).toNat = a := nw64 (by omega)
   have b1 : (nw b).toNat = b := nw64 (by omega)
   have c1 : (nw c).toNat = c := nw64 (by omega)
@@ -122,11 +122,18 @@ theorem nd_get_row {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} 
   · rw [Nd.mkey_kch (by omega) (by omega) (by omega) (by omega), a1, b1, c1]
     split
     · rename_i q
-      have := h1 q.1 q.2; have := h4 q.1 q.2
+      have i1 := h1 q.1 q.2; have i2 := h4 q.1 q.2
       split
       · rename_i q7
-        have := h2 q7; have := h5 q7; omega
-      · omega
+        have i3 := h2 q7; have i4 := h5 q7
+        rcases Nat.le_total (max a b) c with x | x
+        · rw [Nat.max_eq_right x]; omega
+        · rw [Nat.max_eq_left x]; rcases Nat.le_total a b with y | y
+          · rw [Nat.max_eq_right y]; omega
+          · rw [Nat.max_eq_left y]; omega
+      · rcases Nat.le_total a b with y | y
+        · rw [Nat.max_eq_right y]; omega
+        · rw [Nat.max_eq_left y]; omega
     · split
       · rename_i q
         have := h3 q; have := h6 (.inl q); omega
@@ -134,16 +141,16 @@ theorem nd_get_row {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} 
   · rintro w s' ⟨⟨m1, f1⟩, r⟩
     refine ⟨m1, f1, r.imp id ?_⟩
     rintro ⟨n, rfl, n1, n2, n3⟩
-    have e : Nd.nid n = nw (2 ^ 31 + n) := BitVec.eq_of_toNat_eq (by rw [Nd.nid_nat (by omega), nw64 (by omega)])
+    have e : Nd.nid n = nw (2 ^ 31 + 16 * n) := BitVec.eq_of_toNat_eq (by rw [Nd.nid_nat (by omega), nw64 (by omega)])
     have n3' := Prod.mk.inj n3
-    have k0 : s.mem (Nd.nid n <<< (4 : Nat)) = nw a ||| nw b <<< (32 : Nat) := n3'.1
-    have hw : Front.w1A (Nd.nid n) = nw (16 * (2 ^ 31 + n) + 8) := by unfold Front.w1A; rw [e, show (8 : W) = nw 8 from rfl, sh4' (by omega)]
+    have k0 : s.mem (Nd.nid n) = nw a ||| nw b <<< (32 : Nat) := n3'.1
+    have hw : Front.w1A (Nd.nid n) = nw ((2 ^ 31 + 16 * n) + 8) := by unfold Front.w1A; rw [e, show (8 : W) = nw 8 from rfl, nw_add]
     have key := (Nd.key_eq (Nd.mkey_keyA (a := nw a) (b := nw b) (c := nw c) (k := t) (by omega) (by omega)) (m := s.mem) (n := n) k0).1 n3
     rw [hw] at key
-    refine ⟨2 ^ 31 + n, e, by omega, by omega, ?_, fun q => ?_, fun q => ?_⟩
-    · rw [← pair_or ha hb, ← k0, e, sh4 (by omega)]
+    refine ⟨2 ^ 31 + 16 * n, e, by omega, by omega, by omega, ?_, fun q => ?_, fun q => ?_⟩
+    · rw [← pair_or ha hb, ← k0, e]
     · rw [ite_eq_left (by rw [q]; rfl)] at key
-      rw [ld8_nw (Dm.of hA) (by omega) (by omega), show 16 * (2 ^ 31 + n) + 12 - (16 * (2 ^ 31 + n) + 12) % 8 = 16 * (2 ^ 31 + n) + 8 by omega, show (16 * (2 ^ 31 + n) + 12) % 8 = 4 by omega,
+      rw [ld8_nw (Dm.of hA) (by omega) (by omega), show (2 ^ 31 + 16 * n) + 12 - ((2 ^ 31 + 16 * n) + 12) % 8 = (2 ^ 31 + 16 * n) + 8 by omega, show ((2 ^ 31 + 16 * n) + 12) % 8 = 4 by omega,
         show 256 ^ 4 = 2 ^ 32 from rfl, key]
     · have q' : nw t ≠ 4 := fun x => q ((nw_iff (b := 4) (by omega) (by decide)).1 x)
       rw [ite_eq_right q'] at key

@@ -23,7 +23,7 @@ structure Gy (G : Gx σ C X) : Prop where
   hPr : ∀ s, X (nm [69, 114, 114]) 11 s
 
 /-- The words of the tests of a term. -/
-def ChW (q : W) : Prop := DepC q ∨ TabZ q ∨ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36)
+def ChW (q : W) : Prop := DepC q ∨ TabZ q ∨ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 32)
 
 section
 variable {G : Gx σ C X} {g : State} {s s' : St σ}
@@ -38,14 +38,6 @@ theorem Bst.chk (Q : Bst G g s) (hφ : SameF s.ffi s'.ffi) (hs : ChkStep s.mem s
 theorem Bst.nid (Q : Bst G g s) {w : W} {t : Expr} (hd : Q.D w t) (hf : t.hasFvar = false) : ∃ n, n < Q.nn ∧ Q.I.N n = w ∧ absN Q.fs.atoms Q.fs.nodes n = t := Q.inv.ix hd hf
 
 theorem Bst.litK (Q : Bst G g s) : LitK Q.fs.atoms := Q.inv.litK
-
-/-- **The sweep.** -/
-theorem Bst.sweep (Q : Bst G g s) {w : W} {t : Expr} (hd : Q.D w t) : wp (Fd C Nm.prog (nm [102, 101, 95, 111, 107, 95, 115, 119, 101, 101, 112]) [w]) (fun _ s' => ∃ Q' : Bst G g s', Q.Le ChW Q') X s := by
-  unfold Fd
-  rw [Nm.F_fe_ok_sweep G.hctx]
-  refine (sweep_wp G.hctx G.hA Q.litK hd.lt.2 Q.inv.fr.dep fun N h1 h2 => Q.inv.dens N h1 (by have := hd.lt.1; omega)).imp (fun _ s' q => ?_) fun _ _ _ x => x
-  obtain ⟨Q', h, -⟩ := Q.chk (s' := s') (by rw [q.1]; exact .refl _) q.2.1.chk (Q.inv.fr.okStep G.hA q.2.1 q.2.2.1)
-  exact ⟨Q', h⟩
 
 /-- **The test of a closed term.** -/
 theorem Bst.syn (Q : Bst G g s) {w : W} {t : Expr} (hd : Q.D w t) : wp (Fd C Nm.prog (nm [112, 107, 95, 116, 101, 114, 109, 95, 115, 121, 110]) [w, 0, 0]) (fun r s' => ∃ Q' : Bst G g s', Q.Le ChW Q' ∧ (r = 0 → ClB G.env t)) X s := by
@@ -72,7 +64,7 @@ theorem Bst.check (V : Type w) [ConLeche.SetTheory V] (Q : Bst G g s) (Y : Gy G)
   rw [e1, e2] at ck
   obtain ⟨⟨sg, vq⟩, cr⟩ := ck.val (V := V) (cv := ⟨nm0, [], stmt⟩) rfl Y.hcmp hg ⟨h2.loose, h2.nofvar, h2.lps, h2.resolve⟩ h.car
   have h7 := a13 cr
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 36507222016 → s7.mem q = s.mem q := fun q q1 q2 => a14 q (by unfold AreaG; omega)
+  have mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 4026531840 → s7.mem q = s.mem q := fun q q1 q2 => a14 q (by unfold AreaG; omega)
   refine ⟨fs', { Q with S := { Q.S with fe := f }, ty := ty', b := b', I := I', fs := fs', l := [], c := c', inv := h7 }, sg, ⟨a1, a8.name, fun _ _ h => h, fun w t hd => ?_, fun j hj => ⟨Nat.lt_of_lt_of_le hj a8.nl, a8.lvl j hj⟩, fun q _ _ hq => a14 q hq, Nat.le_refl _,
     fun n _ => by show I'.N n = _; rw [a12], fun n hn => ((h.after a8 a9 a10 a11).2 n hn).2, fun j hj => ⟨Nat.lt_of_lt_of_le hj a8.nls, a8.lvls j hj⟩, fun j hj => ⟨Nat.lt_of_lt_of_le hj a8.nin, a8.inst j hj⟩⟩, ?_⟩
   · -- a term of a node
@@ -87,7 +79,7 @@ theorem Bst.check (V : Type w) [ConLeche.SetTheory V] (Q : Bst G g s) (Y : Gy G)
           have := congrArg BitVec.toNat (Option.some.inj this)
           rw [nw_toNat (by omega)] at this; exact this
         subst k0; cases vv; omega
-    obtain ⟨t', ht'⟩ := h.den w lo rr.bd
+    obtain ⟨t', ht'⟩ := h.den w lo rr.bd rr.al
     have e : t' = t := Den.uniq (ht'.keep (cutN_ext _ _) (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩) hd
     subst e
     exact (Nd.den_memB h.bN mn ht').keep a8 (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩

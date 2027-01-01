@@ -576,7 +576,7 @@ fun mk_app(f, more, n) {
   { var j = 0; var e = n << 2;
     while j <+ e { var a = ld32 (more + j); st32 spp + j, a; var x = VVD(a); if x >+ vd { vd = x; } j = j + 4; }
     spp = spp + e; };
-  if spp >=+ (2 * GIB - 4096) { throw Err E_CAP; }
+  if spp >=+ (7 * GIB - 4096) { throw Err E_CAP; }
   st (gb + (G_SPP - GLOB)), spp >>> 2;
   var p = id << 5;
   st p, (noff >>> 2) | ((ld32 (more + ((n - 1) << 2))) << 32); st p + 8, head | (vd << 32);

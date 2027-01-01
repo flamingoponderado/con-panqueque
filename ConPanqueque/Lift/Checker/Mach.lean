@@ -27,7 +27,7 @@ def AreaM (a : W) : Prop :=
 
 /-- Where the words of the value store are. -/
 def WV (a : W) : Prop :=
-  (2 ^ 30 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ a = VN ∨ a = SPP ∨ (313532612608 ≤ a.toNat ∧ a.toNat < 314069483520) ∨
+  (2 ^ 32 ≤ a.toNat ∧ a.toNat < 12884901888) ∨ a = VN ∨ a = SPP ∨ (313532612608 ≤ a.toNat ∧ a.toNat < 314069483520) ∨
     (68719481216 ≤ a.toNat ∧ a.toNat < 68719481280) ∨ (181732900864 ≤ a.toNat ∧ a.toNat < 183880384512)
 
 /-- Where the words of the frame store are. -/
@@ -72,7 +72,7 @@ noncomputable def rowW (C : Ctx) (m : W → W) (i : W) : Nat → Option W
   | _ => ld8 C m (rowV i + 21)
 
 /-- Where these words are. -/
-theorem rowW_addr {i : W} (h : i.toNat < 2 ^ 28) :
+theorem rowW_addr {i : W} (h : i.toNat < 402653184) :
     (rowV i + 16).toNat = 32 * i.toNat + 16 ∧ (rowV i + 24).toNat = 32 * i.toNat + 24 ∧ (rowV i + 28).toNat = 32 * i.toNat + 28 ∧
     (rowV i + 21).toNat = 32 * i.toNat + 21 ∧ (auxV i + 8).toNat = 16 * i.toNat + 8 ∧ (auxV i + 12).toNat = 16 * i.toNat + 12 ∧
     align8 (rowV i + 16) = rowV i + 16 ∧ align8 (rowV i + 24) = rowV i + 24 ∧ align8 (rowV i + 28) = rowV i + 24 ∧
@@ -89,7 +89,7 @@ theorem rowW_addr {i : W} (h : i.toNat < 2 ^ 28) :
   rw [r0] at e1 e2 e3 e4; rw [a0] at e5 e6
   refine ⟨e1, e2, e3, e4, e5, e6, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> exact BitVec.eq_of_toNat_eq (by rw [align8_toNat]; omega)
 
-theorem rowW_congr {C : Ctx} {m m' : W → W} {i : W} (h : i.toNat < 2 ^ 28) (h1 : m' (rowV i + 16) = m (rowV i + 16))
+theorem rowW_congr {C : Ctx} {m m' : W → W} {i : W} (h : i.toNat < 402653184) (h1 : m' (rowV i + 16) = m (rowV i + 16))
     (h2 : m' (rowV i + 24) = m (rowV i + 24)) (h3 : m' (auxV i + 8) = m (auxV i + 8)) (h4 : ld32 C m' (tyA i) = ld32 C m (tyA i)) (c : Nat) :
     rowW C m' i c = rowW C m i c := by
   obtain ⟨e1, e2, e3, e4, e5, e6, a1, a2, a3, a4, a5, a6⟩ := rowW_addr h
@@ -112,14 +112,14 @@ structure ColOK (C : Ctx) (m : W → W) (I : IdMap) (n : Nat) (g : Gh) : Prop wh
 /-- The spine pool below the mark is the ghost's. -/
 structure PoolOK (C : Ctx) (m : W → W) (sp : Nat) (g : Gh) : Prop where
   le : g.sp ≤ sp
-  rd : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * g.sp → ld32 C m a = some (g.pool a)
+  rd : ∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * g.sp → ld32 C m a = some (g.pool a)
 
 theorem PoolOK.step {C : Ctx} {m m' : W → W} {sp sp' : Nat} {g : Gh} (h : PoolOK C m sp g) (hs : sp ≤ sp')
-    (hm : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * sp → ld32 C m' a = ld32 C m a) : PoolOK C m' sp' g :=
+    (hm : ∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * sp → ld32 C m' a = ld32 C m a) : PoolOK C m' sp' g :=
   ⟨Nat.le_trans h.le hs, fun a a1 a2 a3 => (hm a a1 a2 (by have := h.le; omega)).trans (h.rd a a1 a2 a3)⟩
 
-theorem PoolOK.frame {C : Ctx} {m m' : W → W} {sp : Nat} {g : Gh} (h : PoolOK C m sp g) (hs : sp ≤ 2 ^ 29)
-    (hm : ∀ a : W, 2 ^ 30 ≤ a.toNat → a.toNat < 2 ^ 31 → m' a = m a) : PoolOK C m' sp g :=
+theorem PoolOK.frame {C : Ctx} {m m' : W → W} {sp : Nat} {g : Gh} (h : PoolOK C m sp g) (hs : sp ≤ 1879048192)
+    (hm : ∀ a : W, 6442450944 ≤ a.toNat → a.toNat < 7516192768 → m' a = m a) : PoolOK C m' sp g :=
   h.step (Nat.le_refl _) fun a a1 a2 a3 => ld32_congr a1 (hm _ (by rw [align8_toNat]; omega) (by rw [align8_toNat]; omega))
 
 /-- The word of an origin: 0 for none, else frame and node. -/
@@ -172,7 +172,7 @@ theorem assoc_in {κ ν : Type} [DecidableEq κ] {k : κ} {v : ν} : ∀ {l : Li
 /-- Where the origin of a value is. -/
 theorem Stores.aux {C : Ctx} {m : W → W} {I : IdMap} {S : ValSt} {F : FrSt} {cells : Array FCell} {nn : Nat}
     {fs : NM.L2.State} (h : Stores C m I S F cells nn fs) {v : Nat} (h0 : 0 < v) (hv : v < fs.vals.size) :
-    (auxV (I.V v)).toNat = 16 * (I.V v).toNat ∧ 2 ^ 27 < (I.V v).toNat ∧ (I.V v).toNat < S.n ∧ S.n < 2 ^ 28 := by
+    (auxV (I.V v)).toNat = 16 * (I.V v).toNat ∧ 2 ^ 28 < (I.V v).toNat ∧ (I.V v).toNat < S.n ∧ S.n < 402653184 := by
   have h1 := h.vf.ids.V_lo v h0 hv
   have h2 := h.vf.lt v h0 hv
   have h3 := h.val.n1
@@ -212,7 +212,7 @@ theorem OrgOK.push {m m' : W → W} {I I' : IdMap} {fs fs' : NM.L2.State} (h : O
 /-- The memo words are words of the value store. -/
 theorem ColOK.frame {C : Ctx} {m m' : W → W} {I I' : IdMap} {S : ValSt} {F : FrSt} {cells : Array FCell} {nn : Nat} {fs : NM.L2.State}
     {g : Gh} (h : ColOK C m I fs.vals.size g) (hs : Stores C m I S F cells nn fs) (hx : ∀ v, v < fs.vals.size → I'.V v = I.V v)
-    (hm : ∀ a, (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33 ∧ (a.toNat < 2 ^ 32 → a.toNat % 16 ≠ 0)) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) →
+    (hm : ∀ a, (2 ^ 32 ≤ a.toNat ∧ a.toNat < 12884901888 ∧ (a.toNat < 6442450944 → a.toNat % 16 ≠ 0)) ∨ (313532612608 ≤ a.toNat ∧ a.toNat < 314069483520) →
       m' a = m a) (hT : I'.T = I.T := by rfl) : ColOK C m' I' fs.vals.size g := by
   refine ⟨fun v h0 h1 c => ?_, h.zero, fun n f h0 => ?_⟩
   rotate_right
@@ -540,8 +540,8 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {I : IdMap} {S
 
 /-- The origins of the old values lie outside what a new value writes. -/
 theorem Mach.aux_old {m m' : W → W} (h : Mach C m I S F cells nn fs ty) {i : W} (a1 : (auxV i).toNat = 16 * i.toNat)
-    (a2 : 2 ^ 27 < i.toNat) (a3 : i.toNat < S.n) (a4 : S.n < 2 ^ 28)
-    (hm : ∀ a : W, 2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 32 → ¬ IxOwn S a → a ≠ VN → a ≠ align8 (tyA (BitVec.ofNat 64 S.n)) → ¬ (16 * S.n ≤ a.toNat ∧ a.toNat < 16 * S.n + 16) →
+    (a2 : 2 ^ 28 < i.toNat) (a3 : i.toNat < S.n) (a4 : S.n < 402653184)
+    (hm : ∀ a : W, 2 ^ 32 ≤ a.toNat ∧ a.toNat < 6442450944 → ¬ IxOwn S a → a ≠ VN → a ≠ align8 (tyA (BitVec.ofNat 64 S.n)) → ¬ (16 * S.n ≤ a.toNat ∧ a.toNat < 16 * S.n + 16) →
       ¬ (32 * S.n ≤ a.toNat ∧ a.toNat < 32 * S.n + 32) → m' a = m a) : m' (auxV i) = m (auxV i) := by
   have hl1 := h.st.val.lb.hi; have hl2 := h.st.val.lnb.hi
   have q := tyA_toNat (i := BitVec.ofNat 64 S.n) (by rw [BitVec.toNat_ofNat]; omega)
@@ -558,7 +558,7 @@ theorem sp_eq {C : Ctx} {m m' : W → W} {S S' : ValSt} (h : ValRep C m S) (h' :
   rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat] at q; omega
 
 /-- So does the pool. -/
-theorem Mach.pool_old {m m' : W → W} (h : Mach C m I S F cells nn fs ty) {a : W} (a1 : 2 ^ 30 ≤ a.toNat) (a2 : a.toNat < 2 ^ 31)
+theorem Mach.pool_old {m m' : W → W} (h : Mach C m I S F cells nn fs ty) {a : W} (a1 : 6442450944 ≤ a.toNat) (a2 : a.toNat < 7516192768)
     (hm : ∀ a : W, ¬ IxOwn S a → a ≠ VN → a ≠ align8 (tyA (BitVec.ofNat 64 S.n)) → ¬ (16 * S.n ≤ a.toNat ∧ a.toNat < 16 * S.n + 16) →
       ¬ (32 * S.n ≤ a.toNat ∧ a.toNat < 32 * S.n + 32) → m' a = m a) : m' a = m a := by
   have n0 := h.st.val.n0; have n1 := h.st.val.n1
@@ -574,20 +574,20 @@ theorem Mach.pool_old {m m' : W → W} (h : Mach C m I S F cells nn fs ty) {a : 
 def Gh.pin (g : Gh) (sp : Nat) (p : W → W) : Gh := { g with sp := sp, pool := ⟨p, g.pool.ms⟩ }
 
 theorem Mach.pin {m : W → W} (h : Mach C m I S F cells nn fs ty) (p : W → W)
-    (hp : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * S.sp → ld32 C m a = some (p a)) :
+    (hp : ∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * S.sp → ld32 C m a = some (p a)) :
     Mach C m I S F cells nn fs (ty.pin S.sp p) :=
   { h with pool := ⟨Nat.le_refl _, hp⟩, col := ⟨h.col.rd, h.col.zero, h.col.lrd⟩ }
 
 theorem Mach.unpin {m : W → W} {sp : Nat} {p : W → W} (h : Mach C m I S F cells nn fs (ty.pin sp p)) (hs : ty.sp ≤ sp)
-    (hp : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * ty.sp → p a = ty.pool a) : Mach C m I S F cells nn fs ty :=
+    (hp : ∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * ty.sp → p a = ty.pool a) : Mach C m I S F cells nn fs ty :=
   { h with col := ⟨h.col.rd, h.col.zero, h.col.lrd⟩, pool := ⟨Nat.le_trans hs h.pool.le, fun a a1 a2 a3 => by
       rw [← hp a a1 a2 a3]; exact h.pool.rd a a1 a2 (Nat.lt_of_lt_of_le a3 (Nat.mul_le_mul_left _ hs))⟩ }
 
 /-- So do the memo words. -/
-theorem Mach.col_old {m m' : W → W} (h : Mach C m I S F cells nn fs ty) {i : W} (a2 : 2 ^ 27 < i.toNat) (a3 : i.toNat < S.n) (a4 : S.n < 2 ^ 28)
-    (ht : ∀ a : W, a.toNat % 4 = 0 → 312995741696 + 2 ^ 29 ≤ a.toNat → a.toNat < 312995741696 + 2 ^ 30 → a ≠ tyA (BitVec.ofNat 64 S.n) →
+theorem Mach.col_old {m m' : W → W} (h : Mach C m I S F cells nn fs ty) {i : W} (a2 : 2 ^ 28 < i.toNat) (a3 : i.toNat < S.n) (a4 : S.n < 402653184)
+    (ht : ∀ a : W, a.toNat % 4 = 0 → 313532612608 ≤ a.toNat → a.toNat < 314069483520 → a ≠ tyA (BitVec.ofNat 64 S.n) →
       ld32 C m' a = ld32 C m a)
-    (hm : ∀ a : W, 2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33 → ¬ IxOwn S a → a ≠ VN → a ≠ align8 (tyA (BitVec.ofNat 64 S.n)) → ¬ (16 * S.n ≤ a.toNat ∧ a.toNat < 16 * S.n + 16) →
+    (hm : ∀ a : W, 2 ^ 32 ≤ a.toNat ∧ a.toNat < 12884901888 ∧ ¬ (6442450944 ≤ a.toNat ∧ a.toNat < 7516192768) → ¬ IxOwn S a → a ≠ VN → a ≠ align8 (tyA (BitVec.ofNat 64 S.n)) → ¬ (16 * S.n ≤ a.toNat ∧ a.toNat < 16 * S.n + 16) →
       ¬ (32 * S.n ≤ a.toNat ∧ a.toNat < 32 * S.n + 32) → m' a = m a) (c : Nat) : rowW C m' i c = rowW C m i c := by
   have hl1 := h.st.val.lb.hi; have hl2 := h.st.val.lnb.hi
   have q := tyA_toNat (i := BitVec.ofNat 64 S.n) (by rw [BitVec.toNat_ofNat]; omega)
@@ -597,7 +597,7 @@ theorem Mach.col_old {m m' : W → W} (h : Mach C m I S F cells nn fs ty) {i : W
   have eN : VN.toNat = 68719477768 := rfl
   have eT : VT.toNat = 68719481216 := rfl
   obtain ⟨e1, e2, -, -, e5, -⟩ := rowW_addr (i := i) (by omega)
-  have key : ∀ a : W, 2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33 → ¬ (16 * S.n ≤ a.toNat ∧ a.toNat < 16 * S.n + 16) →
+  have key : ∀ a : W, 2 ^ 32 ≤ a.toNat ∧ a.toNat < 12884901888 ∧ ¬ (6442450944 ≤ a.toNat ∧ a.toNat < 7516192768) → ¬ (16 * S.n ≤ a.toNat ∧ a.toNat < 16 * S.n + 16) →
       ¬ (32 * S.n ≤ a.toNat ∧ a.toNat < 32 * S.n + 32) → m' a = m a := fun a b1 b2 b3 =>
     hm a b1 (fun c => by unfold IxOwn at c; omega) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) b2 b3
   exact rowW_congr (by omega) (key _ (by omega) (by omega) (by omega)) (key _ (by omega) (by omega) (by omega)) (key _ (by omega) (by omega) (by omega))
@@ -609,7 +609,7 @@ theorem Mach.dep_push {m m' : W → W} {I' : IdMap} {fs' : NM.L2.State} {r : VRe
     (hf : fs'.frames = fs.frames) (hn : I'.V fs.vals.size = BitVec.ofNat 64 S.n) (hd : C.dom (rowV (BitVec.ofNat 64 S.n) + 8) = true)
     (hw : ∀ {dv df}, DepV C m I fs dv df → ∃ k : W, k.toNat < 2 ^ 32 ∧ m' (rowV (BitVec.ofNat 64 S.n) + 8) = k ||| nw (rowDep dv df r) <<< (32 : Nat))
     (ho : ∀ a, ¬ AreaV S a → m' a = m a)
-    (hm : ∀ a : W, 2 ^ 32 ≤ a.toNat ∧ a.toNat < 2 ^ 33 → ¬ IxOwn S a → a ≠ VN → a ≠ align8 (tyA (BitVec.ofNat 64 S.n)) → ¬ (16 * S.n ≤ a.toNat ∧ a.toNat < 16 * S.n + 16) →
+    (hm : ∀ a : W, 2 ^ 33 ≤ a.toNat ∧ a.toNat < 12884901888 → ¬ IxOwn S a → a ≠ VN → a ≠ align8 (tyA (BitVec.ofNat 64 S.n)) → ¬ (16 * S.n ≤ a.toNat ∧ a.toNat < 16 * S.n + 16) →
       ¬ (32 * S.n ≤ a.toNat ∧ a.toNat < 32 * S.n + 32) → m' a = m a) (hT : I'.T = I.T) : Deps C m' I' cells fs' := by
   obtain ⟨dv, df, d1, d2⟩ := h.dep
   obtain ⟨k, k1, k2⟩ := hw d1
@@ -622,7 +622,7 @@ theorem Mach.dep_push {m m' : W → W} {I' : IdMap} {fs' : NM.L2.State} {r : VRe
   have eT : VT.toNat = 68719481216 := rfl
   have r0 := rowV_toNat (i := BitVec.ofNat 64 S.n) (by omega)
   have r8 : (rowV (BitVec.ofNat 64 S.n) + 8).toNat = (rowV (BitVec.ofNat 64 S.n)).toNat + 8 := addK _ 8 (by omega)
-  have hsz : 2 ^ 27 + fs.vals.size ≤ S.n + 1 := by
+  have hsz : 2 ^ 28 + fs.vals.size ≤ S.n + 1 := by
     by_cases e : fs.vals.size = 1
     · omega
     · obtain ⟨-, -, a3, -⟩ := h.st.aux (v := fs.vals.size - 1) (by have := h.st.vpos; omega) (by have := h.st.vpos; omega)
@@ -650,7 +650,7 @@ theorem Mach.dep_push {m m' : W → W} {I' : IdMap} {fs' : NM.L2.State} {r : VRe
   exact ⟨dv', df, e2, d2.push hFC (by rw [hv, Array.size_push]; omega) e1⟩
 
 /-- A new row has no memo words. -/
-theorem rowW_new {m : W → W} {i t : W} (hd : DomV C) (h1 : 2 ^ 27 < i.toNat) (h2 : i.toNat < 2 ^ 28) (ht : t.toNat / 256 % 256 = 0)
+theorem rowW_new {m : W → W} {i t : W} (hd : DomV C) (h1 : 2 ^ 28 < i.toNat) (h2 : i.toNat < 402653184) (ht : t.toNat / 256 % 256 = 0)
     (e1 : m (rowV i + 16) = t <<< (32 : Nat)) (e2 : m (rowV i + 24) = 0) (e3 : m (auxV i + 8) = 0) (e4 : ld32 C m (tyA i) = some 0) (c : Nat) :
     rowW C m i c = some 0 := by
   obtain ⟨a1, a2, a3, a4, a5, a6, b1, b2, b3, b4, b5, b6⟩ := rowW_addr h2
@@ -964,7 +964,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {I : IdMap} {S : ValSt} {F
 theorem Mach.put {m m' : W → W} (h : Mach C m I S F cells nn fs ty) {f n v : Nat} (hf : f < fs.frames.size)
     (hv : v < fs.vals.size) (hs : Stores C m' I S F cells nn fs)
     (hm : MemoFlat C AreaM I fs.frames.size nn m' (((f, n), v) :: fs.c.ev) ty.ty)
-    (ho : ∀ a : W, (2 ^ 30 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) → m' a = m a)
+    (ho : ∀ a : W, (2 ^ 32 ≤ a.toNat ∧ a.toNat < 12884901888) ∨ (313532612608 ≤ a.toNat ∧ a.toNat < 314069483520) → m' a = m a)
     (ho' : ∀ a : W, (∃ f, f < fs.frames.size ∧ a = rowF (I.F f)) ∨ AreaFC a → m' a = m a) :
     Mach C m' I S F cells nn (evPut f n v fs) ty where
   st := { hs with }

@@ -22,7 +22,7 @@ variable {σ : Type}
 /-- Cells of the reader and the table of the plain bytes: no node touches them. -/
 def NoNd (q : W) : Prop := (68719483136 ≤ q.toNat ∧ q.toNat < 68719483168) ∨ (136366260224 ≤ q.toNat ∧ q.toNat < 136366260480)
 
-theorem mkF_nond {cnt : Nat} (hc : cnt ≤ 2 ^ 27) {m m' : W → W} (h : MkF (2 ^ 31 + cnt) m m') {q : W} (hq : NoNd q) : m' q = m q := by
+theorem mkF_nond {cnt : Nat} (hc : cnt ≤ 117440512) {m m' : W → W} (h : MkF (2 ^ 31 + 16 * cnt) m m') {q : W} (hq : NoNd q) : m' q = m q := by
   have e1 : (68719478024 : W).toNat = 68719478024 := rfl
   have e2 : (68719478144 : W).toNat = 68719478144 := rfl
   have k1 : (68719476792 : W).toNat = 68719476792 := rfl

@@ -18,7 +18,7 @@ variable {σ : Type}
 
 /-- **What is done at the part at `adr`**: `I` if it has the variable `k` or an outer one, else `O`. -/
 noncomputable def ptB (C : Ctx) (I : W → W → W → List W → W → W → PM σ SR) (O : W → List W → W → W → PM σ SR) (q K lv adr : W) (x : List W) (k : List W → PM σ SR) : PM σ SR :=
-  PM.ev (fun s => ld32 C s.mem adr) fun v => PM.ev (fun s => ld32 C s.mem (v <<< (4 : Nat) + 12)) fun h =>
+  PM.ev (fun s => ld32 C s.mem adr) fun v => PM.ev (fun s => ld32 C s.mem (v + 12)) fun h =>
     PM.popS List.tail ((if K ≤ h then I q K lv x v h else O lv x v h).seqS k)
 
 /-- The part's number is pushed. -/
@@ -49,7 +49,7 @@ theorem Hw.of {n t fl rg : Nat} {E : Expr} (ht : t < 256) (hfl : fl < 256) (hr :
     rw [Nat.testBit_eq_decide_div_mod_eq] at this
     have := of_decide_eq_false this; omega
 
-theorem Inv.hw (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n : Nat} {E : Expr} (hn : g.D n = some E) : ∃ w, ld32 p.C m (nw n <<< (4 : Nat) + 12) = some w ∧ Hw n E w := by
+theorem Inv.hw (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n : Nat} {E : Expr} (hn : g.D n = some E) : ∃ w, ld32 p.C m (nw n + 12) = some w ∧ Hw n E w := by
   obtain ⟨t, fl, h1, h2, h3, -, h4, -, h5⟩ := h.hd hC hn
   exact ⟨_, h1, Hw.of h2 h3 rfl h5 fun a => (h4 a).1⟩
 
@@ -110,13 +110,13 @@ theorem ins_bvar {v : Nat → Expr} {n i k : Nat} (h1 : k ≤ i) (h2 : i < k + n
 /-! ## `sc_ip` -/
 
 noncomputable def ipI (C : Ctx) (q K _lv : W) (x : List W) (v h : W) : PM σ SR :=
-  if h &&& 255 = 1 then PM.ev (fun s => ld32 C s.mem (v <<< (4 : Nat))) fun v => PM.ev (fun s => ld32 C s.mem (q - v <<< (2 : Nat))) fun v => PM.pure (SR.norm (v :: x))
+  if h &&& 255 = 1 then PM.ev (fun s => ld32 C s.mem (v)) fun v => PM.ev (fun s => ld32 C s.mem (q - v <<< (2 : Nat))) fun v => PM.pure (SR.norm (v :: x))
   else PM.popS List.tail ((Nm.l_sc_ip C v q K).call (fun w => PM.pure (SR.norm (h :: w :: x))) PM.throw)
 
 noncomputable def ipO (_lv : W) (x : List W) (v _h : W) : PM σ SR := PM.pure (SR.norm (v :: x))
 
 noncomputable def ipL (C : Ctx) (x : List W) (k : List W → PM σ SR) : PM σ SR :=
-  if x.getD 0 0 = 1 then PM.ev (fun s => ld32 C s.mem (x.getD 2 0 <<< (4 : Nat))) fun v => PM.ev (fun s => ld32 C s.mem (x.getD 3 0 - v <<< (2 : Nat))) fun w => PM.pure (SR.retv w)
+  if x.getD 0 0 = 1 then PM.ev (fun s => ld32 C s.mem (x.getD 2 0)) fun v => PM.ev (fun s => ld32 C s.mem (x.getD 3 0 - v <<< (2 : Nat))) fun w => PM.pure (SR.retv w)
   else k x
 
 theorem Fd_sc_ip {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 a1 a2 : W) : Fd (σ := σ) C Nm.prog (nm [115, 99, 95, 105, 112]) [a0, a1, a2] = Nm.l_sc_ip C a0 a1 a2 := by

@@ -51,9 +51,9 @@ def colA : Nat → W → W
   | 4, i => auxV i + 12
   | _, i => tyA i
 
-theorem colA_nat {i : W} (h : i.toNat < 2 ^ 28) : ∀ c, (colA c i).toNat = 32 * i.toNat + 16 ∨ (colA c i).toNat = 32 * i.toNat + 24 ∨
+theorem colA_nat {i : W} (h : i.toNat < 402653184) : ∀ c, (colA c i).toNat = 32 * i.toNat + 16 ∨ (colA c i).toNat = 32 * i.toNat + 24 ∨
     (colA c i).toNat = 32 * i.toNat + 28 ∨ (colA c i).toNat = 16 * i.toNat + 8 ∨ (colA c i).toNat = 16 * i.toNat + 12 ∨
-    (colA c i).toNat = 312995741696 + 4 * i.toNat := by
+    (colA c i).toNat = 312458870784 + 4 * i.toNat := by
   obtain ⟨e1, e2, e3, e4, e5, e6, -⟩ := rowW_addr h
   have t := tyA_toNat h
   intro c
@@ -63,7 +63,7 @@ theorem colA_nat {i : W} (h : i.toNat < 2 ^ 28) : ∀ c, (colA c i).toNat = 32 *
 theorem rowW_colA {C : Ctx} {m : W → W} {i : W} {c : Nat} (hc : c ≤ 5) : rowW C m i c = ld32 C m (colA c i) := by
   rcases c with _ | _ | _ | _ | _ | _ | c <;> first | rfl | omega
 
-theorem colA_inj {i j : W} (hi : 2 ^ 27 < i.toNat) (hi' : i.toNat < 2 ^ 28) (hj : 2 ^ 27 < j.toNat) (hj' : j.toNat < 2 ^ 28) {c d : Nat} (hc : c ≤ 5) (hd : d ≤ 5)
+theorem colA_inj {i j : W} (hi : 2 ^ 28 < i.toNat) (hi' : i.toNat < 402653184) (hj : 2 ^ 28 < j.toNat) (hj' : j.toNat < 402653184) {c d : Nat} (hc : c ≤ 5) (hd : d ≤ 5)
     (h : (colA c i).toNat = (colA d j).toNat) : c = d ∧ i.toNat = j.toNat := by
   obtain ⟨e1, e2, e3, e4, e5, e6, -⟩ := rowW_addr hi'
   obtain ⟨f1, f2, f3, f4, f5, f6, -⟩ := rowW_addr hj'
@@ -78,7 +78,7 @@ section
 variable {C : Ctx} {ops : AtomOps} {X : MlS → W → St σ → Prop} {I : IdMap} {S : ValSt} {F : FrSt} {cells : Array FCell} {nn : Nat} {fs : NM.L2.State} {ty : Gh}
 
 /-- **A memo word of a row is written**; what the columns say then is the caller's to show. -/
-theorem Mach.putAt {m : W → W} (h : Mach C m I S F cells nn fs ty) {c : Nat} (hc : c ≤ 5) {i : W} (v1 : 2 ^ 27 < i.toNat) (v2 : i.toNat < S.n) {w : W}
+theorem Mach.putAt {m : W → W} (h : Mach C m I S F cells nn fs ty) {c : Nat} (hc : c ≤ 5) {i : W} (v1 : 2 ^ 28 < i.toNat) (v2 : i.toNat < S.n) {w : W}
     (hw : w.toNat < 2 ^ 32) : ∃ m', st32 C m (colA c i) w = some m' ∧ ld32 C m' (colA c i) = some w ∧
       (∀ a : W, a.toNat % 4 = 0 → a.toNat ≠ (colA c i).toNat → ld32 C m' a = ld32 C m a) ∧ (∀ a, a ≠ align8 (colA c i) → m' a = m a) ∧
       ∀ ty' : Gh, ty'.ty = ty.ty → ty'.sp = ty.sp → ty'.pool = ty.pool → ColOK C m' I fs.vals.size ty' → Mach C m' I S F cells nn fs ty' := by
@@ -87,7 +87,7 @@ theorem Mach.putAt {m : W → W} (h : Mach C m I S F cells nn fs ty) {c : Nat} (
   have ha8 := align8_toNat (colA c (i))
   have hDV := h.st.val.dom
   have hd : C.dom (align8 (colA c (i))) = true := by
-    by_cases q : (align8 (colA c (i))).toNat < 2 ^ 33
+    by_cases q : (align8 (colA c (i))).toNat < 12884901888
     · exact hDV.lo _ (by omega) (by omega) q
     · exact hDV.ty _ (by omega) (by omega) (by omega)
   obtain ⟨m', e, r1, r2, r3⟩ := st32_frame (C := C) (m := m) w (a := colA c (i)) (by omega) hd
@@ -140,7 +140,7 @@ theorem Mach.putAt {m : W → W} (h : Mach C m I S F cells nn fs ty) {c : Nat} (
         exact (half _ (by omega) (by omega)).trans (h6 j x hx) }
   have hF : ∀ a, AreaF F a → m' a = m a := fun a q => r3 a fun e => h.st.sep a (by
     rw [e]
-    by_cases q : (align8 (colA c (i))).toNat < 2 ^ 33
+    by_cases q : (align8 (colA c (i))).toNat < 12884901888
     · exact .inl ⟨by omega, q⟩
     · exact .inr (.inr (.inr (.inl (by omega))))) q
   refine { h with
@@ -213,7 +213,7 @@ theorem Mach.putColT {m : W → W} (h : Mach C m I S F cells nn fs ty) {n f : Na
       ∀ a, a ≠ align8 (colA 1 (I.T n f)) → m' a = m a := by
   obtain ⟨v1, v2, v3, v4⟩ := h.st.taux h0
   obtain ⟨m', e, r1, half, r3, key⟩ := h.putAt (c := 1) (by decide) v1 v2 hw
-  have oth : ∀ i : W, 2 ^ 27 < i.toNat → i.toNat < 2 ^ 28 → i.toNat ≠ (I.T n f).toNat → ∀ d, rowW C m' i d = rowW C m i d := fun i i1 i2 hne d => by
+  have oth : ∀ i : W, 2 ^ 28 < i.toNat → i.toNat < 402653184 → i.toNat ≠ (I.T n f).toNat → ∀ d, rowW C m' i d = rowW C m i d := fun i i1 i2 hne d => by
     by_cases hd5 : d ≤ 5
     · rw [rowW_colA hd5, rowW_colA hd5]
       have hn' := colA_nat (i := i) i2 d
@@ -261,7 +261,7 @@ variable {C : Ctx} {ops : AtomOps} {X : MlS → W → St σ → Prop} {L : LvlSv
 
 /-- The words of weak-head reduction's tables. -/
 def MemoA (a : W) : Prop :=
-  (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) ∨ FuelA a
+  (2 ^ 32 ≤ a.toNat ∧ a.toNat < 12884901888) ∨ (313532612608 ≤ a.toNat ∧ a.toNat < 314069483520) ∨ FuelA a
 
 /-- **The engine changes tables of weak-head reduction** and nothing else. -/
 theorem EPre.tabs (hV : EnvN L) (h : EPre L T nn ty b s I fs) {m' : W → W} {ty' : Gh} (f : NM.L2.Tabs → NM.L2.Tabs)
@@ -277,7 +277,7 @@ theorem EPre.tabs (hV : EnvN L) (h : EPre L T nn ty b s I fs) {m' : W → W} {ty
   have hg : Grow fs (NM.L2.setT f fs) := ⟨fun _ _ q => q, Nat.le_refl _⟩
   have e1 := GSS_nat; have e2 := GEP_nat
   have o : ∀ a, (AreaC a ∨ AreaN a ∨ AreaFC a ∨ AreaL a ∨ AreaK a ∨ AreaT a ∨ a = GSS ∨ a = GEP) → m' a = s.mem a := fun a ha => hm a fun q => by
-    have q : (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) ∨ (68719479328 ≤ a.toNat ∧ a.toNat < 68719479360) := q
+    have q : (2 ^ 32 ≤ a.toNat ∧ a.toNat < 12884901888) ∨ (313532612608 ≤ a.toNat ∧ a.toNat < 314069483520) ∨ (68719479328 ≤ a.toNat ∧ a.toNat < 68719479360) := q
     unfold AreaC AreaN AreaFC AreaL AreaK AreaT SSBn at ha
     rcases ha with p | p | p | p | p | p | p | p <;> first | omega | (rw [p] at q; omega)
   have hS : ∀ a, MemoA a → FuelA a ∨ AreaS a := fun a q => by
@@ -300,7 +300,7 @@ theorem EPre.tabs (hV : EnvN L) (h : EPre L T nn ty b s I fs) {m' : W → W} {ty
     have e0 : GFC.toNat = 68719477792 := rfl
     have e3 : nFAR.d.toNat = 68719481856 := rfl
     have e4 : nFAR.p.toNat = 220924477440 := rfl
-    have c : (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ q.toNat ∧ q.toNat < 312995741696 + 2 ^ 30) ∨ (68719479328 ≤ q.toNat ∧ q.toNat < 68719479360) := c
+    have c : (2 ^ 32 ≤ q.toNat ∧ q.toNat < 12884901888) ∨ (313532612608 ≤ q.toNat ∧ q.toNat < 314069483520) ∨ (68719479328 ≤ q.toNat ∧ q.toNat < 68719479360) := c
     rcases hq with hq | hq
     · rw [hq] at c; omega
     · unfold T64.Own at hq; omega

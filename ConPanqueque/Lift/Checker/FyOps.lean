@@ -68,7 +68,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
 
 /-- The type of a value is read. -/
 theorem EPre.vtyf {T : RestSvc σ (lvlSvc hctx hD hX slot S).A} (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {v : Nat} (hv : VOK fs v) :
-    ld32 C s.mem (312995741696 + I.V v <<< (2 : Nat)) = some (ty.col 5 v) := h.colRd hv 5
+    ld32 C s.mem (312458870784 + I.V v <<< (2 : Nat)) = some (ty.col 5 v) := h.colRd hv 5
 
 /-- **The type of a node is read.** -/
 theorem tyt_get_ty {T : RestSvc σ (lvlSvc hctx hD hX slot S).A} (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {n f : Nat} (hn : n < fs.nodes.size) (hf : f < fs.frames.size) :
@@ -95,7 +95,7 @@ theorem EPre.fk_ne {T : RestSvc σ (lvlSvc hctx hD hX slot S).A} (h : EPre (lvlS
 /-- The type stored for a key, as the program asks for it. -/
 theorem key_ty_wp (hT : FyIn C T) (h : EPre (lvlSvc hctx hD hX slot S) (T e) nn ty b s I fs) {k : TKey} (hk : FkOK fs k) {α : Type} {f : W → PM σ α} {Q : α → St σ → Prop}
     (hQ : ∀ s', s'.mem = s.mem → s'.ffi = s.ffi → wp (f (optT I (NM.assoc k fs.c.t.tyf))) Q X s') :
-    wp (if fkW I k &&& 4294967295 = 4294967295 then PM.ev (fun x => ld32 C x.mem (312995741696 + fkW I k >>> (32 : Nat) <<< (2 : Nat))) f else (Nm.l_tyt_get C (fkW I k)).call f PM.throw) Q X s := by
+    wp (if fkW I k &&& 4294967295 = 4294967295 then PM.ev (fun x => ld32 C x.mem (312458870784 + fkW I k >>> (32 : Nat) <<< (2 : Nat))) f else (Nm.l_tyt_get C (fkW I k)).call f PM.throw) Q X s := by
   have hR := hT.get h.tab
   cases k with
   | val v =>

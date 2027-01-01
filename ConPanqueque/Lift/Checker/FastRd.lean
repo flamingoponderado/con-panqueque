@@ -31,7 +31,7 @@ def tagN : NRec → Nat
   | .proj _ _ _ => 12
 
 theorem NRow.tg {C : Ctx} {m : W → W} {I : IdMap} {nn : Nat} {N : W} {r : NRec} (h : NRow C m I nn N r) :
-    ld8 C m (N <<< (4 : Nat) + 12) = some (nw (tagN r)) ∧ tagN r < 13 ∧ ∀ k x, r = .lit k x → 2 ≤ k ∧ k ≤ 5 := by
+    ld8 C m (N + 12) = some (nw (tagN r)) ∧ tagN r < 13 ∧ ∀ k x, r = .lit k x → 2 ≤ k ∧ k ≤ 5 := by
   cases r with
   | lit k x => exact ⟨h.1, by have := h.2.2.1; show k + 6 < 13; omega, fun k' x' e => by injection e with e1 _; subst e1; exact ⟨h.2.1, h.2.2.1⟩⟩
   | _ => exact ⟨h.1, by simp only [tagN]; decide, fun _ _ e => nomatch e⟩
@@ -65,8 +65,8 @@ theorem EPre.node (h : EPre L T nn ty b s I fs) {n : Nat} (hn : n < nn) : ∃ e,
 
 /-- `while NTAG(t) == N_PI { t = NB(t); d = d + 1 }` -/
 theorem strip_pi_wp (h : EPre L T nn ty b s I fs) {n d : Nat} (hn : n < nn) (K : W → W → List W) {cond : List W → St σ → Option W} {body : List W → PM σ SR}
-    (hc : ∀ N D s, cond (K N D) s = (ld8 C s.mem (N <<< (4 : Nat) + 12)).bind fun x => some (if x = 6 then 1 else 0))
-    (hb : ∀ N D, body (K N D) = PM.ev (fun s => ld32 C s.mem (N <<< (4 : Nat) + 4)) fun v => PM.pure (.norm (K v (D + 1)))) {Q : SR → St σ → Prop}
+    (hc : ∀ N D s, cond (K N D) s = (ld8 C s.mem (N + 12)).bind fun x => some (if x = 6 then 1 else 0))
+    (hb : ∀ N D, body (K N D) = PM.ev (fun s => ld32 C s.mem (N + 4)) fun v => PM.pure (.norm (K v (D + 1)))) {Q : SR → St σ → Prop}
     (hQ : ∀ s' n' d', s'.mem = s.mem → s'.ffi = s.ffi → s'.clock ≤ s.clock → stripPi fs (n + 1) n d = (n', d') → n' ≤ n → d' ≤ d + n → Q (.norm (K (I.N n') (nw d'))) s') :
     wp (PM.while cond body (K (I.N n) (nw d))) Q X s := by
   refine wp_while (fun vs s' => ∃ k n1 d1, vs = K (I.N n1) (nw d1) ∧ n1 < k ∧ n1 ≤ n ∧ n1 + d1 ≤ n + d ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ s'.clock ≤ s.clock ∧
@@ -100,8 +100,8 @@ theorem strip_pi_wp (h : EPre L T nn ty b s I fs) {n d : Nat} (hn : n < nn) (K :
 
 /-- `while NTAG(h) == N_APP { h = NA(h); n = n + 1 }` -/
 theorem strip_app_wp (h : EPre L T nn ty b s I fs) {n d : Nat} (hn : n < nn) (K : W → W → List W) {cond : List W → St σ → Option W} {body : List W → PM σ SR}
-    (hc : ∀ N D s, cond (K N D) s = (ld8 C s.mem (N <<< (4 : Nat) + 12)).bind fun x => some (if x = 4 then 1 else 0))
-    (hb : ∀ N D, body (K N D) = PM.ev (fun s => ld32 C s.mem (N <<< (4 : Nat))) fun v => PM.pure (.norm (K v (D + 1)))) {Q : SR → St σ → Prop}
+    (hc : ∀ N D s, cond (K N D) s = (ld8 C s.mem (N + 12)).bind fun x => some (if x = 4 then 1 else 0))
+    (hb : ∀ N D, body (K N D) = PM.ev (fun s => ld32 C s.mem N) fun v => PM.pure (.norm (K v (D + 1)))) {Q : SR → St σ → Prop}
     (hQ : ∀ s' n' d', s'.mem = s.mem → s'.ffi = s.ffi → s'.clock ≤ s.clock → stripApp fs (n + 1) n d = (n', d') → n' ≤ n → d' ≤ d + n → Q (.norm (K (I.N n') (nw d'))) s') :
     wp (PM.while cond body (K (I.N n) (nw d))) Q X s := by
   refine wp_while (fun vs s' => ∃ k n1 d1, vs = K (I.N n1) (nw d1) ∧ n1 < k ∧ n1 ≤ n ∧ n1 + d1 ≤ n + d ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ s'.clock ≤ s.clock ∧
@@ -144,8 +144,8 @@ theorem nw_pred {n : Nat} (h : n + 1 < 2 ^ 64) : nw (n + 1) - 1 = nw n := by
 /-- `while n { if NTAG(t) != N_PI { return 0; } t = NB(t); n = n - 1; }` -/
 theorem peelPi_wp (h : EPre L T nn ty b s I fs) {t n : Nat} (ht : t < nn) (hn : n < 2 ^ 33) (K : W → W → List W) {cond : List W → St σ → Option W} {body : List W → PM σ SR}
     (hc : ∀ N D s, cond (K N D) s = some D)
-    (hb : ∀ N D, body (K N D) = PM.ev (fun s => ld8 C s.mem (N <<< (4 : Nat) + 12)) fun v => if v ≠ 6 then PM.pure (.retv 0) else
-      PM.ev (fun s => ld32 C s.mem (N <<< (4 : Nat) + 4)) fun v => PM.pure (.norm (K v (D - 1)))) {Q : SR → St σ → Prop}
+    (hb : ∀ N D, body (K N D) = PM.ev (fun s => ld8 C s.mem (N + 12)) fun v => if v ≠ 6 then PM.pure (.retv 0) else
+      PM.ev (fun s => ld32 C s.mem (N + 4)) fun v => PM.pure (.norm (K v (D - 1)))) {Q : SR → St σ → Prop}
     (hQ : ∀ s' t', s'.mem = s.mem → s'.ffi = s.ffi → s'.clock ≤ s.clock → peelN fs n t = some t' → t' < nn → Q (.norm (K (I.N t') 0)) s')
     (hQ0 : ∀ s', s'.mem = s.mem → s'.ffi = s.ffi → s'.clock ≤ s.clock → peelN fs n t = none → Q (.retv 0) s') :
     wp (PM.while cond body (K (I.N t) (nw n))) Q X s := by
@@ -230,8 +230,8 @@ theorem peelN_step {fs : State} : ∀ k n t, peelN fs (k + 1) n = some t → ∃
   · rename_i a b e; exact ⟨a, b, e, h⟩
   · exact nomatch h
 
-theorem sort_node (h : EPre L T nn ty b s I fs) {t : Nat} (ht : t < nn) : ∃ en : NEnt, nodeRow fs t = some en.row ∧ ld8 C s.mem (I.N t <<< (4 : Nat) + 12) = some (nw (tagN en.row)) ∧
-    ((nw (tagN en.row) ≠ 2 ∧ sortOf fs t = none) ∨ ∃ u, nw (tagN en.row) = 2 ∧ sortOf fs t = some u ∧ ld32 C s.mem (I.N t <<< (4 : Nat)) = some (nw u) ∧ u < fs.atoms.nl) := by
+theorem sort_node (h : EPre L T nn ty b s I fs) {t : Nat} (ht : t < nn) : ∃ en : NEnt, nodeRow fs t = some en.row ∧ ld8 C s.mem (I.N t + 12) = some (nw (tagN en.row)) ∧
+    ((nw (tagN en.row) ≠ 2 ∧ sortOf fs t = none) ∨ ∃ u, nw (tagN en.row) = 2 ∧ sortOf fs t = some u ∧ ld32 C s.mem (I.N t) = some (nw u) ∧ u < fs.atoms.nl) := by
   obtain ⟨en, -, hr, hw, -, ha⟩ := h.node ht
   obtain ⟨u1, u2, u3⟩ := hw.tg
   refine ⟨en, hr, u1, ?_⟩

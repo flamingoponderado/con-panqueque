@@ -24,7 +24,7 @@ structure FgS (C : Ctx) (A : Atoms) (B : Nat) (env : Env) (s s' : St σ) : Prop 
   st : PStep s.mem s'.mem
   fr : FrS C s'.mem A B env
   prs : ∀ q, Prs q → q ≠ 68719483192 → s'.mem q = s.mem q
-  out : ∀ q, ¬ Prs q → ¬ LitC q → ¬ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36) → s'.mem q = s.mem q
+  out : ∀ q, ¬ Prs q → ¬ LitC q → ¬ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 32) → s'.mem q = s.mem q
 
 section
 variable {C : Ctx} {A : Atoms} {B : Nat} {env : Env} {s s1 s2 : St σ}
@@ -49,12 +49,12 @@ theorem flag_fg (hA : DomAll C) (hF : FrS C s.mem A B env) {N : W} {t : Expr} (h
   obtain ⟨h1, h2⟩ := hF.dep.set hA hd ht
   obtain ⟨_, _, _, _, r, -⟩ := hd.view
   have e := w1A_toNat r.hi
-  have := r.lo; have := r.hi
+  have := r.lo; have := r.hi; have := r.al
   refine ⟨.refl _, h1.chk.p, hF.okStep hA h1 h2, fun q q1 _ => upd1_ne _ _ fun c => ?_, fun q _ _ q3 => upd1_ne _ _ fun c => q3 (by rw [c]; omega)⟩
   unfold Prs at q1; rw [c] at q1; omega
 
 /-- The counter. -/
-theorem hits_fg (hA : DomAll C) (hB : B ≤ 2281701376) (hF : FrS C s.mem A B env) (v : W) : FgS C A B env s { s with mem := upd1 s.mem 68719483192 v } := by
+theorem hits_fg (hA : DomAll C) (hB : B ≤ 4026531840) (hF : FrS C s.mem A B env) (v : W) : FgS C A B env s { s with mem := upd1 s.mem 68719483192 v } := by
   have hp : Prs 68719483192 := by unfold Prs; decide
   have hs : ∀ q, ¬ Scr q → upd1 s.mem 68719483192 v q = s.mem q := fun q hq => upd1_ne _ _ fun c => hq (by rw [c]; exact .inr (.inr (.inr hp)))
   exact ⟨.refl _, .scr hs, hF.scr hA hB hs, fun q _ c => upd1_ne _ _ c, fun q c _ _ => upd1_ne _ _ fun e => c (by rw [e]; exact hp)⟩
@@ -80,10 +80,10 @@ theorem fe_misc_wp (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I f
   obtain ⟨slot', B', K, nn', ty', N', ns', r1, r2, r3, r4, r5, r6, r7, r8⟩ := hw
   obtain ⟨B0', B27'⟩ := r1.bnd
   have F1 : FrS C s1.mem fs.atoms B' env := r1.fr
-  have hB' : B' ≤ 2281701376 := by omega
+  have hB' : B' ≤ 4026531840 := by omega
   obtain ⟨_, _, _, _, rw1, -⟩ := r7.view
-  have w1 := rw1.lo; have w2 := rw1.hi
-  have dw := (dom_w1 (C := C) hA w1 w2).1
+  have w1 := rw1.lo; have w2 := rw1.hi; have w3 := rw1.al
+  have dw := (dom_w1 (C := C) hA w1 w2 w3).1
   refine wp_popS (wp_seqI (fun vs s2 => vs = [w, s.mem 68719476744, q, nw i, nw k, a, b1, c1] ∧ FgS C fs.atoms B' env s1 s2) ?_ ?_)
   · refine wp_ite (fun _ => ?_) fun _ => wp_pure ⟨rfl, .refl F1⟩
     refine wp_ev (a := s1.mem 68719483192) (glb hA _ _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_)
@@ -91,14 +91,14 @@ theorem fe_misc_wp (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I f
     revert G2
     generalize ({ s1 with mem := upd1 s1.mem 68719483192 (s1.mem 68719483192 + 1) } : St σ) = s2
     intro G2
-    refine wp_ev (row_rd (C := C) s2.mem w2 dw).2.1 ?_
+    refine wp_ev (row_rd (C := C) s2.mem w2 w3 dw).2.1 ?_
     refine wp_ite (fun _ => ?_) fun _ => wp_pure ⟨rfl, G2⟩
     -- the last part
     have fin : ∀ (o : W) (s3 : St σ), FgS C fs.atoms B' env s1 s3 → (o ≠ 0 → t.constsResolve env = true) →
         wp (if o = 0 then PM.pure (SR.norm [o, w, s.mem 68719476744, q, nw i, nw k, a, b1, c1]) else
-          PM.ev (fun s => ld8 C s.mem (w <<< (4 : Nat) + 13)) fun y => PM.upd (fun x_1 => st8 C x_1 (w <<< (4 : Nat) + 13) (y ||| 2)) (PM.pure (SR.norm [o, w, s.mem 68719476744, q, nw i, nw k, a, b1, c1])))
+          PM.ev (fun s => ld8 C s.mem (w + 13)) fun y => PM.upd (fun x_1 => st8 C x_1 (w + 13) (y ||| 2)) (PM.pure (SR.norm [o, w, s.mem 68719476744, q, nw i, nw k, a, b1, c1])))
           (popQ List.tail (midQ (fun vs s2 => vs = [w, s.mem 68719476744, q, nw i, nw k, a, b1, c1] ∧ FgS C fs.atoms B' env s1 s2) (popQ List.tail (retQ Q)))) X s3 := fun o s3 G3 ho => by
-      refine wp_ite (fun _ => wp_pure ⟨rfl, G3⟩) fun ho' => wp_ev (row_rd (C := C) s3.mem w2 dw).2.1 (wp_upd (flag_st s3.mem w2 dw (row_rd (C := C) s3.mem w2 dw).2.1) (wp_pure ⟨rfl, G3.trans (flag_fg hA G3.fr (N := w) (t := t) ?_ (ho ho'))⟩))
+      refine wp_ite (fun _ => wp_pure ⟨rfl, G3⟩) fun ho' => wp_ev (row_rd (C := C) s3.mem w2 w3 dw).2.1 (wp_upd (flag_st s3.mem w2 w3 dw (row_rd (C := C) s3.mem w2 w3 dw).2.1) (wp_pure ⟨rfl, G3.trans (flag_fg hA G3.fr (N := w) (t := t) ?_ (ho ho'))⟩))
       exact (den_p hA G3.st).2 r7
     have hlk := h.litK
     refine wp_popS ?_
@@ -173,7 +173,7 @@ theorem app_line (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs 
   obtain ⟨_, _, _, _, rf, -⟩ := hF.view
   obtain ⟨_, _, _, _, ra, -⟩ := hE.view
   have := h.bnd
-  have eB : (nw (2 ^ 31 + cnt)).toNat = 2 ^ 31 + cnt := nw_toNat (by omega)
+  have eB : (nw (2 ^ 31 + 16 * cnt)).toNat = 2 ^ 31 + 16 * cnt := nw_toNat (by omega)
   exact fe_app_wp hctx hA hX h.drop hM hF hE cF cE hi fun s' p => hK s' (lnPost_finv h hM.t.pos (.app (by rw [eB]; exact rf.bd) (by rw [eB]; exact ra.bd) hF hE) (by decide) ⟨by omega, fun q => absurd rfl q⟩ p)
 
 /-- **The binder lines**, for the driver. -/
@@ -183,7 +183,7 @@ theorem bind_line (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
   obtain ⟨_, _, _, _, rf, -⟩ := hF.view
   obtain ⟨_, _, _, _, ra, -⟩ := hE.view
   have := h.bnd
-  have eB : (nw (2 ^ 31 + cnt)).toNat = 2 ^ 31 + cnt := nw_toNat (by omega)
+  have eB : (nw (2 ^ 31 + 16 * cnt)).toNat = 2 ^ 31 + 16 * cnt := nw_toNat (by omega)
   refine fe_bind_wp hctx hA hX h.drop hk hM hF hE cF cE hi fun s' p => hK s' (lnPost_finv h hM.t.pos (view_bind hk (by rw [eB]; exact rf.bd) (by rw [eB]; exact ra.bd) hF hE) ?_ ⟨fun _ => ?_, fun _ _ _ => rfl⟩ p)
   · rcases hk with rfl | rfl <;> decide
   · rcases hk with rfl | rfl <;> omega
@@ -197,8 +197,8 @@ theorem let_line (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs 
   obtain ⟨_, _, _, _, rv, -⟩ := hV.view
   obtain ⟨_, _, _, _, re, -⟩ := hE.view
   have := h.bnd
-  have eB : (nw (2 ^ 31 + cnt)).toNat = 2 ^ 31 + cnt := nw_toNat (by omega)
-  have hv : View fs.atoms (Den C s.mem fs.atoms (2 ^ 31 + cnt)) (nw (2 ^ 31 + cnt)) t v e 7 (.letE T V E) := .letE (by rw [eB]; exact rt.bd) (by rw [eB]; exact rv.bd) (by rw [eB]; exact re.bd) hT hV hE
+  have eB : (nw (2 ^ 31 + 16 * cnt)).toNat = 2 ^ 31 + 16 * cnt := nw_toNat (by omega)
+  have hv : View fs.atoms (Den C s.mem fs.atoms (2 ^ 31 + 16 * cnt)) (nw (2 ^ 31 + 16 * cnt)) t v e 7 (.letE T V E) := .letE (by rw [eB]; exact rt.bd) (by rw [eB]; exact rv.bd) (by rw [eB]; exact re.bd) hT hV hE
   have hcn : Canon 7 v e := ⟨fun q => absurd q (by decide), fun _ q => absurd rfl q⟩
   refine fe_letn_wp hctx hA hX h.drop hM hT hV hE cT cV cE hi (fun s' p => hK s' (lnPost_finv h hM.t.pos hv (by decide) hcn p)) fun s' ⟨m', g'⟩ => ?_
   have h' := h.step (s' := s') (by rw [g']; exact .refl _) (fun _ _ _ _ => .inl (by rw [m'])) (by rw [m']; exact h.fr)

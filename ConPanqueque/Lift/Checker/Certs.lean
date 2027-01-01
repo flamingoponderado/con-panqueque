@@ -144,7 +144,7 @@ theorem pins_loop_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN
     (hE : ∀ (wr : Bool) (cells : Array FCell) (ty : Gh) (N : Nat), EvalAt L cells nn ty wr N (lEval C wr))
     {N n rp i : Nat} (hCn : CnvAt L T O nn N) (hN : s.clock ≤ N) (h : EPre L T nn ty b s I fs) {re : RuleEnt} {as ms : List Nat} {mp ap r : W} (hf1 : re.fire = 1)
     (hre : ∀ (ty' : Gh) (b' : W) (s' : St σ) (I' : IdMap) (fs' : NM.L2.State), EPre L T nn ty' b' s' I' fs' → fs'.ct = fs.ct → RuleRow C s'.mem I' nn r re)
-    (hpl : re.pins.length = n) (hml : ms.length = n) (hn : n < 2 ^ 32) (hal : as.length = rp) (hi : i < fs.atoms.nin) (hi32 : i < 2 ^ 32) (hsp : ty.sp ≤ 2 ^ 29)
+    (hpl : re.pins.length = n) (hml : ms.length = n) (hn : n < 2 ^ 32) (hal : as.length = rp) (hi : i < fs.atoms.nin) (hi32 : i < 2 ^ 32) (hsp : ty.sp ≤ 1879048192)
     (hA : ArgSrc C ty.sp b s.mem I ap as) (hM : 0 < n → ArgSrc C ty.sp b s.mem I mp ms) (hav : ∀ x ∈ as, VOK fs x) (hmv : ∀ x ∈ ms, VOK fs x) {x0 x5 x6 x7 x8 x9 x10 x12 x14 : W}
     {Post : SR → St σ → Prop}
     (hno : ∀ (s' : St σ) (I' : IdMap) (fs' : NM.L2.State) (ty' : Gh), s'.clock ≤ N → Runs (fun j => pinsConv2 ops j.1 (O j).conv i as re.pins ms) fs false fs' →

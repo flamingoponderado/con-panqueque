@@ -56,7 +56,7 @@ theorem inarg_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hctx
   dsimp only [Nm.s_m_inarg]
   rw [madr hi, MA4 hi, MA8 hi]
   -- the node of the operand
-  refine wp_ev (by exact a1) (wp_ev (by exact a2) (wp_retS (wp_seqI (fun ys s1 => s1 = s ∧ ∃ q t, ys = [y, q, MA i 0, cref i, nw k] ∧ ld32 C s.mem (q <<< (4 : Nat) + 4) = some (I.N t) ∧ t < fs.nodes.size ∧
+  refine wp_ev (by exact a1) (wp_ev (by exact a2) (wp_retS (wp_seqI (fun ys s1 => s1 = s ∧ ∃ q t, ys = [y, q, MA i 0, cref i, nw k] ∧ ld32 C s.mem (q + 4) = some (I.N t) ∧ t < fs.nodes.size ∧
       (if k = 0 then clo (absN fs.atoms fs.nodes x0) (fs.atoms.inst ii) l else clo (absN fs.atoms fs.nodes y1) (fs.atoms.inst ii) l) = clo (absN fs.atoms fs.nodes t) (fs.atoms.inst ii) l) ?_ ?_)))
   · refine wp_ite (fun q => ?_) fun q => wp_ev (by exact h1.2.1) (wp_pure ?_)
     · obtain rfl : k = 0 := nw_inj (by omega) (by decide) q

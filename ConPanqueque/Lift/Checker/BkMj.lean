@@ -58,7 +58,7 @@ theorem Kx.neverZero (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) (cv : Co
     rintro vs s1 ⟨h1, N', T, rfl, hT, e⟩
     obtain ⟨tg, a, b, l1, l2, l3, hv⟩ := x.vPi hT
     refine ⟨if tg = 6 then 1 else 0, ?_, fun z => ?_, fun z => ?_⟩
-    · show (ld8 C s1.mem (N' <<< (4 : Nat) + 12)).bind _ = _
+    · show (ld8 C s1.mem (N' + 12)).bind _ = _
       rw [h1.1, l1]; rfl
     · rcases hv with ⟨rfl, -⟩ | ⟨-, hv⟩
       · exact absurd z (by decide)

@@ -24,29 +24,26 @@ variable {hctx : CtxOK C Nm.prog Nm.exns} {hA : DomAll C} {hX : ∀ s, X (nm [69
   {Lp : Nat → Nat} {Rl : Nat → W} {nn : Nat} {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs g : State} {l : List (Nat × Nat)} {c0 : Lsp}
 
 set_option maxRecDepth 8000 in
-/-- **`pk_value`**, for a record of another process. -/
-theorem pk_skip_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s)
+/-- **`pk_other`**: the constant of a record that another process checks. -/
+theorem pk_other_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s)
     (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c0) {c tn vn : Nat} (hc : c < nnm) (c00 : c ≠ 0) (ht : tn < nn) (hv : vn < nn)
     {kd lpp rk fl : W} {xs : List Nat} (hL : LpA C s.mem lpp (nw xs.length) (xs.map nw)) (hxs : ∀ x ∈ xs, x < nnm) (hlen : xs.length < 2 ^ 28) (p1 : 132070244352 ≤ lpp.toNat) (p2 : lpp.toNat + 4 * xs.length ≤ 138512695296)
-    (hrk : s.mem 68719484768 ≠ 0) (hwt : ∃ pw, ld64 C s.mem (115964116992 + nw c <<< (4 : Nat) + 8) = some pw ∧ pw >>> (48 : Nat) = 0) (hfl : fl.toNat < 256) (hf : fl &&& 16 = 0) (hf8 : fl &&& 8 = 0)
+    (hfl : fl.toNat < 256) (hf : fl &&& 16 = 0) (hf8 : fl &&& 8 = 0)
     {cv : ConstantVal} {value : Expr} {ci : ConstantInfo} (hcv : cv = ⟨fs.atoms.name c, xs.map fs.atoms.name, absN fs.atoms fs.nodes tn⟩) (hval : value = absN fs.atoms fs.nodes vn)
     (hci : (kd = 3 ∧ ci = thmC cv) ∨ (kd = 7 ∧ ci = .axiomInfo cv) ∨ ∃ hint, kd = 2 ∧ ci = defnC cv value hint ∧ rk = rkW (hintRank hint) ∧ (∀ r, hintRank hint = some r → r < 18446744073709551615) ∧ (fl &&& 1 = 0 ↔ hintReg hint = false))
     (hsp : NM.L2.special (fs.atoms.name c) = false) (hG : NM.HeaderGuards env cv) (hV : NM.ValueGuards env cv value) :
-    wp (Nm.l_pk_value C (nw c) (I.N tn) (I.N vn) kd lpp (nw xs.length) rk fl) (fun _ s' => SameF s.ffi s'.ffi ∧ KStep s.mem s'.mem ∧ ∃ S' Lp' fs', fs'.nodes = fs.nodes ∧ fs'.atoms.name = fs.atoms.name ∧ (∀ p ps, S p ps → S' p ps) ∧
+    wp (Nm.l_pk_other C (nw c) (I.N tn) (I.N vn) kd lpp (nw xs.length) rk fl) (fun _ s' => SameF s.ffi s'.ffi ∧ KStep s.mem s'.mem ∧ ∃ S' Lp' fs', fs'.nodes = fs.nodes ∧ fs'.atoms.name = fs.atoms.name ∧ (∀ p ps, S p ps → S' p ps) ∧
       (∀ n, n < nn → absN fs'.atoms fs.nodes n = absN fs.atoms fs.nodes n) ∧ FInv hctx hA hX slot cmp B nnm (env.consC ci) S' Lp' Rl nn ty b s' I fs' g l c0) X s := by
   have hB := h.bN
   have hcn : c < 2 ^ 27 := Nat.lt_of_lt_of_le hc h.nam.bd
   have hxs' : ∀ x ∈ xs, x < 2 ^ 27 := fun x hx => Nat.lt_of_lt_of_le (hxs x hx) h.nam.bd
   have gl : ∀ q : W, q.toNat % 8 = 0 → 68719476736 ≤ q.toNat → q.toNat < 335007449088 → C.dom q = true := fun q a b c => hA q a (by omega) c
   obtain ⟨ek, hek⟩ : ∃ ek : W, ek = if kd = 7 then 1 else kd := ⟨_, rfl⟩
-  obtain ⟨pw, w1, w2⟩ := hwt
-  show wp (Nm.s_pk_value C _ _ _ _ _ _ _ _).1 _ _ _
-  dsimp only [Nm.s_pk_value]
-  refine wp_ev (a := s.mem 68719484768) (ld64_dom (gl _ (by decide) (by decide) (by decide))) ?_
+  show wp (Nm.s_pk_other C _ _ _ _ _ _ _ _).1 _ _ _
+  dsimp only [Nm.s_pk_other]
   refine wp_retS ?_
-  refine wp_seqS (wp_ite (fun _ => wp_ev w1 (wp_ite (fun _ => ?_) fun e => absurd w2 e)) fun q => absurd hrk q)
-  refine wp_popS (wp_seqI (fun vs s' => vs = [0, ek, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ s' = s)
-    (wp_ite (fun q => wp_pure ⟨by rw [hek, ite_eq_left q], rfl⟩) fun q => wp_pure ⟨by rw [hek, ite_eq_right q], rfl⟩) ?_)
+  refine wp_seqI (fun vs s' => vs = [0, ek, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ s' = s)
+    (wp_ite (fun q => wp_pure ⟨by rw [hek, ite_eq_left q], rfl⟩) fun q => wp_pure ⟨by rw [hek, ite_eq_right q], rfl⟩) ?_
   rintro vs s ⟨rfl, rfl⟩
   nrm
   refine wp_seqI (fun vs s' => vs = [if kd = 2 then I.N vn else 0, ek, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ s' = s)
@@ -113,22 +110,28 @@ theorem pk_skip_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s)
       · have := (show LvA q from .inr (.inl x.ls)).num; unfold AreaG at q1; omega
     rw [upd1_ne _ _ (ne_of_toNat (by omega)), hq.out q q3 q4 q5 e.2 (by omega)]
   have fin0 : SameF s.ffi s1.ffi := by rw [e2]; exact f9
-  -- the bound of the sweep
-  have fin : ∀ s2 : St σ, s2.ffi = s1.ffi → (∀ q, q ≠ 68719478160 → s2.mem q = upd1 s9.mem (rowA i + 56) rk q) → SameF s.ffi s2.ffi ∧ KStep s.mem s2.mem ∧ ∃ S' Lp' fs', fs'.nodes = fs.nodes ∧ fs'.atoms.name = fs.atoms.name ∧ (∀ p ps, S p ps → S' p ps) ∧
-      (∀ n, n < nn → absN fs'.atoms fs.nodes n = absN fs.atoms fs.nodes n) ∧ FInv hctx hA hX slot cmp B nnm (env.consC ci) S' Lp' Rl nn ty b s2 I fs' g l c0 := fun s2 f2 m2 => by
-    obtain ⟨k1, k2⟩ := h10.fr.dep.cell hA (m' := s2.mem) (.inr rfl) m2
-    refine ⟨by rw [f2]; exact fin0, fun q q1 q2 q3 q4 q5 => (m2 q ?_).trans (out q q1 q2 q3 q4 q5), { S2 with fe := s2.mem }, Lp2, fs2, j1, j2, j3, j4, h10.step (by rw [f2]; exact .refl _) k1.chk.p (h10.fr.okStep hA k1 k2)⟩
-    rintro rfl
-    exact q2 ⟨.inl (.inr (.inr (.inr (.inr (.inl rfl))))), by unfold Prs; decide⟩
-  refine wp_popS (wp_seqI (fun _ s2 => s2.ffi = s1.ffi ∧ ∀ q, q ≠ 68719478160 → s2.mem q = upd1 s9.mem (rowA i + 56) rk q) ?_ ?_)
-  · refine wp_popS (wp_seqI (fun _ s2 => s2.ffi = s1.ffi ∧ s2.mem = upd1 s9.mem (rowA i + 56) rk) (wp_ite (fun _ => wp_pure ⟨rfl, rfl⟩) fun _ => wp_pure ⟨rfl, rfl⟩) ?_)
-    rintro vs s2 ⟨f2, m2⟩
-    have d0 : C.dom 68719478160 = true := gl _ (by decide) (by decide) (by decide)
-    refine wp_ev (ld64_dom d0) (wp_ite (fun _ => wp_upd (st64_dom d0) (wp_pure ⟨f2, fun q hq => ?_⟩)) fun _ => wp_pure ⟨f2, fun q _ => by rw [m2]⟩)
-    show upd1 s2.mem _ _ q = _
-    rw [upd1_ne _ _ hq, m2]
-  · rintro vs s2 ⟨f2, m2⟩
-    exact wp_pure (fin s2 f2 m2)
+  exact wp_pure ⟨fin0, out, S2, Lp2, fs2, j1, j2, j3, j4, h10⟩
+
+set_option maxRecDepth 8000 in
+/-- **`pk_value`**, for a record of another process. -/
+theorem pk_skip_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s)
+    (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c0) {c tn vn : Nat} (hc : c < nnm) (c00 : c ≠ 0) (ht : tn < nn) (hv : vn < nn)
+    {kd lpp rk fl : W} {xs : List Nat} (hL : LpA C s.mem lpp (nw xs.length) (xs.map nw)) (hxs : ∀ x ∈ xs, x < nnm) (hlen : xs.length < 2 ^ 28) (p1 : 132070244352 ≤ lpp.toNat) (p2 : lpp.toNat + 4 * xs.length ≤ 138512695296)
+    (hrk : s.mem 68719484768 ≠ 0) (hwt : ∃ pw, ld64 C s.mem (115964116992 + nw c <<< (4 : Nat) + 8) = some pw ∧ pw >>> (48 : Nat) = 0) (hfl : fl.toNat < 256) (hf : fl &&& 16 = 0) (hf8 : fl &&& 8 = 0)
+    {cv : ConstantVal} {value : Expr} {ci : ConstantInfo} (hcv : cv = ⟨fs.atoms.name c, xs.map fs.atoms.name, absN fs.atoms fs.nodes tn⟩) (hval : value = absN fs.atoms fs.nodes vn)
+    (hci : (kd = 3 ∧ ci = thmC cv) ∨ (kd = 7 ∧ ci = .axiomInfo cv) ∨ ∃ hint, kd = 2 ∧ ci = defnC cv value hint ∧ rk = rkW (hintRank hint) ∧ (∀ r, hintRank hint = some r → r < 18446744073709551615) ∧ (fl &&& 1 = 0 ↔ hintReg hint = false))
+    (hsp : NM.L2.special (fs.atoms.name c) = false) (hG : NM.HeaderGuards env cv) (hV : NM.ValueGuards env cv value) :
+    wp (Nm.l_pk_value C (nw c) (I.N tn) (I.N vn) kd lpp (nw xs.length) rk fl) (fun _ s' => SameF s.ffi s'.ffi ∧ KStep s.mem s'.mem ∧ ∃ S' Lp' fs', fs'.nodes = fs.nodes ∧ fs'.atoms.name = fs.atoms.name ∧ (∀ p ps, S p ps → S' p ps) ∧
+      (∀ n, n < nn → absN fs'.atoms fs.nodes n = absN fs.atoms fs.nodes n) ∧ FInv hctx hA hX slot cmp B nnm (env.consC ci) S' Lp' Rl nn ty b s' I fs' g l c0) X s := by
+  have gl : ∀ q : W, q.toNat % 8 = 0 → 68719476736 ≤ q.toNat → q.toNat < 335007449088 → C.dom q = true := fun q a b c => hA q a (by omega) c
+  obtain ⟨pw, w1, w2⟩ := hwt
+  show wp (Nm.s_pk_value C _ _ _ _ _ _ _ _).1 _ _ _
+  dsimp only [Nm.s_pk_value]
+  refine wp_ev (a := s.mem 68719484768) (ld64_dom (gl _ (by decide) (by decide) (by decide))) ?_
+  refine wp_retS ?_
+  refine wp_seqS (wp_ite (fun _ => wp_ev w1 (wp_ite (fun _ => ?_) fun e => absurd w2 e)) fun q => absurd hrk q)
+  exact wp_seqS (wp_call ((pk_other_wp (s := s.dec) hE { h with pre := h.pre.dec } hc c00 ht hv hL hxs hlen p1 p2 hfl hf hf8 hcv hval hci hsp hG hV).imp (fun _ _ q => wp_pure (wp_pure q)) fun _ _ _ x => wp_throw x))
 end
 end ConPanqueque.Lift.Front
+#print axioms ConPanqueque.Lift.Front.pk_other_wp
 #print axioms ConPanqueque.Lift.Front.pk_skip_wp

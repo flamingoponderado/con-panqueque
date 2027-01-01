@@ -19,7 +19,7 @@ variable {σ : Type}
 
 /-! ### The words of the tables, as numbers -/
 
-theorem MemoA.nu {q : W} (h : MemoA q) : (2147483648 ≤ q.toNat ∧ q.toNat < 8589934592) ∨ (313532612608 ≤ q.toNat ∧ q.toNat < 314069483520) ∨ (68719479328 ≤ q.toNat ∧ q.toNat < 68719479360) := by
+theorem MemoA.nu {q : W} (h : MemoA q) : (4294967296 ≤ q.toNat ∧ q.toNat < 12884901888) ∨ (313532612608 ≤ q.toNat ∧ q.toNat < 314069483520) ∨ (68719479328 ≤ q.toNat ∧ q.toNat < 68719479360) := by
   rcases h with h | h | h
   · exact .inl (by omega)
   · exact .inr (.inl (by omega))
@@ -31,7 +31,7 @@ theorem AreaGnu {q : W} (h : AreaGc q) : (68719476784 ≤ q.toNat ∧ q.toNat < 
   (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 126701535232) ∨ (132070244352 ≤ q.toNat ∧ q.toNat < 138512695296) ∨
   (172603998208 ≤ q.toNat ∧ q.toNat < 176901062656) ∨ (179048546304 ≤ q.toNat ∧ q.toNat < 181732900864) ∨ (224145702912 ≤ q.toNat ∧ q.toNat < 265214230528) ∨ (273804165120 ≤ q.toNat ∧ q.toNat < 313532612608) ∨
   (314606354432 ≤ q.toNat ∧ q.toNat < 317827579904) ∨
-  (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨ (34359738368 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (98784247808 ≤ q.toNat ∧ q.toNat < 99321118720) ∨ (68720001024 ≤ q.toNat ∧ q.toNat < 68720001600) := h
+  (1073741824 ≤ q.toNat ∧ q.toNat < 1610612736) ∨ (2147483648 ≤ q.toNat ∧ q.toNat < 4294967296) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (98784247808 ≤ q.toNat ∧ q.toNat < 99321118720) ∨ (68720001024 ≤ q.toNat ∧ q.toNat < 68720001600) := h
 theorem LeqOwn.nu {q : W} (h : LeqOwn q) : q.toNat = 68719477904 ∨ (68719481152 ≤ q.toNat ∧ q.toNat < 68719481216) ∨ (68719481984 ≤ q.toNat ∧ q.toNat < 68719482048) ∨
     (LB0 ≤ q.toNat ∧ q.toNat < LB1) ∨ (POOL ≤ q.toNat ∧ q.toNat < PEND) ∨ (165356240896 ≤ q.toNat ∧ q.toNat < 167503724544) ∨ (171798691840 ≤ q.toNat ∧ q.toNat < 172335562752) := h.num
 

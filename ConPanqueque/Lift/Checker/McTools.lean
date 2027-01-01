@@ -89,7 +89,7 @@ theorem ObjOK.setVal {σm : MSt} {m m' : W → W} {i z : Nat} {V : NM.Val} (h : 
       (hs 4 (by omega) (by decide)).trans a4, a5.congr fun j hj => hs _ (by omega) (by omega), a6, a7, a8, a9, b1, b2, hv⟩
 
 /-- The word of a value. -/
-theorem EPre.v28 (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {v : Nat} (hv : VOK fs v) : 2 ^ 27 ≤ (I.V v).toNat ∧ (I.V v).toNat < 2 ^ 28 := by
+theorem EPre.v28 (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {v : Nat} (hv : VOK fs v) : 2 ^ 27 ≤ (I.V v).toNat ∧ (I.V v).toNat < 402653184 := by
   obtain ⟨cells, hp, -⟩ := h.far
   obtain ⟨S1, F, hM⟩ := hp.evm.mach
   have q := hM.st.vf.ids.V_lo v hv.1 hv.2

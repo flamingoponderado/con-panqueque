@@ -109,7 +109,7 @@ theorem VSt.cell (H : McE C X hctx hD hX slot' S Lp Rl T nn) (h : VSt hctx hD hX
 
 /-- **A new cell of a closed node**, and the table says so. -/
 theorem VSt.ncell (H : McE C X hctx hD hX slot' S Lp Rl T nn) (h : VSt hctx hD hX slot' S T Sx nn v0 b ty s I fs ty' m φ sp mp) (hmp : mp < 520093696) {a ii j : Nat} {l : List Val} {ep : W}
-    (ha : a < fs.nodes.size) (hc : ClosedN fs a) (hj : j < 2 ^ 27) (hN : I.N a = BitVec.ofNat 64 (2 ^ 31 + j)) (hep : ld64 C m MEPc = some ep) (h0 : m' (MA mp 0) = I.N a <<< (32 : Nat) ||| 4) (h1 : m' (MA mp 2) = 0)
+    (ha : a < fs.nodes.size) (hc : ClosedN fs a) (hj : j < 2 ^ 27) (hN : I.N a = BitVec.ofNat 64 (2 ^ 31 + 16 * j)) (hep : ld64 C m MEPc = some ep) (h0 : m' (MA mp 0) = I.N a <<< (32 : Nat) ||| 4) (h1 : m' (MA mp 2) = 0)
     (hn : m' (nbA j) = ep ||| cref mp) (hu : ∀ q : W, ¬ (265214230528 + 8 * mp ≤ q.toNat ∧ q.toNat < 269509197824) → q ≠ nbA j → m' q = m q) :
     ∃ ty2, ty'.pool.ms.at_.Le ty2.pool.ms.at_ ∧ VSt hctx hD hX slot' S T Sx nn v0 b ty s I fs ty2 m' φ sp (mp + 2) ∧ RefM ty2.pool.ms.at_ I fs (cref mp) (clo (absN fs.atoms fs.nodes a) (fs.atoms.inst ii) l) := by
   obtain ⟨ty2, ep', sh, g1, g2, hW⟩ := h.view H
@@ -143,7 +143,7 @@ theorem VSt.ncell (H : McE C X hctx hD hX slot' S Lp Rl T nn) (h : VSt hctx hD h
 
 /-- **The table of closed nodes**: a word of this epoch is the node's cell. -/
 theorem VSt.nb (H : McE C X hctx hD hX slot' S Lp Rl T nn) (h : VSt hctx hD hX slot' S T Sx nn v0 b ty s I fs ty' m φ sp mp) {a ii j : Nat} {l : List Val} {ep : W}
-    (ha : a < fs.nodes.size) (hc : ClosedN fs a) (hj : j < 2 ^ 27) (hN : I.N a = BitVec.ofNat 64 (2 ^ 31 + j)) (hep : ld64 C m MEPc = some ep) :
+    (ha : a < fs.nodes.size) (hc : ClosedN fs a) (hj : j < 2 ^ 27) (hN : I.N a = BitVec.ofNat 64 (2 ^ 31 + 16 * j)) (hep : ld64 C m MEPc = some ep) :
     ∃ u, ld64 C m (nbA j) = some u ∧ ((u ^^^ ep) >>> (32 : Nat) = 0 → ∃ ty2, ty'.pool.ms.at_.Le ty2.pool.ms.at_ ∧ VSt hctx hD hX slot' S T Sx nn v0 b ty s I fs ty2 m φ sp mp ∧
       RefM ty2.pool.ms.at_ I fs (u ^^^ ep) (clo (absN fs.atoms fs.nodes a) (fs.atoms.inst ii) l)) := by
   obtain ⟨ty2, ep', sh, g1, g2, hW⟩ := h.view H
@@ -227,19 +227,20 @@ theorem VSt.push (H : McE C X hctx hD hX slot' S Lp Rl T nn) (h : VSt hctx hD hX
 
 /-- **A node**, read without the registers' words. -/
 theorem VSt.node (h : VSt hctx hD hX slot' S T Sx nn v0 b ty s I fs ty' m φ sp mp) {a : Nat} (ha : a < fs.nodes.size) :
-    ∃ t r, ld8 C m (I.N a <<< (4 : Nat) + 12) = some t ∧ RowIs fs.nodes a r ∧ NRow C m I nn (I.N a) r ∧ (∀ m ∈ r.kids, m < a) ∧ absN fs.atoms fs.nodes a = absNRow fs.atoms (absN fs.atoms fs.nodes) r ∧
+    ∃ t r, ld8 C m (I.N a + 12) = some t ∧ RowIs fs.nodes a r ∧ NRow C m I nn (I.N a) r ∧ (∀ m ∈ r.kids, m < a) ∧ absN fs.atoms fs.nodes a = absNRow fs.atoms (absN fs.atoms fs.nodes) r ∧
       (t = 4 ↔ ∃ f x hd, r = .app f x hd) ∧ (t = 1 ↔ ∃ i, r = .bvar i) ∧ (t = 3 → ∃ c ls, r = .const c ls) ∧ (t = 8 → ∃ x, r = .lit 2 x) := by
   obtain ⟨t, r, h1, h2, h3, h4⟩ := node_tag h.pre ha
   have h32 := h.pre.N32 (n := a) (by rw [← h.pre.nsz.1]; exact ha)
-  have e : (I.N a <<< (4 : Nat) + 12).toNat = 16 * (I.N a).toNat + 12 := by rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, show (12 : W).toNat = 12 from rfl]; omega
-  exact ⟨t, r, (VM.ld8 (by omega)).symm.trans h1, h2, h3.agree h32 fun q hq => (VM.far (by omega)).symm, h4⟩
+  have e : (I.N a + 12).toNat = (I.N a).toNat + 12 := by rw [BitVec.toNat_add, show (12 : W).toNat = 12 from rfl]; omega
+  exact ⟨t, r, (VM.ld8 (by omega)).symm.trans h1, h2, h3.agree h32 (h.pre.al16 (by rw [← h.pre.nsz.1]; exact ha)) fun q hq => (VM.far (by omega)).symm, h4⟩
 
 theorem VSt.mask (h : VSt hctx hD hX slot' S T Sx nn v0 b ty s I fs ty' m φ sp mp) {a : Nat} (ha : a < fs.nodes.size) :
-    ∃ w fl, ld32 C m (I.N a <<< (2 : Nat)) = some w ∧ ld8 C m (I.N a <<< (4 : Nat) + 13) = some fl ∧ (w = 0 → fl &&& 1 = 0 → ClosedN fs a) := by
+    ∃ w fl, ld32 C m (I.N a >>> (2 : Nat) + 536870912) = some w ∧ ld8 C m (I.N a + 13) = some fl ∧ (w = 0 → fl &&& 1 = 0 → ClosedN fs a) := by
   obtain ⟨w, fl, h1, h2, h3, h4⟩ := h.pre.maskRd ha
   have h32 := h.pre.N32 (n := a) (by rw [← h.pre.nsz.1]; exact ha)
-  have e : (I.N a <<< (4 : Nat) + 13).toNat = 16 * (I.N a).toNat + 13 := by rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, show (13 : W).toNat = 13 from rfl]; omega
-  have e' : (I.N a <<< (2 : Nat)).toNat = 4 * (I.N a).toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
+  have e : (I.N a + 13).toNat = (I.N a).toNat + 13 := by rw [BitVec.toNat_add, show (13 : W).toNat = 13 from rfl]; omega
+  have e' : (I.N a >>> (2 : Nat) + 536870912).toNat = (I.N a).toNat / 4 + 536870912 := (node_addr h32).1
+  have h16 := h.pre.al16 (n := a) (by rw [← h.pre.nsz.1]; exact ha)
   exact ⟨w, fl, (VM.ld32 (by omega) (by omega)).symm.trans h1, (VM.ld8 (by omega)).symm.trans h2, fun q1 q2 => ⟨h4.mp q2, h3 q1⟩⟩
 
 set_option maxRecDepth 8000 in

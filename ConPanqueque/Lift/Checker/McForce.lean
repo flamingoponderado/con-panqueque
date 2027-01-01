@@ -80,7 +80,7 @@ theorem force_succ (H : McE C X hctx hD hX slot S Lp Rl T nn) (hW : WfAt (X := X
     subst hx
     have h28 := h.pre.pre.v28 hv
     refine wp_ite (fun _ => ?_) fun q => absurd ((hsh _).mpr (by omega)) q
-    refine wp_retS (wp_seqS (wp_ite (fun _ => ?_) fun q => absurd (show (I.V v).toNat < (268435456 : W).toNat from h28.2) q))
+    refine wp_retS (wp_seqS (wp_ite (fun _ => ?_) fun q => absurd (show (I.V v).toNat < (402653184 : W).toNat from h28.2) q))
     have hrow : fs.vals[v]? = some (fs.vals[v]'hv.2) := Array.getElem?_eq_getElem hv.2
     have hD := NM.L2.rowD_of hrow
     generalize fs.vals[v]'hv.2 = rr at hrow hD
@@ -136,7 +136,7 @@ theorem force_succ (H : McE C X hctx hD hX slot S Lp Rl T nn) (hW : WfAt (X := X
     have hhi := hW1.hi
     have h0 : MStep (lvlSvc hctx hD hX slot S) T Sx nn v0 b ty s.mem s.ffi I fs (ty.mpin ⟨σm, true⟩) b s.dec I fs := h.pre.pin H.env H.ma hle hW1 hmp rfl rfl
     refine wp_ite (fun _ => ?_) fun q => absurd ((hsh _).mpr (by omega)) q
-    refine wp_retS (wp_seqS (wp_ite (fun q => absurd (show (cref i).toNat < (268435456 : W).toNat from q) (by rw [ci, show (268435456 : W).toNat = 268435456 from rfl]; omega)) fun _ => wp_pure ?_))
+    refine wp_retS (wp_seqS (wp_ite (fun q => absurd (show (cref i).toNat < (402653184 : W).toNat from q) (by rw [ci, show (402653184 : W).toNat = 402653184 from rfl]; omega)) fun _ => wp_pure ?_))
     dsimp only [seqQ, List.getD, List.getElem?_cons_zero, Option.getD]
     rw [madr hi, MA4 hi, MA8 hi, MA12 hi]
     have self : MRes (lvlSvc hctx hD hX slot S) T Sx nn v0 b ty s I fs b (RedR V) (cref i) s := ⟨ty, I, fs, h.pre.refl b, V, hr0, .refl _ _⟩

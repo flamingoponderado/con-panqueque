@@ -90,7 +90,7 @@ theorem infer_full_wp (hG : ∀ {g m φ I fs}, T.J g m φ I fs → ld64 C m 6871
 /-- What is read of a λ-type in a later state. -/
 theorem EStep.lm {L : LvlSvc σ C (lvlOps slot) X} {T : RestSvc σ L.A} (h : EPre L T nn ty b s I fs) {ty' : Gh} {s' : St σ} {I' : IdMap} {fs' : State} (st : EStep L T nn ty b s.mem s.ffi I fs ty' s' I' fs')
     {n f dn bn : Nat} (h0 : I.T n f ≠ 0) (hn : nodeRow fs n = some (.lam dn bn)) :
-    ld32 C s'.mem (I.T n f <<< (5 : Nat)) = some (I.N n) ∧ ld32 C s'.mem (I.T n f <<< (5 : Nat) + 4) = some (I'.F f) ∧ ld32 C s'.mem (I.N n <<< (4 : Nat)) = some (I'.N dn) ∧ ld32 C s'.mem (I.N n <<< (4 : Nat) + 4) = some (I'.N bn) ∧
+    ld32 C s'.mem (I.T n f <<< (5 : Nat)) = some (I.N n) ∧ ld32 C s'.mem (I.T n f <<< (5 : Nat) + 4) = some (I'.F f) ∧ ld32 C s'.mem (I.N n) = some (I'.N dn) ∧ ld32 C s'.mem (I.N n + 4) = some (I'.N bn) ∧
       ld32 C s'.mem (I.T n f <<< (5 : Nat) + 12) = some (nw (fvdOf fs' f)) ∧ fvdOf fs' f < fs'.vals.size ∧ dn < nn ∧ bn < nn ∧ ∃ fr, fs'.frames[f]? = some fr := by
   have eT := st.ext.T n f h0
   have R := st.pre.lmRd (by rw [eT]; exact h0) (nodeRow_le st.le hn)

@@ -79,7 +79,7 @@ inline fun m_inst(e) {
 }
 // the reference of the argument node a under e
 fun m_ref(a, e) {
-  var q = a << 4;
+  var q = a;
   var t = ld8 (q + 12);
   if t == N_BVAR { var r = m_look(ld32 q, e); return r; }
   if t == N_NAT { var x = ld32 q; if x <+ 0x80000000 { return x | 0x80000000; } }
@@ -91,7 +91,7 @@ fun m_ref(a, e) {
   if i >=+ MCAP { throw Err E_CAP; }
   var p = MB + (i << 3);
   if (NMW(a)) == 0 { if (ld8 (q + 13)) & NF_LP { } else {
-    var u = MNB + ((a & 0x0FFFFFFF) << 3);
+    var u = MNB + ((a >>> 1) & 0x3FFFFFF8);
     var x = (ld64 u) ^ (ld64 G_MEP);
     if (x >>> 32) == 0 { return x; }
     st G_MP, i + 2;
@@ -269,12 +269,12 @@ fun m_args1(n, e) {
   var i = ld64 G_MP;
   var ep = ld64 G_MEP;
   while 1 {
-    var q = n << 4;
+    var q = n;
     if (ld8 (q + 12)) != N_APP { break; }
     if sp >=+ SSEND { break; }
     if i >=+ MCAP { break; }
     var a = ld32 (q + 4);
-    var aq = a << 4;
+    var aq = a;
     var t = ld8 (aq + 12);
     var x = ld32 aq;
     var r = 0;
@@ -299,7 +299,7 @@ fun m_args1(n, e) {
         var cl = 0;
         if (NMW(a)) == 0 { if ((ld8 (aq + 13)) & NF_LP) == 0 { cl = 1; } }
         if cl {
-          var u = MNB + ((a & 0x0FFFFFFF) << 3);
+          var u = MNB + ((a >>> 1) & 0x3FFFFFF8);
           var y = (ld64 u) ^ ep;
           if (y >>> 32) == 0 { r = y; }
           else {
@@ -377,17 +377,18 @@ fun m_list(n) {
   var h = n;
   var e1 = 0; var h0 = 0; var d0 = 0;   // the largest closed application inside n that is applied here, and how far the list was then
   while 1 {
-    var q = h << 4;
+    var q = h;
     if (ld8 (q + 12)) != N_APP { break; }
     if d == de { break; }
     if h0 == 0 { if h != n { if (NMW(h)) == 0 { if ((ld8 (q + 13)) & NF_LP) == 0 { h0 = h; d0 = d; } } } }
     var a = ld32 (q + 4);
-    var aq = a << 4;
+    var aq = a;
     var t = ld8 (aq + 12);
     var w = a;
     if t == N_NAT { break; }
+    if a >=+ 0xC0000000 { break; }
     if t == N_BVAR { w = ld32 aq; if w >=+ 0x40000000 { break; } } else {
-      if (NMW(a)) == 0 { if ((ld8 (aq + 13)) & NF_LP) == 0 { w = 0x40000000 | (a & 0x0FFFFFFF); } }
+      if (NMW(a)) == 0 { if ((ld8 (aq + 13)) & NF_LP) == 0 { w = 0x40000000 | ((a >>> 4) & 0x07FFFFFF); } }
       if t == N_CONST { if (ld32 (aq + 4)) == 0 { w = 0xC0000000 | (ld32 aq); } }
     }
     st32 d, w; d = d + 4;
@@ -395,7 +396,7 @@ fun m_list(n) {
   }
   // an abbreviation applied to closed arguments, then to others: the first part is evaluated by itself, once (m_pre)
   if h0 { if (NTAG(h)) == N_CONST { var c = NA(h); if (CKIND(c)) == K_DEFN { if ((CFLAGS(c)) & CF_REGULAR) == 0 { if NATOP(c) { } else {
-    var u = MTI + ((h0 & 0x07FFFFFF) << 2);
+    var u = MTI + ((h0 >>> 2) & 0x1FFFFFFC);
     var j = ld32 u;
     if j <+ 2 {
       // (its list goes behind this one)
@@ -414,12 +415,12 @@ fun m_list(n) {
     var cs = m_cases(c, n, k); if cs { st32 p + 4, k | 0x80000000; } } } } }
   if e1 == 0 { e1 = i + ((d - p) >>> 2); }
   st G_MTN, e1;
-  st32 MTI + ((n & 0x07FFFFFF) << 2), i;
+  st32 MTI + ((n >>> 2) & 0x1FFFFFFC), i;
   return i;
 }
 // push the arguments of the application n under e; returns the head, or the application at which it stopped
 fun m_args(n, e) {
-  var u = MTI + ((n & 0x07FFFFFF) << 2);
+  var u = MTI + ((n >>> 2) & 0x1FFFFFFC);
   var li = ld32 u;
   if li <+ 2 {
     if li == 0 { st32 u, 1; return m_args1(n, e); }
@@ -455,7 +456,7 @@ fun m_args(n, e) {
           var ep = ld64 G_MEP;
           var y = (ld64 x) ^ ep;
           if (y >>> 32) == 0 { r = y; }
-          else { st x, ep | r; var o = MB + (i << 3); st o, ((w ^ 0xC0000000) << 32) | 4; st o + 8, 0; i = i + 2; }
+          else { st x, ep | r; var o = MB + (i << 3); st o, ((N0 | ((w & 0x07FFFFFF) << 4)) << 32) | 4; st o + 8, 0; i = i + 2; }
         }
       } else {
         r = (ld64 (CVB + ((w & 0x3FFFFFFF) << 3))) ^ (ld64 G_EPOCH);
@@ -482,7 +483,7 @@ fun m_beta(n, e, base) {
   if (i + 2048) >+ MCAP { throw Err E_CAP; }
   var e0 = d + 8000;
   while sp != base {
-    var q = n << 4;
+    var q = n;
     if (ld8 (q + 12)) != N_LAM { break; }
     if d == e0 { break; }
     sp = sp - 4;
@@ -508,7 +509,7 @@ fun m_push(a, n) {
 }
 // a projection: the reference of the field, or 0 with the stuck projection (a value) in G_MX
 fun m_proj(n, e) {
-  var q = n << 4;
+  var q = n;
   var a = m_ref(ld32 (q + 4), e);
   return m_projr(ld32 q, ld32 (q + 8), a);
 }
@@ -559,11 +560,11 @@ fun m_inner(r, lim) {
   if ISCELL(r) { if (r & 0x3FFFFFFF) >=+ lim {
     var p = MADR(r);
     if (ld32 p) == 0 {
-      var q = (ld32 (p + 4)) << 4;
+      var q = (ld32 (p + 4));
       if (ld8 (q + 12)) == N_APP {
-        q = (ld32 q) << 4;
+        q = (ld32 q);
         if (ld8 (q + 12)) == N_APP {
-          q = (ld32 q) << 4;
+          q = (ld32 q);
           if (ld8 (q + 12)) == N_CONST { if (ld32 (q + 4)) == 0 {
             var c = ld32 q;
             if c <+ 4096 {
@@ -1018,7 +1019,7 @@ fun m_case(n, e, p) {
 }
 // the cell of the application node n if it is a part that is evaluated by itself (m_list), else 0
 fun m_pre(n) {
-  var li = ld32 (MTI + ((n & 0x07FFFFFF) << 2));
+  var li = ld32 (MTI + ((n >>> 2) & 0x1FFFFFFC));
   if li <+ 2 { return 0; }
   if ((ld32 (MTP + (li << 2) + 4)) & 0x40000000) == 0 { return 0; }
   var r = m_ref(n, 0);
@@ -1032,14 +1033,14 @@ fun m_run(hk, n, e) {
   var r = 0;
   while 1 {
     if hk == 0 {
-      var q = n << 4;
+      var q = n;
       var t = ld8 (q + 12);
       if t == N_APP {
-        var li = ld32 (MTI + ((n & 0x07FFFFFF) << 2));
+        var li = ld32 (MTI + ((n >>> 2) & 0x1FFFFFFC));
         var lp = MTP + (li << 2);
         if (li >+ 1) & (((ld32 (lp + 4)) >>> 31) == 1) { n = m_case(n, e, lp); var x = ld64 G_MX; if x != 0xFFFFFFFF { e = x; continue; } }
         else { n = m_args(n, e); }
-        q = n << 4; t = ld8 (q + 12);
+        q = n; t = ld8 (q + 12);
         if t == N_APP { if (ld64 G_SS) != base { var c = m_pre(n); if c { n = c; hk = 1; continue; } } }
       }
       if t == N_LAM {
@@ -1230,9 +1231,9 @@ fun m_srun(hk, n, e) {
   var r = SRMAX;   // until there is a result: how many abbreviations may still be unfolded
   while 1 {
     if hk == 0 {
-      var q = n << 4;
+      var q = n;
       var t = ld8 (q + 12);
-      if t == N_APP { n = m_args(n, e); q = n << 4; t = ld8 (q + 12); }
+      if t == N_APP { n = m_args(n, e); q = n; t = ld8 (q + 12); }
       if t == N_LAM {
         if (ld64 G_SS) == base {
           r = m_new(16); var p = MADR(r); st32 p, 1; st32 p + 4, n; st32 p + 8, e; st32 p + 12, 0;

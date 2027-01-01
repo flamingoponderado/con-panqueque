@@ -72,12 +72,12 @@ def AreaG (q : W) : Prop := (68719476784 ≤ q.toNat ∧ q.toNat < 68719477760) 
   (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 126701535232) ∨ (132070244352 ≤ q.toNat ∧ q.toNat < 138512695296) ∨
   (172603998208 ≤ q.toNat ∧ q.toNat < 176901062656) ∨ (179048546304 ≤ q.toNat ∧ q.toNat < 181732900864) ∨ (224145702912 ≤ q.toNat ∧ q.toNat < 227903799296) ∨ (251524024320 ≤ q.toNat ∧ q.toNat < 265214230528) ∨ (273804165120 ≤ q.toNat ∧ q.toNat < 313532612608) ∨
   (314606354432 ≤ q.toNat ∧ q.toNat < 317827579904) ∨
-  (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨ (34359738368 ≤ q.toNat ∧ q.toNat < 36507222016) ∨ (36775657472 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨
+  (1073741824 ≤ q.toNat ∧ q.toNat < 1610612736) ∨ (2147483648 ≤ q.toNat ∧ q.toNat < 4026531840) ∨ (4294967296 ≤ q.toNat ∧ q.toNat < 4294967296) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨
   (98784247808 ≤ q.toNat ∧ q.toNat < 99321118720)
 
 /-- **The words of the core on shared terms** (`61_sc.pk`) that persist between two declarations: its cells, the tables of facts, the last terms made, the walks, the tables of the terms,
 the open variables, the log, the cells of the terms, and the rows of its own terms. -/
-def CoreW (k : Nat) : Prop := (68720001024 ≤ k ∧ k < 68720001600) ∨ (227903799296 ≤ k ∧ k < 237567475712) ∨ (240518168576 ≤ k ∧ k < 240786669568) ∨ (242665652224 ≤ k ∧ k < 251524024320) ∨ (36507222016 ≤ k ∧ k < 36775657472)
+def CoreW (k : Nat) : Prop := (68720001024 ≤ k ∧ k < 68720001600) ∨ (227903799296 ≤ k ∧ k < 237567475712) ∨ (240518168576 ≤ k ∧ k < 240786669568) ∨ (240803381248 ≤ k ∧ k < 240803397632) ∨ (242665652224 ≤ k ∧ k < 251524024320) ∨ (4026531840 ≤ k ∧ k < 4294967296)
 
 /-- The memory of the front end **with the core's**: what the engine leaves as it is. -/
 def AreaGc (q : W) : Prop := (68719476784 ≤ q.toNat ∧ q.toNat < 68719477760) ∨ (68719476736 ≤ q.toNat ∧ q.toNat < 68719476752) ∨ (68719477944 ≤ q.toNat ∧ q.toNat < 68719478032) ∨
@@ -86,7 +86,7 @@ def AreaGc (q : W) : Prop := (68719476784 ≤ q.toNat ∧ q.toNat < 68719477760)
   (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 126701535232) ∨ (132070244352 ≤ q.toNat ∧ q.toNat < 138512695296) ∨
   (172603998208 ≤ q.toNat ∧ q.toNat < 176901062656) ∨ (179048546304 ≤ q.toNat ∧ q.toNat < 181732900864) ∨ (224145702912 ≤ q.toNat ∧ q.toNat < 265214230528) ∨ (273804165120 ≤ q.toNat ∧ q.toNat < 313532612608) ∨
   (314606354432 ≤ q.toNat ∧ q.toNat < 317827579904) ∨
-  (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨ (34359738368 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨
+  (1073741824 ≤ q.toNat ∧ q.toNat < 1610612736) ∨ (2147483648 ≤ q.toNat ∧ q.toNat < 4294967296) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨
   (98784247808 ≤ q.toNat ∧ q.toNat < 99321118720) ∨
   (68720001024 ≤ q.toNat ∧ q.toNat < 68720001600)
 

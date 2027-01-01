@@ -49,33 +49,6 @@ theorem pk_gated_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hXp : ∀ s, X (n
   have gl : ∀ q : W, q.toNat % 8 = 0 → 68719476736 ≤ q.toNat → q.toNat < 335007449088 → C.dom q = true := fun q a b c => hA q a (by omega) c
   obtain ⟨ek, hek⟩ : ∃ ek : W, ek = if kd = 7 then 1 else kd := ⟨_, rfl⟩
   have ek3 : ek ≠ 3 := by rw [hek]; rcases hng with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> decide
-  have enm : nms fs.atoms (xs.map nw) = xs.map fs.atoms.name := by
-    unfold nms; rw [List.map_map]
-    exact List.map_congr_left fun x hx => by show fs.atoms.name (nw x).toNat = _; rw [nw_toNat (by have := hxs' x hx; omega)]
-  have hlp : ∀ w ∈ xs.map nw, w.toNat < nnm := fun w hw => by
-    obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hw
-    rw [nw_toNat (by have := hxs' x hx; omega)]; exact hxs x hx
-  obtain ⟨cells, hp0, -⟩ := h.pre.far
-  have hh : ∀ n, n < nn → (I.N n).toNat < 2 ^ 32 ∧ (I.N n).toNat < B := fun n q => ⟨by have := h.hi n q; omega, h.hi n q⟩
-  have hK : LitK fs.atoms := by
-    obtain ⟨_, _, _, _, _, _, _, _, -, -, L⟩ := hp0.evm.lvl.2.2
-    refine fun k x hx => ⟨fun e => ?_, fun e => ?_, fun e => ?_⟩
-    · rcases e with rfl | rfl
-      · exact ⟨_, L.natV x ((L.nat x).1 hx)⟩
-      · obtain ⟨a, b⟩ := (L.big x).1 hx; exact ⟨_, L.bigV x a b⟩
-    · subst e; obtain ⟨⟨a, b⟩, d⟩ := (L.str x).1 hx; obtain ⟨z, z1, -⟩ := L.strV x a b d; exact ⟨z, z1⟩
-    · subst e; obtain ⟨⟨a, b⟩, d⟩ := (L.byt x).1 hx; obtain ⟨z, z1, -⟩ := L.bytV x a b d; exact ⟨z, z1⟩
-  -- a term of a node, after some tests
-  have den0 := den_of_rep hA hp0.evm.nod h.pre.wf.nodes hh h.mono
-  have pden : ∀ {s1 : St σ} {N t}, PStep s.mem s1.mem → Den C s.mem fs.atoms B N t → Den C s1.mem fs.atoms B N t := fun p d =>
-    d.keep (.refl _) (Nat.le_refl _) fun N h1 h2 _ => by obtain ⟨e1, e2, e3, e4, -⟩ := p.node hA h1 h2; exact ⟨e1, e2, e3, e4⟩
-  have pgo : ∀ {m1 : W → W} {q : W}, PStep s.mem m1 → 115964116992 ≤ q.toNat → q.toNat < 179048546304 → (q.toNat < 120259084288 ∨ 120393302016 ≤ q.toNat) → m1 q = s.mem q := fun p a b c => p.same fun x => by have := x.num; omega
-  have pL : ∀ {s1 : St σ}, PStep s.mem s1.mem → LpA C s1.mem lpp (nw xs.length) (xs.map nw) := fun p => by
-    refine ⟨⟨hL.ids.1, fun i hi => ?_⟩, hL.len, hL.al, hL.lo, hL.hi⟩
-    have e := ad4_toNat (p := lpp) (i := i) (by have := hL.ids.1; omega)
-    have hi' : i < xs.length := by rwa [List.length_map] at hi
-    have := hL.al
-    exact (ld32_congr (by omega) (pgo p (by rw [align8_toNat]; omega) (by rw [align8_toNat]; omega) (by rw [align8_toNat]; omega))).trans (hL.ids.2 i hi)
   show wp (Nm.s_pk_value C _ _ _ _ _ _ _ _).1 _ _ _
   dsimp only [Nm.s_pk_value]
   refine wp_ev (a := s.mem 68719484768) (ld64_dom (gl _ (by decide) (by decide) (by decide))) ?_
@@ -106,61 +79,24 @@ theorem pk_gated_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hXp : ∀ s, X (n
   have k1 : Kst C fs.atoms B env s s1 := by
     have e : ∀ q, ¬ Scr q → s1.mem q = s.mem q := fun q _ => by rw [m1]
     exact ⟨by rw [f1]; exact .refl _, .scr e, h.fr.scr hA hB e, fun q _ => by rw [m1]⟩
-  clear m1 f1
-  have sweep : ∀ n, n < nn → wp (Fd C Nm.prog (nm [102, 101, 95, 111, 107, 95, 115, 119, 101, 101, 112]) [I.N n]) (fun _ s' => Kst C fs.atoms B env s s') X s1.dec := fun n hn => by
-    unfold Fd
-    rw [Nm.F_fe_ok_sweep hctx]
-    refine (sweep_wp hctx hA hK (s := s1.dec) (hh n hn).1 k1.fr.dep fun N h1 h2 => ?_).imp (fun _ s' q => k1.chk (by rw [q.1]; exact .refl _) q.2.1.chk (k1.fr.okStep hA q.2.1 q.2.2.1)) fun _ _ _ x => x
-    obtain ⟨t', ht'⟩ := h.dens N h1 (by have := (hh n hn).2; omega)
-    exact ⟨_, pden (s1 := s1) k1.st ht'⟩
-  refine wp_popS (wp_seqI (fun vs s' => vs = [al, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ Kst C fs.atoms B env s s')
-    (wp_ite (fun _ => wp_call ((sweep vn hv).imp (fun _ _ q => wp_pure ⟨rfl, q⟩) fun _ _ _ x => wp_throw x)) fun _ => wp_call ((sweep tn ht).imp (fun _ _ q => wp_pure ⟨rfl, q⟩) fun _ _ _ x => wp_throw x)) ?_)
-  rintro vs s2 ⟨rfl, k2⟩
+  clear f1
+  have hL1 : LpA C s1.mem lpp (nw xs.length) (xs.map nw) := by rw [m1]; exact hL
+  refine wp_popS (wp_seqI (fun vs s' => vs = [ek, al, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ s' = s1) (wp_ite (fun q => wp_pure ⟨by rw [hek, ite_eq_left q], rfl⟩) fun q => wp_pure ⟨by rw [hek, ite_eq_right q], rfl⟩) ?_)
+  rintro vs s1 ⟨rfl, rfl⟩
   nrm
-  refine wp_seqI (fun vs s' => vs = [al, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ Kst C fs.atoms B env s s' ∧ HdN env cv) ?_ ?_
-  · unfold Fd
-    rw [Nm.F_pk_const_syn hctx]
-    refine wp_call ((const_syn_wp hctx hA hK hE (s := s2.dec) (Lp := xs.map nw) (nn := nnm) (c := nw c) (h.drop.same k2.sf) k2.fr (pden (s1 := s2) k2.st (den0 tn ht)) (pL (s1 := s2) k2.st)
-      (h.nam.move rfl fun q q1 q2 => pgo k2.st (by omega) (by omega) (by omega)) (by rw [ec]; exact hc) hlp).imp (fun _ s' q => wp_pure ⟨rfl, k2.chk q.1 q.2.1 q.2.2.1, ?_⟩) fun _ _ _ x => wp_throw x)
-    have := q.2.2.2; rw [ec, enm] at this; rw [hcv]; exact ⟨this.1, Expr.looseBVarsBounded_iff.2 (Nat.le_of_eq this.2.2.1), this.2.2.2.1, this.2.2.2.2.1, this.2.2.2.2.2⟩
-  rintro vs s3 ⟨rfl, k3, hH⟩
-  nrm
-  refine wp_popS (wp_seqI (fun vs s' => vs = [ek, al, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ s' = s3) (wp_ite (fun q => wp_pure ⟨by rw [hek, ite_eq_left q], rfl⟩) fun q => wp_pure ⟨by rw [hek, ite_eq_right q], rfl⟩) ?_)
-  rintro vs s3 ⟨rfl, rfl⟩
-  nrm
-  unfold Fd
-  rw [Nm.F_pk_term_syn hctx]
-  refine wp_call ((term_syn_wp hctx hA hK (hE 11) (s := s3.dec) (Lp := xs.map nw) (h.drop.same k3.sf) k3.fr (pden (s1 := s3) k3.st (den0 vn hv)) (pL (s1 := s3) k3.st)).imp (fun w s4 q => ?_) fun _ _ _ x => wp_throw x)
-  have k4 := k3.chk q.1 q.2.1 q.2.2.1
-  refine wp_popS (wp_seqI (fun vs s' => vs = [w, ek, al, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ s' = s4 ∧ w = 0) (wp_ite (fun q0 => wp_pure ⟨rfl, rfl, q0⟩) fun _ => ?_) ?_)
-  · -- the value is bad
-    refine wp_call ((sort_zero_wp hcmp (hE 1) hXp (h.step (s' := s4.dec) k4.sf k4.st k4.fr) ht (by have := hH.nofvar; rw [hcv] at this; exact this)).imp (fun w1 s' q => ?_) fun _ _ _ x => wp_throw x)
-    refine wp_popS (wp_seqI (fun _ _ => True) (wp_ite (fun _ => wp_call (q.imp (fun _ _ _ => wp_ite (fun _ => wp_throw (hE _ _)) fun _ => wp_pure trivial) fun _ _ _ x => wp_throw x)) fun _ => wp_pure trivial) fun _ _ _ => wp_throw (hE _ _))
-  rintro vs s4 ⟨rfl, rfl, w0⟩
-  try nrm
-  have hV : NM.valueB env cv value = true := by
-    have := value_of (cv := cv) (v := value) (env := env) (by rw [hcv, hval]; have := q.2.2.2 w0; rw [enm] at this; exact this)
-    exact this
+  -- the check
+  refine wp_popS (checked_wp (ek := ek) hcmp hz hE (h.step k1.sf k1.st k1.fr) hc ht hv hL1 hxs (by omega) (by omega) fun w s8 R L => ?_)
+  obtain ⟨f7, m7, S', ty', b', I', fs', g', l', c', h8, a12, a9, an, sn, nr, eg, rfl, ck⟩ := L
+  obtain rfl : fs' = g' := eg.symm
+  have sn : S'.nm = S.nm := sn
+  have hH : HdN env cv := by rw [hcv]; exact R.hdn
+  have hV : NM.valueB env cv value = true := by rw [hcv, hval]; exact value_of (cv := ⟨fs.atoms.name c, xs.map fs.atoms.name, absN fs.atoms fs.nodes tn⟩) R.vl
   have gv := NM.valueB_sound hV
   obtain ⟨k0, hg0⟩ := hH.num
-  -- `nm_check`
-  refine wp_seqI (fun vs s' => vs = [w, ek, al, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ SameF s4.ffi s'.ffi ∧ (∀ q, AreaG q → s'.mem q = s4.mem q) ∧
-      ∃ S' ty' b' I' fs' c', FInv hctx hA (hE 11) slot cmp B nnm env S' Lp Rl nn ty' b' s' I' fs' fs' [] c' ∧ I'.N = I.N ∧ fs'.nodes = fs.nodes ∧ fs'.atoms.name = fs.atoms.name ∧ S'.nm = S.nm ∧
-        NM.L2.ValQ V env g fs' ⟨NM.L2.numNm k0, cv.levelParams, cv.type⟩ value false ∧ (∀ n, n < nn → NR fs' n (absN fs.atoms fs.nodes n))) ?_ ?_
-  · have h6 := h.step k4.sf k4.st k4.fr
-    rw [Nm.F_nm_check hctx]
-    refine wp_call ((check_wp (s := s4.dec) { h6 with pre := h6.pre.dec } hcmp hz hE ht hv (by have := hH.nofvar; rw [hcv] at this; exact this) (by have := gv.nofvar; rw [hval] at this; exact this)).imp (fun _ s7 a => wp_pure ?_) fun _ _ _ x => wp_throw x)
-    obtain ⟨a1, a14, f, fs', I', ty', b', c', ck, a8, a9, a10, a11, a12, a13⟩ := a
-    rw [decide_eq_false ek3, ← hval] at ck
-    obtain ⟨vq, cr⟩ := ck.val (V := V) (cv := ⟨NM.L2.numNm k0, cv.levelParams, cv.type⟩) (by rw [hcv]) hcmp hg0 ⟨gv.closed, gv.nofvar, gv.lps, gv.resolve⟩ h.car
-    exact ⟨rfl, a1, a14, _, ty', b', I', fs', c', a13 cr, a12, a9, a8.name, rfl, vq, (h6.after a8 a9 a10 a11).2⟩
-  rintro vs s8 ⟨rfl, f8, m8, S', ty', b', I', fs', c', h8, a12, a9, an, sn, ⟨sg0, vq⟩, nr⟩
+  rw [decide_eq_false ek3, ← hval] at ck
+  obtain ⟨sg0, vq⟩ := (ck.val (V := V) (cv := ⟨NM.L2.numNm k0, cv.levelParams, cv.type⟩) (by rw [hcv]) hcmp hg0 ⟨gv.closed, gv.nofvar, gv.lps, gv.resolve⟩ h.car).1
   -- the front end's memory so far
-  have so : ∀ q : W, AreaG q → ¬ ChgP q → s8.mem q = s.mem q := fun q q1 q2 => by
-    by_cases hq : Prs q
-    · exact (m8 q q1).trans (k4.pr q hq)
-    · have q2 : ¬ Chg q := fun x => q2 ⟨x, hq⟩
-      exact (m8 q q1).trans (k4.st.same q2)
+  have so : ∀ q : W, AreaG q → ¬ ChgP q → s8.mem q = s.mem q := fun q q1 q2 => (m7 q q1 q2).trans (by rw [m1])
   have ab' : ∀ n, n < nn → absN fs'.atoms fs'.nodes n = absN fs.atoms fs.nodes n := fun n hn => (nr n hn).2
   have hP8 : PinC C s8.mem fs'.atoms fs'.nodes I' nn nnm S'.nm := hP.grow (fun q hq => so q (by unfold PinA at hq; unfold AreaG; omega) fun x => by have := x.num; unfold PinA at hq; omega) an (Nat.le_refl _) ab' (fun n _ => by rw [a12]) fun p ps x => by rw [sn]; exact x
   have hE8 : Ev3 C env s8.mem := hEv.keep hA hEv.of fun q hq => so q (by unfold AreaG; omega) fun x => by have := x.num; omega
@@ -181,7 +117,7 @@ theorem pk_gated_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hXp : ∀ s, X (n
   cases r with
   | retv r0 =>
     obtain ⟨g', sg, P, q1, q2, q3, q4, Q, q5, q6, q7, q8, q9, q10⟩ := (show GtR V Q0 D cv value (env.consC ci) s' from hr)
-    refine ⟨hH.fresh, g', _, ⟨_, (vq.seq q1).mono fun m _ x => ⟨x.1.1, x.2⟩, q2⟩, (k4.sf.trans f8).trans q3,
+    refine ⟨hH.fresh, g', _, ⟨_, (vq.seq q1).mono fun m _ x => ⟨x.1.1, x.2⟩, q2⟩, (k1.sf.trans f7).trans q3,
       fun q a1 a2 a3 a4 a5 => (q4 q a1 a3 a4 a5).trans (so q a1 a2), Q, q5, fun n hn => (q6 n hn).trans (by show I'.N n = _; rw [a12]), q7.trans an, fun n hn => (q8 n hn).trans (ab' n hn), q9, q10⟩
   | _ => exact hr.elim
 end

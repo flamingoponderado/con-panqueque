@@ -16,7 +16,7 @@ open NM.L2 (State Atoms CTab LitCfg LvlCmp NEnt CtOK absN Bnd recStart)
 
 variable {σ : Type}
 
-theorem atRd {q : W} (h : AtA q) : ¬ RdA q ∧ ¬ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36) := by
+theorem atRd {q : W} (h : AtA q) : ¬ RdA q ∧ ¬ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 32) := by
   unfold RdA RdO
   rcases h with c | c
   · have := c.num; omega

@@ -158,7 +158,7 @@ theorem apply_const_eng (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : E
 
 /-- The tests on the tag of a node. -/
 theorem NRow.tag43 {m : W → W} {N : W} {r : NM.L2.NRec} (h : NRow C m I nn N r) :
-    ∃ t, ld8 C m (N <<< (4 : Nat) + 12) = some t ∧ (t = 4 ↔ ∃ a x hh, r = .app a x hh) ∧ (t = 3 ↔ ∃ c ls, r = .const c ls) := by
+    ∃ t, ld8 C m (N + 12) = some t ∧ (t = 4 ↔ ∃ a x hh, r = .app a x hh) ∧ (t = 3 ↔ ∃ c ls, r = .const c ls) := by
   cases r with
   | app a x hh => exact ⟨4, h.1, ⟨fun _ => ⟨_, _, _, rfl⟩, fun _ => rfl⟩, ⟨fun q => absurd q (by decide), fun ⟨_, _, q⟩ => nomatch q⟩⟩
   | const c ls => exact ⟨3, h.1, ⟨fun q => absurd q (by decide), fun ⟨_, _, _, q⟩ => nomatch q⟩, ⟨fun _ => ⟨_, _, rfl⟩, fun _ => rfl⟩⟩
@@ -210,7 +210,7 @@ theorem peek_ctor_wp (hctx : CtxOK C Nm.prog Nm.exns) (hCt : CtRd L T nn) {N : N
     obtain ⟨t, t1, t4, -⟩ := hnr.tag43
     obtain ⟨k, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
     have hrow : nodeRow fs m = some e.row := by unfold nodeRow; rw [he]; rfl
-    refine ⟨if t = 4 then 1 else 0, by show (ld8 C s'.mem (I.N m <<< (4 : Nat) + 12)).bind _ = _; rw [e1, t1]; rfl, fun q => ?_, fun q => ?_⟩
+    refine ⟨if t = 4 then 1 else 0, by show (ld8 C s'.mem (I.N m + 12)).bind _ = _; rw [e1, t1]; rfl, fun q => ?_, fun q => ?_⟩
     · have q : t ≠ 4 := fun z => by rw [ite_eq_left z] at q; exact absurd q (by decide)
       refine ⟨m, e, rfl, e1, e2, e3, he, ?_⟩
       rw [e6, stripApp, hrow]

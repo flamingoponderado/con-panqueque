@@ -251,30 +251,30 @@ end
 
 /-- The fields of a node's row: tag, and what the row names. -/
 def NRow (C : Ctx) (m : W → W) (I : IdMap) (nn : Nat) (N : W) : NM.L2.NRec → Prop
-  | .bvar i => ld8 C m (N <<< (4 : Nat) + 12) = some 1 ∧ ld32 C m (N <<< (4 : Nat)) = some (nw i) ∧ i < 2 ^ 32
-  | .sort l => ld8 C m (N <<< (4 : Nat) + 12) = some 2 ∧ ld32 C m (N <<< (4 : Nat)) = some (nw l) ∧ l < 2 ^ 32 ∧
-      ∃ b, ld32 C m (N <<< (4 : Nat) + 4) = some b
-  | .const c ls => ld8 C m (N <<< (4 : Nat) + 12) = some 3 ∧ ld32 C m (N <<< (4 : Nat)) = some (nw c) ∧
-      ld32 C m (N <<< (4 : Nat) + 4) = some (nw ls) ∧ c < 2 ^ 27 ∧ ls < 2 ^ 32
-  | .app f x hd => ld8 C m (N <<< (4 : Nat) + 12) = some 4 ∧ ld32 C m (N <<< (4 : Nat)) = some (I.N f) ∧
-      ld32 C m (N <<< (4 : Nat) + 4) = some (I.N x) ∧ ld32 C m (N <<< (4 : Nat) + 8) = some (I.N hd) ∧
+  | .bvar i => ld8 C m (N + 12) = some 1 ∧ ld32 C m N = some (nw i) ∧ i < 2 ^ 32
+  | .sort l => ld8 C m (N + 12) = some 2 ∧ ld32 C m N = some (nw l) ∧ l < 2 ^ 32 ∧
+      ∃ b, ld32 C m (N + 4) = some b
+  | .const c ls => ld8 C m (N + 12) = some 3 ∧ ld32 C m N = some (nw c) ∧
+      ld32 C m (N + 4) = some (nw ls) ∧ c < 2 ^ 27 ∧ ls < 2 ^ 32
+  | .app f x hd => ld8 C m (N + 12) = some 4 ∧ ld32 C m N = some (I.N f) ∧
+      ld32 C m (N + 4) = some (I.N x) ∧ ld32 C m (N + 8) = some (I.N hd) ∧
       f < nn ∧ x < nn ∧ hd < nn
-  | .lam ty b => ld8 C m (N <<< (4 : Nat) + 12) = some 5 ∧ ld32 C m (N <<< (4 : Nat)) = some (I.N ty) ∧
-      ld32 C m (N <<< (4 : Nat) + 4) = some (I.N b) ∧ ty < nn ∧ b < nn
-  | .pi ty b => ld8 C m (N <<< (4 : Nat) + 12) = some 6 ∧ ld32 C m (N <<< (4 : Nat)) = some (I.N ty) ∧
-      ld32 C m (N <<< (4 : Nat) + 4) = some (I.N b) ∧ ty < nn ∧ b < nn
-  | .letE ty v b => ld8 C m (N <<< (4 : Nat) + 12) = some 7 ∧ ld32 C m (N <<< (4 : Nat)) = some (I.N ty) ∧
-      ld32 C m (N <<< (4 : Nat) + 4) = some (I.N v) ∧ ld32 C m (N <<< (4 : Nat) + 8) = some (I.N b) ∧
+  | .lam ty b => ld8 C m (N + 12) = some 5 ∧ ld32 C m N = some (I.N ty) ∧
+      ld32 C m (N + 4) = some (I.N b) ∧ ty < nn ∧ b < nn
+  | .pi ty b => ld8 C m (N + 12) = some 6 ∧ ld32 C m N = some (I.N ty) ∧
+      ld32 C m (N + 4) = some (I.N b) ∧ ty < nn ∧ b < nn
+  | .letE ty v b => ld8 C m (N + 12) = some 7 ∧ ld32 C m N = some (I.N ty) ∧
+      ld32 C m (N + 4) = some (I.N v) ∧ ld32 C m (N + 8) = some (I.N b) ∧
       ty < nn ∧ v < nn ∧ b < nn
-  | .lit k x => ld8 C m (N <<< (4 : Nat) + 12) = some (nw (k + 6)) ∧ 2 ≤ k ∧ k ≤ 5 ∧
-      ld32 C m (N <<< (4 : Nat)) = some (nw x) ∧ x < 2 ^ 32
-  | .proj s i e => ld8 C m (N <<< (4 : Nat) + 12) = some 12 ∧ ld32 C m (N <<< (4 : Nat)) = some (nw s) ∧
-      ld32 C m (N <<< (4 : Nat) + 4) = some (I.N e) ∧ ld32 C m (N <<< (4 : Nat) + 8) = some (nw i) ∧
+  | .lit k x => ld8 C m (N + 12) = some (nw (k + 6)) ∧ 2 ≤ k ∧ k ≤ 5 ∧
+      ld32 C m N = some (nw x) ∧ x < 2 ^ 32
+  | .proj s i e => ld8 C m (N + 12) = some 12 ∧ ld32 C m N = some (nw s) ∧
+      ld32 C m (N + 4) = some (I.N e) ∧ ld32 C m (N + 8) = some (nw i) ∧
       s < 2 ^ 27 ∧ i < 2 ^ 32 ∧ e < nn
 
 /-- The mask word of a node: the mask itself, or where the wide mask is. -/
 structure MaskAt (C : Ctx) (m : W → W) (N M : W) : Prop where
-  ok : ∃ w, ld32 C m (N <<< (2 : Nat)) = some w ∧
+  ok : ∃ w, ld32 C m (N >>> (2 : Nat) + 536870912) = some w ∧
     ((¬ 2147483647 < w ∧ M = w) ∨
       (2147483647 < w ∧ 2147483647 < M ∧ ld64 C m (140660178944 + (w >>> (1 : Nat) &&& 536870911) <<< (3 : Nat)) = some M ∧
         (140660178944 + (w >>> (1 : Nat) &&& 536870911) <<< (3 : Nat) : W).toNat < 142807662592))
@@ -282,7 +282,7 @@ structure MaskAt (C : Ctx) (m : W → W) (N M : W) : Prop where
 /-- **The row of a node**: the fields, the level-parameter flag, the mask. -/
 structure NodeRow (C : Ctx) (m : W → W) (I : IdMap) (nn : Nat) (N : W) (e : NM.L2.NEnt) : Prop where
   row : NRow C m I nn N e.row
-  lp : ∃ fl, ld8 C m (N <<< (4 : Nat) + 13) = some fl ∧ fl &&& 1 = if e.lp then 1 else 0
+  lp : ∃ fl, ld8 C m (N + 13) = some fl ∧ fl &&& 1 = if e.lp then 1 else 0
   mask : ∃ M, MaskAt C m N M ∧ ∀ i, e.mask.keep i = (NM.L2.Mask.ofWord M.toNat).keep i
 
 /-- The nodes in memory. -/
@@ -290,16 +290,18 @@ structure NodeRep (C : Ctx) (m : W → W) (I : IdMap) (nn : Nat) (nodes : Array 
   sz : nodes.size = nn
   cap : nn ≤ 2 ^ 32
   lo : ∀ n, n < nn → 2 ^ 31 ≤ (I.N n).toNat
+  /-- a node's id is the address of its row -/
+  al : ∀ n, n < nn → (I.N n).toNat % 16 = 0
   row : ∀ (n : Nat) (e : NM.L2.NEnt), nodes[n]? = some e → NodeRow C m I nn (I.N n) e
   /-- the overflow bit of the mask is bit 30 of a wide mask word (`NMOVF`); bit 0 of the mask is bit 0 of the word (`NM1`) -/
   ovf : ∀ (n : Nat) (e : NM.L2.NEnt), nodes[n]? = some e →
-    ∃ w, ld32 C m (I.N n <<< (2 : Nat)) = some w ∧ (w >>> (30 : Nat) = 3 ↔ e.mask.ovf = true) ∧ (w &&& 1 = 0 ↔ e.mask.keep 0 = false)
+    ∃ w, ld32 C m (I.N n >>> (2 : Nat) + 536870912) = some w ∧ (w >>> (30 : Nat) = 3 ↔ e.mask.ovf = true) ∧ (w &&& 1 = 0 ↔ e.mask.keep 0 = false)
   /-- with the overflow bit: the lower bound of the indices from 63 on (`NMWF`) -/
   far : ∀ (n : Nat) (e : NM.L2.NEnt), nodes[n]? = some e → e.mask.ovf = true →
-    ∃ w, ld32 C m (I.N n <<< (2 : Nat)) = some w ∧ ld32 C m (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat)) = some (nw e.far) ∧
+    ∃ w, ld32 C m (I.N n >>> (2 : Nat) + 536870912) = some w ∧ ld32 C m (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat)) = some (nw e.far) ∧
       (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat) : W).toNat < 265214230528
   /-- the range (`NRNG`); it does not depend on the atoms -/
-  rng : ∀ n, n < nn → ∃ w, ld32 C m (I.N n <<< (4 : Nat) + 12) = some w ∧ ∀ A : NM.L2.Atoms, w >>> (16 : Nat) = nw (NM.rng (NM.L2.absN A nodes n))
+  rng : ∀ n, n < nn → ∃ w, ld32 C m (I.N n + 12) = some w ∧ ∀ A : NM.L2.Atoms, w >>> (16 : Nat) = nw (NM.rng (NM.L2.absN A nodes n))
 
 section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {I : IdMap} {S : ValSt} {F : FrSt}

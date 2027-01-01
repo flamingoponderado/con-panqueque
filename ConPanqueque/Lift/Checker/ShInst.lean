@@ -88,9 +88,9 @@ theorem sc_inst_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc �
   refine wp_ev w1 (wp_retS (wp_seqS ?_))
   rw [eq0, w3]
   refine wp_pos ((nw_le (by omega) (by omega)).2 h2) ?_
-  rw [nw_shl (by omega), show (214748366848 : W) = nw 214748366848 from rfl, show (4 : W) = nw 4 from rfl, nw_add, nw_add]
+  rw [show (246960621568 : W) = nw 246960621568 from rfl, show (4 : W) = nw 4 from rfl, nw_add, nw_add]
   refine wp_ev (ld32_rd hC (by omega) (by omega) (by omega)) (wp_popS (wp_seqS ?_))
-  have go : ∀ (u : W) (s1 : St σ), At p (fun m g' => R m g' ∧ Sta s.mem m g g') φ N s1 g → wp (if [u, nw (b + 4 * (n - 1)), nw e, nw b, nw n].getD 0 0 < 256 then
+  have go : ∀ (u : W) (s1 : St σ), At p (fun m g' => R m g' ∧ Sta s.mem m g g') φ N s1 g → wp (if [u, nw (b + 4 * (n - 1)), nw e, nw b, nw n].getD 0 0 < 64 then
         (Nm.l_sc_ip p.C (nw e) (nw (b + 4 * (n - 1))) 65536).call (fun w => PM.pure (SR.retv w)) PM.throw else PM.pure (SR.norm [u, nw (b + 4 * (n - 1)), nw e, nw b, nw n]))
       (popQ List.tail (seqQ (fun x => PM.upd (fun m => st64 p.C m 68720001032 (x.getD 0 0)) (PM.upd (fun m => st64 p.C m 68720001040 (x.getD 3 0)) (((Nm.l_sc_walk p.C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
         (Nm.l_sc_ig p.C (x.getD 1 0) 0).call (fun w => PM.pure (SR.retv w)) PM.throw))) (retQ (Ans p R φ N g (ins v n E 0))) X)) X s1 := fun u s1 hA1 => by

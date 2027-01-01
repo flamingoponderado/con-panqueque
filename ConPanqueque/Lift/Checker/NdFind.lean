@@ -19,17 +19,16 @@ theorem _root_.ConPanqueque.Lift.Front.glb {C : Ctx} (hA : DomAll C) (m : W → 
 /-- A state after some steps that change neither memory nor the foreign state. -/
 abbrev _root_.ConPanqueque.Lift.Front.Still (s s' : St σ) : Prop := s'.mem = s.mem ∧ s'.ffi = s.ffi
 
-/-- The id of the node `n`. -/
-def nid (n : Nat) : W := 2147483648 + nw n
+/-- The id of the node `n`: the address of its row. -/
+def nid (n : Nat) : W := nw (2 ^ 31 + 16 * n)
 
-theorem nid_nat {n : Nat} (h : n < 2 ^ 27) : (nid n).toNat = 2 ^ 31 + n := by
-  unfold nid; rw [BitVec.toNat_add, nw_toNat (by omega), show (2147483648 : W).toNat = 2 ^ 31 from rfl]; omega
+theorem nid_nat {n : Nat} (h : n < 2 ^ 27) : (nid n).toNat = 2 ^ 31 + 16 * n := nw_toNat (by omega)
 
 /-- The second word of a key, from that of a row: the tag and, but for an application, the third component. -/
 def nrm1 (w : W) : W := if (w &&& 1099511627775) >>> (32 : Nat) = 4 then 17179869184 else w &&& 1099511627775
 
 /-- The key of a node in memory. -/
-def keyOf (m : W → W) (n : Nat) : W × W := (m (nid n <<< (4 : Nat)), nrm1 (m (w1A (nid n))))
+def keyOf (m : W → W) (n : Nat) : W × W := (m (nid n), nrm1 (m (w1A (nid n))))
 
 /-- The address of a slot. -/
 def slA (j : Nat) : W := 106300440576 + nw j <<< (2 : Nat)
@@ -59,7 +58,7 @@ theorem tag40 (w : W) : ((w &&& 1099511627775) >>> (32 : Nat)).toNat = w.toNat /
   rw [BitVec.toNat_ushiftRight, and40, Nat.shiftRight_eq_div_pow]; omega
 
 /-- The two tests of the probe: an application by its tag, any other node by the word. -/
-theorem key_eq {tag k0 k1 : W} (h : KeyA tag k0 k1) {m : W → W} {n : Nat} (h0 : m (nid n <<< (4 : Nat)) = k0) :
+theorem key_eq {tag k0 k1 : W} (h : KeyA tag k0 k1) {m : W → W} {n : Nat} (h0 : m (nid n) = k0) :
     keyOf m n = (k0, k1) ↔ if tag = 4 then (m (w1A (nid n))).toNat / 2 ^ 32 % 256 = 4 else m (w1A (nid n)) &&& 1099511627775 = k1 := by
   generalize hw : m (w1A (nid n)) = w
   have e : keyOf m n = (k0, k1) ↔ nrm1 w = k1 := by
@@ -86,15 +85,13 @@ theorem key_eq {tag k0 k1 : W} (h : KeyA tag k0 k1) {m : W → W} {n : Nat} (h0 
 section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {sl : Nat → W} {cnt hn : Nat}
 
-theorem enc_lo {n : Nat} (h : n < 2 ^ 27) (k : W × W) : (enc n k &&& 134217727) ||| 2147483648 = nid n := by
-  refine BitVec.eq_of_toNat_eq ?_
-  rw [nid_nat h, BitVec.toNat_or, BitVec.toNat_and, enc_nat h, show (134217727 : W).toNat = 2 ^ 27 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, show (2147483648 : W).toNat = 2 ^ 31 * 1 from rfl,
-    Nat.or_comm, ← Nat.two_pow_add_eq_or_of_lt (by omega)]
-  omega
+theorem enc_lo (n : Nat) (k : W × W) : enc n k - htg k = nid n := by
+  unfold enc nid; exact BitVec.add_sub_cancel _ _
 
-theorem enc_hi {n : Nat} (h : n < 2 ^ 27) (k : W × W) : enc n k >>> (27 : Nat) = htg k := by
+theorem enc_hi {n : Nat} (h : n < 2 ^ 27) (k : W × W) : enc n k &&& 15 = htg k := by
   refine BitVec.eq_of_toNat_eq ?_
-  rw [BitVec.toNat_ushiftRight, enc_nat h, Nat.shiftRight_eq_div_pow]; omega
+  have := htg_lt k
+  rw [BitVec.toNat_and, enc_nat h, show (15 : W).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]; omega
 
 /-- The home slot, as the program computes it. -/
 theorem hom_slot (k : W × W) (h : hn ≤ 2 ^ 28) : 106300440576 + (hsh k >>> (32 : Nat) * nw hn) >>> (32 : Nat) <<< (2 : Nat) = slA (hom k hn) := by
@@ -111,7 +108,7 @@ theorem hom_slot (k : W × W) (h : hn ≤ 2 ^ 28) : 106300440576 + (hsh k >>> (3
 def endA (k : W × W) (i : Nat) : W := if kch k = 0 then 0 else if i < 16 then slA (loc k + 16) else 0
 
 /-- **The probe loop.** -/
-theorem find_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {tag k0 k1 : W} (hK : KeyA tag k0 k1) (hk : kch (k0, k1) < 2 ^ 31 + cnt) {R : List W} {Q : SR → St σ → Prop}
+theorem find_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {tag k0 k1 : W} (hK : KeyA tag k0 k1) (hk : kch (k0, k1) < 2 ^ 31 + 16 * cnt) {R : List W} {Q : SR → St σ → Prop}
     (hret : ∀ n s', 0 < n → n < cnt → keyOf s.mem n = (k0, k1) → Still s s' → Q (SR.retv (nid n)) s')
     (hmiss : ∀ i e s', (∀ i', i' < i → sl (path (k0, k1) hn i') ≠ 0) → sl (path (k0, k1) hn i) = 0 → (∀ n, 0 < n → n < cnt → keyOf s.mem n ≠ (k0, k1)) → Still s s' →
       Q (SR.norm (e :: hsh (k0, k1) >>> (32 : Nat) :: htg (k0, k1) :: slA (path (k0, k1) hn i) :: k1 :: k0 :: tag :: R)) s') :
@@ -119,15 +116,15 @@ theorem find_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {tag
       (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 3 0)) fun v =>
         PM.popS List.tail
           ((if v = 0 then PM.pure (SR.brk (v :: x)) else PM.pure (SR.norm (v :: x))).seqS fun x =>
-            (if x.getD 0 0 >>> (27 : Nat) = x.getD 3 0 then
-                PM.ev (fun s => ld64 C s.mem ((x.getD 0 0 &&& 134217727 ||| 2147483648) <<< (4 : Nat))) fun v =>
+            (if x.getD 0 0 &&& 15 = x.getD 3 0 then
+                PM.ev (fun s => ld64 C s.mem ((x.getD 0 0 - x.getD 3 0))) fun v =>
                   if v = x.getD 6 0 then
                     if x.getD 7 0 = 4 then
-                      PM.ev (fun s => ld8 C s.mem ((x.getD 0 0 &&& 134217727 ||| 2147483648) <<< (4 : Nat) + 12)) fun v =>
-                        if v = 4 then PM.pure (SR.retv (x.getD 0 0 &&& 134217727 ||| 2147483648)) else PM.pure (SR.norm x)
+                      PM.ev (fun s => ld8 C s.mem ((x.getD 0 0 - x.getD 3 0) + 12)) fun v =>
+                        if v = 4 then PM.pure (SR.retv (x.getD 0 0 - x.getD 3 0)) else PM.pure (SR.norm x)
                     else
-                      PM.ev (fun s => ld64 C s.mem ((x.getD 0 0 &&& 134217727 ||| 2147483648) <<< (4 : Nat) + 8)) fun v =>
-                        if v &&& 1099511627775 = x.getD 5 0 then PM.pure (SR.retv (x.getD 0 0 &&& 134217727 ||| 2147483648)) else PM.pure (SR.norm x)
+                      PM.ev (fun s => ld64 C s.mem ((x.getD 0 0 - x.getD 3 0) + 8)) fun v =>
+                        if v &&& 1099511627775 = x.getD 5 0 then PM.pure (SR.retv (x.getD 0 0 - x.getD 3 0)) else PM.pure (SR.norm x)
                   else PM.pure (SR.norm x)
               else PM.pure (SR.norm x)).seqS fun x =>
               if (x.set 4 (x.getD 4 0 + 4)).getD 4 0 = x.getD 1 0 then
@@ -153,14 +150,16 @@ theorem find_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {tag
   nrm
   obtain ⟨n, n0, n1, hn'⟩ := (hT.tab.val (path (k0, k1) hn i)).resolve_left e
   have n27 : n < 2 ^ 27 := by omega
-  rw [hn', enc_lo n27, enc_hi n27]
+  rw [hn']
   have hid := nid_nat n27
-  obtain ⟨d1, d0⟩ := dom_w1 (C := C) hA (N := nid n) (by omega) (by omega)
-  obtain ⟨r12, -, -, -, r8⟩ := row_rd (C := C) s1.mem (N := nid n) (by omega) d1
+  obtain ⟨d1, d0⟩ := dom_w1 (C := C) hA (N := nid n) (by omega) (by omega) (by omega)
+  obtain ⟨r12, -, -, -, r8⟩ := row_rd (C := C) s1.mem (N := nid n) (by omega) (by omega) d1
   -- on to the next slot
   refine wp_seqI (fun vs s' => vs = enc n (keyOf s.mem n) :: endA (k0, k1) i :: hsh (k0, k1) >>> (32 : Nat) :: htg (k0, k1) :: slA (path (k0, k1) hn i) :: k1 :: k0 :: tag :: R ∧ Still s s' ∧ keyOf s.mem n ≠ (k0, k1)) ?_ ?_
-  · refine wp_ite (fun g1 => ?_) fun g1 => wp_pure ⟨rfl, ⟨m1, f1⟩, fun x => g1 (by rw [x])⟩
-    refine wp_ev (a := s.mem (nid n <<< (4 : Nat))) (by show ld64 C s1.mem _ = _; rw [m1]; exact ld64_dom d0) (wp_ite (fun g2 => ?_) fun g2 => wp_pure ⟨rfl, ⟨m1, f1⟩, fun x => g2 (Prod.mk.inj x).1⟩)
+  · refine wp_ite (fun g1 => ?_) fun g1 => wp_pure ⟨rfl, ⟨m1, f1⟩, fun x => g1 (by rw [enc_hi n27, x])⟩
+    have e0 : enc n (keyOf s.mem n) - htg (k0, k1) = nid n := by rw [← g1, enc_hi n27]; exact enc_lo _ _
+    rw [e0]
+    refine wp_ev (a := s.mem (nid n)) (by show ld64 C s1.mem _ = _; rw [m1]; exact ld64_dom d0) (wp_ite (fun g2 => ?_) fun g2 => wp_pure ⟨rfl, ⟨m1, f1⟩, fun x => g2 (Prod.mk.inj x).1⟩)
     have ke := key_eq hK (m := s.mem) (n := n) g2
     refine wp_ite (fun g3 => ?_) fun g3 => ?_
     · rw [ite_eq_left g3] at ke

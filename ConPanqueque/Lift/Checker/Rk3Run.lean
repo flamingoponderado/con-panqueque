@@ -260,11 +260,10 @@ theorem run3_wp {K : Env → State → Declaration → Env → State → Prop} {
     exact ld32_congr (by omega) (hm.out _ (by unfold Pr3; omega))
   have p0 : Pq3 s.mem s.mem := ⟨fun _ _ => rfl, rfl, rfl⟩
   obtain ⟨b, eb⟩ : ∃ b, b = (s.mem 68719478440).toNat := ⟨_, rfl⟩
-  refine wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_)))
+  refine wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_))
   refine wp_popS ?_
   refine wp_seqI (fun vs s1 => vs = [1, fl, nw a, rkrA r, nw r] ∧ s1.ffi = s.ffi ∧ Pq3 s.mem s1.mem) ?_ ?_
-  · have q1 := (((p0.set (c := 68719478432) (v := nw r + 1) (by unfold Pr3; decide) (by decide) (by decide)).set (c := 68719483496) (v := nw a) (by unfold Pr3; decide) (by decide) (by decide)).set (c := 68719483560) (v := 1) (by unfold Pr3; decide) (by decide) (by decide)).set
-      (c := 68719477984) (v := 7) (by unfold Pr3; decide) (by decide) (by decide)
+  · have q1 := ((p0.set (c := 68719478432) (v := nw r + 1) (by unfold Pr3; decide) (by decide) (by decide)).set (c := 68719483496) (v := nw a) (by unfold Pr3; decide) (by decide) (by decide)).set (c := 68719483560) (v := 1) (by unfold Pr3; decide) (by decide) (by decide)
     exact wp_ite (fun _ => wp_pure ⟨rfl, rfl, q1⟩) fun _ => wp_pure ⟨rfl, rfl, q1⟩
   rintro vs s1 ⟨rfl, f1, p1⟩
   nrm

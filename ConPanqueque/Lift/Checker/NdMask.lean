@@ -58,7 +58,7 @@ theorem fA_nat {k : Nat} (h : k < 2 ^ 28) : (fA k).toNat = 264140488704 + 4 * k 
 /-- **The node `N` has the mask `M`, and `F` is the lower bound of its indices from 63 on.** -/
 def MW (C : Ctx) (m : W → W) (N M F : W) : Prop :=
   (M.toNat < 2 ^ 63 → F = 4294967295) ∧ F.toNat < 2 ^ 32 ∧
-  ∃ w, ld32 C m (N <<< (2 : Nat)) = some w ∧ ((M.toNat < 2 ^ 31 ∧ w = M) ∨ (2 ^ 31 ≤ M.toNat ∧ ∃ k, k < (m 68719476840).toNat ∧ w = wide k M ∧ m (wA k) = M ∧ ld32 C m (fA k) = some F))
+  ∃ w, ld32 C m (N >>> (2 : Nat) + 536870912) = some w ∧ ((M.toNat < 2 ^ 31 ∧ w = M) ∨ (2 ^ 31 ≤ M.toNat ∧ ∃ k, k < (m 68719476840).toNat ∧ w = wide k M ∧ m (wA k) = M ∧ ld32 C m (fA k) = some F))
 
 /-- The counter of the wide masks. -/
 def WmN (m : W → W) : Prop := (m 68719476840).toNat ≤ 268435440
@@ -76,7 +76,7 @@ theorem MW.at (hA : DomAll C) {m : W → W} (hw : WmN m) {N M F : W} (h : MW C m
 
 /-- The two bits that are read off the word. -/
 theorem MW.bits {m : W → W} (hw : WmN m) {N M F : W} (h : MW C m N M F) :
-    ∃ w, ld32 C m (N <<< (2 : Nat)) = some w ∧ (w >>> (30 : Nat) = 3 ↔ 2 ^ 63 ≤ M.toNat) ∧ (w &&& 1 = 0 ↔ M.toNat % 2 = 0) := by
+    ∃ w, ld32 C m (N >>> (2 : Nat) + 536870912) = some w ∧ (w >>> (30 : Nat) = 3 ↔ 2 ^ 63 ≤ M.toNat) ∧ (w &&& 1 = 0 ↔ M.toNat % 2 = 0) := by
   unfold WmN at hw
   obtain ⟨-, -, w, h1, ⟨a, rfl⟩ | ⟨a, k, k1, rfl, k3, -⟩⟩ := h
   · refine ⟨_, h1, ⟨fun x => ?_, fun x => by omega⟩, ?_⟩
@@ -91,7 +91,7 @@ theorem MW.bits {m : W → W} (hw : WmN m) {N M F : W} (h : MW C m N M F) :
 
 /-- The bound, where the word says that there are indices from 63 on. -/
 theorem MW.farAt {m : W → W} (hw : WmN m) {N M F : W} (h : MW C m N M F) (ho : 2 ^ 63 ≤ M.toNat) :
-    ∃ w, ld32 C m (N <<< (2 : Nat)) = some w ∧ ld32 C m (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat)) = some F ∧
+    ∃ w, ld32 C m (N >>> (2 : Nat) + 536870912) = some w ∧ ld32 C m (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat)) = some F ∧
       (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat) : W).toNat < 265214230528 := by
   unfold WmN at hw
   obtain ⟨-, -, w, h1, ⟨a, rfl⟩ | ⟨a, k, k1, rfl, k3, k4⟩⟩ := h
@@ -112,35 +112,35 @@ theorem nd_far_wp {X : MlS → W → St σ → Prop} {s : St σ} (hw : WmN s.mem
 
 /-- What the call writes: the mask word of `N`, the counter, cells from the counter on. -/
 def MFr (N : W) (m m' : W → W) : Prop :=
-  ∀ a, a ≠ align8 (N <<< (2 : Nat)) → a ≠ 68719476840 → (∀ k, (m 68719476840).toNat ≤ k → k < 2 ^ 28 → a ≠ wA k ∧ a ≠ align8 (fA k)) → m' a = m a
+  ∀ a, a ≠ align8 (N >>> (2 : Nat) + 536870912) → a ≠ 68719476840 → (∀ k, (m 68719476840).toNat ≤ k → k < 2 ^ 28 → a ≠ wA k ∧ a ≠ align8 (fA k)) → m' a = m a
 
 /-- What holds afterwards. -/
 structure MRes (C : Ctx) (N M F : W) (s s' : St σ) : Prop where
   ffi : s'.ffi = s.ffi
   mw : MW C s'.mem N M F
-  old : ∀ N' M' F', 2 ^ 31 ≤ N'.toNat → N'.toNat < 2 ^ 32 → N' ≠ N → MW C s.mem N' M' F' → MW C s'.mem N' M' F'
+  old : ∀ N' M' F', 2 ^ 31 ≤ N'.toNat → N'.toNat < 2 ^ 32 → N'.toNat % 16 = 0 → N' ≠ N → MW C s.mem N' M' F' → MW C s'.mem N' M' F'
   fr : MFr N s.mem s'.mem
   n : WmN s'.mem
 
-theorem mk_ad {N : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) : (N <<< (2 : Nat)).toNat = 4 * N.toNat := by
-  rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
+theorem mk_ad {N : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) : (N >>> (2 : Nat) + 536870912).toNat = N.toNat / 4 + 536870912 := by
+  rw [BitVec.toNat_add, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, show (536870912 : W).toNat = 536870912 from rfl]; omega
 
 theorem lo32_of {w : W} (h : w.toNat < 2 ^ 32) : lo32 w = w := BitVec.eq_of_toNat_eq (by unfold lo32; rw [BitVec.toNat_ofNat]; omega)
 
 /-- A word stored for `N`, when nothing else has changed. -/
-theorem mst (hA : DomAll C) {s : St σ} {N w M F : W} (hF : (M.toNat < 2 ^ 63 → F = 4294967295) ∧ F.toNat < 2 ^ 32) (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (hw : w.toNat < 2 ^ 32) (hn : WmN s.mem)
+theorem mst (hA : DomAll C) {s : St σ} {N w M F : W} (hF : (M.toNat < 2 ^ 63 → F = 4294967295) ∧ F.toNat < 2 ^ 32) (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (h16 : N.toNat % 16 = 0) (hw : w.toNat < 2 ^ 32) (hn : WmN s.mem)
     (hM : (M.toNat < 2 ^ 31 ∧ w = M) ∨ (2 ^ 31 ≤ M.toNat ∧ ∃ k, k < (s.mem 68719476840).toNat ∧ w = wide k M ∧ s.mem (wA k) = M ∧ ld32 C s.mem (fA k) = some F)) :
-    ∃ m', st32 C s.mem (N <<< (2 : Nat)) w = some m' ∧ ∀ c, MRes C N M F s ⟨m', c, s.ffi⟩ := by
+    ∃ m', st32 C s.mem (N >>> (2 : Nat) + 536870912) w = some m' ∧ ∀ c, MRes C N M F s ⟨m', c, s.ffi⟩ := by
   have a := mk_ad h1 h2
-  have al := align8_toNat (N <<< (2 : Nat))
-  obtain ⟨m', e1, e2, e3, e4⟩ := st32_frame (C := C) (m := s.mem) (a := N <<< (2 : Nat)) w (by omega) (hA _ (by omega) (by omega) (by omega))
+  have al := align8_toNat (N >>> (2 : Nat) + 536870912)
+  obtain ⟨m', e1, e2, e3, e4⟩ := st32_frame (C := C) (m := s.mem) (a := N >>> (2 : Nat) + 536870912) w (by omega) (hA _ (by omega) (by omega) (by omega))
   have g : m' 68719476840 = s.mem 68719476840 := e4 _ (ne_of_toNat (by rw [show (68719476840 : W).toNat = 68719476840 from rfl]; omega))
   have gk : ∀ k, k < 2 ^ 28 → m' (wA k) = s.mem (wA k) := fun k hk => e4 _ (ne_of_toNat (by rw [wA_nat hk]; omega))
   have gf : ∀ k, k < 2 ^ 28 → ld32 C m' (fA k) = ld32 C s.mem (fA k) := fun k hk => by
     have b := fA_nat hk; have al2 := align8_toNat (fA k)
     exact e3 _ (by omega) (ne_of_toNat (by omega))
   unfold WmN at hn
-  refine ⟨m', e1, fun c => ⟨rfl, ⟨hF.1, hF.2, w, by rw [e2, lo32_of hw], ?_⟩, fun N' M' F' p1 p2 p3 ⟨f1, f2, w', q1, q2⟩ => ⟨f1, f2, w', ?_, ?_⟩, fun x x1 _ _ => e4 x x1, by unfold WmN; show (m' _).toNat ≤ _; rw [g]; exact hn⟩⟩
+  refine ⟨m', e1, fun c => ⟨rfl, ⟨hF.1, hF.2, w, by rw [e2, lo32_of hw], ?_⟩, fun N' M' F' p1 p2 pa p3 ⟨f1, f2, w', q1, q2⟩ => ⟨f1, f2, w', ?_, ?_⟩, fun x x1 _ _ => e4 x x1, by unfold WmN; show (m' _).toNat ≤ _; rw [g]; exact hn⟩⟩
   · exact hM.imp id fun ⟨x, k, k1, k2, k3, k4⟩ => ⟨x, k, by show k < (m' _).toNat; rw [g]; exact k1, k2, (gk k (by omega)).trans k3, (gf k (by omega)).trans k4⟩
   · have b := mk_ad p1 p2
     rw [← q1]; exact e3 _ (by omega) (ne_of_toNat (by have : N'.toNat ≠ N.toNat := fun e => p3 (BitVec.eq_of_toNat_eq e); omega))
@@ -150,12 +150,12 @@ section
 variable {C : Ctx} {X : MlS → W → St σ → Prop}
 
 /-- One child whose wide mask may be the same. -/
-theorem share_wp (hA : DomAll C) {s s1 : St σ} (hs : Still s s1) {N M F K : W} (hF : M.toNat < 2 ^ 63 → F = 4294967295) (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (hn : WmN s.mem) (hM : 2 ^ 31 ≤ M.toNat)
+theorem share_wp (hA : DomAll C) {s s1 : St σ} (hs : Still s s1) {N M F K : W} (hF : M.toNat < 2 ^ 63 → F = 4294967295) (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (h16 : N.toNat % 16 = 0) (hn : WmN s.mem) (hM : 2 ^ 31 ≤ M.toNat)
     (hK : K = 0 ∨ ∃ M' F', MW C s.mem K M' F') {L : List W} {Q : SR → St σ → Prop} (q1 : ∀ s', Still s s' → Q (.norm L) s') (q2 : ∀ s', MRes C N M F s s' → Q (.retv 0) s') :
-    wp (if K = 0 then PM.pure (SR.norm L) else PM.ev (fun x => ld32 C x.mem (K <<< (2 : Nat))) fun v =>
+    wp (if K = 0 then PM.pure (SR.norm L) else PM.ev (fun x => ld32 C x.mem (K >>> (2 : Nat) + 536870912)) fun v =>
       if 2147483647 < v then PM.ev (fun s => ld64 C s.mem (140660178944 + (v >>> (1 : Nat) &&& 536870911) <<< (3 : Nat))) fun v_1 =>
         if v_1 = M then PM.ev (fun s => ld32 C s.mem (264140488704 + (v >>> (1 : Nat) &&& 536870911) <<< (2 : Nat))) fun v_2 =>
-          if v_2 = F then PM.upd (fun x => st32 C x (N <<< (2 : Nat)) v) (PM.pure (SR.retv 0)) else PM.pure (SR.norm L) else PM.pure (SR.norm L)
+          if v_2 = F then PM.upd (fun x => st32 C x (N >>> (2 : Nat) + 536870912) v) (PM.pure (SR.retv 0)) else PM.pure (SR.norm L) else PM.pure (SR.norm L)
       else PM.pure (SR.norm L)) Q X s1 := by
   obtain ⟨m1, f1⟩ := hs
   have hn' := hn; unfold WmN at hn'
@@ -172,31 +172,31 @@ theorem share_wp (hA : DomAll C) {s s1 : St σ} (hs : Still s s1) {N M F K : W} 
   subst e
   refine wp_ev (a := F') (by show ld32 C s1.mem (fA k) = _; rw [m1]; exact k4) (wp_ite (fun e => ?_) fun _ => wp_pure (q1 _ ⟨m1, f1⟩))
   subst e
-  obtain ⟨m', e1, e2⟩ := mst (C := C) (M := M') (F := F') hA ⟨f1', f2'⟩ h1 h2 r2 hn (.inr ⟨hM, k, k1, rfl, k3, k4⟩)
+  obtain ⟨m', e1, e2⟩ := mst (C := C) (M := M') (F := F') hA ⟨f1', f2'⟩ h1 h2 h16 r2 hn (.inr ⟨hM, k, k1, rfl, k3, k4⟩)
   refine wp_upd (m := m') (by show st32 C s1.mem _ _ = _; rw [m1]; exact e1) (wp_pure ?_)
   have := e2 s1.dec.dec.dec.clock
   exact q2 _ ⟨f1, this.mw, this.old, this.fr, this.n⟩
 
 set_option maxRecDepth 4000 in
 /-- **`nd_setmask`.** -/
-theorem nd_setmask_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {N M F a b c : W} (hF : (M.toNat < 2 ^ 63 → F = 4294967295) ∧ F.toNat < 2 ^ 32) (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (hn : WmN s.mem)
+theorem nd_setmask_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {N M F a b c : W} (hF : (M.toNat < 2 ^ 63 → F = 4294967295) ∧ F.toNat < 2 ^ 32) (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (h16 : N.toNat % 16 = 0) (hn : WmN s.mem)
     (ha : a = 0 ∨ ∃ M' F', MW C s.mem a M' F') (hb : b = 0 ∨ ∃ M' F', MW C s.mem b M' F') (hc : c = 0 ∨ ∃ M' F', MW C s.mem c M' F') :
     wp (Nm.l_nd_setmask C N M F a b c) (fun _ s' => MRes C N M F s s') X s := by
   dsimp only [Nm.l_nd_setmask, Nm.s_nd_setmask]
   have hn' := hn; unfold WmN at hn'
   refine wp_ite (fun g => ?_) fun g => wp_retS ?_
   · rw [BitVec.le_def, show (2147483647 : W).toNat = 2 ^ 31 - 1 from rfl] at g
-    obtain ⟨m', e1, e2⟩ := mst (C := C) (w := M) (M := M) (F := F) hA hF h1 h2 (by omega) hn (.inl ⟨by omega, rfl⟩)
+    obtain ⟨m', e1, e2⟩ := mst (C := C) (w := M) (M := M) (F := F) hA hF h1 h2 h16 (by omega) hn (.inl ⟨by omega, rfl⟩)
     exact wp_upd (m := m') e1 (wp_pure (e2 _))
   rw [BitVec.le_def, show (2147483647 : W).toNat = 2 ^ 31 - 1 from rfl] at g
   have hM : 2 ^ 31 ≤ M.toNat := by omega
-  refine wp_seqI (fun vs s' => vs = [N, M, F, a, b, c] ∧ Still s s') (share_wp hA ⟨rfl, rfl⟩ hF.1 h1 h2 hn hM ha (fun s' t => ⟨rfl, t⟩) fun s' t => t) ?_
+  refine wp_seqI (fun vs s' => vs = [N, M, F, a, b, c] ∧ Still s s') (share_wp hA ⟨rfl, rfl⟩ hF.1 h1 h2 h16 hn hM ha (fun s' t => ⟨rfl, t⟩) fun s' t => t) ?_
   rintro vs s1 ⟨rfl, t1⟩
   try nrm
-  refine wp_seqI (fun vs s' => vs = [N, M, F, a, b, c] ∧ Still s s') (share_wp hA t1 hF.1 h1 h2 hn hM hb (fun s' t => ⟨rfl, t⟩) fun s' t => t) ?_
+  refine wp_seqI (fun vs s' => vs = [N, M, F, a, b, c] ∧ Still s s') (share_wp hA t1 hF.1 h1 h2 h16 hn hM hb (fun s' t => ⟨rfl, t⟩) fun s' t => t) ?_
   rintro vs s2 ⟨rfl, t2⟩
   try nrm
-  refine wp_seqI (fun vs s' => vs = [N, M, F, a, b, c] ∧ Still s s') (share_wp hA t2 hF.1 h1 h2 hn hM hc (fun s' t => ⟨rfl, t⟩) fun s' t => t) ?_
+  refine wp_seqI (fun vs s' => vs = [N, M, F, a, b, c] ∧ Still s s') (share_wp hA t2 hF.1 h1 h2 h16 hn hM hc (fun s' t => ⟨rfl, t⟩) fun s' t => t) ?_
   rintro vs s3 ⟨rfl, m3, f3⟩
   try nrm
   -- a new cell
@@ -237,11 +237,11 @@ theorem nd_setmask_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {
     exact ld32_congr (by omega) (by rw [← hm5, upd1_ne _ _ (ne_of_toNat (by omega))])
   have n6 : WmN m6 := by unfold WmN; rw [c1, nw_toNat (by omega)]; omega
   obtain ⟨-, r2, -, -, -⟩ := wide_rd (k := k) (by omega) M
-  obtain ⟨m7, e1, e2⟩ := mst (C := C) (s := ⟨m6, s.clock, s.ffi⟩) (w := wide k M) (M := M) (F := F) hA hF h1 h2 r2 n6 (.inr ⟨hM, k, by show k < (m6 _).toNat; rw [c1, nw_toNat (by omega)]; omega, rfl, c2, c5⟩)
+  obtain ⟨m7, e1, e2⟩ := mst (C := C) (s := ⟨m6, s.clock, s.ffi⟩) (w := wide k M) (M := M) (F := F) hA hF h1 h2 h16 r2 n6 (.inr ⟨hM, k, by show k < (m6 _).toNat; rw [c1, nw_toNat (by omega)]; omega, rfl, c2, c5⟩)
   refine wp_upd (m := m7) e1 (wp_pure ?_)
   have R := e2 s4.dec.dec.dec.dec.clock
-  refine ⟨f4, R.mw, fun N' M' F' p1 p2 p3 ⟨f1, f2, w', q1, q2⟩ => R.old N' M' F' p1 p2 p3 ⟨f1, f2, w', ?_, ?_⟩, fun x x1 x2 x3 => ?_, R.n⟩
-  · have b := mk_ad p1 p2; have al := align8_toNat (N' <<< (2 : Nat))
+  refine ⟨f4, R.mw, fun N' M' F' p1 p2 pa p3 ⟨f1, f2, w', q1, q2⟩ => R.old N' M' F' p1 p2 pa p3 ⟨f1, f2, w', ?_, ?_⟩, fun x x1 x2 x3 => ?_, R.n⟩
+  · have b := mk_ad p1 p2; have al := align8_toNat (N' >>> (2 : Nat) + 536870912)
     rw [← q1]; exact ld32_congr (by omega) (c3 _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)))
   · refine q2.imp id fun ⟨x, j, j1, j2, j3, j4⟩ => ⟨x, j, by show j < (m6 _).toNat; rw [c1, nw_toNat (by omega)]; omega, j2, ?_, ?_⟩
     · have b := wA_nat (k := j) (by omega)

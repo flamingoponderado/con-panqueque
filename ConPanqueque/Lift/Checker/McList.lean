@@ -37,7 +37,7 @@ variable {C : Ctx} {p : MSt} {mp : Nat} {ep sh : W} {m m' : W → W} {I : IdMap}
 /-- **The table of the lists changes**: what it says has to be shown again. -/
 theorem MW.lists (h : MW C p mp ep sh m I s) (hwf : s.WF) (hm : ∀ q, ¬ LsA q → m' q = m q)
     (tl : ∃ top, ld64 C m' MTNc = some (nw top) ∧ top ≤ 2 ^ 27 ∧ top ≠ 1 ∧
-      ∀ j, j < 2 ^ 27 → ∃ w, ld32 C m' (tiA j) = some w ∧ (w.toNat < 2 ∨ ∃ n, n < s.nodes.size ∧ I.N n = BitVec.ofNat 64 (2 ^ 31 + j) ∧ ListP C m' I s n w.toNat top))
+      ∀ j, j < 2 ^ 27 → ∃ w, ld32 C m' (tiA j) = some w ∧ (w.toNat < 2 ∨ ∃ n, n < s.nodes.size ∧ I.N n = BitVec.ofNat 64 (2 ^ 31 + 16 * j) ∧ ListP C m' I s n w.toNat top))
     (sp : SepL C m') : MW C p mp ep sh m' I s := by
   have hhi := h.hi
   have e4 := MTNc_num
@@ -73,7 +73,7 @@ theorem ListP.words {n i top top' : Nat} {c : W} (q : ListP C m I s n i top) (hc
 
 /-- The list that a node has. -/
 theorem MFix.list (q : MFix C m I s) {top : Nat} (h1 : ld64 C m MTNc = some (nw top)) (ht : top ≤ 2 ^ 27) {j : Nat} {w : W} (hj : j < 2 ^ 27) (h : ld32 C m (tiA j) = some w) (h2 : 2 ≤ w.toNat) :
-    ∃ n c, n < s.nodes.size ∧ I.N n = BitVec.ofNat 64 (2 ^ 31 + j) ∧ ListP C m I s n w.toNat top ∧ ld32 C m (tpA (w.toNat + 1)) = some c ∧ w.toNat + 2 + c.toNat % 2 ^ 30 ≤ top := by
+    ∃ n c, n < s.nodes.size ∧ I.N n = BitVec.ofNat 64 (2 ^ 31 + 16 * j) ∧ ListP C m I s n w.toNat top ∧ ld32 C m (tpA (w.toNat + 1)) = some c ∧ w.toNat + 2 + c.toNat % 2 ^ 30 ≤ top := by
   obtain ⟨top', t1, t2, -, t3⟩ := q.tl
   rw [h1] at t1
   obtain rfl : top = top' := nw_inj (by omega) (by omega) (Option.some.inj t1)
@@ -115,7 +115,7 @@ theorem MW.hole (h : MW C p mp ep sh m I s) (hwf : s.WF) {top top' i k : Nat} (h
 
 /-- **A list gets the mark**: its application is closed. -/
 theorem MW.flag (h : MW C p mp ep sh m I s) (hwf : s.WF) {top j n : Nat} {w c : W} (h1 : ld64 C m MTNc = some (nw top)) (h27 : top ≤ 2 ^ 27) (hj : j < 2 ^ 27) (hw : ld32 C m (tiA j) = some w) (h2 : 2 ≤ w.toNat)
-    (hc : ld32 C m (tpA (w.toNat + 1)) = some c) (hN : I.N n = BitVec.ofNat 64 (2 ^ 31 + j)) (hinj : ∀ a, a < s.nodes.size → I.N a = I.N n → a = n) (hcl : ClosedN s n) (hm : ∀ q, ¬ TpR q → m' q = m q)
+    (hc : ld32 C m (tpA (w.toNat + 1)) = some c) (hN : I.N n = BitVec.ofNat 64 (2 ^ 31 + 16 * j)) (hinj : ∀ a, a < s.nodes.size → I.N a = I.N n → a = n) (hcl : ClosedN s n) (hm : ∀ q, ¬ TpR q → m' q = m q)
     (ht : ∀ t, t < 2 ^ 27 → t ≠ w.toNat + 1 → ld32 C m' (tpA t) = ld32 C m (tpA t)) (hc' : ld32 C m' (tpA (w.toNat + 1)) = some (c ||| 1073741824)) (h32 : c.toNat < 2 ^ 32) : MW C p mp ep sh m' I s := by
   have ti : ∀ j, j < 2 ^ 27 → ld32 C m' (tiA j) = ld32 C m (tiA j) := fun j hj => mr32 (lo := 272193552384) (hi := 272730423296) (fun q a b => hm q fun c => by unfold TpR at c; omega) (by omega) (by omega) (by omega) (by omega) (by omega)
   have e30 : (c ||| 1073741824).toNat % 2 ^ 30 = c.toNat % 2 ^ 30 ∧ (2 ^ 31 ≤ (c ||| 1073741824).toNat → 2 ^ 31 ≤ c.toNat) := by
@@ -153,7 +153,7 @@ theorem MW.flag (h : MW C p mp ep sh m I s) (hwf : s.WF) {top j n : Nat} {w c : 
       exact h.fix.sp j1 j2 w1 w2 c2 b1 b2 b3 b4 b5 b6 b7 b8
 
 /-- **A list is published.** -/
-theorem MW.publish (h : MW C p mp ep sh m I s) (hwf : s.WF) {top top' j n i k : Nat} {c : W} (h1 : ld64 C m MTNc = some (nw top)) (h27 : top ≤ 2 ^ 27) (hj : j < 2 ^ 27) (hn : n < s.nodes.size) (hN : I.N n = BitVec.ofNat 64 (2 ^ 31 + j))
+theorem MW.publish (h : MW C p mp ep sh m I s) (hwf : s.WF) {top top' j n i k : Nat} {c : W} (h1 : ld64 C m MTNc = some (nw top)) (h27 : top ≤ 2 ^ 27) (hj : j < 2 ^ 27) (hn : n < s.nodes.size) (hN : I.N n = BitVec.ofNat 64 (2 ^ 31 + 16 * j))
     (hm : ∀ q, ¬ LsA q → m' q = m q) (hp : ∀ t, t < 2 ^ 27 → ld32 C m' (tpA t) = ld32 C m (tpA t)) (hi : ∀ t, t < 2 ^ 27 → t ≠ j → ld32 C m' (tiA t) = ld32 C m (tiA t)) (hj' : ld32 C m' (tiA j) = some (nw i))
     (h1' : ld64 C m' MTNc = some (nw top')) (hle : top ≤ top') (h27' : top' ≤ 2 ^ 27) (hh : Hole C m i (2 + k)) (hc : ld32 C m (tpA (i + 1)) = some c) (hck : c.toNat % 2 ^ 30 = k) (hL : ListP C m I s n i top') : MW C p mp ep sh m' I s := by
   have hLw : ∀ {n i top0 c}, ListP C m I s n i top0 → ld32 C m (tpA (i + 1)) = some c → top0 ≤ 2 ^ 27 → top0 ≤ top' → ListP C m' I s n i top' := fun q hc h0 h1 => q.words hc h1 h0 fun t a _ => hp t a
@@ -206,7 +206,7 @@ def LsN (C : Ctx) (m m' : W → W) (top : Nat) : Prop := ∀ (j : Nat) (w : W), 
 
 /-- What `m_list` gives for the node `n`. -/
 def LstR (C : Ctx) (I : IdMap) (fs : State) (m : W → W) (top n : Nat) (w : W) (m' : W → W) : Prop := w = 0 ∨ (LsF C m m' top ∧ LsN C m m' top ∧ top ≤ w.toNat ∧ 2 ≤ w.toNat ∧
-  ∃ top' j, ld64 C m' MTNc = some (nw top') ∧ top' ≤ 2 ^ 27 ∧ ListP C m' I fs n w.toNat top' ∧ j < 2 ^ 27 ∧ I.N n = BitVec.ofNat 64 (2 ^ 31 + j) ∧ ld32 C m' (tiA j) = some w)
+  ∃ top' j, ld64 C m' MTNc = some (nw top') ∧ top' ≤ 2 ^ 27 ∧ ListP C m' I fs n w.toNat top' ∧ j < 2 ^ 27 ∧ I.N n = BitVec.ofNat 64 (2 ^ 31 + 16 * j) ∧ ld32 C m' (tiA j) = some w)
 
 /-- Only the lists were written, and the machine's memory is still in order. -/
 def LsS (C : Ctx) (p : MSt) (mp : Nat) (ep sh : W) (I : IdMap) (fs : State) (s0 s : St σ) : Prop := s.ffi = s0.ffi ∧ (∀ q, ¬ LsA q → s.mem q = s0.mem q) ∧ MW C p mp ep sh s.mem I fs
@@ -227,7 +227,7 @@ theorem Fd_mlist {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a : W) : Fd (σ := σ)
 
 /-- Tag of a node, all kinds that the machine asks for. -/
 theorem node_tag (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {a : Nat} (ha : a < fs.nodes.size) :
-    ∃ t r, ld8 C s.mem (I.N a <<< (4 : Nat) + 12) = some t ∧ RowIs fs.nodes a r ∧ NRow C s.mem I nn (I.N a) r ∧ (∀ m ∈ r.kids, m < a) ∧ absN fs.atoms fs.nodes a = absNRow fs.atoms (absN fs.atoms fs.nodes) r ∧
+    ∃ t r, ld8 C s.mem (I.N a + 12) = some t ∧ RowIs fs.nodes a r ∧ NRow C s.mem I nn (I.N a) r ∧ (∀ m ∈ r.kids, m < a) ∧ absN fs.atoms fs.nodes a = absNRow fs.atoms (absN fs.atoms fs.nodes) r ∧
       (t = 4 ↔ ∃ f x hd, r = .app f x hd) ∧ (t = 1 ↔ ∃ i, r = .bvar i) ∧ (t = 3 → ∃ c ls, r = .const c ls) ∧ (t = 8 → ∃ x, r = .lit 2 x) := by
   obtain ⟨t, r, h1, h2, h3, h4, h5, h6, h7, -⟩ := node_kind h ha (m := s.mem) fun _ _ => rfl
   obtain ⟨t', g1, -, g2, g3⟩ := h3.tags
@@ -402,8 +402,8 @@ theorem list_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot S Lp Rl 
     refine wp_seqS (wp_ite (fun _ => wp_pure ⟨by exact Nat.le_trans (Nat.sub_le _ _) hck, hs2, hu2, hl2, hd, as, ws, h1, d1, rfl, hSc, hPf⟩) fun q5 => wp_pure ?_)
     have hle3 := hSc.le
     have q5 : as.length < 3072 := Nat.lt_of_le_of_ne hle3 fun e => q5 (by show tpA (i + 2 + as.length) = _; rw [e]; rfl)
-    refine wp_seqI (fun ys s3 => s3 = s2.dec ∧ ∃ h1 d1, ys = [I.N hd <<< (4 : Nat), d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ MPfx I fs i n as h1 d1) ?_ ?_
-    · have same : wp (PM.pure (SR.norm [I.N hd <<< (4 : Nat), d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n])) (midQ (fun ys s3 => s3 = s2.dec ∧ ∃ h1 d1, ys = [I.N hd <<< (4 : Nat), d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ MPfx I fs i n as h1 d1)
+    refine wp_seqI (fun ys s3 => s3 = s2.dec ∧ ∃ h1 d1, ys = [I.N hd, d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ MPfx I fs i n as h1 d1) ?_ ?_
+    · have same : wp (PM.pure (SR.norm [I.N hd, d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n])) (midQ (fun ys s3 => s3 = s2.dec ∧ ∃ h1 d1, ys = [I.N hd, d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ MPfx I fs i n as h1 d1)
         (popQ List.tail (loopQ (fun ys s2 => s2.clock ≤ s1.clock ∧ LsS C σm mp ep sh I fs s0 s2 ∧ (∀ q, ¬ TpR q → s2.mem q = s1.mem q) ∧ (∀ t, t < i → ld32 C s2.mem (tpA t) = ld32 C s1.mem (tpA t)) ∧
           ∃ hd as ws h1 d1, ys = [d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ Scan C I fs s2.mem i n hd as ws ∧ MPfx I fs i n as h1 d1)
           (midQ (fun ys s2 => s2.clock ≤ s1.clock ∧ LsS C σm mp ep sh I fs s0 s2 ∧ (∀ q, ¬ TpR q → s2.mem q = s1.mem q) ∧ (∀ t, t < i → ld32 C s2.mem (tpA t) = ld32 C s1.mem (tpA t)) ∧
@@ -416,9 +416,11 @@ theorem list_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot S Lp Rl 
     refine wp_ev (by exact w2) ?_
     obtain ⟨t, r, b1, b2, b3, b4, b5, -, t1, t3, t8⟩ := node_tag hP hx
     refine wp_ev (by exact b1) (wp_popS (wp_seqS (wp_ite (fun _ => wp_pure ⟨by exact Nat.le_trans (Nat.sub_le _ _) hck, hs2, hu2, hl2, hd, as, ws, h1, d1, rfl, hSc, hPf⟩) fun _ => wp_pure ?_)))
+    refine wp_seqS (wp_ite (fun _ => wp_pure ⟨by exact Nat.le_trans (Nat.sub_le _ _) hck, hs2, hu2, hl2, hd, as, ws, h1, d1, rfl, hSc, hPf⟩) fun q33 => wp_pure ?_)
+    have q33 : (I.N x).toNat < 3 * 2 ^ 30 := Nat.lt_of_not_le q33
     obtain ⟨jx, jx1, jx2, -⟩ := H.node hP hx
-    have enx : (I.N x).toNat = 2 ^ 31 + jx := by rw [jx2, BitVec.toNat_ofNat]; omega
-    refine wp_seqI (fun ys s3 => s3 = s2.dec ∧ ∃ w, ys = [w, t, I.N x <<< (4 : Nat), I.N x, I.N hd <<< (4 : Nat), d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ w.toNat < 2 ^ 32 ∧ ArgM I fs w x) ?_ ?_
+    have enx : (I.N x).toNat = 2 ^ 31 + 16 * jx := by rw [jx2, BitVec.toNat_ofNat]; omega
+    refine wp_seqI (fun ys s3 => s3 = s2.dec ∧ ∃ w, ys = [w, t, I.N x, I.N x, I.N hd, d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ w.toNat < 2 ^ 32 ∧ ArgM I fs w x) ?_ ?_
     · refine wp_ite (fun q6 => ?_) fun q6 => ?_
       · obtain ⟨k, rfl⟩ := t1.mp q6
         obtain ⟨-, c2, c3⟩ := b3
@@ -431,20 +433,20 @@ theorem list_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot S Lp Rl 
       obtain ⟨e, e1, e2⟩ := id b2
       have nb : ∀ k, e.row ≠ .bvar k := fun k => by rw [e2]; exact nb k
       obtain ⟨w, fl, m1, m2, m3, m4⟩ := hP.maskRd hx
-      refine wp_ev (a := w) (by exact m1) (wp_seqI (fun ys s3 => s3 = s2.dec ∧ ∃ w, ys = [w, t, I.N x <<< (4 : Nat), I.N x, I.N hd <<< (4 : Nat), d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ w.toNat < 2 ^ 32 ∧ ArgM I fs w x) ?_ ?_)
-      · have plain : s2.dec = s2.dec ∧ ∃ w, [I.N x, t, I.N x <<< (4 : Nat), I.N x, I.N hd <<< (4 : Nat), d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] =
-            [w, t, I.N x <<< (4 : Nat), I.N x, I.N hd <<< (4 : Nat), d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ w.toNat < 2 ^ 32 ∧ ArgM I fs w x :=
-          ⟨rfl, I.N x, rfl, by omega, e, e1, .inr (.inr (.inl ⟨nb, rfl⟩))⟩
+      refine wp_ev (a := w) (by exact m1) (wp_seqI (fun ys s3 => s3 = s2.dec ∧ ∃ w, ys = [w, t, I.N x, I.N x, I.N hd, d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ w.toNat < 2 ^ 32 ∧ ArgM I fs w x) ?_ ?_)
+      · have plain : s2.dec = s2.dec ∧ ∃ w, [I.N x, t, I.N x, I.N x, I.N hd, d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] =
+            [w, t, I.N x, I.N x, I.N hd, d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ w.toNat < 2 ^ 32 ∧ ArgM I fs w x :=
+          ⟨rfl, I.N x, rfl, by omega, e, e1, .inr (.inr (.inl ⟨nb, q33, rfl⟩))⟩
         refine wp_ite (fun q7 => wp_ev (by exact m2) (wp_ite (fun q8 => wp_pure ⟨rfl, _, rfl, ?_⟩) fun _ => wp_pure plain)) fun _ => wp_pure plain
-        have ew : (1073741824 : W) ||| I.N x &&& 268435455 = BitVec.ofNat 64 (2 ^ 30 + (I.N x).toNat % 2 ^ 28) := by
+        have ew : (1073741824 : W) ||| I.N x >>> (4 : Nat) &&& 134217727 = BitVec.ofNat 64 (2 ^ 30 + (I.N x).toNat / 16 % 2 ^ 27) := by
           apply BitVec.eq_of_toNat_eq
-          rw [BitVec.toNat_or, BitVec.toNat_and, show (268435455 : W).toNat = 2 ^ 28 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, show (1073741824 : W).toNat = 2 ^ 30 * 1 from rfl, ← Nat.two_pow_add_eq_or_of_lt (by omega), BitVec.toNat_ofNat]; omega
-        show (((1073741824 : W) ||| I.N x &&& 268435455).toNat < 2 ^ 32) ∧ ArgM I fs ((1073741824 : W) ||| I.N x &&& 268435455) x
+          rw [BitVec.toNat_or, BitVec.toNat_and, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, show (134217727 : W).toNat = 2 ^ 27 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, show (1073741824 : W).toNat = 2 ^ 30 * 1 from rfl, ← Nat.two_pow_add_eq_or_of_lt (by omega), BitVec.toNat_ofNat]; omega
+        show (((1073741824 : W) ||| I.N x >>> (4 : Nat) &&& 134217727).toNat < 2 ^ 32) ∧ ArgM I fs ((1073741824 : W) ||| I.N x >>> (4 : Nat) &&& 134217727) x
         rw [ew]
         exact ⟨by rw [BitVec.toNat_ofNat]; omega, e, e1, .inr (.inl ⟨nb, ⟨m4.mp q8, m3 q7⟩, rfl⟩)⟩
       · rintro ys s3 ⟨rfl, w, rfl, hw, hA⟩
-        have plain := (⟨rfl, w, rfl, hw, hA⟩ : s2.dec = s2.dec ∧ ∃ w', [w, t, I.N x <<< (4 : Nat), I.N x, I.N hd <<< (4 : Nat), d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] =
-            [w', t, I.N x <<< (4 : Nat), I.N x, I.N hd <<< (4 : Nat), d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ w'.toNat < 2 ^ 32 ∧ ArgM I fs w' x)
+        have plain := (⟨rfl, w, rfl, hw, hA⟩ : s2.dec = s2.dec ∧ ∃ w', [w, t, I.N x, I.N x, I.N hd, d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] =
+            [w', t, I.N x, I.N x, I.N hd, d1, h1, 0, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ w'.toNat < 2 ^ 32 ∧ ArgM I fs w' x)
         refine wp_ite (fun q7 => ?_) fun _ => wp_pure plain
         obtain ⟨c, ls, rfl⟩ := t3 q7
         obtain ⟨-, c1, c2, c3, c4⟩ := b3
@@ -501,8 +503,8 @@ theorem list_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot S Lp Rl 
     obtain ⟨o, o1, -⟩ := hs2.2.2.fix.ot (c % 4096) (Nat.mod_lt _ (by decide))
     refine wp_ev (by rw [← ec] at o1; exact o1) (wp_ite (fun _ => ?_) fun _ => wp_pure plain)
     obtain ⟨jh, jh1, jh2, -⟩ := H.node hP p2
-    have enh : (I.N hh).toNat = 2 ^ 31 + jh := by rw [jh2, BitVec.toNat_ofNat]; omega
-    have eti : (272193552384 : W) + (I.N hh &&& 134217727) <<< (2 : Nat) = tiA jh := by rw [tiA_node (by omega) (by omega), enh, Nat.add_sub_cancel_left]
+    have enh : (I.N hh).toNat = 2 ^ 31 + 16 * jh := by rw [jh2, BitVec.toNat_ofNat]; omega
+    have eti : (272193552384 : W) + (I.N hh >>> (2 : Nat) &&& 536870908) = tiA jh := tiA_node jh1 jh2
     obtain ⟨top0, -, -, -, t3'⟩ := hs2.2.2.fix.tl
     obtain ⟨w6, w61, -⟩ := t3' jh jh1
     refine wp_ev (a := w6) (by rw [← eti] at w61; exact w61) (wp_popS (wp_seqI (fun ys s3 => ∃ w x y e1 top2, ys = [w, x, y, tpA (i + 2 + k0), I.N hh, e1, I.N hd, tpA (i + 2 + 3072), tpA (i + 2 + as.length), tpA i, nw i, I.N n] ∧ LsS C σm mp ep sh I fs s0 s3 ∧ LsF C s1.mem s3.mem top ∧
@@ -684,14 +686,14 @@ theorem list_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot S Lp Rl 
       rw [nw_toNat (by omega), show (0 : W).toNat = 0 from rfl]; omega
   rintro ys s5 ⟨rfl, top3, rfl, l1, l2, l3⟩
   obtain ⟨jn, jn1, jn2, -⟩ := H.node (pre _ hB.st) hn
-  have enn : (I.N n).toNat = 2 ^ 31 + jn := by rw [jn2, BitVec.toNat_ofNat]; omega
+  have enn : (I.N n).toNat = 2 ^ 31 + 16 * jn := by rw [jn2, BitVec.toNat_ofNat]; omega
   have dT : C.dom MTNc = true := H.dom _ (by decide) (by decide) (by decide)
   have eTN := MTNc_num
   obtain ⟨m3, g1, g2, g3, g4⟩ := ti_st H.dom (upd1 s5.mem MTNc (nw top3)) (t := jn) (w := nw i) jn1 (by omega)
   refine wp_st64 (by exact dT) ?_
   refine wp_upd (m := m3) (by
-    show st32 C (upd1 s5.mem MTNc (nw top3)) (272193552384 + (I.N n &&& 134217727) <<< (2 : Nat)) (nw i) = _
-    rw [tiA_node (by omega) (by omega), enn, Nat.add_sub_cancel_left]; exact g1) (wp_pure ?_)
+    show st32 C (upd1 s5.mem MTNc (nw top3)) (272193552384 + (I.N n >>> (2 : Nat) &&& 536870908)) (nw i) = _
+    rw [tiA_node jn1 jn2]; exact g1) (wp_pure ?_)
   have u1 : ∀ q : W, q ≠ MTNc → upd1 s5.mem MTNc (nw top3) q = s5.mem q := fun q hq => upd1_ne _ _ hq
   have u2 : ∀ q : W, ¬ (272193552384 ≤ q.toNat ∧ q.toNat < 272730423296) → q ≠ MTNc → m3 q = s5.mem q := fun q h1 h2 => (g4 q h1).trans (u1 q h2)
   have tp3 : ∀ t, t < 2 ^ 27 → ld32 C m3 (tpA t) = ld32 C s5.mem (tpA t) := fun t ht => mr32 (lo := 273267294208) (hi := 273804165120) (fun q a b => u2 q (by omega) (ne_of_toNat (by omega))) (by omega) (by omega) (by omega) (by omega) (by omega)

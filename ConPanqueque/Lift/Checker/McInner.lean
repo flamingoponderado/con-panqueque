@@ -107,7 +107,7 @@ theorem inner_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : MPre (lvlSvc hc
   subst a5
   obtain ⟨r, h1, h2, h3, -, -⟩ := h.pre.nodeR a4
   -- the tag of an application
-  have tag : ∀ {N : W} {r : NRec}, NRow C s.mem I nn N r → ∃ t, ld8 C s.mem (N <<< (4 : Nat) + 12) = some t ∧ (t = 4 → ∃ f x hd, r = .app f x hd) := fun {N r} q => by
+  have tag : ∀ {N : W} {r : NRec}, NRow C s.mem I nn N r → ∃ t, ld8 C s.mem (N + 12) = some t ∧ (t = 4 → ∃ f x hd, r = .app f x hd) := fun {N r} q => by
     cases r <;> simp only [NRow] at q
     case app f x hd => exact ⟨_, q.1, fun _ => ⟨_, _, _, rfl⟩⟩
     case lit k x =>

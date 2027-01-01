@@ -45,7 +45,7 @@ variable {hctx : CtxOK C Nm.prog Nm.exns} {hA : DomAll C} {hX : ∀ s, X (nm [69
 theorem FInv.blk (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) (hφ : SameF s.ffi s'.ffi) (hs : ∀ q, ¬ BvW q → s'.mem q = s.mem q) (hxo : XoOK C s'.mem) :
     FInv hctx hA hX slot cmp B nnm env { S with fe := s'.mem } Lp Rl nn ty b s' I fs g l c := by
   have o := hs
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => o q (by unfold BvW; omega)
+  have mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 2 ^ 32 → s'.mem q = s.mem q := fun q q1 q2 => o q (by unfold BvW; omega)
   have hF : FrS C s'.mem fs.atoms B env := by
     refine h.fr.same hA h.bN (fun q hq => ?_) (h.fr.dep.kinds.congr fun q h1 h2 => o q (by unfold BvW; omega)) (fun _ x => x) rfl rfl rfl
     rcases hq with x | x | x | x | x
@@ -95,7 +95,7 @@ theorem FInv.blk (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs 
     bB := h.bB
     hi := h.hi
     mono := h.mono
-    den := fun N h1 h2 => (h.den N h1 h2).imp fun _ => Nd.den_mem mn
+    den := fun N h1 h2 h0 => (h.den N h1 h2 h0).imp fun _ => Nd.den_mem mn
     sur := fun N t hd => h.sur N t (Nd.den_mem (fun q q1 q2 => (mn q q1 q2).symm) hd)
     nd := by
       obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd
@@ -120,7 +120,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {G : Gx σ C X} {g : State
 /-- **A step in the block checker's words.** -/
 theorem Bst.blk {Z : W → Prop} (Q : Bst G g s) (hφ : SameF s.ffi s'.ffi) (hs : ∀ q, ¬ Z q → s'.mem q = s.mem q) (hZ : ∀ q, Z q → BvW q) (hx : XoOK C s'.mem) : ∃ Q' : Bst G g s', Q.Le Z Q' ∧ Q'.fs = Q.fs ∧ Q'.B = Q.B := by
   have hz : ∀ q, ¬ BvW q → s'.mem q = s.mem q := fun q hq => hs q fun x => hq (hZ q x)
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => hz q fun x => by unfold BvW at x; omega
+  have mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 2 ^ 32 → s'.mem q = s.mem q := fun q q1 q2 => hz q fun x => by unfold BvW at x; omega
   exact ⟨{ Q with S := _, inv := Q.inv.blk hφ hz hx }, ⟨hφ, rfl, fun _ _ h => h, fun w t h => Nd.den_mem mn h, fun _ h => ⟨h, rfl⟩, fun q _ q3 _ => hs q q3, Nat.le_refl _, fun _ _ => rfl, fun _ _ => rfl, fun _ h => ⟨h, rfl⟩, fun _ h => ⟨h, rfl⟩⟩, rfl, rfl⟩
 end
 end ConPanqueque.Lift.Front

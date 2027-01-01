@@ -21,7 +21,7 @@ variable {σ : Type}
 /-- The words of a gate, by their addresses. -/
 def GtWr (q : W) : Prop := q.toNat = 68719483224 ∨ (68719476792 ≤ q.toNat ∧ q.toNat < 68719476816) ∨ q.toNat = 68719478160 ∨
   (120259084288 ≤ q.toNat ∧ q.toNat < 120393302016) ∨ (68719483072 ≤ q.toNat ∧ q.toNat < 68719483136) ∨ (179048546304 ≤ q.toNat ∧ q.toNat < 181196029952) ∨ (68719483712 ≤ q.toNat ∧ q.toNat < 68719483776) ∨
-  (226427404288 ≤ q.toNat ∧ q.toNat < 226561622016) ∨ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36) ∨ (68719478872 ≤ q.toNat ∧ q.toNat < 68719478912) ∨ (68719478288 ≤ q.toNat ∧ q.toNat < 68719478304) ∨
+  (226427404288 ≤ q.toNat ∧ q.toNat < 226561622016) ∨ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 32) ∨ (68719478872 ≤ q.toNat ∧ q.toNat < 68719478912) ∨ (68719478288 ≤ q.toNat ∧ q.toNat < 68719478304) ∨
   (68719482176 ≤ q.toNat ∧ q.toNat < 68719482240) ∨ (224145702912 ≤ q.toNat ∧ q.toNat < 224682573824) ∨ (300647972864 ≤ q.toNat ∧ q.toNat < 300648014336) ∨ (300647743744 ≤ q.toNat ∧ q.toNat < 300647841792)
 
 theorem DgW.num {q : W} (h : DgW q) : GtWr q := by
@@ -49,10 +49,10 @@ theorem DgW.num {q : W} (h : DgW q) : GtWr q := by
 
 /-- The gates of a name, and the end of `pk_value`; the locals as in `gtTl`. -/
 noncomputable def gtMd (C : Ctx) (x : List W) : PM σ SR :=
-  (if x.getD 2 0 = 0 then PM.pure (SR.norm x)
+  (if x.getD 3 0 = 0 then PM.pure (SR.norm x)
     else PM.upd (fun x => st64 C x 68719478904 1)
-      ((if x.getD 2 0 = 5 then (Fd C Nm.prog (nm [112, 103, 95, 114, 101, 100, 117, 99, 101]) [x.getD 3 0, x.getD 4 0, x.getD 5 0, x.getD 7 0, x.getD 8 0]).call (fun _ => PM.pure (SR.norm x)) PM.throw
-        else (Fd C Nm.prog (nm [112, 103, 95, 100, 101, 102, 110, 95, 103, 97, 116, 101, 115]) [x.getD 2 0, x.getD 3 0, x.getD 4 0, x.getD 5 0, x.getD 8 0]).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
+      ((if x.getD 3 0 = 5 then (Fd C Nm.prog (nm [112, 103, 95, 114, 101, 100, 117, 99, 101]) [x.getD 4 0, x.getD 5 0, x.getD 6 0, x.getD 8 0, x.getD 9 0]).call (fun _ => PM.pure (SR.norm x)) PM.throw
+        else (Fd C Nm.prog (nm [112, 103, 95, 100, 101, 102, 110, 95, 103, 97, 116, 101, 115]) [x.getD 3 0, x.getD 4 0, x.getD 5 0, x.getD 6 0, x.getD 9 0]).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
         PM.upd (fun x => st64 C x 68719478904 0) (PM.pure (SR.norm x)))).seqS fun x => gtTl C x
 
 /-- What a gated record is. -/
@@ -81,7 +81,7 @@ theorem gtMd_wp (Y : Gy G) (Q0 : Bst G g s) {cv : ConstantVal} {value : Expr} {D
     (hxs : ∀ x ∈ xs, x < 2 ^ 27) (hlen : xs.length < 2 ^ 28) (p1 : 133143986176 ≤ lpp.toNat) (p2 : lpp.toNat + 4 * xs.length ≤ 133211095040) (hfl : fl.toNat < 256) (hf : fl &&& 16 = 0) (hf8 : fl &&& 8 = 0)
     (hcv : cv = ⟨Q0.fs.atoms.name c, xs.map Q0.fs.atoms.name, absN Q0.fs.atoms Q0.fs.nodes tn⟩) (hval : value = absN Q0.fs.atoms Q0.fs.nodes vn) (hH : HdN G.env cv) (gv : ValueGuards G.env cv value)
     (hC : GtC cv value kd gt rk fl D ci) (hek : ek = if kd = 7 then 1 else kd) :
-    wp (gtMd C [w, ek, gt, nw c, Q0.I.N tn, Q0.I.N vn, kd, lpp, nw xs.length, rk, fl]) (retQ fun _ s' => GtR V Q0 D cv value (G.env.consC ci) s') X s := by
+    wp (gtMd C [w, ek, ek, gt, nw c, Q0.I.N tn, Q0.I.N vn, kd, lpp, nw xs.length, rk, fl]) (retQ fun _ s' => GtR V Q0 D cv value (G.env.consC ci) s') X s := by
   have hA := G.hA
   have hE := G.hE
   have gd : C.dom (68719478904 : W) = true := hA _ (by decide) (by decide) (by decide)
@@ -114,10 +114,10 @@ theorem gtMd_wp (Y : Gy G) (Q0 : Bst G g s) {cv : ConstantVal} {value : Expr} {D
     | red _ h5 => rw [h5]; decide
   -- the gate
   unfold gtMd
-  refine wp_seqI (fun vs s' => vs = [w, ek, gt, nw c, Q0.I.N tn, Q0.I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ ∃ P, SemStep V G.env D (G.env.consC ci) (fun m => ValueRows m.M cv value ∧ P m) ∧ EnvWF (G.env.consC ci) ∧ OfI (G.env.consC ci) ∧
+  refine wp_seqI (fun vs s' => vs = [w, ek, ek, gt, nw c, Q0.I.N tn, Q0.I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ ∃ P, SemStep V G.env D (G.env.consC ci) (fun m => ValueRows m.M cv value ∧ P m) ∧ EnvWF (G.env.consC ci) ∧ OfI (G.env.consC ci) ∧
       Blt V Z (And2 (RcR cv c lpp (nw xs.length) (Q0.I.N tn)) XoT) Q0 P [(Q0.I.N vn, value), (Q0.I.N tn, cv.type)] s') ?_ ?_
   · refine wp_ite (fun q => absurd q gt0) fun _ => wp_upd (m := upd1 s.mem 68719478904 1) (st64_dom gd) ?_
-    refine wp_seqI (fun vs s' => vs = [w, ek, gt, nw c, Q0.I.N tn, Q0.I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ ∃ P, SemStep V G.env D (G.env.consC ci) (fun m => ValueRows m.M cv value ∧ P m) ∧ EnvWF (G.env.consC ci) ∧ OfI (G.env.consC ci) ∧
+    refine wp_seqI (fun vs s' => vs = [w, ek, ek, gt, nw c, Q0.I.N tn, Q0.I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ ∃ P, SemStep V G.env D (G.env.consC ci) (fun m => ValueRows m.M cv value ∧ P m) ∧ EnvWF (G.env.consC ci) ∧ OfI (G.env.consC ci) ∧
       Blt V Z (And2 (RcR cv c lpp (nw xs.length) (Q0.I.N tn)) XoT) Q0 P [(Q0.I.N vn, value), (Q0.I.N tn, cv.type)] s') ?_ ?_
     · cases hC with
       | defn hint hk h0 h5 hc hop hr hb hg =>

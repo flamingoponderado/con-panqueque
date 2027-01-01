@@ -88,9 +88,9 @@ structure Cts (σ : Type) (p : Pm) : Prop where
   pr : ∀ m g, Inv p m g → ∀ x ∈ prms, ∃ c, m (nw x.1) = nw c ∧ c < 2 ^ 27 ∧ g.A.name c = x.2
   lit : ∀ m g, Inv p m g → (m (nw 68719476792) ≠ 0 → natLitStored p.env = true) ∧ (m (nw 68719476800) ≠ 0 → byteLitStored p.env = true) ∧ (m (nw 68719476808) ≠ 0 → strLitStored p.env = true)
   /-- the first bit of the mask of a permanent term: has it the loose variable 0? -/
-  m1 : ∀ m g, Inv p m g → ∀ n e, n < N1 → g.D n = some e → ∃ w, ld32 p.C m (nw n <<< (2 : Nat)) = some w ∧ (w &&& 1 = 0 → e.hasLooseBVarB 0 = false)
+  m1 : ∀ m g, Inv p m g → ∀ n e, n < N1 → g.D n = some e → ∃ w, ld32 p.C m (nw n >>> (2 : Nat) + 536870912) = some w ∧ (w &&& 1 = 0 → e.hasLooseBVarB 0 = false)
   /-- `nat_bool_ok`, `str_table_ok`, `byte_table_ok` -/
-  nb : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → wp (Nm.l_nat_bool_ok p.C) (Nx p s g fun _ _ => True) X s
+  nb : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → wp (Nm.l_nat_bool_ok p.C) (Nx p s g fun _ w => w ≠ 0 → (p.env.find? boolTrueName).isSome = true ∧ (p.env.find? boolFalseName).isSome = true) X s
   st : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → wp (Nm.l_str_table_ok p.C) (Nx p s g fun _ w => w ≠ 0 → strTableOk p.env = true) X s
   bt : ∀ (X : MlS → W → St σ → Prop) (s : St σ) (g : Gs), Hyp p X → Inv p s.mem g → DropOk s.ffi relName → wp (Nm.l_byte_table_ok p.C) (Nx p s g fun _ w => w ≠ 0 → byteTableOk p.env = true) X s
   /-- `nat_divmod` -/
@@ -104,7 +104,7 @@ variable {σ : Type} {p : Pm} {R : (W → W) → Gs → Prop} {φ : HolFfiState 
 
 /-- **The row of a term**, as the program reads it. -/
 theorem Inv.dec (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n : Nat} {e : Expr} (hn : g.D n = some e) : ∃ t a b c, Rd g.D g.A n t a b c e ∧ t < 256 ∧ a < 2 ^ 32 ∧ b < 2 ^ 32 ∧ c < 2 ^ 32 ∧
-    ld8 p.C m (nw n <<< (4 : Nat) + 12) = some (nw t) ∧ ld32 p.C m (nw n <<< (4 : Nat)) = some (nw a) ∧ ld32 p.C m (nw n <<< (4 : Nat) + 4) = some (nw b) ∧ ld32 p.C m (nw n <<< (4 : Nat) + 8) = some (nw c) := by
+    ld8 p.C m (nw n + 12) = some (nw t) ∧ ld32 p.C m (nw n) = some (nw a) ∧ ld32 p.C m (nw n + 4) = some (nw b) ∧ ld32 p.C m (nw n + 8) = some (nw c) := by
   obtain ⟨a, b, c, t, fl, rg, w, r, -⟩ := h.rows.row n _ hn
   have q := h.rows.Rng hn
   exact ⟨t, a, b, c, r, w.t, w.a, w.b, w.c, w.rdT hC q, w.rdA hC q, w.rdB hC q, w.rdC hC q⟩

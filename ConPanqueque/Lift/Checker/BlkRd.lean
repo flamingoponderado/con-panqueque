@@ -152,7 +152,7 @@ theorem row_ind_wp {T : Tbs} (hX : ∀ v s, X (nm [69, 114, 114]) v s) (h : Bs R
   refine ind_decl1_wp K V hi3 rfl ((hi2.ff.same _ fun c => absurd (num _ c) (by decide)).trans ph) (by show (s2.mem _).toNat ≤ _; rw [s1c]; exact nt) fun npd s1 kss y w hv hw => ?_
   have M := mnK_of (A := fs.atoms) (B := B) (ex := st.expr) N
   have o1 : ∀ q, ¬ BkW q → y.mem q = s.mem q := fun q hq => (hv.vi.vs.out q fun c => hq (.inr c.id)).trans (hi2.ff.same q hq)
-  have rn : ∀ q, RcN q → ¬ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36) ∧ ¬ SrcW q := fun q c => by
+  have rn : ∀ q, RcN q → ¬ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 32) ∧ ¬ SrcW q := fun q c => by
     unfold SrcW
     rcases c with c | c | c
     · rw [c]; decide

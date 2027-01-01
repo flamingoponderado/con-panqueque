@@ -293,10 +293,10 @@ theorem Res.eng {m : W → W} {φ : HolFfiState σ} {cells : Array FCell} {P : N
 /-- **Arguments in memory that a call leaves alone**: in the pinned pool, or in the caller's part of the scratch stack. -/
 structure ArgSrc (C : Ctx) (sp : Nat) (b : W) (m : W → W) (I : IdMap) (p : W) (As : List Nat) : Prop where
   at_ : ArgsAt C m p (As.map I.V)
-  loc : (2 ^ 30 ≤ p.toNat ∧ p.toNat + 4 * As.length ≤ 4 * sp) ∨ (SSBn ≤ p.toNat ∧ p.toNat + 4 * As.length ≤ b.toNat)
+  loc : (6442450944 ≤ p.toNat ∧ p.toNat + 4 * As.length ≤ 4 * sp) ∨ (SSBn ≤ p.toNat ∧ p.toNat + 4 * As.length ≤ b.toNat)
 
 /-- The pinned pool, from the invariant. -/
-theorem EPre.pool (h : EPre L T nn ty b s I fs) : ∃ sp, PoolOK C s.mem sp ty ∧ sp ≤ 2 ^ 29 := by
+theorem EPre.pool (h : EPre L T nn ty b s I fs) : ∃ sp, PoolOK C s.mem sp ty ∧ sp ≤ 1879048192 := by
   obtain ⟨cells, h, -⟩ := h.far
   obtain ⟨S, F, hM⟩ := h.evm.mach
   exact ⟨S.sp, hM.pool, hM.st.val.sp1⟩

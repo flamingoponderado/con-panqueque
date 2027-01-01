@@ -50,8 +50,8 @@ def FRCB : W := 148178468864
 /-- The mapped memory that `region_reset` uses. -/
 structure Dom (C : Ctx) : Prop where
   glob : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68720002048 → C.dom a = true
-  rows : ∀ a : W, a.toNat % 8 = 0 → 2 ^ 31 ≤ a.toNat → a.toNat < 2 ^ 33 → C.dom a = true
-  tyf : ∀ a : W, a.toNat % 8 = 0 → 312995741696 + 2 ^ 29 ≤ a.toNat → a.toNat < 312995741696 + 2 ^ 30 →
+  rows : ∀ a : W, a.toNat % 8 = 0 → 2 ^ 32 ≤ a.toNat → a.toNat < 12884901888 → C.dom a = true
+  tyf : ∀ a : W, a.toNat % 8 = 0 → 313532612608 ≤ a.toNat → a.toNat < 314069483520 →
     C.dom a = true
   misc : ∀ a : W, a.toNat % 8 = 0 → 148176371712 ≤ a.toNat → a.toNat < 273804165120 → C.dom a = true
 
@@ -160,8 +160,8 @@ def isCtr (a : W) : Prop :=
 def EP : W := 68719477936
 
 def isRow (a : W) : Prop :=
-  (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨
-    (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30)
+  (2 ^ 32 ≤ a.toNat ∧ a.toNat < 12884901888) ∨
+    (313532612608 ≤ a.toNat ∧ a.toNat < 314069483520)
 
 def isCache (a : W) : Prop :=
   (148176371712 ≤ a.toNat ∧ a.toNat < 148176371712 + 2 ^ 17) ∨
@@ -196,15 +196,15 @@ structure Pre (C : Ctx) (m : W → W) (nv nf ne : Nat) : Prop where
   ft : Tab4 C m aFT pFT 28 nf
   ev : Tab4 C m aEV pEV 28 ne
   tabs : Held C m allTabs []
-  vn0 : 2 ^ 27 ≤ (m 68719477768).toNat
-  vn1 : (m 68719477768).toNat ≤ 2 ^ 28
+  vn0 : 2 ^ 28 ≤ (m 68719477768).toNat
+  vn1 : (m 68719477768).toNat ≤ 402653184
   /-- before the first region the caches are clear -/
   first : m EP = 0 → Cach m
 
 /-- The counters of a new region. -/
 structure Ctr (m0 m : W → W) : Prop where
-  vn : m 68719477768 = 134217729
-  spp : m 68719477776 = 268435457
+  vn : m 68719477768 = 268435457
+  spp : m 68719477776 = 1610612737
   fwp : m 68719477784 = 2147483649
   fcn : m 68719477792 = 1
   pdn : m 68719477832 = 1
@@ -243,12 +243,12 @@ theorem Cach.frame {m m' : W → W} (h : Cach m) (e : ∀ a, isCache a → m' a 
 
 /-- The ten writes to the counters, and the new generation. -/
 def ctrMem (m : W → W) : W → W :=
-  upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 m 68719477768 (134217728 + 1)) 68719477776 (268435456 + 1))
+  upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 m 68719477768 (268435456 + 1)) 68719477776 (1610612736 + 1))
     68719477784 (2147483648 + 1)) 68719477792 1) 68719477832 1) 68719477840 1) 68719477848 0) 68719477920 0)
     68719477928 0) 68719477896 0
 
 theorem ctrMem_eq (m : W → W) : ctrMem m =
-    upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 m 68719477768 (134217728 + 1)) 68719477776 (268435456 + 1))
+    upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 m 68719477768 (268435456 + 1)) 68719477776 (1610612736 + 1))
     68719477784 (2147483648 + 1)) 68719477792 1) 68719477832 1) 68719477840 1) 68719477848 0) 68719477920 0)
     68719477928 0) 68719477896 0 := rfl
 
@@ -301,8 +301,8 @@ theorem own4_lt {a : W} : (Own4 aVT pVT 28 a → (68719481216 ≤ a.toNat ∧ a.
 /-- Giving back rows of the value store. -/
 theorem wp_rows {C : Ctx} {k : PM σ SR} {Q : SR → St σ → Prop} {X : MlS → W → St σ → Prop} {s : St σ}
     (hC : Dom C) (hf : RetOk s.ffi relName) {a l : W}
-    (h1 : (2 ^ 31 ≤ a.toNat ∧ a.toNat + l.toNat ≤ 2 ^ 33) ∨
-      (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat + l.toNat ≤ 312995741696 + 2 ^ 30))
+    (h1 : (2 ^ 32 ≤ a.toNat ∧ a.toNat + l.toNat ≤ 12884901888) ∨
+      (313532612608 ≤ a.toNat ∧ a.toNat + l.toNat ≤ 314069483520))
     (h : ∀ m' f', SameF s.ffi f' → (∀ c, ¬ isRow c → m' c = s.mem c) →
       wp k Q X { s with mem := m', ffi := f' }) : wp (PM.ffi C relName 0 0 a l k) Q X s := by
   refine wp_call_any hf (MapB.zero C 0) ⟨by omega, fun x x1 x2 => ?_⟩ fun m' f' hs ho =>
@@ -413,12 +413,12 @@ theorem region_reset_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ}
   refine wp_seqM (fun vs s' => vs = [vn] ∧ SameF s.ffi s'.ffi ∧
     ∀ a, ¬ isCtr a → ¬ isRow a → s'.mem a = s.mem a) ?_ ?_
   · refine wp_ite (fun hn => ?_) fun _ => wp_pure ⟨rfl, hf3, fun a ha _ => o3 a ha⟩
-    have hn : (2129920 : W) ≤ vn - 134217728 := hn
-    have k0 : (134217728 : W).toNat = 134217728 := rfl
-    have k1 : ((134217728 : W) + 2097152).toNat = 136314880 := rfl
-    have hn' : 134217728 + 2129920 ≤ vn.toNat := by
+    have hn : (2129920 : W) ≤ vn - 268435456 := hn
+    have k0 : (268435456 : W).toNat = 268435456 := rfl
+    have k1 : ((268435456 : W) + 2097152).toNat = 270532608 := rfl
+    have hn' : 268435456 + 2129920 ≤ vn.toNat := by
       rw [BitVec.le_def, BitVec.toNat_sub, k0, show (2129920 : W).toNat = 2129920 from rfl] at hn; omega
-    have hl : (vn - (134217728 + 2097152)).toNat = vn.toNat - 136314880 := by
+    have hl : (vn - (268435456 + 2097152)).toNat = vn.toNat - 270532608 := by
       rw [BitVec.toNat_sub, k1]; omega
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     have sh : ∀ (x : W) (k : Nat), x.toNat * 2 ^ k < 2 ^ 64 → (x <<< k).toNat = x.toNat * 2 ^ k := fun x k hx => by
@@ -426,8 +426,8 @@ theorem region_reset_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ}
     have s5 := sh _ 5 (by rw [hl]; omega)
     have s4 := sh _ 4 (by rw [hl]; omega)
     have s2 := sh _ 2 (by rw [hl]; omega)
-    have t5 : (((134217728 : W) + 2097152) <<< (5 : Nat)).toNat = 4362076160 := rfl
-    have t4 : (((134217728 : W) + 2097152) <<< (4 : Nat)).toNat = 2181038080 := rfl
+    have t5 : (((268435456 : W) + 2097152) <<< (5 : Nat)).toNat = 8657043456 := rfl
+    have t4 : (((268435456 : W) + 2097152) <<< (4 : Nat)).toNat = 4328521728 := rfl
     have hr : ∀ {f'}, SameF s.ffi f' → RetOk f' relName := fun hs => (hf.hint.ret).same hs
     refine wp_popS (wp_seqS ?_)
     refine wp_rows (s := ⟨m3, c3, f3⟩) hC (hr hf3) (.inl (by omega)) fun m4 f4 g4 q4 => wp_pure (wp_seqS ?_)
@@ -435,7 +435,7 @@ theorem region_reset_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ}
     refine wp_rows (s := ⟨m4, c3, f4⟩) hC (hr g4) (.inl (by
       simp only [List.getD_cons_zero, List.getD_cons_succ]; omega)) fun m5 f5 g5 q5 => wp_pure ?_
     have g5 := g4.trans g5
-    refine wp_rows (s := ⟨m5, c3, f5⟩) hC (hr g5) (.inr ⟨(by decide : 312995741696 + 2 ^ 29 ≤ (313541001216 : Nat)), by
+    refine wp_rows (s := ⟨m5, c3, f5⟩) hC (hr g5) (.inr ⟨(by decide : 313532612608 ≤ (313541001216 : Nat)), by
       show (313541001216 : Nat) + _ ≤ _
       simp only [List.getD_cons_zero, List.getD_cons_succ]; omega⟩) fun m6 f6 g6 q6 => wp_pure ⟨rfl, g5.trans g6,
         fun a a1 a2 => (q6 a a2).trans ((q5 a a2).trans ((q4 a a2).trans (o3 a a1)))⟩
@@ -634,7 +634,7 @@ theorem Post.stores {C : Ctx} {m0 m : W → W} (h : Post C m0 m) (dv : DomV C) (
     have eW : FWP.toNat = 68719477784 := rfl
     have eFn : FTn = 68719481280 := rfl
     simp only [AreaV, AreaF, IxOwn, IxOwnF, valSt0, frSt0] at ha hb
-    have ha' : a.toNat < 2 ^ 33 ∨ a.toNat = 68719477768 ∨ a.toNat = 68719477776 ∨
+    have ha' : a.toNat < 12884901888 ∨ a.toNat = 68719477768 ∨ a.toNat = 68719477776 ∨
         312995741696 ≤ a.toNat ∨ (68719481216 ≤ a.toNat ∧ a.toNat < 68719481280) ∨
         (181732900864 ≤ a.toNat ∧ a.toNat < 183880384512) := by
       rcases ha with h | rfl | rfl | h | h <;> omega

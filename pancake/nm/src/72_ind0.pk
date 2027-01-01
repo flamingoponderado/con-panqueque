@@ -307,7 +307,7 @@ fun ix_lvleq_go(a, b) {
   if tag <+ N_APP { return 0; }
   if tag >=+ N_NAT { if tag != N_PROJ { return 0; } }
   if tag == N_FVAR { return 0; }
-  if (b - N0) >=+ 0x10000000 { throw Err E_CAP; }
+  if (b - N0) >=+ 0x80000000 { throw Err E_CAP; }
   var key = a | ((b - N0) << 32);
   var m = tab_get(T_IX2, key);
   if m { return m - 1; }

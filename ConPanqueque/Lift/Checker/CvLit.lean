@@ -53,7 +53,7 @@ theorem cv_litof_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (h : EPre (lvlSvc hct
     obtain ⟨r3, t, -, n1, n2, -⟩ := h.ntag l2
     refine wp_ev (a := I.N x2) (by exact a2) (wp_ev (a := t) (by exact n2) (wp_ite (fun _ => wp_pure rfl) fun q => ?_))
     have q := Decidable.not_not.mp q
-    have hw : ∃ w, ld32 C s.mem (I.N x2 <<< (4 : Nat)) = some w := by
+    have hw : ∃ w, ld32 C s.mem (I.N x2) = some w := by
       cases r3 with
       | bvar i => exact ⟨_, n1.2.1⟩
       | sort l => exact ⟨_, n1.2.1⟩

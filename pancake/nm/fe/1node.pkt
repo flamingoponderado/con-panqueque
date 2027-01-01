@@ -174,8 +174,8 @@ fun blob_mk(is_bytes, p, n) {
   return id;
 }
 
-// ---- nodes.  Record at n << 4: word 0 = a | b << 32, word 1 = c | tag << 32 | flags << 40 | rng << 48;
-// mask at n << 3; parameter set at FE_NPS0 + (n << 2).  The structural key is (tag, a, b, c), c = 0
+// ---- nodes.  Record at n: word 0 = a | b << 32, word 1 = c | tag << 32 | flags << 40 | rng << 48;
+// mask word at (n >>> 2) + NMB; parameter set at FE_NPS0 + (n >>> 2).  The structural key is (tag, a, b, c), c = 0
 // for an application (its c is the head of the spine, derived).  Hash as the Rust prototype's.
 // the whole mask of a node
 fun nd_mask(n) {
@@ -195,15 +195,15 @@ fun nd_far(n) {
 // the mask word of the new node n (fr = the bound of its far indices): the mask itself below 2^31, else a wide entry (the entry of one
 // of the children x, y, z when it holds the same mask; 0 = no such child)
 fun nd_setmask(n, m, fr, x, y, z) {
-  if m <=+ NMWTOP { st32 (n << 2), m; return 0; }
-  if x { var w = NMW(x); if w >+ NMWTOP { if (NMWM(w)) == m { if (NMWF(w)) == fr { st32 (n << 2), w; return 0; } } } }
-  if y { var w = NMW(y); if w >+ NMWTOP { if (NMWM(w)) == m { if (NMWF(w)) == fr { st32 (n << 2), w; return 0; } } } }
-  if z { var w = NMW(z); if w >+ NMWTOP { if (NMWM(w)) == m { if (NMWF(w)) == fr { st32 (n << 2), w; return 0; } } } }
+  if m <=+ NMWTOP { st32 (n >>> 2) + NMB, m; return 0; }
+  if x { var w = NMW(x); if w >+ NMWTOP { if (NMWM(w)) == m { if (NMWF(w)) == fr { st32 (n >>> 2) + NMB, w; return 0; } } } }
+  if y { var w = NMW(y); if w >+ NMWTOP { if (NMWM(w)) == m { if (NMWF(w)) == fr { st32 (n >>> 2) + NMB, w; return 0; } } } }
+  if z { var w = NMW(z); if w >+ NMWTOP { if (NMWM(w)) == m { if (NMWF(w)) == fr { st32 (n >>> 2) + NMB, w; return 0; } } } }
   var k = ld64 G_WMN;
   if k == 0 { k = 1; }
   if k >=+ 0x0FFFFFF0 { throw Err E_CAP; }
   st WMB + (k << 3), m; st32 WMF + (k << 2), fr; st G_WMN, k + 1;
-  st32 (n << 2), NMWIDE | ((m >>> 63) << 30) | (k << 1) | (m & 1);
+  st32 (n >>> 2) + NMB, NMWIDE | ((m >>> 63) << 30) | (k << 1) | (m & 1);
   return 0;
 }
 fun nd_new(tag, a, b, c, s) {
@@ -268,14 +268,14 @@ fun nd_new(tag, a, b, c, s) {
   if rng >+ 65535 { rng = 65535; }
   if rng <+ 64 { mask = mask & ((1 << rng) - 1); }
   if mask <+ OVF { far = NOFAR; }
-  st G_NDN, n + 1;
-  st (n << 4), a | (b << 32);
-  st (n << 4) + 8, c | (tag << 32) | (fl << 40) | (rng << 48);
+  st G_NDN, n + 16;
+  st n, a | (b << 32);
+  st n + 8, c | (tag << 32) | (fl << 40) | (rng << 48);
   { var x = 0; var y = 0; var z = 0;
     if tag >=+ N_APP { if tag <=+ N_LET { x = a; y = b; if tag == N_LET { z = c; } } }
     if tag == N_PROJ { y = b; }
     nd_setmask(n, mask, far, x, y, z); };
-  st32 FE_NPS0 + (n << 2), ps;
+  st32 FE_NPS0 + (n >>> 2), ps;
   if fl & NF_FV {
     // FVB: 1 + the largest fvar index outside annotations
     if tag != N_FVAR {
@@ -296,39 +296,39 @@ fun nd_room() {
   var n = ld64 G_NDN;
   if n >=+ FE_NDCAP { throw Err E_CAP; }
   var hn = ld64 FE_NHN;
-  var cnt = n - N0;
+  var cnt = (n - N0) >>> 4;
   { var p = NHCB; var e = NHCB + ((hn + cnt + 16) << 2); while p <+ e { st p, 0; p = p + 8; }
     @release(0, 0, NHCB, e - NHCB); };
   hn = hn + (hn >>> 1);
   if hn >+ 0x10000000 { hn = 0x10000000; }
   st FE_NHN, hn;
-  { var lim = N0 + (hn - (hn >>> 3));
+  { var lim = N0 + ((hn - (hn >>> 3)) << 4);
     if lim >+ FE_NDCAP { lim = FE_NDCAP; }
     if hn == 0x10000000 { lim = FE_NDCAP; }
     st FE_NHLIM, lim; };
-  var id = N0 + 1;
+  var id = N0 + 16;
   while id <+ n {
-    var k0 = ld64 (id << 4);
-    var k1 = (ld64 ((id << 4) + 8)) & 0xFFFFFFFFFF;
+    var k0 = ld64 id;
+    var k1 = (ld64 (id + 8)) & 0xFFFFFFFFFF;
     if (k1 >>> 32) == N_APP { k1 = N_APP << 32; }
     var s = k0 * GOLD;
     s = (s ^ (s >>> 29) ^ k1) * MIX2;
-    var tg = ((s >>> 27) & 31) << 27;
+    var tg = (s >>> 27) & 15;
     s = NHCB + ((((s >>> 32) * hn) >>> 32) << 2);
     // (the place of nd_mk: the sixteen slots at the newest child, then the hash's home slot)
     { var tag = k1 >>> 32; var m = 0;
       if tag >=+ N_APP { if tag <=+ N_LET {
         m = k0 & 0xFFFFFFFF; if (k0 >>> 32) >+ m { m = k0 >>> 32; }
-        if tag == N_LET { var c = (ld64 ((id << 4) + 8)) & 0xFFFFFFFF; if c >+ m { m = c; } }
+        if tag == N_LET { var c = (ld64 (id + 8)) & 0xFFFFFFFF; if c >+ m { m = c; } }
       } else { if tag == N_PROJ { m = k0 >>> 32; } } }
       if m {
         m = m - N0;
-        var p = NHCB + ((m << 1) << 2); var e = p + 64;
+        var p = NHCB + (m >>> 1); var e = p + 64;
         while p <+ e { if (ld32 p) == 0 { s = p; break; } p = p + 4; }
       } };
     while ld32 s { s = s + 4; }
-    st32 s, (id & 0x07FFFFFF) | tg;
-    id = id + 1;
+    st32 s, id + tg;
+    id = id + 16;
   }
   return 0;
 }
@@ -339,7 +339,7 @@ fun nd_mk(tag, a, b, c) {
   if tag == N_APP { k1 = tag << 32; }
   var s = k0 * GOLD;
   s = (s ^ (s >>> 29) ^ k1) * MIX2;
-  var tg = (s >>> 27) & 31;
+  var tg = (s >>> 27) & 15;
   var h2 = s >>> 32;
   // the sixteen slots at the newest child first (fe/0defs.pkt), then from the hash's home slot
   var e = 0;
@@ -348,22 +348,22 @@ fun nd_mk(tag, a, b, c) {
       m = a; if b >+ m { m = b; }
       if tag == N_LET { if c >+ m { m = c; } }
     } else { if tag == N_PROJ { m = b; } } }
-    if m { m = m - N0; s = NHCB + ((m << 1) << 2); e = s + 64; }
+    if m { m = m - N0; s = NHCB + (m >>> 1); e = s + 64; }
     else { s = NHCB + (((h2 * (ld64 FE_NHN)) >>> 32) << 2); } };
   while 1 {
     var x = ld32 s;
     if x == 0 { break; }
-    if (x >>> 27) == tg {
-      var id = (x & 0x07FFFFFF) | N0;
-      if (ld64 (id << 4)) == k0 {
-        if tag == N_APP { if (ld8 ((id << 4) + 12)) == N_APP { return id; } }
-        else { if ((ld64 ((id << 4) + 8)) & 0xFFFFFFFFFF) == k1 { return id; } }
+    if (x & 15) == tg {
+      var id = x - tg;
+      if (ld64 id) == k0 {
+        if tag == N_APP { if (ld8 (id + 12)) == N_APP { return id; } }
+        else { if ((ld64 (id + 8)) & 0xFFFFFFFFFF) == k1 { return id; } }
       }
     }
     s = s + 4;
     if s == e { s = NHCB + (((h2 * (ld64 FE_NHN)) >>> 32) << 2); e = 0; }
   }
   var n = nd_new(tag, a, b, c, s);
-  st32 s, (n & 0x07FFFFFF) | (tg << 27);
+  st32 s, n + tg;
   return n;
 }

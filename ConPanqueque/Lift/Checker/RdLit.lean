@@ -135,12 +135,12 @@ theorem RdI.lit (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l
   exact h.misc hN hn hm hf hl hi i9 (k := j + 6) (t := .lit (fs.atoms.lit j x)) (.lit rfl rfl j2 j5 hx hr) (by omega) ⟨fun _ => rfl, fun _ _ _ => rfl⟩ (by rw [nw64 (by omega)]; omega) (by decide) (by decide) (fun q => absurd q (by omega)) he rfl
 
 /-- Terms stay where they are, when the nodes do. -/
-theorem den_out {m m' : W → W} {A A' : Atoms} {B : Nat} (hx : A.Ext A') (o : ∀ q : W, 2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36 → m' q = m q) (w : W) (e : Expr) (hd : Den C m A B w e) : Den C m' A' B w e :=
-  hd.keep hx (Nat.le_refl _) fun N n1 n2 _ => by
-    have a0 := (node_ad (N := N) (by omega)).1; have a1 := w1A_toNat (N := N) (by omega)
-    exact row_same n2 (o _ ⟨by omega, by omega⟩) (o _ ⟨by omega, by omega⟩)
+theorem den_out {m m' : W → W} {A A' : Atoms} {B : Nat} (hx : A.Ext A') (o : ∀ q : W, 2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 32 → m' q = m q) (w : W) (e : Expr) (hd : Den C m A B w e) : Den C m' A' B w e :=
+  hd.keepA hx (Nat.le_refl _) fun N n1 n2 n0 _ => by
+    have a1 := w1A_toNat (N := N) (by omega)
+    exact row_same n2 n0 (o _ ⟨by omega, by omega⟩) (o _ ⟨by omega, by omega⟩)
 
-theorem blRd {q : W} (h : BlOwn q) : ¬ RdA q ∧ ¬ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36) := by
+theorem blRd {q : W} (h : BlOwn q) : ¬ RdA q ∧ ¬ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 32) := by
   unfold RdA RdO
   rcases h with h | h | h | h
   · omega
@@ -148,7 +148,7 @@ theorem blRd {q : W} (h : BlOwn q) : ¬ RdA q ∧ ¬ (2 ^ 35 ≤ q.toNat ∧ q.t
   · have := ownL h; omega
   · omega
 
-theorem numRd {q : W} (h : InOwn q ∨ SOwn q) : ¬ RdA q ∧ ¬ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36) := by
+theorem numRd {q : W} (h : InOwn q ∨ SOwn q) : ¬ RdA q ∧ ¬ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 32) := by
   unfold RdA RdO
   rcases h with h | h
   · have := bigOwn_range (h.imp id .inr); omega

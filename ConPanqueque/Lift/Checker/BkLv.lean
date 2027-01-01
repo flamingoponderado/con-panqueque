@@ -165,14 +165,14 @@ theorem Blt.ldEq {l' : W} [hl : Has R (LdR l us)] [hl' : Has R (LdR l' us)] (h :
   rw [Q.inv.inj.lvls j' j j3 j1 (j4.trans j2.symm)]
 
 /-- The level of a sort. -/
-theorem Blt.sortW {N : W} (h : Blt V Z R Q0 P L s') (hN : (N, .sort u) ∈ L) : ∃ l, ld32 C s'.mem (N <<< (4 : Nat)) = some l ∧ Blt V Z (And2 R (LvR l u)) Q0 P L s' := by
+theorem Blt.sortW {N : W} (h : Blt V Z R Q0 P L s') (hN : (N, .sort u) ∈ L) : ∃ l, ld32 C s'.mem N = some l ∧ Blt V Z (And2 R (LvR l u)) Q0 P L s' := by
   obtain ⟨g1, sg, Q, hq, h1, hr, h2⟩ := h
   obtain ⟨k, a, b, c, r, -, v⟩ := (h2 _ hN).view
   cases v with
   | sort e h3 h4 => exact ⟨a, r.a, g1, sg, Q, hq, h1, ⟨hr, _, e, h4, rfl⟩, h2⟩
 
 /-- The name and the levels of a constant. -/
-theorem Blt.constW {N : W} {n : Name} (h : Blt V Z R Q0 P L s') (hN : (N, .const n us) ∈ L) : ∃ (k : Nat) (l : W), ld32 C s'.mem (N <<< (4 : Nat)) = some (nw k) ∧ ld32 C s'.mem (N <<< (4 : Nat) + 4) = some l ∧
+theorem Blt.constW {N : W} {n : Name} (h : Blt V Z R Q0 P L s') (hN : (N, .const n us) ∈ L) : ∃ (k : Nat) (l : W), ld32 C s'.mem N = some (nw k) ∧ ld32 C s'.mem (N + 4) = some l ∧
     k < 2 ^ 27 ∧ n = Q0.fs.atoms.name k ∧ Blt V Z (And2 R (LdR l us)) Q0 P L s' := by
   obtain ⟨g1, sg, Q, hq, h1, hr, h2⟩ := h
   obtain ⟨tg, a, b, c, r, -, v⟩ := (h2 _ hN).view

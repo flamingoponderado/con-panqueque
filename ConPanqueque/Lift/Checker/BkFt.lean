@@ -25,7 +25,7 @@ universe w
 variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g0 : State} {s s' : St σ}
 
 /-- The type of a variable. -/
-theorem Kx.D.var {x : Kx V G g0 s} {N : W} {t : Expr} (h : x.D N t) : ∃ (tg : Nat) (b : W), ld8 C s.mem (N <<< (4 : Nat) + 12) = some (nw tg) ∧ ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧ (nw tg = 13 → ∃ j U, t = .fvar j U ∧ x.D b U) := by
+theorem Kx.D.var {x : Kx V G g0 s} {N : W} {t : Expr} (h : x.D N t) : ∃ (tg : Nat) (b : W), ld8 C s.mem (N + 12) = some (nw tg) ∧ ld32 C s.mem (N + 4) = some b ∧ (nw tg = 13 → ∃ j U, t = .fvar j U ∧ x.D b U) := by
   obtain ⟨tg, a, b, c, r, hk, v⟩ := Den.view h
   refine ⟨tg, b, r.tg, r.b, fun q => ?_⟩
   have e : tg = 13 := nw_inj (a := tg) (b := 13) (by omega) (by decide) q

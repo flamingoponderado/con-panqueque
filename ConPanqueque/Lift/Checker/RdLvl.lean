@@ -63,11 +63,11 @@ theorem PvOwn.ph1 {q : W} (h : PvOwn q) : Ph1 q ∧ q ≠ 68719478152 := by
 /-- The node table does not see the sets. -/
 theorem _root_.ConPanqueque.Lift.Nd.NdS.out (hA : DomAll C) {m m' : W → W} {sl : Nat → W} {cnt hn : Nat} (h : NdS C m sl cnt hn) (hf : ∀ q, ¬ PvOwn q → m' q = m q) : NdS C m' sl cnt hn := by
   have hc := h.tab.cap
-  have out : ∀ q : W, (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36) ∨ InT q ∨ q = 68719478024 ∨ q = 68719478144 ∨ q = 68719476744 → m' q = m q := fun q hq => hf q fun c => by
+  have out : ∀ q : W, (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 32) ∨ InT q ∨ q = 68719478024 ∨ q = 68719478144 ∨ q = 68719476744 → m' q = m q := fun q hq => hf q fun c => by
     have e0 : (68719478024 : W).toNat = 68719478024 := rfl
     have e1 : (68719478144 : W).toNat = 68719478144 := rfl
     have e2 : (68719476744 : W).toNat = 68719476744 := rfl
-    have hq' : (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36) ∨ InT q ∨ q.toNat = 68719478024 ∨ q.toNat = 68719478144 ∨ q.toNat = 68719476744 := by
+    have hq' : (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 32) ∨ InT q ∨ q.toNat = 68719478024 ∨ q.toNat = 68719478144 ∨ q.toNat = 68719476744 := by
       rcases hq with q | q | rfl | rfl | rfl
       · exact .inl q
       · exact .inr (.inl q)
@@ -87,26 +87,26 @@ theorem _root_.ConPanqueque.Lift.Nd.NdS.out (hA : DomAll C) {m m' : W → W} {sl
     · omega
   have k : ∀ i, i < cnt → Nd.keyOf m' i = Nd.keyOf m i := fun i hi => by
     have hid := nid_nat (n := i) (by omega)
-    have a0 := (node_ad (N := nid i) (by omega)).1; have a1 := w1A_toNat (N := nid i) (by omega)
+    have a1 := w1A_toNat (N := nid i) (by omega)
     unfold Nd.keyOf; rw [out _ (.inl (by omega)), out _ (.inl (by omega))]
   exact ⟨⟨h.tab.congr k, fun j hj => (sl_same hA (fun q hq => out q (.inr (.inl hq))) hj).trans (h.rd j hj), h.hn28, (out _ (.inr (.inr (.inl rfl)))).trans h.hnc⟩, fun i i0 hi => by rw [k i hi]; exact h.ch i i0 hi, h.pos, h.h20,
     (out _ (.inr (.inr (.inr (.inl rfl))))).trans h.lim, h.le, (out _ (.inr (.inr (.inr (.inr rfl))))).trans h.nd⟩
 
 /-- **A step of the parameters' sets** between two lines. -/
-theorem FInv.pvset (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) {cnt : Nat} {ps : Nat → List W} {n P : Nat} {sl : Nat → W} {hn : Nat} (hb : B = 2 ^ 31 + cnt) (hM : NdM C s.mem fs.atoms env cnt ps n P sl hn)
+theorem FInv.pvset (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) {cnt : Nat} {ps : Nat → List W} {n P : Nat} {sl : Nat → W} {hn : Nat} (hb : B = 2 ^ 31 + 16 * cnt) (hM : NdM C s.mem fs.atoms env cnt ps n P sl hn)
     {ps' : Nat → List W} {n' P' : Nat} (hr : PvRes C s.mem fs.atoms ps n P s s' ps' n' P') :
     ∃ K, S.keep ≤ K ∧ FInv hctx hA hX (slotOf I.N) cmp B nnm env { S with fe := s'.mem, keep := K } Lp Rl fs.nodes.size (ty.cut nn) b s' (reN I I.N) (withNs fs fs.nodes) g l c := by
   subst hb
   have h0 : 0 < cnt := hM.t.pos
-  have c27 : cnt ≤ 2 ^ 27 := by have := h.bnd; omega
+  have c27 : cnt ≤ 117440512 := by have := h.bnd; omega
   have hreg := hA.domL.reg
   obtain ⟨cells, hp0, -⟩ := h.pre.far
-  have hF : MkF (2 ^ 31 + cnt) s.mem s'.mem := fun q hq _ _ _ _ => hr.fr q fun c => hq (.inl c)
+  have hF : MkF (2 ^ 31 + 16 * cnt) s.mem s'.mem := fun q hq _ _ _ _ => hr.fr q fun c => hq (.inl c)
   have hE := PhS.pv hA h.bB hM.e hr
   obtain ⟨K, k1, -, k3⟩ := litRep_up hreg hp0.evm.lvl.2.2 hE.kp fun q hq hn => mkF_lit c27 hF hq hn
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => hr.fr q fun c => by have := (PvOwn.ph1 c).1.num; omega
+  have mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 2 ^ 32 → s'.mem q = s.mem q := fun q q1 q2 => hr.fr q fun c => by have := (PvOwn.ph1 c).1.num; omega
   have hM' : NdM C s'.mem fs.atoms env cnt ps' n' P' sl hn := ⟨hE.st, hM.t.out hA hr.fr, fun i i0 i1 => (hM.d i i0 i1).imp fun _ => Nd.den_mem mn⟩
-  exact ⟨K, k1, h.grow0 h0 c27 hr.ffi hF hM' (Nat.le_refl _) k1 k3 (h.cano.mem mn) (fun N h1 h2 => (h.den N h1 h2).imp fun _ q => q.up c27 hF (Nat.le_refl _) (ConPanqueque.Lift.Stores.cutN_mono k1))
+  exact ⟨K, k1, h.grow0 h0 c27 hr.ffi hF hM' (Nat.le_refl _) k1 k3 (h.cano.mem mn) (fun N h1 h2 h0 => (h.den N h1 h2 h0).imp fun _ q => q.up c27 hF (Nat.le_refl _) (ConPanqueque.Lift.Stores.cutN_mono k1))
     (fun M t q _ => by obtain ⟨_, _, _, _, r⟩ := q.row; exact r.bd)⟩
 
 end

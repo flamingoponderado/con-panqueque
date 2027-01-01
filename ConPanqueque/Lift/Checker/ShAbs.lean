@@ -24,18 +24,18 @@ variable {σ : Type}
 /-! ## The text -/
 
 noncomputable def a1P (C : Ctx) (w : W) (x : List W) : PM σ SR :=
-  PM.ev (fun s => ld32 C s.mem (x.getD 4 0 <<< (4 : Nat) + 4)) fun v => if w = v then PM.pure (SR.norm (x.getD 4 0 :: x)) else g1P C w x
+  PM.ev (fun s => ld32 C s.mem (x.getD 4 0 + 4)) fun v => if w = v then PM.pure (SR.norm (x.getD 4 0 :: x)) else g1P C w x
 noncomputable def a4P (C : Ctx) (w w1 : W) (x : List W) : PM σ SR :=
-  PM.ev (fun s => ld32 C s.mem (x.getD 4 0 <<< (4 : Nat))) fun v => PM.ev (fun s => ld32 C s.mem (x.getD 4 0 <<< (4 : Nat) + 4)) fun v2 =>
+  PM.ev (fun s => ld32 C s.mem (x.getD 4 0)) fun v => PM.ev (fun s => ld32 C s.mem (x.getD 4 0 + 4)) fun v2 =>
     if ((if w = v then 1 else 0) &&& if w1 = v2 then 1 else 0 : W) = 0 then g4P C w w1 x else PM.pure (SR.norm (w :: x.getD 4 0 :: x))
 noncomputable def a5P (C : Ctx) (w w1 : W) (x : List W) : PM σ SR :=
-  PM.ev (fun s => ld32 C s.mem (x.getD 4 0 <<< (4 : Nat))) fun v => PM.ev (fun s => ld32 C s.mem (x.getD 4 0 <<< (4 : Nat) + 4)) fun v2 =>
+  PM.ev (fun s => ld32 C s.mem (x.getD 4 0)) fun v => PM.ev (fun s => ld32 C s.mem (x.getD 4 0 + 4)) fun v2 =>
     if ((if w = v then 1 else 0) &&& if w1 = v2 then 1 else 0 : W) = 0 then g5P C w w1 x else PM.pure (SR.norm (w :: x.getD 4 0 :: x))
 
 noncomputable def agP (C : Ctx) (a0 a1 : W) : PM σ W :=
   PM.ev (fun s => ld64 C s.mem 68720001128) fun v => if a0 < v then PM.pure a0 else
-    PM.ev (fun s => ld8 C s.mem (a0 <<< (4 : Nat) + 12)) fun v => ((if v = 14 then
-        PM.ev (fun s => ld32 C s.mem (214748366848 + a0 <<< (4 : Nat) + 4)) fun v => PM.ev (fun s => ld64 C s.mem 68720001032) fun v1 => if v ≤ v1 then PM.pure (SR.retv a0) else
+    PM.ev (fun s => ld8 C s.mem (a0 + 12)) fun v => ((if v = 14 then
+        PM.ev (fun s => ld32 C s.mem (246960621568 + a0 + 4)) fun v => PM.ev (fun s => ld64 C s.mem 68720001032) fun v1 => if v ≤ v1 then PM.pure (SR.retv a0) else
           PM.ev (fun s => ld64 C s.mem 68720001120) fun v2 => PM.popS List.tail ((Nm.l_sc_mk C 1 (a1 + v2 - v) 0 0).call (fun w => PM.pure (SR.retv w)) PM.throw)
       else PM.pure (SR.norm [v, a0, a1])).seqS (mwP C (mcB C (Nm.l_sc_ag C) (a1P C) (a4P C) (a5P C)))).retS
 
@@ -75,7 +75,7 @@ theorem a4_ok (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relNa
   rw [hH.app, hA.inv.nw_inj hw d1' (both c).1, hA.inv.nw_inj hw1 d2' (both c).2]; exact he
 
 theorem a5_ok (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relName) {f : Expr → Nat → Expr} (hH : Hom f) : G5Ok p R φ N X f (a5P p.C) := fun s g k e w w1 t E T B a y z hA he hE hw hw1 => by
-  have : ∃ a' b', ld32 p.C s.mem (nw e <<< (4 : Nat)) = some (nw a') ∧ ld32 p.C s.mem (nw e <<< (4 : Nat) + 4) = some (nw b') ∧ g.D a' = some T ∧ g.D b' = some B := by
+  have : ∃ a' b', ld32 p.C s.mem (nw e) = some (nw a') ∧ ld32 p.C s.mem (nw e + 4) = some (nw b') ∧ g.D a' = some T ∧ g.D b' = some B := by
     rcases hE with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · obtain ⟨-, a', b', q1, q2, q3, q4, -⟩ := hA.inv.rdLam hY.dm he; exact ⟨a', b', q1, q2, q3, q4⟩
     · obtain ⟨-, a', b', q1, q2, q3, q4, -⟩ := hA.inv.rdPi hY.dm he; exact ⟨a', b', q1, q2, q3, q4⟩
@@ -135,7 +135,7 @@ theorem sc_ag_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ 
     obtain ⟨t, fl, -, h2, -, h3, -, -, h5⟩ := hA.inv.hd hC he
     refine wp_ev h3 (wp_retS (wp_seqS (wp_ite (fun c1 => ?_) fun c1 => wp_pure ?_)))
     · obtain ⟨T, rfl⟩ : ∃ T, E = .fvar e T := by
-        have t1 : ld8 p.C s.mem (nw e <<< (4 : Nat) + 12) = some (nw 14) := by rw [h3, c1]; rfl
+        have t1 : ld8 p.C s.mem (nw e + 12) = some (nw 14) := by rw [h3, c1]; rfl
         cases E with
         | fvar i T => obtain ⟨-, rfl, -⟩ := hA.inv.rdFvar hC he; exact ⟨T, rfl⟩
         | bvar | sort | const | lit => exact nomatch hf
@@ -147,9 +147,9 @@ theorem sc_ag_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ 
       obtain ⟨o1, o2⟩ := hV.opn _ _ hA.r
       have pl := hA.inv.place (by rw [o1]; exact o2) he
       rw [o1] at pl
-      rw [nw_shl (by omega), show (214748366848 : W) = nw 214748366848 from rfl, show (4 : W) = nw 4 from rfl, nw_add, nw_add]
+      rw [show (246960621568 : W) = nw 246960621568 from rfl, show (4 : W) = nw 4 from rfl, nw_add, nw_add]
       refine wp_ev (ld32_rd hC (by omega) (by omega) (by omega)) ?_
-      rw [show 214748366848 + 2 ^ 4 * e + 4 = col e + 4 by unfold col; omega]
+      rw [show 246960621568 + e + 4 = col e + 4 by unfold col; omega]
       have e2 : ld64 p.C s.mem 68720001032 = some (nw (op.length - n)) := by rw [← hV.p _ _ hA.r]; exact ld64_nw hC (k := 68720001032) (by decide) (by decide) (by decide)
       have e3 : ld64 p.C s.mem 68720001120 = some (nw op.length) := by rw [← o1, ← hA.inv.opn.len.1]; exact ld64_nw hC (k := 68720001120) (by decide) (by decide) (by decide)
       refine wp_ev e2 (wp_ite (fun c2 => wp_pure ⟨g, e, rfl, ?_, hA, Up.refl _⟩) fun c2 => wp_ev e3 ?_)
@@ -233,11 +233,11 @@ theorem sc_abs_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ
   have hl := hA.inv.opn.len
   have ne3 := (hA.inv.lt_sn he).2.2.2.2
   have same : (∀ l ∈ E.fvarLeaves, plc g.op n l.1 = none) → ∀ s1, At p R φ N s1 g → Ans p R φ N g (absF (plc g.op n) E 0) (nw e) s1 := fun h s1 h1 => ⟨g, e, rfl, by rw [absF_none h]; exact he, h1, Up.refl _⟩
-  show wp (if (if (2290089984 : W) ≤ nw e then 0 else 1 : W) = 0 then PM.ev (fun s => ld64 p.C s.mem (nw 68720001120)) _ else PM.pure (nw e)) _ _ _
+  show wp (if (if (4160749568 : W) ≤ nw e then 0 else 1 : W) = 0 then PM.ev (fun s => ld64 p.C s.mem (nw 68720001120)) _ else PM.pure (nw e)) _ _ _
   simp only [Fd_sc_ag hctx]
   refine wp_ite (fun c0 => ?_) fun c0 => wp_pure (same (fun l hm => ?_) s hA)
   rotate_left
-  · have : ¬ N3 ≤ e := fun c => c0 (ite_eq_left (show (2290089984 : W) ≤ nw e from (nw_le (a := N3) (by omega) (by omega)).2 c))
+  · have : ¬ N3 ≤ e := fun c => c0 (ite_eq_left (show (4160749568 : W) ≤ nw e from (nw_le (a := N3) (by omega) (by omega)).2 c))
     have := (hA.inv.rows.leaf e E he l hm)
     have h3 := (hA.inv.rows.fv _ _ this.2).2 rfl; omega
   refine wp_ev (ld64_nw hC (by decide) (by decide) (by decide)) ?_

@@ -117,33 +117,16 @@ fun fe_expr_of(i) {
   return n;
 }
 
-// ---- fold positions of the released checker (the hybrid, docs/HYBRID.md).  Its fold runs over the
-// five prelude slots (Eq, Nat, Empty, False, Bool: the first record of the stream that declares the
-// name, moved there) and then the other records in stream order.  FE_RSLOT = the slot the current
-// record takes (>= 5: none), FE_PTAKEN = the slots taken, FE_NPICK = records moved so far.
-#define FE_PTAKEN (GLOB + 0x4D0)
-#define FE_NPICK  (GLOB + 0x4D8)
-#define FE_RSLOT  (GLOB + 0x4E0)
+// (names of the input that the readers look for)
 #define FE_PK_EQ    (GLOB + 0x4E8)
 #define FE_PK_EMPTY (GLOB + 0x4F0)
 #define FE_PK_FALSE (GLOB + 0x4F8)
 #define FE_PK_BOOL  (GLOB + 0x500)
-fun fe_pk(c) {
-  var t = ld64 FE_PTAKEN; var s = ld64 FE_RSLOT;
-  if c == (ld64 FE_PK_EQ) { if (t & 1) == 0 { s = 0; } }
-  if c == (ld64 G_P_NAT) { if (t & 2) == 0 { if s >+ 1 { s = 1; } } }
-  if c == (ld64 FE_PK_EMPTY) { if (t & 4) == 0 { if s >+ 2 { s = 2; } } }
-  if c == (ld64 FE_PK_FALSE) { if (t & 8) == 0 { if s >+ 3 { s = 3; } } }
-  if c == (ld64 FE_PK_BOOL) { if (t & 16) == 0 { if s >+ 4 { s = 4; } } }
-  st FE_RSLOT, s;
-  return 0;
-}
 // ---- the common part of an installed constant: fresh name, type, level-parameter names (name ids
-// at lpp), syntactic Pi arity, residual sort.  Returns the end of the type's Pi telescope.
+// at lpp), syntactic Pi arity, residual sort.
 fun fe_inst(c, kind, flags, ty, val, lpp, nlp) {
   var r = c_row(c);
   if (ld8 r) != 0 { throw Err E_FRONT; }
-  fe_pk(c);
   var lps = ll_mk(lpp, nlp, 1);
   var ar = 0; var x = ty;
   while (NTAG(x)) == N_PI { ar = ar + 1; x = NB(x); }
@@ -152,7 +135,7 @@ fun fe_inst(c, kind, flags, ty, val, lpp, nlp) {
   st8 r + 1, flags; st8 r + 2, 0;
   st32 r + 4, ty; st32 r + 8, val; st32 r + 12, lps; st32 r + 16, nlp; st32 r + 20, ar; st32 r + 24, rs;
   st8 r, kind;
-  return x;
+  return 0;
 }
 
 // ---- front door
@@ -207,17 +190,17 @@ fun fe_within(n, lpp, nlp) {
 // pool share the nodes' pages until one writes to them: with the flag in the node each worker copied
 // most of the node store.
 fun fe_deps_ok(n) {
-  var w1 = ld64 ((n << 4) + 8);
+  var w1 = ld64 (n + 8);
   if (w1 & (NF_OK << 40)) != 0 { return 1; }
-  if ld8 (FE_OKB0 + n) { return 1; }
+  if ld8 (FE_OKB0 + (n >>> 4)) { return 1; }
   st FE_OKWALK, (ld64 FE_OKWALK) + 1;
   var tag = (w1 >>> 32) & 255; var r = 0;
   if tag == N_APP {
     // (the common case: a child already known to resolve costs no call)
     var x = NA(n); r = 1;
-    if (ld8 (FE_OKB0 + x)) == 0 { r = fe_deps_ok(x); }
-    if r { x = NB(n); if (ld8 (FE_OKB0 + x)) == 0 { r = fe_deps_ok(x); } }
-    if r { st8 FE_OKB0 + n, 1; }
+    if (ld8 (FE_OKB0 + (x >>> 4))) == 0 { r = fe_deps_ok(x); }
+    if r { x = NB(n); if (ld8 (FE_OKB0 + (x >>> 4))) == 0 { r = fe_deps_ok(x); } }
+    if r { st8 FE_OKB0 + (n >>> 4), 1; }
     return r;
   }
   if tag <+ N_CONST { r = 1; }
@@ -234,40 +217,8 @@ fun fe_deps_ok(n) {
     if tag == N_STR { k = 2; }
     r = fe_lits(k);
   } }
-  if r { st8 FE_OKB0 + n, 1; }
+  if r { st8 FE_OKB0 + (n >>> 4), 1; }
   return r;
-}
-// The same byte for the nodes up to `upto`, by one pass in id order from where the last pass ended
-// (children have smaller ids, and the nodes of a record lie just below its roots in the stream), so
-// that fe_deps_ok of a record's roots finds its answer.  A pure cache: a byte is set only where
-// fe_deps_ok would set it now.  A node that does not resolve yet is left to fe_deps_ok.  No pass over
-// more than 2^22 nodes at once (a record moved far forward).
-// The pass also reads the rows of the children: the check of the record that follows needs them, and here
-// the misses overlap.  Their combination is returned only so that the reads are kept; no caller uses it.
-#define FE_OKSW (GLOB + 0x590)
-fun fe_ok_sweep(upto) {
-  var n = ld64 FE_OKSW;
-  if n <+ (N0 + 1) { n = N0 + 1; }
-  if upto <+ n { return 0; }
-  if (upto - n) >+ 0x400000 { return 0; }
-  st FE_OKSW, upto + 1;
-  var zz = 0;
-  while n <=+ upto {
-    if (ld8 (FE_OKB0 + n)) == 0 {
-      var w0 = ld64 (n << 4);
-      var tag = ld8 ((n << 4) + 12);
-      if (tag == N_APP) | (tag == N_LAM) | (tag == N_PI) {
-        zz = zz ^ (ld64 ((w0 & 0xFFFFFFFF) << 4)); zz = zz ^ (ld64 ((w0 >>> 32) << 4));
-        if ld8 (FE_OKB0 + (w0 & 0xFFFFFFFF)) { if ld8 (FE_OKB0 + (w0 >>> 32)) { st8 FE_OKB0 + n, 1; } }
-      } else {
-        var c = 0;
-        if tag == N_LET { if ld8 (FE_OKB0 + (w0 & 0xFFFFFFFF)) { if ld8 (FE_OKB0 + (w0 >>> 32)) { c = ld8 (FE_OKB0 + (NC(n))); } } }
-        if c == 0 { c = fe_deps_ok(n); }
-        if c { st8 FE_OKB0 + n, 1; } }
-    }
-    n = n + 1;
-  }
-  return zz;
 }
 // a thm / def / opaque record: kind K_THM / K_DEFN / K_OPAQUE; level parameters (export name indices)
 // at FE_SCR2.  uns: the parser declines the record (ExportC.lean `declOfF`: an unsafe opaque, a
@@ -606,7 +557,7 @@ fun fe_wintern() {
   return 0;
 }
 fun fe_init() {
-  st G_NDN, N0 + 1; st G_NAMEN, 1;
+  st G_NDN, N0 + 16; st G_NAMEN, 1;
   st FE_NNM, 1; st FE_NLV, 1; st FE_NPSET, 1; st FE_NBLOB, 1;
   st FE_BLPF, FE_BLP; st FE_NMPF, FE_NMP; st FE_REL, INB;
   st FE_NMX, 1;   // name index 0 is the anonymous name (and index 1 is still nothing)
@@ -619,7 +570,7 @@ fun fe_init() {
     if hn <+ 0x100000 { hn = 0x100000; }
     if hn >+ 0x10000000 { hn = 0x10000000; }
     st FE_NHN, hn;
-    var lim = N0 + (hn - (hn >>> 3));
+    var lim = N0 + ((hn - (hn >>> 3)) << 4);
     if lim >+ FE_NDCAP { lim = FE_NDCAP; }
     if hn == 0x10000000 { lim = FE_NDCAP; }
     st FE_NHLIM, lim; };

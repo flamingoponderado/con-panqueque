@@ -192,10 +192,10 @@ theorem occGo_wp {names : List Name} {r : Option (Nat × Nat)} : ∀ (n : Nat) {
     dsimp only [Nm.l_xo_occ_go, Nm.s_xo_occ_go]
     have leaf : occF names r t = false → x.OcP names r t 0 s := fun e => ⟨by rw [e]; rfl, x, fun _ => .refl _, rfl, hM⟩
     -- the node has parts
-    have big : ∀ {tg : W} {M13 : List W → PM σ SR} {M3 : PM σ W} {κ : List W → W → PM σ SR}, tg ≠ 3 → (tg < 4 → False) → (8 ≤ tg → tg < 12 → False) → tg ≠ 13 → ld8 C s.mem (N <<< (4 : Nat) + 12) = some tg →
+    have big : ∀ {tg : W} {M13 : List W → PM σ SR} {M3 : PM σ W} {κ : List W → W → PM σ SR}, tg ≠ 3 → (tg < 4 → False) → (8 ≤ tg → tg < 12 → False) → tg ≠ 13 → ld8 C s.mem (N + 12) = some tg →
         (∀ s2 (y : Kx V G g0 s2), (∀ k, x.Le k NoW y) → y.top = x.top → y.Oc names r → wp (κ [tg, N] 0)
           (fun o s3 => o = .norm [obw (occF names r t), 0, N ||| 5764607523034234880, tg, N] ∧ ∃ z : Kx V G g0 s3, (∀ k, x.Le k NoW z) ∧ z.top = x.top ∧ z.Oc names r) X s2) →
-        wp (PM.ev (fun x => ld8 C x.mem (N <<< (4 : Nat) + 12)) fun v => if v = 3 then M3 else if v < 4 then PM.pure 0 else ((if 8 ≤ v then if v < 12 then PM.pure (SR.retv 0) else PM.pure (SR.norm [v, N]) else PM.pure (SR.norm [v, N])).seqS fun x =>
+        wp (PM.ev (fun x => ld8 C x.mem (N + 12)) fun v => if v = 3 then M3 else if v < 4 then PM.pure 0 else ((if 8 ≤ v then if v < 12 then PM.pure (SR.retv 0) else PM.pure (SR.norm [v, N]) else PM.pure (SR.norm [v, N])).seqS fun x =>
           if x.getD 0 0 = 13 then M13 x else PM.popS List.tail ((Nm.l_tab_get C 68719482176 (x.getD 1 0 ||| 5764607523034234880)).call (fun w => if w = 0 then PM.popS (fun vs => vs.tail.tail) ((κ x w).seqS fun x =>
             ((Nm.l_tab_put C 68719482176 (x.getD 2 0) (x.getD 0 0 + 1)).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x => PM.pure (SR.retv (x.getD 0 0))) else PM.pure (SR.retv (w - 1))) PM.throw)).retS)
           (x.OcP names r t) X s := fun {tg M13 M3 κ} t0 t1 t2 t3 r1 hk => by
@@ -253,7 +253,7 @@ theorem occGo_wp {names : List Name} {r : Option (Nat × Nat)} : ∀ (n : Nat) {
         obtain ⟨a', b', -, -, l1, l2, -, l4, -, -, k2, l3⟩ := y.pkid ((y1 0).den hd) rfl
         refine wp_ev ((dm _ _ (by decide)).trans (congrArg some y3.md)) (wp_seqS ?_)
         have fin : ∀ (B : Bool) {s3 : St σ} (z : Kx V G g0 s3), (∀ k, x.Le k NoW z) → z.top = x.top → z.Oc names r → B = (r.isNone && names.contains (x.Q.fs.atoms.name S)) →
-            wp (if ([obw B, 0, N ||| 5764607523034234880, 12, N] : List W).getD 0 0 = 0 then PM.ev (fun s => ld32 C s.mem (([obw B, 0, N ||| 5764607523034234880, 12, N] : List W).getD 4 0 <<< (4 : Nat) + 4)) fun y => (Fd C Nm.prog (nm [120, 111, 95, 111, 99, 99, 95, 103, 111]) [y]).call (fun w => PM.pure (SR.norm (([obw B, 0, N ||| 5764607523034234880, 12, N] : List W).set 0 w))) PM.throw
+            wp (if ([obw B, 0, N ||| 5764607523034234880, 12, N] : List W).getD 0 0 = 0 then PM.ev (fun s => ld32 C s.mem (([obw B, 0, N ||| 5764607523034234880, 12, N] : List W).getD 4 0 + 4)) fun y => (Fd C Nm.prog (nm [120, 111, 95, 111, 99, 99, 95, 103, 111]) [y]).call (fun w => PM.pure (SR.norm (([obw B, 0, N ||| 5764607523034234880, 12, N] : List W).set 0 w))) PM.throw
               else PM.pure (SR.norm [obw B, 0, N ||| 5764607523034234880, 12, N])) (fun o s3 => o = .norm [obw (occF names r (.proj (x.Q.fs.atoms.name S) I E)), 0, N ||| 5764607523034234880, 12, N] ∧ ∃ z : Kx V G g0 s3, (∀ k, x.Le k NoW z) ∧ z.top = x.top ∧ z.Oc names r) X s3 := fun B s3 z z1 z2 z3 hB => by
           obtain ⟨-, b', -, -, -, l2, -, -, -, -, k2, l3⟩ := z.pkid ((z1 0).den hd) rfl
           refine wp_ite (fun q => ?_) fun q => wp_pure ⟨?_, z, z1, z2, z3⟩

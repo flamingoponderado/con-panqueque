@@ -141,8 +141,8 @@ theorem rd_srt (x : Kx V G g0 s) {pl : Nat} {B : BlE} (hT : x.Tab pl B) (h0 : 0 
     (hk : ∀ s' (y : Kx V G g0 s'), x.Le x.top SrZ y → y.Lv (s'.mem 292057776224) (B.srt ns) → (s'.mem 292057776232 = if Level.isEquiv (B.srt ns) .zero = true then 1 else 0) → wp (R [p, nw B.np, nw B.rcs.length, nw B.cts.length, nw B.tys.length]) Q X s') :
     wp (PM.ev (fun s => ld32 C s.mem (292058824704 + 0 <<< (6 : Nat) + 12)) fun v => PM.ev (fun s => ld32 C s.mem (292058824704 + 0 <<< (6 : Nat) + 4)) fun v_5 =>
       ((Nm.l_xo_strip C 6 ([p, nw B.np, nw B.rcs.length, nw B.cts.length, nw B.tys.length].getD 1 0 + v) v_5 0).call (fun w => PM.popS (fun vs => vs.tail.tail)
-        ((if w = 0 then PM.pure (SR.norm (0 :: w :: [p, nw B.np, nw B.rcs.length, nw B.cts.length, nw B.tys.length])) else PM.ev (fun s => ld8 C s.mem (w <<< (4 : Nat) + 12)) fun y =>
-            if y = 2 then PM.ev (fun x => ld32 C x.mem (w <<< (4 : Nat))) fun v => PM.pure (SR.norm (v :: w :: [p, nw B.np, nw B.rcs.length, nw B.cts.length, nw B.tys.length])) else PM.pure (SR.norm (0 :: w :: [p, nw B.np, nw B.rcs.length, nw B.cts.length, nw B.tys.length]))).seqS fun x =>
+        ((if w = 0 then PM.pure (SR.norm (0 :: w :: [p, nw B.np, nw B.rcs.length, nw B.cts.length, nw B.tys.length])) else PM.ev (fun s => ld8 C s.mem (w + 12)) fun y =>
+            if y = 2 then PM.ev (fun x => ld32 C x.mem (w)) fun v => PM.pure (SR.norm (v :: w :: [p, nw B.np, nw B.rcs.length, nw B.cts.length, nw B.tys.length])) else PM.pure (SR.norm (0 :: w :: [p, nw B.np, nw B.rcs.length, nw B.cts.length, nw B.tys.length]))).seqS fun x =>
           PM.upd (fun x_1 => ConPanqueque.Lift.st64 C x_1 292057776224 (x.getD 0 0)) ((Fd C Nm.prog (nm [108, 118, 95, 101, 113]) [x.getD 0 0, 0]).call (fun w => PM.upd (fun x => ConPanqueque.Lift.st64 C x 292057776232 w) (PM.pure (SR.norm x))) PM.throw))) PM.throw).seqS R) Q X s := by
   have hnp := hT.npl
   obtain ⟨T, t1, t2⟩ := (hT.ty 0 h0).ty

@@ -165,7 +165,7 @@ theorem prE_wp (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV : EnvN (lvlSvc hctx 
   have hat : ArgsAt C s1.mem (wv <<< (2 : Nat)) (as.map I.V) := a2.congr fun a a1 a2 a3 => gsame a a1 (by rw [List.length_map] at a3; omega)
   have l1 : (as.map I.V).length = as.length := List.length_map _
   have a1' : ld32 C s1.mem (I.V te <<< (5 : Nat)) = some wv := by
-    have hv' : (I.V te).toNat < 2 ^ 28 := by
+    have hv' : (I.V te).toNat < 402653184 := by
       obtain ⟨cells, hp, -⟩ := h.far
       obtain ⟨S, F, hMa⟩ := hp.evm.mach
       have := hMa.st.vf.ids.V_hi te hte.1 hte.2; omega

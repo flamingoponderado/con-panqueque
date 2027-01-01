@@ -44,9 +44,9 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {A : Atoms} {B : Nat} {env
 
 /-- The nodes lie below `2^36`. -/
 theorem Den.low {m m' : W → W} (h : ∀ q : W, q.toNat < 2 ^ 36 → m' q = m q) {N : W} {t : Expr} (hd : Den C m A B N t) : Den C m' A B N t :=
-  hd.keep (.refl _) (Nat.le_refl _) fun N _ h2 _ => by
+  hd.keepA (.refl _) (Nat.le_refl _) fun N _ h2 h16 _ => by
     have hN : N.toNat < 2 ^ 32 := h2
-    obtain ⟨e0, ea⟩ := node_ad hN
+    have ea := node_ad hN
     have a12 := ea 12 (by decide); have a4 := ea 4 (by decide); have a8 := ea 8 (by decide)
     simp only [show (12 : W).toNat = 12 from rfl, show (4 : W).toNat = 4 from rfl, show (8 : W).toNat = 8 from rfl] at a12 a4 a8
     have g : ∀ q : W, q.toNat < 2 ^ 36 → m' (align8 q) = m (align8 q) := fun q hq => h _ (by rw [align8_toNat]; omega)

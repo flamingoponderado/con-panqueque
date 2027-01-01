@@ -148,7 +148,7 @@ theorem infer_val_io_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s)
     -- the head
     have hAL : (∃ a x hd, e.row = .app a x hd) ∨ ∀ a x hd, e.row ≠ .app a x hd := by
       cases e.row <;> first | exact .inl ⟨_, _, _, rfl⟩ | exact .inr fun _ _ _ q => nomatch q
-    obtain ⟨tn, htn, htn4⟩ : ∃ tn, ld8 C s.mem (I.N n <<< (4 : Nat) + 12) = some tn ∧ ((tn = 4 → ∃ a x hd, e.row = .app a x hd) ∧ (tn = 7 → ∃ a x hd, e.row = .letE a x hd)) := by
+    obtain ⟨tn, htn, htn4⟩ : ∃ tn, ld8 C s.mem (I.N n + 12) = some tn ∧ ((tn = 4 → ∃ a x hd, e.row = .app a x hd) ∧ (tn = 7 → ∃ a x hd, e.row = .letE a x hd)) := by
       cases hro : e.row with
       | lit k x =>
         rw [hro] at hrw

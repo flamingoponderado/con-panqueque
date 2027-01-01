@@ -41,7 +41,7 @@ universe w
 variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g0 : State} {s s' : St σ}
 
 /-- **The tag of a node**, against one kind. -/
-theorem Kx.vSort (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a, ld8 C s.mem (N <<< (4 : Nat) + 12) = some tg ∧ ld32 C s.mem (N <<< (4 : Nat)) = some a ∧ ((tg = 2 ∧ ∃ u, t = .sort u ∧ x.Lv a u) ∨ (tg ≠ 2 ∧ ∀ u, t ≠ .sort u)) := by
+theorem Kx.vSort (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a, ld8 C s.mem (N + 12) = some tg ∧ ld32 C s.mem N = some a ∧ ((tg = 2 ∧ ∃ u, t = .sort u ∧ x.Lv a u) ∨ (tg ≠ 2 ∧ ∀ u, t ≠ .sort u)) := by
   obtain ⟨tg, a, b, c0, r, htg, v⟩ := Den.view h
   refine ⟨_, a, r.tg, r.a, ?_⟩
   cases v with
@@ -52,7 +52,7 @@ theorem Kx.vSort (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a, 
   | bvar | lam | const | pi | app | letE | proj | fvar => exact .inr ⟨by decide, fun _ e => nomatch e⟩
 
 /-- A constant's node. -/
-theorem Kx.vConst (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a b, ld8 C s.mem (N <<< (4 : Nat) + 12) = some tg ∧ ld32 C s.mem (N <<< (4 : Nat)) = some a ∧ ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧
+theorem Kx.vConst (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a b, ld8 C s.mem (N + 12) = some tg ∧ ld32 C s.mem N = some a ∧ ld32 C s.mem (N + 4) = some b ∧
     ((tg = 3 ∧ ∃ n us, t = .const n us ∧ x.Nm a n ∧ ∃ j, b = nw j ∧ j < 2 ^ 32 ∧ j < x.Q.fs.atoms.nls ∧ x.Q.fs.atoms.lvls j = us) ∨ (tg ≠ 3 ∧ ∀ n us, t ≠ .const n us)) := by
   obtain ⟨tg, a, b, c0, r, htg, v⟩ := Den.view h
   refine ⟨_, a, b, r.tg, r.a, r.b, ?_⟩
@@ -73,7 +73,7 @@ theorem Kx.piSort (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : wp (Nm.l_
     rintro vs s1 ⟨h1, n, N', T, rfl, hT, e⟩
     obtain ⟨tg, a, b, l1, l2, l3, hv⟩ := x.vPi hT
     refine ⟨if tg = 6 then 1 else 0, ?_, fun z => ?_, fun z => ?_⟩
-    · show (ld8 C s1.mem (N' <<< (4 : Nat) + 12)).bind _ = _
+    · show (ld8 C s1.mem (N' + 12)).bind _ = _
       rw [h1.1, l1]; rfl
     · rcases hv with ⟨rfl, -⟩ | ⟨-, hv⟩
       · exact absurd z (by decide)

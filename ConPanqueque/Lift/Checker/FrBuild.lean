@@ -165,7 +165,7 @@ theorem fr_build_wp {s : St σ} (hG : Region.Dom C) (hF : ∀ a : W, a.toNat % 8
     (hfar : FarRep C s.mem I fs.vals.size cells) (hT : FarTab C s.mem I cells) (hc : FrcOK C s.mem I fs) (hh : DropOk s.ffi relName)
     (hN : NodeRep C s.mem I nn fs.nodes) {i : Nat} (hi : i < 2 ^ 32) {n : Nat} {e : NM.L2.NEnt} (hn : fs.nodes[n]? = some e)
     {vp : W} {P : List Nat} (hPv : ∀ x ∈ P, x < fs.vals.size ∧ x ≠ 0) (hPa : ArgsAt C s.mem vp (P.map I.V))
-    (hPo : (2 ^ 30 ≤ vp.toNat ∧ vp.toNat + 4 * P.length ≤ 2 ^ 34) ∨ (SSBn ≤ vp.toNat ∧ vp.toNat + 4 * P.length ≤ 148176371712)) :
+    (hPo : (6442450944 ≤ vp.toNat ∧ vp.toNat + 4 * P.length ≤ 2 ^ 34) ∨ (SSBn ≤ vp.toNat ∧ vp.toNat + 4 * P.length ≤ 148176371712)) :
     wp (Nm.l_fr_build C (nw i) vp (BitVec.ofNat 64 P.length) (I.N n)) (FrGot C s I S nn fs ty (NM.L2.frBuild n i P fs)) X s := by
   obtain ⟨-, ⟨fl, hfl, hfl'⟩, M, ⟨mw, hmw, hM⟩, hkeep⟩ := hN.row n e hn
   have hff : NM.L2.frBuild n i P fs = internF ⟨if e.lp then i else 0, trimGoI (NM.L2.Mask.ofWord M.toNat) 0 P.reverse⟩ fs := by

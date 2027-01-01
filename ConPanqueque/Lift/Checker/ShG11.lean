@@ -95,7 +95,7 @@ theorem step_inf1_rest (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG 
     refine wp_neg (show ¬ nw 7 = 14 by decide) ?_
     sk (show ¬ nw 7 = 3 by decide)
     sk (show ¬ nw 7 = 2 by decide)
-    refine wp_seqS (wp_pos (show ((if nw 7 = 5 then 1 else 0) ||| if nw 7 = 6 then 1 else 0 : W) = 0 by decide) (wp_pure ?_))
+    refine wp_pos (show BitVec.toNat (nw 7) < 64 by decide) (wp_seqS (wp_pos (show (1 : W) <<< BitVec.toNat (nw 7) &&& 96 = 0 by decide) (wp_pure ?_)))
     refine wp_seqS (wp_pos (show nw 7 = 7 from rfl) ?_)
     refine wp_callN hA.clk (fun hc => (ih _ hc).lets R op t hG _ _ e _ f hA.dc he hE) ?_
     rintro _ s1 _ ⟨g1, y, Y, rfl, y1, y2, y3, y4, -, h1, u1⟩
@@ -106,7 +106,7 @@ theorem step_inf1_rest (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG 
     refine wp_neg (show ¬ nw 8 = 14 by decide) ?_
     sk (show ¬ nw 8 = 3 by decide)
     sk (show ¬ nw 8 = 2 by decide)
-    refine wp_seqS (wp_pos (show ((if nw 8 = 5 then 1 else 0) ||| if nw 8 = 6 then 1 else 0 : W) = 0 by decide) (wp_pure ?_))
+    refine wp_pos (show BitVec.toNat (nw 8) < 64 by decide) (wp_seqS (wp_pos (show (1 : W) <<< BitVec.toNat (nw 8) &&& 96 = 0 by decide) (wp_pure ?_)))
     sk (show ¬ nw 8 = 7 by decide)
     sk (show ¬ nw 8 = 12 by decide)
     refine wp_neg (show ¬ ((if nw 8 = 8 then 1 else 0) ||| if nw 8 = 9 then 1 else 0 : W) = 0 by decide) (wp_ev (ld64_nw hC (k := 68719476792) (by decide) (by decide) (by decide)) (wp_ite (fun _ => wp_throw (bad hA)) fun q => ?_))
@@ -117,7 +117,7 @@ theorem step_inf1_rest (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG 
     refine wp_neg (show ¬ nw 9 = 14 by decide) ?_
     sk (show ¬ nw 9 = 3 by decide)
     sk (show ¬ nw 9 = 2 by decide)
-    refine wp_seqS (wp_pos (show ((if nw 9 = 5 then 1 else 0) ||| if nw 9 = 6 then 1 else 0 : W) = 0 by decide) (wp_pure ?_))
+    refine wp_pos (show BitVec.toNat (nw 9) < 64 by decide) (wp_seqS (wp_pos (show (1 : W) <<< BitVec.toNat (nw 9) &&& 96 = 0 by decide) (wp_pure ?_)))
     sk (show ¬ nw 9 = 7 by decide)
     sk (show ¬ nw 9 = 12 by decide)
     refine wp_neg (show ¬ ((if nw 9 = 8 then 1 else 0) ||| if nw 9 = 9 then 1 else 0 : W) = 0 by decide) (wp_ev (ld64_nw hC (k := 68719476792) (by decide) (by decide) (by decide)) (wp_ite (fun _ => wp_throw (bad hA)) fun q => ?_))
@@ -128,7 +128,7 @@ theorem step_inf1_rest (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG 
     refine wp_neg (show ¬ nw 10 = 14 by decide) ?_
     sk (show ¬ nw 10 = 3 by decide)
     sk (show ¬ nw 10 = 2 by decide)
-    refine wp_seqS (wp_pos (show ((if nw 10 = 5 then 1 else 0) ||| if nw 10 = 6 then 1 else 0 : W) = 0 by decide) (wp_pure ?_))
+    refine wp_pos (show BitVec.toNat (nw 10) < 64 by decide) (wp_seqS (wp_pos (show (1 : W) <<< BitVec.toNat (nw 10) &&& 96 = 0 by decide) (wp_pure ?_)))
     sk (show ¬ nw 10 = 7 by decide)
     sk (show ¬ nw 10 = 12 by decide)
     refine wp_pos (show ((if nw 10 = 8 then 1 else 0) ||| if nw 10 = 9 then 1 else 0 : W) = 0 by decide) ?_
@@ -143,7 +143,7 @@ theorem step_inf1_rest (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG 
     refine wp_neg (show ¬ nw 11 = 14 by decide) ?_
     sk (show ¬ nw 11 = 3 by decide)
     sk (show ¬ nw 11 = 2 by decide)
-    refine wp_seqS (wp_pos (show ((if nw 11 = 5 then 1 else 0) ||| if nw 11 = 6 then 1 else 0 : W) = 0 by decide) (wp_pure ?_))
+    refine wp_pos (show BitVec.toNat (nw 11) < 64 by decide) (wp_seqS (wp_pos (show (1 : W) <<< BitVec.toNat (nw 11) &&& 96 = 0 by decide) (wp_pure ?_)))
     sk (show ¬ nw 11 = 7 by decide)
     sk (show ¬ nw 11 = 12 by decide)
     refine wp_pos (show ((if nw 11 = 8 then 1 else 0) ||| if nw 11 = 9 then 1 else 0 : W) = 0 by decide) ?_
@@ -159,7 +159,7 @@ theorem step_inf1_rest (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG 
     refine wp_neg (show ¬ nw 12 = 14 by decide) ?_
     sk (show ¬ nw 12 = 3 by decide)
     sk (show ¬ nw 12 = 2 by decide)
-    refine wp_seqS (wp_pos (show ((if nw 12 = 5 then 1 else 0) ||| if nw 12 = 6 then 1 else 0 : W) = 0 by decide) (wp_pure ?_))
+    refine wp_pos (show BitVec.toNat (nw 12) < 64 by decide) (wp_seqS (wp_pos (show (1 : W) <<< BitVec.toNat (nw 12) &&& 96 = 0 by decide) (wp_pure ?_)))
     sk (show ¬ nw 12 = 7 by decide)
     refine wp_seqS (wp_pos (show nw 12 = 12 from rfl) (wp_ev (ld_top K hG hA.r) (wp_popS ?_)))
     have sU : Sb op U := ⟨hE.1, fun l q => hE.2 l (by rw [Expr.fvarLeaves]; exact q)⟩

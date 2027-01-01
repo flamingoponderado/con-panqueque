@@ -172,7 +172,7 @@ def Gh.putT (ty : Gh) (f n : Nat) (t : W) : Gh := { ty with ty := setTy ty.ty f 
 /-- **The machine after a type is entered**, from its two parts. -/
 theorem Mach.putT {m m' : W → W} (h : Mach C m I S F cells nn fs ty) {f n : Nat} {t : W} (hf : f < fs.frames.size) (hs : Stores C m' I S F cells nn fs)
     (hm : MemoFlat C AreaM I fs.frames.size nn m' fs.c.ev (setTy ty.ty f n t))
-    (ho : ∀ a : W, (2 ^ 30 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) → m' a = m a)
+    (ho : ∀ a : W, (2 ^ 32 ≤ a.toNat ∧ a.toNat < 12884901888) ∨ (313532612608 ≤ a.toNat ∧ a.toNat < 314069483520) → m' a = m a)
     (ho' : ∀ a : W, (∃ f, f < fs.frames.size ∧ a = rowF (I.F f)) ∨ AreaFC a → m' a = m a) : Mach C m' I S F cells nn fs (ty.putT f n t) :=
   { h with
     st := hs

@@ -18,12 +18,12 @@ variable {σ : Type}
 
 /-- The term in a slot is looked at. -/
 noncomputable def mkC (C : Ctx) (κ : Kd) (x : List W) : PM σ SR :=
-  PM.ev (fun s => ld64 C s.mem (x.getD 0 0 <<< (4 : Nat))) fun v =>
+  PM.ev (fun s => ld64 C s.mem (x.getD 0 0)) fun v =>
     PM.popS List.tail
       ((if v = x.getD 4 0 then
-          PM.ev (fun s => ld64 C s.mem (x.getD 0 0 <<< (4 : Nat) + nw 8)) fun y =>
-            if y &&& nw 1099511627775 = x.getD 3 0 then PM.pure (SR.retv (x.getD 0 0)) else PM.pure (SR.norm (x.getD 0 0 <<< (4 : Nat) :: x))
-        else PM.pure (SR.norm (x.getD 0 0 <<< (4 : Nat) :: x))).seqS (appN C κ))
+          PM.ev (fun s => ld64 C s.mem (x.getD 0 0 + nw 8)) fun y =>
+            if y &&& nw 1099511627775 = x.getD 3 0 then PM.pure (SR.retv (x.getD 0 0)) else PM.pure (SR.norm (x.getD 0 0 :: x))
+        else PM.pure (SR.norm (x.getD 0 0 :: x))).seqS (appN C κ))
 
 /-- One slot is looked at. -/
 noncomputable def mkB (C : Ctx) (κ : Kd) (x : List W) : PM σ SR :=
@@ -36,43 +36,46 @@ noncomputable def decP (r : W) (x : List W) : PM σ SR :=
 
 /-- The range of a projection. -/
 noncomputable def mkR2 (C : Ctx) (x : List W) : PM σ SR :=
-  if x.getD 6 0 = nw 12 then PM.ev (fun s => ld32 C s.mem (x.getD 8 0 <<< (4 : Nat) + nw 12)) fun y => PM.pure (SR.norm (x.set 0 (y >>> (16 : Nat))))
+  if x.getD 6 0 = nw 12 then PM.ev (fun s => ld32 C s.mem (x.getD 8 0 + nw 12)) fun y => PM.pure (SR.norm (x.set 0 (y >>> (16 : Nat))))
   else PM.pure (SR.norm x)
 
 /-- The range of a binder. -/
 noncomputable def mkR3 (C : Ctx) (x : List W) : PM σ SR :=
-  if ((if x.getD 6 0 = nw 5 then (1 : W) else 0) ||| if x.getD 6 0 = nw 6 then 1 else 0) = 0 then PM.pure (SR.norm x)
+  if (1 : W) <<< BitVec.toNat (x.getD 6 0) &&& 96 = 0 then PM.pure (SR.norm x)
   else
-    PM.ev (fun s => ld32 C s.mem (x.getD 7 0 <<< (4 : Nat) + nw 12)) fun v =>
-      PM.ev (fun s => ld32 C s.mem (x.getD 8 0 <<< (4 : Nat) + nw 12)) fun y =>
+    PM.ev (fun s => ld32 C s.mem (x.getD 7 0 + nw 12)) fun v =>
+      PM.ev (fun s => ld32 C s.mem (x.getD 8 0 + nw 12)) fun y =>
         PM.popS List.tail ((decP (y >>> (16 : Nat)) (x.set 0 (v >>> (16 : Nat)))).seqS fun x =>
           if x.getD 1 0 < x.getD 0 0 then PM.pure (SR.norm (x.set 1 (x.getD 0 0))) else PM.pure (SR.norm x))
+
+/-- The ranges of the terms with a binder; the kind is a number of a bit. -/
+noncomputable def mkR34 (C : Ctx) (R4 : List W → PM σ SR) (x : List W) : PM σ SR := if BitVec.toNat (x.getD 6 0) < 64 then (mkR3 C x).seqS R4 else PM.fault
 
 /-- The range of a `let`. -/
 noncomputable def mkR4 (C : Ctx) (x : List W) : PM σ SR :=
   if x.getD 6 0 = nw 7 then
-    PM.ev (fun s => ld32 C s.mem (x.getD 7 0 <<< (4 : Nat) + nw 12)) fun v =>
-      PM.ev (fun s => ld32 C s.mem (x.getD 8 0 <<< (4 : Nat) + nw 12)) fun y =>
+    PM.ev (fun s => ld32 C s.mem (x.getD 7 0 + nw 12)) fun v =>
+      PM.ev (fun s => ld32 C s.mem (x.getD 8 0 + nw 12)) fun y =>
         PM.popS List.tail
           ((if (x.set 0 (v >>> (16 : Nat))).getD 0 0 < y >>> (16 : Nat) then PM.pure (SR.norm (y >>> (16 : Nat) :: (x.set 0 (v >>> (16 : Nat))).set 0 (y >>> (16 : Nat))))
               else PM.pure (SR.norm (y >>> (16 : Nat) :: x.set 0 (v >>> (16 : Nat))))).seqS
             fun x =>
-            PM.ev (fun s => ld32 C s.mem (x.getD 10 0 <<< (4 : Nat) + nw 12)) fun y =>
+            PM.ev (fun s => ld32 C s.mem (x.getD 10 0 + nw 12)) fun y =>
               PM.popS List.tail ((decP (y >>> (16 : Nat)) x).seqS fun x => if x.getD 2 0 < x.getD 0 0 then PM.pure (SR.norm (x.set 2 (x.getD 0 0))) else PM.pure (SR.norm x)))
   else PM.pure (SR.norm x)
 
 /-- It is not there: it is made. -/
 noncomputable def mkE (C : Ctx) (κ : Kd) (x : List W) : PM σ SR :=
   PM.ev (fun x => ld64 C x.mem (nw κ.cn)) fun v =>
-    if nw (κ.lo + 8388592) ≤ v then PM.throw (nm [69, 114, 114]) 22
+    if nw (κ.lo + 134217472) ≤ v then PM.throw (nm [69, 114, 114]) 22
     else
       PM.upd (fun x_1 => st32 C x_1 (x.getD 0 0) v)
         (PM.popS (fun vs => vs.tail.tail)
           ((if x.getD 4 0 = nw 1 then
                 if nw 65535 < x.getD 5 0 + nw 1 then PM.pure (SR.norm (nw 65535 :: v :: x)) else PM.pure (SR.norm ((x.getD 5 0 + nw 1) :: v :: x))
               else PM.pure (SR.norm (0 :: v :: x))).seqS
-            fun x => (mkR2 C x).seqS fun x => (mkR3 C x).seqS fun x => (mkR4 C x).seqS fun x =>
-              finP C κ (x.getD 1 0) (x.getD 5 0) (x.getD 4 0 ||| x.getD 0 0 <<< (48 : Nat)) 1 x))
+            fun x => (mkR2 C x).seqS (mkR34 C fun x => (mkR4 C x).seqS fun x =>
+              finP C κ (x.getD 1 0) (x.getD 5 0) (x.getD 4 0 ||| x.getD 0 0 <<< (48 : Nat)) 1 x)))
 
 /-- The text of `sk_mk` and `sn_mk`. -/
 noncomputable def mkP (C : Ctx) (κ : Kd) (a0 a1 a2 a3 : W) : PM σ W :=
@@ -92,13 +95,13 @@ attribute [irreducible] mkP
 /-! ## Ranges -/
 
 /-- The cell with the range of a term, in a memory with the same rows. -/
-theorem Inv.rng_rd {p : Pm} (hC : Dm p.C) {m m' : W → W} {g : Gs} (h : Inv p m g) {a : Nat} {F : Expr} (ha : g.D a = some F) (e : m' (nw (16 * a + 8)) = m (nw (16 * a + 8))) :
-    ∃ v, ld32 p.C m' (nw a <<< (4 : Nat) + nw 12) = some v ∧ v >>> (16 : Nat) = nw (NM.rng F) := by
+theorem Inv.rng_rd {p : Pm} (hC : Dm p.C) {m m' : W → W} {g : Gs} (h : Inv p m g) {a : Nat} {F : Expr} (ha : g.D a = some F) (e : m' (nw (a + 8)) = m (nw (a + 8))) :
+    ∃ v, ld32 p.C m' (nw a + nw 12) = some v ∧ v >>> (16 : Nat) = nw (NM.rng F) := by
   obtain ⟨aa, ab, ac, at', afl, arg, aw, ar, aq, -⟩ := h.rows.row a _ ha
   have q := (h.rows.Rng ha).ad; have := aw.c; have := aw.t; have := aw.fl; have := aw.rg
-  refine ⟨_, by rw [sh4' q.1, ld32_nw hC (by omega) (by omega) (by omega), ite_eq_right (by omega)], ?_⟩
+  refine ⟨_, by rw [nw_add, ld32_nw hC (by omega) (by omega) (by omega), ite_eq_right (by omega)], ?_⟩
   refine nw_eq ?_
-  rw [show 16 * a + 12 - 4 = 16 * a + 8 by omega, BitVec.toNat_ushiftRight, hi_nat, e, aw.w2, Nat.shiftRight_eq_div_pow, ← aq]; omega
+  rw [show a + 12 - 4 = a + 8 by omega, BitVec.toNat_ushiftRight, hi_nat, e, aw.w2, Nat.shiftRight_eq_div_pow, ← aq]; omega
 
 theorem dec_wp {X : MlS → W → St σ → Prop} {s : St σ} {r : Nat} (hr : r ≤ 65535) (x : List W) : wp (decP (nw r) x) (normQ fun vs s' => vs = nw (r - 1 + r / 65535) :: x ∧ s = s') X s := by
   unfold decP
@@ -109,21 +112,18 @@ theorem dec_wp {X : MlS → W → St σ → Prop} {s : St σ} {r : Nat} (hr : r 
     rw [nw_sub (by omega) (by omega)]; congr 2; omega
   · obtain rfl := (nw_iff (b := 65535) (by omega) (by omega)).1 (Classical.not_not.1 q'); rfl
 
-theorem tag56 {t : Nat} (ht : t < 2 ^ 8) : ((if nw t = nw 5 then (1 : W) else 0) ||| if nw t = nw 6 then 1 else 0) = 0 ↔ t ≠ 5 ∧ t ≠ 6 := by
-  by_cases h5 : t = 5
-  · subst h5; rw [ite_eq_left rfl, ite_eq_right (nw_ne (by decide) (by decide) (by decide))]; exact ⟨fun c => absurd c (by decide), fun c => absurd rfl c.1⟩
-  · rw [ite_eq_right (nw_ne (by omega) (by decide) h5)]
-    by_cases h6 : t = 6
-    · subst h6; rw [ite_eq_left rfl]; exact ⟨fun c => absurd c (by decide), fun c => absurd rfl c.2⟩
-    · rw [ite_eq_right (nw_ne (by omega) (by decide) h6)]; exact ⟨fun _ => ⟨h5, h6⟩, fun _ => by decide⟩
+theorem tag56 {t : Nat} (ht : t < 64) : (1 : W) <<< BitVec.toNat (nw t) &&& 96 = 0 ↔ t ≠ 5 ∧ t ≠ 6 := by
+  rw [nw64 (by omega)]
+  have m : ∀ i : Fin 64, (1 : W) <<< i.val &&& 96 = 0 ↔ i.val ≠ 5 ∧ i.val ≠ 6 := by decide
+  exact m ⟨t, ht⟩
 
 section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {t : Nat} {K : List W → PM σ SR} {Q : SR → St σ → Prop}
 
 theorem r2_skip {x : List W} (hx : x.getD 6 0 = nw t) (ht : t < 2 ^ 8) (h : t ≠ 12) (hK : wp (K x) Q X s) : wp ((mkR2 C x).seqS K) Q X s := by
   unfold mkR2; rw [hx, ite_eq_right (nw_ne (by omega) (by decide) h)]; exact wp_seqS (wp_pure hK)
-theorem r3_skip {x : List W} (hx : x.getD 6 0 = nw t) (ht : t < 2 ^ 8) (h : t ≠ 5 ∧ t ≠ 6) (hK : wp (K x) Q X s) : wp ((mkR3 C x).seqS K) Q X s := by
-  unfold mkR3; rw [hx, ite_eq_left ((tag56 ht).2 h)]; exact wp_seqS (wp_pure hK)
+theorem r3_skip {x : List W} (hx : x.getD 6 0 = nw t) (ht : t < 64) (h : t ≠ 5 ∧ t ≠ 6) (hK : wp (K x) Q X s) : wp (mkR34 C K x) Q X s := by
+  unfold mkR34 mkR3; rw [hx, ite_eq_left (by rw [nw64 (by omega)]; exact ht), ite_eq_left ((tag56 ht).2 h)]; exact wp_seqS (wp_pure hK)
 theorem r4_skip {x : List W} (hx : x.getD 6 0 = nw t) (ht : t < 2 ^ 8) (h : t ≠ 7) (hK : wp (K x) Q X s) : wp ((mkR4 C x).seqS K) Q X s := by
   unfold mkR4; rw [hx, ite_eq_right (nw_ne (by omega) (by decide) h)]; exact wp_seqS (wp_pure hK)
 
@@ -132,7 +132,7 @@ theorem max_nw {a b : Nat} (ha : a ≤ 65535) (hb : b ≤ 65535) : (nw a < nw b 
   ⟨fun h => by rw [nw_lt (by omega) (by omega)] at h; congr 1; omega, fun h => by rw [nw_lt (by omega) (by omega)] at h; congr 1; omega⟩
 
 /-- Where the cell of a range can be read. -/
-def RgAt (C : Ctx) (s : St σ) (a : Nat) (r : Nat) : Prop := r ≤ 65535 ∧ ∃ v, ld32 C s.mem (nw a <<< (4 : Nat) + nw 12) = some v ∧ v >>> (16 : Nat) = nw r
+def RgAt (C : Ctx) (s : St σ) (a : Nat) (r : Nat) : Prop := r ≤ 65535 ∧ ∃ v, ld32 C s.mem (nw a + nw 12) = some v ∧ v >>> (16 : Nat) = nw r
 
 variable {a b c ra rb rc : Nat} {q0 q1 q2 q3 q4 q5 : W}
 
@@ -145,12 +145,12 @@ theorem r2_do (hb : RgAt C s b rb) (hK : wp (K [nw rb, q1, q2, q3, q4, q5, nw 12
   rw [e2]; exact hK
 
 theorem r3_do (ht : t = 5 ∨ t = 6) (ha : RgAt C s a ra) (hb : RgAt C s b rb) (hK : wp (K [nw (max ra (rb - 1 + rb / 65535)), q1, q2, q3, q4, q5, nw t, nw a, nw b, nw c]) Q X s) :
-    wp ((mkR3 C [q0, q1, q2, q3, q4, q5, nw t, nw a, nw b, nw c]).seqS K) Q X s := by
+    wp (mkR34 C K [q0, q1, q2, q3, q4, q5, nw t, nw a, nw b, nw c]) Q X s := by
   obtain ⟨l1, v, e1, e2⟩ := ha
   obtain ⟨l2, w, e3, e4⟩ := hb
-  unfold mkR3
+  unfold mkR34 mkR3
   simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
-  rw [ite_eq_right fun c => by have := (tag56 (by omega)).1 c; omega]
+  rw [ite_eq_left (by rw [nw64 (by omega)]; omega), ite_eq_right fun c => by have := (tag56 (by omega)).1 c; omega]
   refine wp_seqM (fun vs s' => vs = [nw (max ra (rb - 1 + rb / 65535)), q1, q2, q3, q4, q5, nw t, nw a, nw b, nw c] ∧ s = s') ?_ (by rintro _ _ ⟨rfl, rfl⟩; exact hK)
   refine wp_ev e1 (wp_ev e3 (wp_popS ?_))
   rw [e2, e4]
@@ -188,19 +188,21 @@ theorem r4_do (ha : RgAt C s a ra) (hb : RgAt C s b rb) (hc : RgAt C s c rc) (hK
   · rw [hm.2 q]; rfl
 end
 
+theorem Rd.t64 {D : Nat → Option Expr} {A : Atoms} {n t a b c : Nat} {e : Expr} (h : Rd D A n t a b c e) : t < 64 := by cases h <;> decide
+
 /-- **The range that the text computes is the term's.** -/
-theorem rng_wp {C : Ctx} {X : MlS → W → St σ → Prop} {D : Nat → Option Expr} {A : Atoms} {s : St σ} (hrd : ∀ k F, D k = some F → RgAt C s k (NM.rng F)) {n t a b c : Nat} {e : Expr} (ht : t < 2 ^ 8) (h4 : t ≠ 4) (ha : a < 2 ^ 32)
+theorem rng_wp {C : Ctx} {X : MlS → W → St σ → Prop} {D : Nat → Option Expr} {A : Atoms} {s : St σ} (hrd : ∀ k F, D k = some F → RgAt C s k (NM.rng F)) {n t a b c : Nat} {e : Expr} (ht : t < 2 ^ 8) (h64 : t < 64) (h4 : t ≠ 4) (ha : a < 2 ^ 32)
     (hr : Rd D A n t a b c e) (v q2 q3 q4 q5 : W) {Q : SR → St σ → Prop} {K : List W → PM σ SR} (hK : wp (K [nw (NM.rng e), v, q2, q3, q4, q5, nw t, nw a, nw b, nw c]) Q X s) :
     wp ((if nw t = nw 1 then
             if nw 65535 < nw a + nw 1 then PM.pure (SR.norm [nw 65535, v, q2, q3, q4, q5, nw t, nw a, nw b, nw c]) else PM.pure (SR.norm [nw a + nw 1, v, q2, q3, q4, q5, nw t, nw a, nw b, nw c])
           else PM.pure (SR.norm [0, v, q2, q3, q4, q5, nw t, nw a, nw b, nw c])).seqS
-        fun x => (mkR2 C x).seqS fun x => (mkR3 C x).seqS fun x => (mkR4 C x).seqS K) Q X s := by
+        fun x => (mkR2 C x).seqS (mkR34 C fun x => (mkR4 C x).seqS K)) Q X s := by
   have z : NM.rng e = 0 → t ≠ 1 → t ≠ 5 → t ≠ 6 → t ≠ 7 → t ≠ 12 → wp ((if nw t = nw 1 then
             if nw 65535 < nw a + nw 1 then PM.pure (SR.norm [nw 65535, v, q2, q3, q4, q5, nw t, nw a, nw b, nw c]) else PM.pure (SR.norm [nw a + nw 1, v, q2, q3, q4, q5, nw t, nw a, nw b, nw c])
           else PM.pure (SR.norm [0, v, q2, q3, q4, q5, nw t, nw a, nw b, nw c])).seqS
-        fun x => (mkR2 C x).seqS fun x => (mkR3 C x).seqS fun x => (mkR4 C x).seqS K) Q X s := fun e0 t1 t5 t6 t7 t12 => by
+        fun x => (mkR2 C x).seqS (mkR34 C fun x => (mkR4 C x).seqS K)) Q X s := fun e0 t1 t5 t6 t7 t12 => by
     rw [ite_eq_right (nw_ne (by omega) (by decide) t1)]
-    refine wp_seqS (wp_pure (r2_skip rfl ht t12 (r3_skip rfl ht ⟨t5, t6⟩ (r4_skip rfl ht t7 ?_))))
+    refine wp_seqS (wp_pure (r2_skip rfl ht t12 (r3_skip rfl h64 ⟨t5, t6⟩ (r4_skip rfl ht t7 ?_))))
     rw [e0] at hK; exact hK
   have k0 : ∀ t, t < 2 ^ 8 → t ≠ 1 → ∀ {Q : SR → St σ → Prop} {K : List W → PM σ SR}, wp (K [0, v, q2, q3, q4, q5, nw t, nw a, nw b, nw c]) Q X s → wp ((if nw t = nw 1 then
             if nw 65535 < nw a + nw 1 then PM.pure (SR.norm [nw 65535, v, q2, q3, q4, q5, nw t, nw a, nw b, nw c]) else PM.pure (SR.norm [nw a + nw 1, v, q2, q3, q4, q5, nw t, nw a, nw b, nw c])
@@ -211,16 +213,16 @@ theorem rng_wp {C : Ctx} {X : MlS → W → St σ → Prop} {D : Nat → Option 
   | bvar =>
     rw [ite_eq_left rfl, nw_add]
     refine wp_seqS (wp_ite (fun q => wp_pure ?_) fun q => wp_pure ?_)
-    · refine r2_skip (t := 1) rfl ht (by decide) (r3_skip (t := 1) rfl ht (by decide) (r4_skip (t := 1) rfl ht (by decide) ?_))
+    · refine r2_skip (t := 1) rfl ht (by decide) (r3_skip (t := 1) rfl (by decide) (by decide) (r4_skip (t := 1) rfl ht (by decide) ?_))
       have q := (nw_lt (by omega) (by omega)).1 q
       rwa [show NM.rng (.bvar a) = 65535 by show min (a + 1) 65535 = _; omega] at hK
-    · refine r2_skip (t := 1) rfl ht (by decide) (r3_skip (t := 1) rfl ht (by decide) (r4_skip (t := 1) rfl ht (by decide) ?_))
+    · refine r2_skip (t := 1) rfl ht (by decide) (r3_skip (t := 1) rfl (by decide) (by decide) (r4_skip (t := 1) rfl ht (by decide) ?_))
       rw [nw_lt (by omega) (by omega)] at q
       rwa [show NM.rng (.bvar a) = a + 1 by show min (a + 1) 65535 = _; omega] at hK
   | lam h1 h2 _ _ => exact k0 5 ht (by decide) (r2_skip (t := 5) rfl ht (by decide) (r3_do (.inl rfl) (hrd _ _ h1) (hrd _ _ h2) (r4_skip (t := 5) rfl ht (by decide) hK)))
   | pi h1 h2 _ _ => exact k0 6 ht (by decide) (r2_skip (t := 6) rfl ht (by decide) (r3_do (.inr rfl) (hrd _ _ h1) (hrd _ _ h2) (r4_skip (t := 6) rfl ht (by decide) hK)))
-  | letE h1 h2 h3 _ _ _ => exact k0 7 ht (by decide) (r2_skip (t := 7) rfl ht (by decide) (r3_skip (t := 7) rfl ht (by decide) (r4_do (hrd _ _ h1) (hrd _ _ h2) (hrd _ _ h3) hK)))
-  | proj _ h1 _ => exact k0 12 ht (by decide) (r2_do (hrd _ _ h1) (r3_skip (t := 12) rfl ht (by decide) (r4_skip (t := 12) rfl ht (by decide) hK)))
+  | letE h1 h2 h3 _ _ _ => exact k0 7 ht (by decide) (r2_skip (t := 7) rfl ht (by decide) (r3_skip (t := 7) rfl (by decide) (by decide) (r4_do (hrd _ _ h1) (hrd _ _ h2) (hrd _ _ h3) hK)))
+  | proj _ h1 _ => exact k0 12 ht (by decide) (r2_do (hrd _ _ h1) (r3_skip (t := 12) rfl (by decide) (by decide) (r4_skip (t := 12) rfl ht (by decide) hK)))
   | _ => exact z rfl (by decide) (by decide) (by decide) (by decide) (by decide)
 
 /-! ## The function -/
@@ -231,11 +233,11 @@ theorem mk_wp {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) {κ : K
     wp (mkP p.C κ (nw t) (nw a) (nw b) (nw c)) (MkN p s g E) X s := by
   have hC := hY.dm
   obtain ⟨t8, t1, t2, h8, h1, h2, l8, l1, l2, c8, c1, c2, n1, n2, n3, o1, o2⟩ := hi.ok.facts
-  obtain ⟨e1, x1, x2, -, -⟩ := h.nxt hi
+  obtain ⟨e1, x1, x2, -, -, x3⟩ := h.nxt hi
   obtain ⟨bits, b1, b2, b3, b4⟩ := (h.hsh hi).ex
   have hp : 2 ^ bits ≤ 2 ^ 27 := Nat.pow_le_pow_right (by decide) b2
-  have hit : ∀ n, κ.lo < n → n < nx → s.mem (nw (16 * n)) = nw (a + 2 ^ 32 * b) → s.mem (nw (16 * n + 8)) &&& nw 1099511627775 = nw (c + 2 ^ 32 * t) → g.D n = some (E n) := fun n q1 q2 q3 q4 => by
-    obtain ⟨e, a', b', c', t', rg', r1, r2, r3, r4⟩ := h.look hi q1 q2
+  have hit : ∀ n, κ.lo < n → n < nx → n % 16 = 0 → s.mem (nw n) = nw (a + 2 ^ 32 * b) → s.mem (nw (n + 8)) &&& nw 1099511627775 = nw (c + 2 ^ 32 * t) → g.D n = some (E n) := fun n q1 q2 q0 q3 q4 => by
+    obtain ⟨e, a', b', c', t', rg', r1, r2, r3, r4⟩ := h.look hi q1 q2 q0
     have := r3.a; have := r3.b; have := r3.c; have := r3.t; have := r3.rg
     rw [nw_eq r3.w1] at q3
     obtain ⟨rfl, rfl⟩ := pair_inj r3.a r3.b ha hb q3
@@ -267,10 +269,10 @@ theorem mk_wp {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) {κ : K
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     refine wp_ev (ld64_nw hC c8 c1 (by omega)) ?_
     rw [e1]
-    generalize hbd : κ.lo + 8388592 = bd
+    generalize hbd : κ.lo + 134217472 = bd
     refine wp_ite (fun _ => wp_throw (hY.ex' h hf _ rfl hf1)) fun hx => ?_
-    have hx : nx < κ.lo + 8388592 := by
-      by_cases c : nx < κ.lo + 8388592
+    have hx : nx < κ.lo + 134217472 := by
+      by_cases c : nx < κ.lo + 134217472
       · exact c
       · exact absurd ((nw_le (by omega) (by omega)).2 (by omega)) hx
     refine wp_upd (st32_w hC _ (by omega) (by omega) (by omega)) (wp_popS ?_)
@@ -278,7 +280,7 @@ theorem mk_wp {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) {κ : K
       have := h.rows.Rng hk; unfold Rng at this
       exact ⟨NM.rng_le F, h.rng_rd hC hk (w32_ne _ (by omega) (by omega) (by omega))⟩
     have hrg := NM.rng_le (E nx)
-    refine rng_wp hrd ht h4 ha hr (nw nx) _ _ _ _ ?_
+    refine rng_wp hrd ht hr.t64 h4 ha hr (nw nx) _ _ _ _ ?_
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     rw [← hk1, w2_or hc ht (by omega)]
     refine (fin_wp (i := 1) (x := [nw (NM.rng (E nx)), nw nx, nw (κ.T + 4 * j), hs, nw (c + 2 ^ 32 * t), k0, nw t, nw a, nw b, nw c]) (t := t) (rg := NM.rng (E nx)) (E := E) hY hi h
@@ -290,11 +292,11 @@ theorem mk_wp {p : Pm} {X : MlS → W → St σ → Prop} (hY : Hyp p X) {κ : K
     show wp (mkC p.C κ [nw n, nw (κ.T + 4 * j), hs, k1, k0, nw t, nw a, nw b, nw c]) _ X _
     unfold mkC
     simp only [List.getD_cons_zero, List.getD_cons_succ]
-    rw [nw_shl (by omega), nw_add, show 2 ^ 4 * n = 16 * n by omega]
-    refine wp_ev (ld64_nw hC (by omega) (by omega) (by omega)) (wp_popS (wp_seqI (fun vs s' => vs = [nw (16 * n), nw n, nw (κ.T + 4 * j), hs, k1, k0, nw t, nw a, nw b, nw c] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ?_))
+    rw [nw_add]
+    refine wp_ev (ld64_nw hC (by omega) (by omega) (by omega)) (wp_popS (wp_seqI (fun vs s' => vs = [nw n, nw n, nw (κ.T + 4 * j), hs, k1, k0, nw t, nw a, nw b, nw c] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ?_))
     · refine wp_ite (fun q1 => ?_) fun _ => wp_pure ⟨rfl, rfl, hf1⟩
       refine wp_ev (ld64_nw hC (by omega) (by omega) (by omega)) (wp_ite (fun q2 => wp_pure ?_) fun _ => wp_pure ⟨rfl, rfl, hf1⟩)
-      exact MkN.same h (hit n r1 r2 (q1.trans hk0.symm) (q2.trans hk1.symm)) rfl hf1
+      exact MkN.same h (hit n r1 r2.1 r2.2 (q1.trans hk0.symm) (q2.trans hk1.symm)) rfl hf1
     · rintro _ ⟨m2, c2', f2⟩ ⟨rfl, hm2, hf2⟩
       obtain rfl : m2 = s.mem := hm2
       unfold appN

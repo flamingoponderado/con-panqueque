@@ -58,7 +58,7 @@ theorem TabZ.num {q : W} (h : TabZ q) : (68719483072 ≤ q.toNat ∧ q.toNat < 6
 
 /-- **What the tests do to the memory.** -/
 def ChkStep (m m' : W → W) : Prop := ∀ q, ¬ DepC q → ¬ TabZ q →
-  m' q = m q ∨ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 36507222016 ∧ q.toNat % 16 = 8 ∧ m' q = m q ||| okB)
+  m' q = m q ∨ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 4026531840 ∧ q.toNat % 16 = 8 ∧ m' q = m q ||| okB)
 
 theorem ChkStep.refl (m : W → W) : ChkStep m m := fun _ _ _ => .inl rfl
 
@@ -94,7 +94,7 @@ theorem Den.chk (hD : DomAll C) {m m' : W → W} (h : ChkStep m m') {N : W} {t :
   exact ⟨fun hd => (hd.low h2).back hD h1, fun hd => (hd.step hD h1).low fun q hq => (h2 q hq).symm⟩
 
 /-- `NF_FV` marks the nodes with a free variable below. -/
-def FvC (C : Ctx) (m : W → W) (A : Atoms) (B : Nat) : Prop := ∀ N t, Den C m A B N t → ∀ v, ld8 C m (N <<< (4 : Nat) + 13) = some v → (v &&& 4 = 0 ↔ t.hasFvar = false)
+def FvC (C : Ctx) (m : W → W) (A : Atoms) (B : Nat) : Prop := ∀ N t, Den C m A B N t → ∀ v, ld8 C m (N + 13) = some v → (v &&& 4 = 0 ↔ t.hasFvar = false)
 
 /-- **The front end's memory, as the tests need it.** -/
 structure FrS (C : Ctx) (m : W → W) (A : Atoms) (B : Nat) (env : Env) : Prop where
@@ -112,15 +112,15 @@ theorem IdA.chk {m m' : W → W} (h : ChkStep m m') {p : W} {L : List W} (hL : I
   have := ad4_toNat (p := p) (i := i) (by omega)
   exact (ld32_congr (by omega) (h.out (by rw [align8_toNat]; omega) (by rw [align8_toNat]; omega) (by unfold OkT; rw [align8_toNat]; omega))).trans (hL.2 i hi)
 
-theorem ParC.chk (hD : DomAll C) {m m' : W → W} (h : ChkStep m m') (hB : B ≤ 2281701376) (hP : ParC C m A B) : ParC C m' A B := by
+theorem ParC.chk (hD : DomAll C) {m m' : W → W} (h : ChkStep m m') (hB : B ≤ 4026531840) (hP : ParC C m A B) : ParC C m' A B := by
   intro N t hd
   obtain ⟨_, _, _, _, r, -⟩ := hd.view
-  have hN := r.hi; have hN' := r.bd
+  have hN := r.hi; have hN' := r.bd; have h16 := r.al
   obtain ⟨v, h1, h0, h2, h3⟩ := hP N t ((Den.chk hD h).1 hd)
   have cg : ∀ {q w : W}, q.toNat % 4 = 0 → 68719483784 ≤ q.toNat → q.toNat < 179048546304 → (q.toNat < 120259084288 ∨ 120393302016 ≤ q.toNat) → ld32 C m q = some w → ld32 C m' q = some w := fun h4 a b c e =>
     (ld32_congr h4 (h.out (by rw [align8_toNat]; omega) (by rw [align8_toNat]; omega) (by unfold OkT; rw [align8_toNat]; omega))).trans e
-  have e1 : (110595407872 + N <<< (2 : Nat) : W).toNat = 110595407872 + 4 * N.toNat := by
-    rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, show (110595407872 : W).toNat = 110595407872 from rfl]; omega
+  have e1 : (118648471552 + N >>> (2 : Nat) : W).toNat = 118648471552 + N.toNat / 4 := by
+    rw [BitVec.toNat_add, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, show (118648471552 : W).toNat = 118648471552 from rfl]; omega
   have hv := ld32_lt (by omega) h1
   refine ⟨v, cg (by omega) (by omega) (by omega) (by omega) h1, h0, h2, fun q => ?_⟩
   obtain ⟨o, n, L, g1, g2, g3, g6, g4, g5⟩ := h3 q
@@ -143,9 +143,9 @@ theorem ChkStep.w1 {m m' : W → W} (h : ChkStep m m') {N : W} (h2 : N.toNat < 2
 theorem RngC.chk (hD : DomAll C) {m m' : W → W} (h : ChkStep m m') (hR : RngC C m A B) : RngC C m' A B := by
   intro N t hd w hw
   obtain ⟨_, _, _, _, r, -⟩ := hd.view
-  have dw := (dom_w1 hD r.lo r.hi).1
-  obtain ⟨-, -, -, a1, -⟩ := row_rd (C := C) m' r.hi dw
-  obtain ⟨-, -, -, a2, -⟩ := row_rd (C := C) m r.hi dw
+  have dw := (dom_w1 hD r.lo r.hi r.al).1
+  obtain ⟨-, -, -, a1, -⟩ := row_rd (C := C) m' r.hi r.al dw
+  obtain ⟨-, -, -, a2, -⟩ := row_rd (C := C) m r.hi r.al dw
   have := hR N t ((Den.chk hD h).1 hd) _ a2
   have e : w >>> (16 : Nat) = BitVec.ofNat 64 ((m (w1A N)).toNat / 2 ^ 32) >>> (16 : Nat) := by
     rw [Option.some.inj (hw.symm.trans a1)]
@@ -160,9 +160,9 @@ theorem RngC.chk (hD : DomAll C) {m m' : W → W} (h : ChkStep m m') (hR : RngC 
 theorem FvC.chk (hD : DomAll C) {m m' : W → W} (h : ChkStep m m') (hF : FvC C m A B) : FvC C m' A B := by
   intro N t hd v hv
   obtain ⟨_, _, _, _, r, -⟩ := hd.view
-  have dw := (dom_w1 hD r.lo r.hi).1
-  obtain ⟨-, a1, -⟩ := row_rd (C := C) m' r.hi dw
-  obtain ⟨-, a2, -⟩ := row_rd (C := C) m r.hi dw
+  have dw := (dom_w1 hD r.lo r.hi r.al).1
+  obtain ⟨-, a1, -⟩ := row_rd (C := C) m' r.hi r.al dw
+  obtain ⟨-, a2, -⟩ := row_rd (C := C) m r.hi r.al dw
   refine Iff.trans ?_ (hF N t ((Den.chk hD h).1 hd) _ a2)
   rw [Option.some.inj (hv.symm.trans a1)]
   have key : ∀ x : W, BitVec.ofNat 64 (x.toNat / 2 ^ 40 % 256) &&& 4 = 0 ↔ x.toNat / 2 ^ 42 % 2 = 0 := fun x => by
@@ -294,7 +294,7 @@ theorem term_syn_core (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomAll C) (hK : Lit
   refine wp_ite (fun q1 => ?_) fun _ => wp_pure (bad h1 (by decide))
   have hd1 := (Den.chk hD h1.2.1).2 hd
   obtain ⟨_, _, _, _, r, -⟩ := hd1.view
-  obtain ⟨-, r13, -⟩ := row_rd (C := C) s1.mem r.hi (dom_w1 hD r.lo r.hi).1
+  obtain ⟨-, r13, -⟩ := row_rd (C := C) s1.mem r.hi r.al (dom_w1 hD r.lo r.hi r.al).1
   refine wp_ev r13 (wp_ite (fun q2 => ?_) fun _ => wp_pure (bad h1 (by decide)))
   have g2 := (h1.2.2.1.fv N t hd1 _ r13).1 q2
   refine wp_popS (wp_seqS (wp_call ((within_tst (s := s1.dec) h1.2.2.1 hd1 (hL _ h1.2.1) hn).imp (fun w' s2 h2 => wp_pure (show wp _ _ _ _ from ?_)) fun _ _ _ x => wp_throw x)))
@@ -386,7 +386,7 @@ theorem hdr_syn_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomAll C) (hK : LitK A
   nrm
   refine wp_ite (fun q2 => ?_) fun _ => wp_throw (hE _ _)
   obtain ⟨_, _, _, _, r, -⟩ := hd2.view
-  obtain ⟨-, r13, -⟩ := row_rd (C := C) s2.mem r.hi (dom_w1 hD r.lo r.hi).1
+  obtain ⟨-, r13, -⟩ := row_rd (C := C) s2.mem r.hi r.al (dom_w1 hD r.lo r.hi r.al).1
   refine wp_ev r13 (wp_ite (fun q3 => ?_) fun _ => wp_throw (hE _ _))
   have g3 := (h2'.2.2.1.fv N t hd2 _ r13).1 q3
   refine wp_seqS (wp_call ((within_tst (s := s2.dec) h2'.2.2.1 hd2 (hL.chk h2'.2.1).ids hL.len).imp (fun w' s3 h3 => wp_pure (show wp _ _ _ _ from ?_)) fun _ _ _ x => wp_throw x))

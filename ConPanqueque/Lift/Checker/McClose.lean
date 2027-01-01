@@ -104,9 +104,18 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
   {hD : DomL C} {hX : ∀ s, X (nm [69, 114, 114]) 11 s} {T : RestSvc σ (lvlSvc hctx hD hX slot S).A} {ty ty1 : Gh} {b b1 b' kb : W} {s s1 s' : St σ} {I I1 : IdMap} {fs fs1 : State}
   {Sx : Nat → NM.L2.Steps} {N v0 : Nat}
 
+/-- The mask word of a node is at a multiple of 4. -/
+theorem EPre.mask4 (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {a : Nat} (ha : a < fs.nodes.size) : (I.N a >>> (2 : Nat) + 536870912).toNat % 4 = 0 := by
+  obtain ⟨cells, hp, -⟩ := h.far
+  have h1 : a < nn := by rw [← hp.evm.nod.sz]; exact ha
+  have h2 := hp.evm.nod.al a h1
+  obtain ⟨S, F, hM⟩ := hp.evm.mach
+  have h3 := hM.st.vf.ids.N_lt a h1
+  rw [(node_addr h3).1]; omega
+
 /-- **The mask word of a node**, as it is read. -/
 theorem EPre.maskW (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {a : Nat} (ha : a < fs.nodes.size) :
-    ∃ w M, ld32 C s.mem (I.N a <<< (2 : Nat)) = some w ∧ MskW (absN fs.atoms fs.nodes a) M ∧ ((¬ 2147483647 < w ∧ M = w) ∨
+    ∃ w M, ld32 C s.mem (I.N a >>> (2 : Nat) + 536870912) = some w ∧ MskW (absN fs.atoms fs.nodes a) M ∧ ((¬ 2147483647 < w ∧ M = w) ∨
       (2147483647 < w ∧ ld64 C s.mem (140660178944 + (w >>> (1 : Nat) &&& 536870911) <<< (3 : Nat)) = some M)) := by
   obtain ⟨cells, hp, -⟩ := h.far
   obtain ⟨e, he⟩ : ∃ e, fs.nodes[a]? = some e := ⟨_, Array.getElem?_eq_getElem ha⟩
@@ -484,7 +493,7 @@ theorem close_w (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hctx 
   have hin : ii < fs.atoms.nin := hy'.nin hwf
   have hsz : a < nn := by rw [← hP.nsz.1]; exact ha
   have hNa := hP.N32 (n := a) hsz
-  obtain ⟨wr, wr1, wr2⟩ : ∃ w, ld32 C s.mem (I.N a <<< (4 : Nat) + 12) = some w ∧ w >>> (16 : Nat) = nw (NM.rng (absN fs.atoms fs.nodes a)) := by
+  obtain ⟨wr, wr1, wr2⟩ : ∃ w, ld32 C s.mem (I.N a + 12) = some w ∧ w >>> (16 : Nat) = nw (NM.rng (absN fs.atoms fs.nodes a)) := by
     obtain ⟨cells, hp, -⟩ := hP.far
     obtain ⟨w, w1, w2⟩ := hp.evm.nod.rng a hsz
     exact ⟨w, w1, w2 _⟩
@@ -520,7 +529,7 @@ theorem close_w (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hctx 
     rcases w2 with ⟨q1, rfl⟩ | ⟨-, q2⟩
     · have := hMw.ovf; rw [ho] at this
       have := decide_eq_true_iff.mp this.symm
-      have h32 := ld32_lt (by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, hm2.ext.N]; omega) w1; omega
+      have h32 := ld32_lt (hm3.pre.pre.mask4 ha2) w1; omega
     · exact q2
   refine wp_ev (by exact w1) (wp_ev (by exact w2) (wp_popS (wp_seqS ?_)))
   refine wp_while (fun vs s4 => ∃ (k : Nat) (ty4 : Gh) (I4 : IdMap) (fs4 : State) (g : Nat) (gr : FRec), vs = [Mw, wf, I4.F g, nw ii, nw k, I.N a, y] ∧ k < 65535 ∧ k ≤ NM.rng (absN fs.atoms fs.nodes a) ∧ s4.clock ≤ N ∧
@@ -662,7 +671,7 @@ theorem close_succ (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hc
   dsimp only [seqQ, List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD]
   refine wp_ev (by exact w1) (wp_popS (wp_seqS ?_))
   have hNa := hP.N32 (n := a) (by rw [← hP.nsz.1]; exact ha)
-  refine mask_rd (A := fun v => PM.pure (SR.norm [v, I.N a, y])) w2 (ld32_lt (by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega) w1) (fun hov => wp_pure ?_) fun c => ?_
+  refine mask_rd (A := fun v => PM.pure (SR.norm [v, I.N a, y])) w2 (ld32_lt (hP.mask4 ha) w1) (fun hov => wp_pure ?_) fun c => ?_
   rotate_left
   · rw [Fd_mclosew hctx]
     have ho : (nmask (absN fs.atoms fs.nodes a)).ovf = true := by

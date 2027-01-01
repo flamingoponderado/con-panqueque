@@ -47,8 +47,8 @@ section
 variable {σ α : Type} {p : Pm} {R : (W → W) → Gs → Prop} {φ : HolFfiState σ} {N : Nat} {X : MlS → W → St σ → Prop} {op : List Nat} {t : Nat}
 
 /-- **The type at a term**, or 0. -/
-theorem sct (hC : Dm p.C) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e : Nat} {E : Expr} (he : g.D e = some E) :
-    ∃ z : W, ld32 p.C s.mem (214748366848 + nw e <<< (4 : Nat)) = some z ∧ (z * z >>> (31 : Nat) = 0 ∨ ∃ w, z * z >>> (31 : Nat) = nw w ∧ N0 ≤ w ∧ w < 2 ^ 32 ∧ Fct p.env g.D E (.ty true E ·) w) := by
+theorem sct (hC : Dm p.C) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e : Nat} {E : Expr} (he : g.D e = some E) (h0 : NM.rng E = 0) :
+    ∃ z : W, ld32 p.C s.mem (246960621568 + nw e) = some z ∧ (z * z >>> (31 : Nat) = 0 ∨ ∃ w, z * z >>> (31 : Nat) = nw w ∧ N0 ≤ w ∧ w < 2 ^ 32 ∧ Fct p.env g.D E (.ty true E ·) w) := by
   have n0 : N0 = 2147483648 := rfl
   have v32 := rd_lt s.mem (col e)
   have ce := hA.inv.cells.at_ _ _ he
@@ -57,7 +57,7 @@ theorem sct (hC : Dm p.C) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e : Nat} 
   · have : nw (rd s.mem (col e)) >>> (31 : Nat) = 1 := by
       refine (nw_eq (n := 1) ?_)
       rw [BitVec.toNat_ushiftRight, nw64 (by omega), Nat.shiftRight_eq_div_pow]; omega
-    exact .inr ⟨_, by rw [this]; exact BitVec.mul_one _, q, v32, ce.ty1 q⟩
+    exact .inr ⟨_, by rw [this]; exact BitVec.mul_one _, q, v32, ce.ty1 h0 q⟩
   · have : nw (rd s.mem (col e)) >>> (31 : Nat) = 0 := by
       refine (nw_eq (n := 0) ?_)
       rw [BitVec.toNat_ushiftRight, nw64 (by omega), Nat.shiftRight_eq_div_pow]; omega
@@ -88,7 +88,7 @@ theorem step_chk (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R
       cases rr; exact ⟨_, _, rfl⟩
     refine wp_sr (fun vs s' => vs = [nw e, nw a] ∧ At p R φ N s' g) _ (by exact fun _ _ h => h) ?_ ?_
     · refine wp_ite (fun _ => ?_) fun _ => wp_pure ⟨rfl, hA⟩
-      obtain ⟨z, z1, -⟩ := sct hC hA he
+      obtain ⟨z, z1, -⟩ := sct hC hA he sE.1
       refine wp_ev z1 (wp_ev z1 (wp_ite (fun _ => ?_) fun _ => wp_pure ⟨rfl, hA⟩))
       refine wp_callN hA.clk (fun hc => (ih _ hc).lets R op t hG _ _ e E true hA.dc he sE) ?_
       rintro _ s1 _ ⟨g1, y, Y, rfl, y1, y2, y3, -, y4, h1, u1⟩
@@ -100,7 +100,7 @@ theorem step_chk (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R
       rw [← Option.some.inj (c1.symm.trans (u2.D _ _ ha))]; exact .chkOf c2 .cvRefl
     exact cBo h2 (fun hc => (ih _ hc).eq R op t hG _ _ ty a T A h2.dc c1 (u2.D _ _ ha) (sE.sub c4 c3) sA) fun w s3 g3 h3 u3 ok => wp_pure ⟨g3, h3, u2.trans u3, fun q => .chkOf c2 (ok q)⟩
   rintro _ s1 ⟨rfl, h1, hlam⟩
-  obtain ⟨z, z1, z2⟩ := sct hC h1 he
+  obtain ⟨z, z1, z2⟩ := sct hC h1 he sE.1
   refine wp_ev z1 (wp_ev z1 (wp_sr (fun vs s' => vs = [nw e, nw a] ∧ At p R φ N s' g) _ (by exact fun _ _ h => h) ?_ ?_))
   · refine wp_ite (fun _ => wp_pure ⟨rfl, h1⟩) fun q => wp_popS ?_
     obtain ⟨w, w1, -, -, T, c1, c2, c3, c4⟩ := z2.resolve_left q
@@ -255,10 +255,10 @@ theorem step_chk (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R
   have ha' := u9.D _ _ ha; have he' := u9.D _ _ he
   refine wp_sr (fun vs' s' => ∃ z, vs' = [z, o, nw tb, nw bo, nw n, nw w, nw x, nw n, nw t, nw e, nw a] ∧ At p R φ N s' g8 ∧ (z ≠ 0 → A.hasFvar = false ∧ ∃ u, Der p.env (.ty true A (.sort u)))) (fun _ _ => False) (by exact fun _ _ h => h.elim) ?_ ?_
   · refine wp_ite (fun _ => wp_pure ⟨0, rfl, h9, fun q => absurd rfl q⟩) fun q => ?_
-    have hn : ¬ (2290089984 : W) ≤ nw a := fun c => q (by show (if (2290089984 : W) ≤ nw a then (0 : W) else 1) = 0; rw [ite_eq_left c])
-    rw [show (2290089984 : W) = nw 2290089984 from rfl, nw_le (by omega) (by omega)] at hn
-    have hf : A.hasFvar = false := Bool.eq_false_iff.2 fun q => absurd ((h9.inv.rows.fv _ _ ha').2 q) (by have n3 : N3 = 2290089984 := rfl; omega)
-    obtain ⟨z, z1, z2⟩ := sct hC h9 ha'
+    have hn : ¬ (4160749568 : W) ≤ nw a := fun c => q (by show (if (4160749568 : W) ≤ nw a then (0 : W) else 1) = 0; rw [ite_eq_left c])
+    rw [show (4160749568 : W) = nw 4160749568 from rfl, nw_le (by omega) (by omega)] at hn
+    have hf : A.hasFvar = false := Bool.eq_false_iff.2 fun q => absurd ((h9.inv.rows.fv _ _ ha').2 q) (by have n3 : N3 = 4160749568 := rfl; omega)
+    obtain ⟨z, z1, z2⟩ := sct hC h9 ha' sA.1
     refine wp_ev z1 (wp_ev z1 (wp_ite (fun q => wp_pure ⟨_, rfl, h9, fun c => absurd q c⟩) fun q => ?_))
     obtain ⟨r, r1, -, -, S, c1, c2, -⟩ := z2.resolve_left q
     obtain ⟨tg, _, _, _, rr, t1, -, -, -, k1, -⟩ := h9.inv.dec hC c1
@@ -275,15 +275,15 @@ theorem step_chk (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R
   · obtain ⟨z1, u, z2⟩ := hz q
     obtain ⟨T, b, rfl⟩ := hlam
     have er := (hA.inv.rows.Rng he).ad
-    have hac : (214748366848 : W) + nw e <<< (4 : Nat) = nw (col e + 0) := by
-      rw [nw_shl (by omega), show (214748366848 : W) = nw 214748366848 from rfl, nw_add]; rfl
+    have hac : (246960621568 : W) + nw e = nw (col e + 0) := by
+      rw [show (246960621568 : W) = nw 246960621568 from rfl, nw_add]; rfl
     have hl : LeavesSub A (.lam T b) := by
       intro l q; rw [Expr.fvarLeaves_eq_nil_of_not_hasFvar z1] at q; exact nomatch q
     have hf : Fct p.env g8.D (.lam T b) (.ty true (.lam T b) ·) a :=
       ⟨A, ha', .tyChk z1 (bounded_of_rng (by decide) (Nat.le_of_eq sA.1)) z2 ok, hl, sA.1⟩
-    show wp ((Nm.l_sc_keep p.C (214748366848 + nw e <<< (4 : Nat)) (nw e) (nw a) (nw a)).call _ _) _ _ _
+    show wp ((Nm.l_sc_keep p.C (246960621568 + nw e) (nw e) (nw a) (nw a)).call _ _) _ _ _
     rw [hac]
-    refine wp_callN h9.clk (fun _ => sc_keep_wp (o := 0) K.hY h9.dec.inv (K.hφ.same h9.dec.ffi) he' ⟨.inl rfl, a32, fun _ _ => hf, fun _ _ c => by omega, fun c => absurd c (by decide), fun c => by omega⟩ (fun c => absurd c (by decide)) a32 fun c => ?_) ?_
+    refine wp_callN h9.clk (fun _ => sc_keep_wp (o := 0) K.hY h9.dec.inv (K.hφ.same h9.dec.ffi) he' ⟨.inl rfl, a32, fun _ _ => hf, fun _ _ c => by omega, fun c => absurd c (by decide), fun c => by omega⟩ (fun c => absurd c (by decide)) (fun _ => sE.1) a32 fun c => ?_) ?_
     · rcases c with c | ⟨-, -, c⟩ <;> omega
     rintro _ s' hcl ⟨k1, k2, k3⟩
     exact wp_pure ⟨rfl, k1, hc _ _ _ _ h9.r k2, by rw [k3]; exact h9.ffi, hcl⟩

@@ -85,7 +85,7 @@ theorem Kx.Le.nm0B {k : Nat} {Z : W → Prop} {x : Kx V G g0 s} {y : Kx V G g0 s
   obtain ⟨w, w1, w2⟩ := h4 j hj
   exact ⟨w, (h.hwB (by omega) (by omega) (by omega) (by omega)).trans w1, h.nm w2⟩
 
-theorem Kx.D.fvT {x : Kx V G g0 s} {N : W} {i : Nat} {T : Expr} (h : x.D N (.fvar i T)) : ∃ b, ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧ x.D b T := by
+theorem Kx.D.fvT {x : Kx V G g0 s} {N : W} {i : Nat} {T : Expr} (h : x.D N (.fvar i T)) : ∃ b, ld32 C s.mem (N + 4) = some b ∧ x.D b T := by
   obtain ⟨tg, a, b, c0, r, htg, v⟩ := Den.view h
   cases v with
   | fvar e1 g1 o1 h1 => exact ⟨b, r.b, h1⟩

@@ -29,7 +29,7 @@ theorem Fd_q_eq (hctx : CtxOK C Nm.prog Nm.exns) (a b : W) : Fd (σ := σ) C Nm.
 
 theorem Kx.D.lt32 {x : Kx V G g0 s} {N : W} {t : Expr} (h : x.D N t) : N.toNat < 2 ^ 32 := (x.pis_lt t h).2
 
-theorem Kx.D.tag2 {x : Kx V G g0 s} {N : W} {t : Expr} (h : x.D N t) : ∃ tg : Nat, ld8 C s.mem (N <<< (4 : Nat) + 12) = some (nw tg) ∧ (nw tg = 2 ↔ ∃ u, t = .sort u) := by
+theorem Kx.D.tag2 {x : Kx V G g0 s} {N : W} {t : Expr} (h : x.D N t) : ∃ tg : Nat, ld8 C s.mem (N + 12) = some (nw tg) ∧ (nw tg = 2 ↔ ∃ u, t = .sort u) := by
   obtain ⟨tg, a, b, c, r, hk, v⟩ := Den.view h
   refine ⟨tg, r.tg, ?_⟩
   have e : nw tg = 2 ↔ tg = 2 := ⟨fun q => nw_inj (b := 2) (by omega) (by decide) q, fun q => by rw [q]; rfl⟩

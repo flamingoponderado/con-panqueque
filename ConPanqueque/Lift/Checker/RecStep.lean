@@ -71,7 +71,7 @@ structure FInv (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s, X (
   cin : CinC C s.mem
   tok : ∀ c, c < 2 ^ 27 → (fs.ct c).kind ≠ 0 → TOk fs.ct (typeLeaf2 fs (fs.ct c).ty)
   tbl0 : ∀ c, (fs.ct c).kind = 0 → (fs.ct c).tbl = none
-  bB : B ≤ 3221225472
+  bB : B ≤ 4026531840
   hi : ∀ n, n < nn → (I.N n).toNat < B
   mono : ∀ i j, i < j → j < nn → (I.N i).toNat < (I.N j).toNat
   /-- every node has its term … -/
@@ -79,7 +79,7 @@ structure FInv (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s, X (
   /-- … and those without free variables are the model's -/
   sur : ∀ N t, Den C s.mem fs.atoms B N t → t.hasFvar = false → ∃ n, n < nn ∧ I.N n = N
   nd : ∃ cnt ps n P sl hn, Nd.NdF C s.mem fs.atoms env B cnt ps n P sl hn
-  z : ld8 C s.mem ((2147483648 : W) <<< (4 : Nat) + 12) = some 0
+  z : ld8 C s.mem ((2147483648 : W) + 12) = some 0
   /-- the unused fields of the nodes -/
   cano : Nd.RowC C s.mem B
   near : Near g fs
@@ -98,7 +98,7 @@ structure FInv (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s, X (
 /-- Every node has its term. -/
 theorem FInv.dens {C : Ctx} {X : MlS → W → St σ → Prop} {hctx : CtxOK C Nm.prog Nm.exns} {hA : DomAll C} {hX : ∀ s, X (nm [69, 114, 114]) 11 s} {slot : Nat → Nat → Nat} {cmp : LvlCmp} {B nnm : Nat} {env : Env} {S : SPar}
     {Lp : Nat → Nat} {Rl : Nat → W} {nn : Nat} {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs g : State} {l : List (Nat × Nat)} {c : Lsp} (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) : Nd.DenC C s.mem fs.atoms B :=
-  fun N h1 h2 => (h.den N h1 h2).imp fun _ hd => hd.keep (cutN_ext _ _) (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩
+  fun N h1 h2 h0 => (h.den N h1 h2 h0).imp fun _ hd => hd.keep (cutN_ext _ _) (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩
 
 theorem watch_nat {c : Nat} (h : c < 2 ^ 27) : (115964116992 + nw c <<< (4 : Nat) + 8 : W).toNat = 115964116992 + 16 * c + 8 := by
   have e : (nw c).toNat = c := nw_toNat (by omega)
@@ -131,10 +131,10 @@ theorem FInv.step (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
   bB := h.bB
   hi := h.hi
   mono := h.mono
-  den := fun N h1 h2 => (h.den N h1 h2).imp fun _ => (Nd.den_p hA hs).2
+  den := fun N h1 h2 h0 => (h.den N h1 h2 h0).imp fun _ => (Nd.den_p hA hs).2
   sur := fun N t hd => h.sur N t ((Nd.den_p hA hs).1 hd)
   nd := by obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd; exact ⟨cnt, ps, n, P, sl, hn, q.pstep hA hs hF.dep.ok⟩
-  z := (hs.node hA (N := 2147483648) (by decide) (by decide)).1.trans h.z
+  z := (hs.node hA (N := 2147483648) (by decide) (by decide) (by decide)).1.trans h.z
   cano := h.cano.p hA hs
   near := h.near
   car := h.car
@@ -173,18 +173,18 @@ theorem CtOK'.cut {ct : CTab} {cfg : LitCfg} {a : Atoms} {ns : Array NEnt} (h : 
   all_goals (try rw [e]) <;> assumption
 
 /-- The numbers of the permanent nodes end at `N1`. -/
-theorem FInv.bN (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) : B ≤ 2281701376 := by
+theorem FInv.bN (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) : B ≤ 4026531840 := by
   obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd
   have := q.b; have := q.t.tab.cap; omega
 
 /-- **The terms after a check**: those of before, at the new atoms. -/
 theorem FInv.denK (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) {m' : W → W} {a' : Atoms} (hm : ∀ q, AreaG q → m' q = s.mem q) (hx : (cutN fs.atoms S.keep).Ext a') {N : W} {t : Expr}
     (hd : Den C s.mem fs.atoms B N t) : Den C m' a' B N t := by
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 36507222016 → m' q = s.mem q := fun q q1 q2 => hm q (by unfold AreaG; omega)
-  have zz : ld8 C m' ((2147483648 : W) <<< (4 : Nat) + 12) = some 0 :=
-    (ld8_congr (hm _ (by unfold AreaG; have e : (align8 ((2147483648 : W) <<< (4 : Nat) + 12)).toNat = 34359738376 := by decide
+  have mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 4026531840 → m' q = s.mem q := fun q q1 q2 => hm q (by unfold AreaG; omega)
+  have zz : ld8 C m' ((2147483648 : W) + 12) = some 0 :=
+    (ld8_congr (hm _ (by unfold AreaG; have e : (align8 ((2147483648 : W) + 12)).toNat = 2147483656 := by decide
                          omega))).trans h.z
-  have hden : Nd.DenC C m' (cutN fs.atoms S.keep) B := fun N h1 h2 => (h.den N h1 h2).imp fun _ => Nd.den_memB h.bN mn
+  have hden : Nd.DenC C m' (cutN fs.atoms S.keep) B := fun N h1 h2 h0 => (h.den N h1 h2 h0).imp fun _ => Nd.den_memB h.bN mn
   exact Nd.den_back2 zz hden hx (cutN_ext _ _) (Nd.den_memB h.bN mn hd)
 
 /-- **`nm_check` keeps the invariant.** -/
@@ -215,24 +215,24 @@ theorem FInv.checkF {f : W → W} (h : FInv hctx hA hX slot cmp B nnm env S Lp R
   have nod : NodeRep C s'.mem I nn fs.nodes := by
     have q := hp1.evm.nod
     rw [e1] at q
-    refine ⟨q.sz, q.cap, by rw [← e4]; exact q.lo, fun n e he => ?_, by rw [← e4]; exact q.ovf, by rw [← e4]; exact q.far, by rw [← e4]; exact q.rng⟩
+    refine ⟨q.sz, q.cap, by rw [← e4]; exact q.lo, by rw [← e4]; exact q.al, fun n e he => ?_, by rw [← e4]; exact q.ovf, by rw [← e4]; exact q.far, by rw [← e4]; exact q.rng⟩
     obtain ⟨r1, r2, r3⟩ := q.row n e he
     rw [e4] at r1 r2 r3
     refine ⟨?_, r2, r3⟩
     generalize e.row = r at r1 ⊢
     cases r <;> (simp only [NRow] at r1 ⊢; (try rw [e4] at r1); exact r1)
-  have zz : ld8 C s'.mem ((2147483648 : W) <<< (4 : Nat) + 12) = some 0 :=
-    (ld8_congr (hm _ (by unfold AreaG; have e : (align8 ((2147483648 : W) <<< (4 : Nat) + 12)).toNat = 34359738376 := by decide
+  have zz : ld8 C s'.mem ((2147483648 : W) + 12) = some 0 :=
+    (ld8_congr (hm _ (by unfold AreaG; have e : (align8 ((2147483648 : W) + 12)).toNat = 2147483656 := by decide
                          omega))).trans h.z
   have hN := h.bN
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 36507222016 → s'.mem q = s.mem q := fun q q1 q2 => hm q (by unfold AreaG; omega)
-  have hden : Nd.DenC C s'.mem (cutN fs.atoms S.keep) B := fun N h1 h2 => (h.den N h1 h2).imp fun _ => Nd.den_memB hN mn
+  have mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 4026531840 → s'.mem q = s.mem q := fun q q1 q2 => hm q (by unfold AreaG; omega)
+  have hden : Nd.DenC C s'.mem (cutN fs.atoms S.keep) B := fun N h1 h2 h0 => (h.den N h1 h2 h0).imp fun _ => Nd.den_memB hN mn
   have hbk : ∀ N t, Den C s'.mem fs'.atoms B N t → Den C s'.mem fs.atoms B N t := fun _ _ => Nd.den_back2 zz hden (cutN_ext _ _) hx
   have mn' : ∀ {N t}, Den C s'.mem fs.atoms B N t → Den C s.mem fs.atoms B N t := Nd.den_memB hN fun q q1 q2 => (mn q q1 q2).symm
   have hF : FrS C s'.mem fs'.atoms B env := (h.fr.same hA h.bN (fun q hq => hm q hq.g) hK (fun _ q => q) rfl rfl rfl).atoms hbk (fun _ _ => Nd.den_back2 zz hden hx (cutN_ext _ _)) hnm
   refine ⟨hp, hF, ct, hc.elim fun _ q => q.1.inj, by rw [e1]; exact h.lt, h.nam.move hnm fun q q1 q2 => hm q (by unfold AreaG; omega), by have := h.room; unfold NameRoom at this ⊢; rw [hnm]; exact this,
     h.cin.keep (hm _ (by unfold AreaG; decide)) fun q q1 q2 => hm q (by unfold AreaG; omega), ?_, by rw [e2]; exact h.tbl0, h.bB, by rw [e4]; exact h.hi, by rw [e4]; exact h.mono,
-    fun N h1 h2 => (hden N h1 h2).imp fun _ hd => hd.keep (Nd.cut_cut hx) (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩, fun N t hd => by rw [e4]; exact h.sur N t (mn' (hbk N t hd)),
+    fun N h1 h2 h0 => (hden N h1 h2 h0).imp fun _ hd => hd.keep (Nd.cut_cut hx) (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩, fun N t hd => by rw [e4]; exact h.sur N t (mn' (hbk N t hd)),
     by
       obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd
       exact ⟨cnt, ps, n, P, sl, hn, q.move hA (fun q hq => hm q hq.g) (fun q q1 q2 => .inl (mn q q1 q2)) hnm ⟨hx.nl, hx.lvl⟩ ⟨hx.nls, hx.lvls⟩ (fun N t hd => mn' (hbk N t hd)) hF.dep.ok fun _ x => x⟩, zz, h.cano.memB hN mn, .refl _, hc, h.drop.same hφ, h.stat.same hφ,

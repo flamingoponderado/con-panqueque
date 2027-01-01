@@ -20,13 +20,13 @@ noncomputable def iaP1 (C : Ctx) (x : List W) (v : W) : PM σ SR :=
   (if x.getD 1 0 = 0 then PM.pure (SR.norm (v :: x.set 0 (x.getD 0 0 - 1)))
       else
         PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 8 0 + 8)) fun v_1 =>
-          PM.ev (fun s => ld8 C s.mem (v_1 <<< (4 : Nat) + 12)) fun v_2 =>
+          PM.ev (fun s => ld8 C s.mem (v_1 + 12)) fun v_2 =>
             PM.popS (fun vs => vs.tail.tail)
               ((if v_2 ≠ 6 then
                     PM.pure (SR.norm (1 :: v_1 :: v :: x.set 0 (x.getD 0 0 - 1)))
                   else
-                    PM.ev (fun s => ld32 C s.mem (v_1 <<< (4 : Nat) + 4)) fun v_3 =>
-                      PM.ev (fun s => ld32 C s.mem (v_3 <<< (2 : Nat))) fun v_4 =>
+                    PM.ev (fun s => ld32 C s.mem (v_1 + 4)) fun v_3 =>
+                      PM.ev (fun s => ld32 C s.mem (v_3 >>> (2 : Nat) + 536870912)) fun v_4 =>
                         (if v_4 >>> (30 : Nat) = 3 then
                               PM.pure
                                 (SR.norm
@@ -68,12 +68,12 @@ noncomputable def iaP2 (C : Ctx) (x : List W) : PM σ SR :=
               PM.popS List.tail
                 ((if v = 9 then
                       PM.ev (fun x => ld32 C x.mem (w <<< (5 : Nat))) fun v =>
-                        PM.ev (fun s => ld32 C s.mem (v <<< (2 : Nat))) fun v_1 =>
+                        PM.ev (fun s => ld32 C s.mem (v >>> (2 : Nat) + 536870912)) fun v_1 =>
                           if v_1 >>> (30 : Nat) = 3 then PM.pure (SR.norm (w :: x))
                           else
-                            PM.ev (fun s => ld32 C s.mem (v <<< (4 : Nat) + 4))
+                            PM.ev (fun s => ld32 C s.mem (v + 4))
                               fun v_2 =>
-                              PM.ev (fun s => ld32 C s.mem (v_2 <<< (2 : Nat)))
+                              PM.ev (fun s => ld32 C s.mem (v_2 >>> (2 : Nat) + 536870912))
                                 fun v_3 =>
                                 if v_3 >>> (30 : Nat) = 3 then
                                   PM.pure (SR.norm (w :: x))
@@ -113,7 +113,7 @@ noncomputable def iaP3 (C : Ctx) (x : List W) : PM σ SR :=
             (Fd C Nm.prog (nm [105, 110, 102, 101, 114])
                   [x.getD 0 0, x.getD 11 0, 1]).call
               (fun w =>
-                PM.ev (fun s => ld32 C s.mem (v <<< (4 : Nat))) fun v_1 =>
+                PM.ev (fun s => ld32 C s.mem (v)) fun v_1 =>
                   PM.ev (fun s => ld32 C s.mem (x.getD 9 0 + 16)) fun v_2 =>
                     PM.ev (fun s => ld32 C s.mem (x.getD 9 0)) fun v_3 =>
                       PM.popS List.tail
@@ -132,8 +132,8 @@ noncomputable def iaP3 (C : Ctx) (x : List W) : PM σ SR :=
                           PM.throw))
               PM.throw).seqS
         fun x =>
-        PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 <<< (4 : Nat) + 4)) fun v =>
-          PM.ev (fun s => ld32 C s.mem (v <<< (2 : Nat))) fun v_1 =>
+        PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 + 4)) fun v =>
+          PM.ev (fun s => ld32 C s.mem (v >>> (2 : Nat) + 536870912)) fun v_1 =>
             PM.popS (fun vs => vs.tail.tail)
               ((if v_1 &&& 1 = 0 then PM.pure (SR.norm (v :: 0 :: x))
                   else
@@ -250,7 +250,7 @@ theorem evalN_engw (hops : ops.OK) (hctx : CtxOK C Nm.prog Nm.exns) (hV : EnvN L
     obtain ⟨-, -, -, c4, c5, -, -⟩ := NM.L2.evalN_sim hops hp.wf hp.cok hf hP (q1 K0 (Nat.le_refl _))
     exact ⟨⟨K0, q1⟩, ⟨c4, c5⟩, q2⟩
 
-theorem EPre.ovf (h : EPre L T nn ty b s I fs) {n : Nat} (hn : n < nn) : ∃ w, ld32 C s.mem (I.N n <<< (2 : Nat)) = some w ∧ (w >>> (30 : Nat) = 3 ↔ ovfN fs n = true) := by
+theorem EPre.ovf (h : EPre L T nn ty b s I fs) {n : Nat} (hn : n < nn) : ∃ w, ld32 C s.mem (I.N n >>> (2 : Nat) + 536870912) = some w ∧ (w >>> (30 : Nat) = 3 ↔ ovfN fs n = true) := by
   obtain ⟨cells, hp, -⟩ := h.far; exact ovf_rd hp.evm.nod hn
 
 theorem EPre.N32 (h : EPre L T nn ty b s I fs) {n : Nat} (hn : n < nn) : (I.N n).toNat < 2 ^ 32 := by
@@ -670,7 +670,7 @@ theorem iaP3_wp (H : ChkCtx hctx hD hX slot S T nn Cv In Ck N)
   obtain ⟨frp, hfrp⟩ := hB.fr
   -- the rows of the telescope's node, in any later state
   have node : ∀ {ty' : Gh} {s' : St σ} {I' : IdMap} {fs' : State}, EPre (lvlSvc hctx hD hX slot S) (T.withLsp c1) nn ty' b1 s' I' fs' → fs1.Le fs' → I'.N = I1.N →
-      ld32 C s'.mem (I1.N pn <<< (4 : Nat)) = some (I'.N pd) ∧ ld32 C s'.mem (I1.N pn <<< (4 : Nat) + 4) = some (I'.N pb) ∧ pd < nn ∧ pb < nn := by
+      ld32 C s'.mem (I1.N pn) = some (I'.N pd) ∧ ld32 C s'.mem (I1.N pn + 4) = some (I'.N pb) ∧ pd < nn ∧ pb < nn := by
     intro ty' s' I' fs' hp hle e
     obtain ⟨r, tg, n1, n2, -⟩ := hp.ntag hB.nlt
     cases (nodeRow_le hle hnp).symm.trans n1

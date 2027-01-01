@@ -84,7 +84,7 @@ theorem RdI.lvAt (h : RdI R S l st p s slot B P nn ty I fs NE NL) {j : Nat} (hj 
   exact ⟨d, rfl, a2, by unfold StateD.level; rw [a3]; unfold LvE; rw [ite_eq_right fun c => c.2 (h0 (by rw [c.1]; rfl))]; rfl⟩
 
 /-- A term's node has a small number, and is there. -/
-theorem den_bd {m : W → W} {A : Atoms} {w : W} {e : Expr} (h : Den C m A B w e) (hB : B ≤ 2 ^ 31 + 2 ^ 27) : w.toNat < (nw B).toNat ∧ w.toNat < 2 ^ 32 := by
+theorem den_bd {m : W → W} {A : Atoms} {w : W} {e : Expr} (h : Den C m A B w e) (hB : B ≤ 4026531840) : w.toNat < (nw B).toNat ∧ w.toNat < 2 ^ 32 := by
   obtain ⟨_, _, _, _, r, -⟩ := h.view
   have := r.bd
   rw [nw64 (by omega)]; exact ⟨this, by omega⟩

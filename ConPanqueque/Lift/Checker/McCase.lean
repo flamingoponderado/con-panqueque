@@ -119,14 +119,14 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
 
 /-- **The pool of arguments is pinned** as it is. -/
 theorem MPre.pinP (h : MPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) : ∃ sp p, MPre (lvlSvc hctx hD hX slot S) T nn (ty.pin sp p) b s I fs ∧ ty.sp ≤ sp ∧
-    (∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * ty.sp → p a = ty.pool a) ∧
+    (∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * ty.sp → p a = ty.pool a) ∧
     ∀ v hd as, 0 < v → fs.vals[v]? = some (.app hd as) → ∃ w w', ld32 C s.mem (I.V v <<< (5 : Nat)) = some w ∧
       ld32 C s.mem (I.V v <<< (5 : Nat) + 20) = some w' ∧ w' >>> (16 : Nat) = BitVec.ofNat 64 as.length ∧ ArgSrc C sp b s.mem I (w <<< (2 : Nat)) as := by
   obtain ⟨sp, p, h1, h2, h3, h4⟩ := h.pre.pin
   exact ⟨sp, p, ⟨h1, h.md⟩, h2, h3, h4⟩
 
 /-- **The pin taken off.** -/
-theorem MStep.unpin {sp : Nat} {p : W → W} {m : W → W} {φ : HolFfiState σ} (hs : ty.sp ≤ sp) (hp : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * ty.sp → p a = ty.pool a)
+theorem MStep.unpin {sp : Nat} {p : W → W} {m : W → W} {φ : HolFfiState σ} (hs : ty.sp ≤ sp) (hp : ∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * ty.sp → p a = ty.pool a)
     (h : MStep (lvlSvc hctx hD hX slot S) T Sx nn v0 kb (ty.pin sp p) m φ I fs ty' b' s' I' fs') : MStep (lvlSvc hctx hD hX slot S) T Sx nn v0 kb ty m φ I fs (ty'.pin ty.sp ty.pool.w) b' s' I' fs' := by
   have g1 : ty'.sp = sp := h.sp
   have g2 : ty'.pool.w = p := h.pw
@@ -139,7 +139,7 @@ theorem MStep.unpin {sp : Nat} {p : W → W} {m : W → W} {φ : HolFfiState σ}
 /-- **Where the arguments `margs` of an evaluated major are**: in a constructor's cell, or in the pool below the mark. -/
 inductive SrcP (ty : Gh) (I : IdMap) (fs : State) (p : W) (margs : List Val) : Prop
   | cell {i z : Nat} {c : Name} {us : List ConLeche.Level} : i < 2 ^ 29 → p = MA i 5 → ty.pool.ms.at_ i = some ⟨.cell (.app (.const c us) margs), z⟩ → SrcP ty I fs p margs
-  | pool {as : List W} : RefsM ty.pool.ms.at_ I fs as margs → (∀ (j : Nat) w, as[j]? = some w → (p + nw (4 * j)).toNat % 4 = 0 ∧ 2 ^ 30 ≤ (p + nw (4 * j)).toNat ∧ (p + nw (4 * j)).toNat < 4 * ty.sp ∧ ty.pool.w (p + nw (4 * j)) = w) → SrcP ty I fs p margs
+  | pool {as : List W} : RefsM ty.pool.ms.at_ I fs as margs → (∀ (j : Nat) w, as[j]? = some w → (p + nw (4 * j)).toNat % 4 = 0 ∧ 6442450944 ≤ (p + nw (4 * j)).toNat ∧ (p + nw (4 * j)).toNat < 4 * ty.sp ∧ ty.pool.w (p + nw (4 * j)) = w) → SrcP ty I fs p margs
 
 theorem SrcP.step {p : W} {margs : List Val} {m : W → W} {φ : HolFfiState σ} (h : SrcP ty I fs p margs) (hs : MStep (lvlSvc hctx hD hX slot S) T Sx nn v0 kb ty m φ I fs ty' b' s' I' fs') (hwf : fs.WF) : SrcP ty' I' fs' p margs := by
   cases h with
@@ -242,7 +242,7 @@ def CaseR (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X (nm [69,
 
 /-- The words of a node of a spine, read in a later state. -/
 theorem app_rd (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {n f a k : Nat} (hr : RowIs fs.nodes n (.app f a k)) :
-    ld32 C s.mem (I.N n <<< (4 : Nat)) = some (I.N f) ∧ ld32 C s.mem (I.N n <<< (4 : Nat) + 4) = some (I.N a) ∧ f < fs.nodes.size ∧ a < fs.nodes.size := by
+    ld32 C s.mem (I.N n) = some (I.N f) ∧ ld32 C s.mem (I.N n + 4) = some (I.N a) ∧ f < fs.nodes.size ∧ a < fs.nodes.size := by
   obtain ⟨t, r, -, c1, c2, c3, -⟩ := node_tag h hr.lt
   obtain rfl := c1.det hr
   obtain ⟨-, w1, w2, -⟩ := c2
@@ -250,7 +250,7 @@ theorem app_rd (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {n f a k :
 
 /-- The words of a lambda's node. -/
 theorem lam_rd (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {n t a : Nat} (hr : RowIs fs.nodes n (.lam t a)) :
-    ld32 C s.mem (I.N n <<< (4 : Nat) + 4) = some (I.N a) ∧ a < fs.nodes.size := by
+    ld32 C s.mem (I.N n + 4) = some (I.N a) ∧ a < fs.nodes.size := by
   obtain ⟨t, r, -, c1, c2, c3, -⟩ := node_tag h hr.lt
   obtain rfl := c1.det hr
   obtain ⟨-, w1, w2, -⟩ := c2
@@ -302,7 +302,7 @@ theorem case_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (X := X) (lvl
   obtain ⟨hd, as, lws, cw, i2, i3, i4, i5, i6, i7, i8, i9, i10, -, -, -, i14, -⟩ := hL
   have hCP := i14 (h31 _ i9)
   obtain ⟨c, ls, hrow, hk6, hrp, hmi, -, -, -⟩ := id hCP
-  obtain ⟨hcr1, hcr2, hcr3⟩ : ld32 C s.mem (I.N hd <<< (4 : Nat)) = some (nw c) ∧ c < 2 ^ 27 ∧ True := by
+  obtain ⟨hcr1, hcr2, hcr3⟩ : ld32 C s.mem (I.N hd) = some (nw c) ∧ c < 2 ^ 27 ∧ True := by
     obtain ⟨t, r, -, c1, c2, -⟩ := node_tag hP i7
     obtain rfl := c1.det hrow
     exact ⟨c2.2.1, c2.2.2.2.1, trivial⟩
@@ -894,11 +894,13 @@ theorem case_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (X := X) (lvl
           rw [eN5] at x1
           have hnn := H.nd _ _ _ _ _ hP6.tab cur (by rw [enod]; exact hcu)
           rw [eN5] at hnn
-          have ha4 : (I.N cur <<< (4 : Nat) + 4 : W).toNat = 16 * (I.N cur).toNat + 4 := by
-            rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, show (4 : W).toNat = 4 from rfl]; omega
-          have h8 := Memo.align8_toNat (I.N cur <<< (4 : Nat) + 4)
+          have hna := hP6.al16 (n := cur) (by rw [← hP6.nsz.1, enod]; exact hcu)
+          rw [eN5] at hna
+          have ha4 : (I.N cur + 4 : W).toNat = (I.N cur).toNat + 4 := by
+            rw [BitVec.toNat_add, show (4 : W).toNat = 4 from rfl]; omega
+          have h8 := Memo.align8_toNat (I.N cur + 4)
           refine wp_ev (a := I.N g) ?_ (wp_pure ⟨f9, e9, t, g, ?_, by omega, q2, by rw [enod] at x2; exact x2⟩)
-          · show ld32 C s9.mem (I.N cur <<< (4 : Nat) + 4) = _
+          · show ld32 C s9.mem (I.N cur + 4) = _
             rw [e9, ← x1]
             refine Memo.ld32_congr (by omega) (hw0.u _ fun c => ?_)
             unfold MFreeW at c

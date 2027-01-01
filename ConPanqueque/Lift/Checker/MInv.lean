@@ -52,8 +52,8 @@ def ClosedN (s : State) (n : Nat) : Prop := (absN s.atoms s.nodes n).hasLevelPar
 
 /-- What a word of an argument list says of the argument `a`. -/
 def ArgM (I : IdMap) (s : State) (w : W) (a : Nat) : Prop := ∃ e, s.nodes[a]? = some e ∧
-  ((∃ i, e.row = .bvar i ∧ i < 2 ^ 30 ∧ w = nw i) ∨ ((∀ i, e.row ≠ .bvar i) ∧ ClosedN s a ∧ w = BitVec.ofNat 64 (2 ^ 30 + (I.N a).toNat % 2 ^ 28)) ∨
-    ((∀ i, e.row ≠ .bvar i) ∧ w = I.N a) ∨ (∃ c, e.row = .const c 0 ∧ c < 2 ^ 27 ∧ w = BitVec.ofNat 64 (3 * 2 ^ 30 + c)))
+  ((∃ i, e.row = .bvar i ∧ i < 2 ^ 30 ∧ w = nw i) ∨ ((∀ i, e.row ≠ .bvar i) ∧ ClosedN s a ∧ w = BitVec.ofNat 64 (2 ^ 30 + (I.N a).toNat / 16 % 2 ^ 27)) ∨
+    ((∀ i, e.row ≠ .bvar i) ∧ (I.N a).toNat < 3 * 2 ^ 30 ∧ w = I.N a) ∨ (∃ c, e.row = .const c 0 ∧ c < 2 ^ 27 ∧ w = BitVec.ofNat 64 (3 * 2 ^ 30 + c)))
 
 /-- The body of a rule only selects: a variable that is no field, applied to the `nf` fields and then to `nr` more arguments; `pos`: which argument of the recursor it is, from 1 on. -/
 def BranchP (nodes : Array NEnt) (body rp nf pos nr : Nat) : Prop := ∃ hv v xs bs, Spn nodes body hv (xs ++ bs) ∧ xs.length = nr ∧ nr ≤ 60 ∧ bs.length = nf ∧
@@ -254,7 +254,7 @@ structure MFix : Prop where
     ld32 C m (mrA j 8) = some (I.N body) ∧ ld32 C m (mrA j 12) = some (nw rp) ∧ ld32 C m (mrA j 16) = some (nw nf) ∧ ld32 C m (mrA j 20) = some (nw cnp) ∧
     ld32 C m (mrA j 24) = some (nw nl) ∧ ld32 C m (mrA j 28) = some br ∧ rp + nf ≤ 2 ^ 16 ∧ cnp < 2 ^ 32 ∧ nl < 2 ^ 32 ∧ RuleP s n cj body rp nf cnp nl br)
   tl : ∃ top, ld64 C m MTNc = some (nw top) ∧ top ≤ 2 ^ 27 ∧ top ≠ 1 ∧
-    ∀ j, j < 2 ^ 27 → ∃ w, ld32 C m (tiA j) = some w ∧ (w.toNat < 2 ∨ ∃ n, n < s.nodes.size ∧ I.N n = BitVec.ofNat 64 (2 ^ 31 + j) ∧ ListP C m I s n w.toNat top)
+    ∀ j, j < 2 ^ 27 → ∃ w, ld32 C m (tiA j) = some w ∧ (w.toNat < 2 ∨ ∃ n, n < s.nodes.size ∧ I.N n = BitVec.ofNat 64 (2 ^ 31 + 16 * j) ∧ ListP C m I s n w.toNat top)
   sp : SepL C m
 
 /-- The upper half of the word `w` is the epoch `ep`. -/
@@ -264,7 +264,7 @@ variable (σ : MSt)
 
 /-- **The tables of the running epoch.** -/
 structure MDyn (ep : W) : Prop where
-  nb : ∀ j, j < 2 ^ 28 → ∃ w, ld64 C m (nbA j) = some w ∧ (InEp ep w → ∃ n i z, n < s.nodes.size ∧ I.N n = BitVec.ofNat 64 (2 ^ 31 + j) ∧ ClosedN s n ∧ i < 2 ^ 29 ∧
+  nb : ∀ j, j < 2 ^ 28 → ∃ w, ld64 C m (nbA j) = some w ∧ (InEp ep w → ∃ n i z, n < s.nodes.size ∧ I.N n = BitVec.ofNat 64 (2 ^ 31 + 16 * j) ∧ ClosedN s n ∧ i < 2 ^ 29 ∧
     w.toNat % 2 ^ 32 = 2 ^ 30 + i ∧ σ i = some ⟨.cell (clo (absN s.atoms s.nodes n) (s.atoms.inst 0) []), z⟩)
   mt : ∀ j, j < 2 ^ 18 → ∃ w, ld64 C m (mtA j) = some w ∧ (InEp ep w → ∃ i e, i < 2 ^ 29 ∧ w.toNat % 2 ^ 32 = 2 ^ 30 + i ∧ σ i = some e ∧
     ((∃ S tr, e.obj = .row S tr) ∨ ∃ V, e.obj = .crow V))

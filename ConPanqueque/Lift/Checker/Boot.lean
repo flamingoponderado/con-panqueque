@@ -26,7 +26,7 @@ def Blank (m : W → W) : Prop := ∀ q : W, q.toNat % 8 = 0 → 2 ^ 30 ≤ q.to
 /-- What the last three of the functions before `sc_init` write. -/
 def LatW0 (q : W) : Prop := q.toNat = 68719476832 ∨ (68719477760 ≤ q.toNat ∧ q.toNat < 68719477944) ∨ q.toNat = 68719478032 ∨ q.toNat = 68719478040 ∨ q.toNat = 68719478152 ∨ q.toNat = 68719478272 ∨ q.toNat = 68719478280 ∨
   (68719481024 ≤ q.toNat ∧ q.toNat < 68719481152) ∨ (68719481216 ≤ q.toNat ∧ q.toNat < 68719481984) ∨ (68719482048 ≤ q.toNat ∧ q.toNat < 68719482112) ∨ (68719482176 ≤ q.toNat ∧ q.toNat < 68719482752) ∨
-  (68719483712 ≤ q.toNat ∧ q.toNat < 68719483776) ∨ (68719483904 ≤ q.toNat ∧ q.toNat < 68719483968) ∨ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ q.toNat ∧ q.toNat < 312995741696 + 2 ^ 30) ∨
+  (68719483712 ≤ q.toNat ∧ q.toNat < 68719483776) ∨ (68719483904 ≤ q.toNat ∧ q.toNat < 68719483968) ∨ (2 ^ 32 ≤ q.toNat ∧ q.toNat < 12884901888) ∨ (313532612608 ≤ q.toNat ∧ q.toNat < 314069483520) ∨
   (148176371712 ≤ q.toNat ∧ q.toNat < 148178599936) ∨ (167503724544 ≤ q.toNat ∧ q.toNat < 171798691840) ∨ (181732900864 ≤ q.toNat ∧ q.toNat < 188175351808) ∨ (196765286400 ≤ q.toNat ∧ q.toNat < 224145702912) ∨
   (172335562752 ≤ q.toNat ∧ q.toNat < 172603998208) ∨ (317827579904 ≤ q.toNat ∧ q.toNat < 335007449088) ∨ (138512695296 ≤ q.toNat ∧ q.toNat < 138781130752) ∨ q.toNat = 68719479296 ∨ (68719479328 ≤ q.toNat ∧ q.toNat < 68719479360)
 
@@ -69,7 +69,7 @@ structure FeJ (C : Ctx) (m0 m : W → W) : Prop where
   w0 : m 68719483488 = 0
   cell : ∀ i r, WL[i]? = some r → m r.cell = nw (i + 1)
   wat : ∀ i, 1 ≤ i → i < 86 → m (nmr i + 8) >>> (48 : Nat) = nw i
-  nd : m 68719476744 = 2147483649
+  nd : m 68719476744 = 2147483664
   nnm : m 68719483144 = 1
   nlv : m 68719483152 = 1
   nps : m 68719483208 = 1
@@ -82,7 +82,7 @@ structure FeJ (C : Ctx) (m0 m : W → W) : Prop where
   l1 : (m0 68719476736).toNat < 17112756224
   l2 : (m0 68719478784).toNat < 50327552
   fin : m 68719483480 = 69793218560 + m0 68719476736
-  hn : ∃ hn, 2 ^ 20 ≤ hn ∧ hn ≤ 2 ^ 28 ∧ m 68719478024 = nw hn ∧ m 68719478144 = nw (2 ^ 31 + Nd.limF hn)
+  hn : ∃ hn, 2 ^ 20 ≤ hn ∧ hn ≤ 2 ^ 28 ∧ m 68719478024 = nw hn ∧ m 68719478144 = nw (2 ^ 31 + 16 * Nd.limF hn)
   tabs : ∀ t ∈ [nXFT, nRWT, nBLOB, nPSET], Fresh' C m t
   cls : ClsT C m
 
@@ -127,7 +127,7 @@ structure Boot (C : Ctx) (m0 : W → W) (φ : HolFfiState σ) (s : St σ) : Prop
   same : ∀ q, ¬ LbW q → ¬ FeW q → ¬ LatW q → s.mem q = m0 q
   ffi : SameF φ s.ffi
   /-- the core on shared terms knows nothing yet -/
-  core : ∀ A, Sh.CoreI C ConLeche.Env.empty s.mem A (2 ^ 31 + 1)
+  core : ∀ A, Sh.CoreI C ConLeche.Env.empty s.mem A (2 ^ 31 + 16)
 
 end ConPanqueque.Lift.Front
 

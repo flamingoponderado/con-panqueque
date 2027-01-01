@@ -17,17 +17,17 @@ variable {σ : Type}
 
 theorem PuOwn.ph1 {q : W} (h : PuOwn q) : Ph1 q := .inl (.inl h)
 
-theorem ph1_ph2 {B : Nat} (h1 : 2 ^ 31 ≤ B) (h2 : B < 3221225472) {q : W} (h : Ph1 q) : ¬ Ph2 B q := fun c => by have := h.num; unfold Ph2 at c; omega
-theorem inT_ph2 {B : Nat} (h1 : 2 ^ 31 ≤ B) (h2 : B < 3221225472) {q : W} (h : InT q) : ¬ Ph2 B q := fun c => by unfold InT at h; unfold Ph2 at c; omega
+theorem ph1_ph2 {B : Nat} (h1 : 2 ^ 31 ≤ B) (h2 : B < 4026531840) {q : W} (h : Ph1 q) : ¬ Ph2 B q := fun c => by have := h.num; unfold Ph2 at c; omega
+theorem inT_ph2 {B : Nat} (h1 : 2 ^ 31 ≤ B) (h2 : B < 4026531840) {q : W} (h : InT q) : ¬ Ph2 B q := fun c => by unfold InT at h; unfold Ph2 at c; omega
 theorem inT_ph1 {q : W} (h : InT q) : ¬ Ph1 q := fun c => by have := c.num; unfold InT at h; omega
 
 open Classical in
 /-- **One more node, from the memory in the end.** -/
-theorem NdE.late (hA : DomAll C) (φ : HolFfiState σ) {m0 m6 : W → W} {A : Atoms} {env : Env} {B : Nat} {ps ps2 : Nat → List W} {n P n2 P2 : Nat} (h : NdE C m0 A env B ps n P) (hB : B < 3221225472)
+theorem NdE.late (hA : DomAll C) (φ : HolFfiState σ) {m0 m6 : W → W} {A : Atoms} {env : Env} {B : Nat} {ps ps2 : Nat → List W} {n P n2 P2 : Nat} (h : NdE C m0 A env B ps n P) (hB : B < 4026531840)
     (e : ∀ q, ¬ PuOwn q → ¬ Ph2 B q → ¬ InT q → m6 q = m0 q) (hn : n ≤ n2) (hp : P ≤ P2) (hx : ∀ j, j < n → ps2 j = ps j) (hs : PsC C m6 ps2 n2 P2) (hu : PunC m6 ps2 n2) {k : Nat} {a b c : W} {t : Expr}
-    (hr : Row C m6 (B + 1) (nw B) k a b c) (hv : View A (Den C m0 A B) (nw B) a b c k t) (hcnt : m6 68719476744 = nw (B + 1))
-    (hmw : ∀ N' M' F', 2 ^ 31 ≤ N'.toNat → N'.toNat < 2 ^ 32 → N' ≠ nw B → MW C m0 N' M' F' → MW C m6 N' M' F') (hpa : ∀ N' : W, N'.toNat < B → ld32 C m6 (psA N') = ld32 C m0 (psA N'))
-    (hwm : WmN m6) (hxf : ∃ f, T64.Map64 C m6 xfD xfP 24 f) (new : NInf C m6 A env ps2 n2 (nw B) t) : NdE C m6 A env (B + 1) ps2 n2 P2 ∧ Den C m6 A (B + 1) (nw B) t := by
+    (hr : Row C m6 (B + 16) (nw B) k a b c) (hv : View A (Den C m0 A B) (nw B) a b c k t) (hcnt : m6 68719476744 = nw (B + 16))
+    (hmw : ∀ N' M' F', 2 ^ 31 ≤ N'.toNat → N'.toNat < 2 ^ 32 → N'.toNat % 16 = 0 → N' ≠ nw B → MW C m0 N' M' F' → MW C m6 N' M' F') (hpa : ∀ N' : W, N'.toNat < B → N'.toNat % 16 = 0 → ld32 C m6 (psA N') = ld32 C m0 (psA N'))
+    (hwm : WmN m6) (hxf : ∃ f, T64.Map64 C m6 xfD xfP 24 f) (new : NInf C m6 A env ps2 n2 (nw B) t) : NdE C m6 A env (B + 16) ps2 n2 P2 ∧ Den C m6 A (B + 16) (nw B) t := by
   have hlo := h.lo
   obtain ⟨m1, hm1⟩ : ∃ m1 : W → W, m1 = fun q => if InT q then m6 q else m0 q := ⟨_, rfl⟩
   obtain ⟨mv, hmv⟩ : ∃ mv : W → W, mv = fun q => if Ph2 B q then m0 q else m6 q := ⟨_, rfl⟩
@@ -54,9 +54,9 @@ theorem NdE.late (hA : DomAll C) (φ : HolFfiState σ) {m0 m6 : W → W} {A : At
   have e840 : (68719476840 : W).toNat = 68719476840 := rfl
   have wm := w0 68719476840 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by unfold InT; omega)
   refine NdE.push hA Ev hB hr (view_map hv fun _ _ hd => den_mem (fun q q1 q2 => w0 q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by unfold InT; omega)) hd) (fun q hq => (v6 q hq).symm) hcnt
-    (fun N' M' F' n1 n2 n3 hM => hmw N' M' F' n1 n2 n3 ?_) (fun N' hN => (hpa N' hN).trans ?_) hwm hxf new
-  · have a5 := mk_ad n1 n2; have a6 := align8_toNat (N' <<< (2 : Nat))
-    refine hM.keep n2 Ev.wm (w0 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by unfold InT; omega)).symm (by rw [wm]; exact Nat.le_refl _) fun k' hk' => ?_
+    (fun N' M' F' n1 n2 na n3 hM => hmw N' M' F' n1 n2 na n3 ?_) (fun N' hN na => (hpa N' hN na).trans ?_) hwm hxf new
+  · have a5 := mk_ad n1 n2; have a6 := align8_toNat (N' >>> (2 : Nat) + 536870912)
+    refine hM.keep n2 na Ev.wm (w0 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by unfold InT; omega)).symm (by rw [wm]; exact Nat.le_refl _) fun k' hk' => ?_
     have w := h.wm; unfold WmN at w
     rw [wm] at hk'
     have := wA_nat (k := k') (by omega); have := fA_nat (k := k') (by omega); have := align8_toNat (fA k')

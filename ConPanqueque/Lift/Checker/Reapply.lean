@@ -31,13 +31,13 @@ theorem Cols.repool {g : Gh} {m : W → W} {sp : Nat} {p : W → W} (h : Cols C 
 
 /-- **Pinning the pool as it is.**  With it, the arguments of every spine are arguments that a call leaves alone. -/
 theorem EPre.pin (h : EPre L T nn ty b s I fs) : ∃ sp p, EPre L T nn (ty.pin sp p) b s I fs ∧ ty.sp ≤ sp ∧
-    (∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * ty.sp → p a = ty.pool a) ∧
+    (∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * ty.sp → p a = ty.pool a) ∧
     ∀ v hd as, 0 < v → fs.vals[v]? = some (.app hd as) → ∃ w w', ld32 C s.mem (I.V v <<< (5 : Nat)) = some w ∧
       ld32 C s.mem (I.V v <<< (5 : Nat) + 20) = some w' ∧ w' >>> (16 : Nat) = BitVec.ofNat 64 as.length ∧ ArgSrc C sp b s.mem I (w <<< (2 : Nat)) as := by
   obtain ⟨⟨cells, h1, h2⟩, h3, h4⟩ := h
   obtain ⟨S, F, hM⟩ := h1.evm.mach
   have hsp1 := hM.st.val.sp1
-  have hp : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * S.sp → ld32 C s.mem a = some ((ld32 C s.mem a).getD 0) := by
+  have hp : ∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * S.sp → ld32 C s.mem a = some ((ld32 C s.mem a).getD 0) := by
     intro a a1 a2 a3
     have q := align8_toNat a
     rw [ld32_eq C _ a1, ite_eq_left (hM.st.val.dom.pool _ (by omega) (by omega) (by omega))]; rfl
@@ -56,7 +56,7 @@ theorem EPre.pin (h : EPre L T nn ty b s I fs) : ∃ sp p, EPre L T nn (ty.pin s
 
 /-- **The pin taken off.** -/
 theorem EStep.unpin {sp : Nat} {p : W → W} {m : W → W} {φ : HolFfiState σ} {ty' : Gh} {s' : St σ} {I' : IdMap} {fs' : NM.L2.State}
-    (hs : ty.sp ≤ sp) (hp : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * ty.sp → p a = ty.pool a)
+    (hs : ty.sp ≤ sp) (hp : ∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * ty.sp → p a = ty.pool a)
     (h : EStep L T nn (ty.pin sp p) b m φ I fs ty' s' I' fs') : EStep L T nn ty b m φ I fs (ty'.pin ty.sp ty.pool) s' I' fs' := by
   obtain ⟨h1, h2, h3, h4, h5, ⟨g1, g2⟩, ⟨⟨cells, q1, q2⟩, q3, q4⟩, h7⟩ := h
   have g1 : ty'.sp = sp := g1
@@ -67,7 +67,7 @@ theorem EStep.unpin {sp : Nat} {p : W → W} {m : W → W} {φ : HolFfiState σ}
   rw [hM.pool.rd a a1 a2 (by omega), g2]; exact congrArg some (hp a a1 a2 a3)
 
 theorem ERes.unpin {sp : Nat} {p : W → W} {m : W → W} {φ : HolFfiState σ} {P : Nat → NM.L2.State → IdMap → Prop} {s' : St σ}
-    (hs : ty.sp ≤ sp) (hp : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * ty.sp → p a = ty.pool a)
+    (hs : ty.sp ≤ sp) (hp : ∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * ty.sp → p a = ty.pool a)
     (h : ERes L T nn (ty.pin sp p) b m φ I fs P s') : ERes L T nn ty b m φ I fs P s' := by
   obtain ⟨v, fs', I', ty', h1, h2⟩ := h
   exact ⟨v, fs', I', _, h1, h2.unpin hs hp⟩

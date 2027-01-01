@@ -80,7 +80,7 @@ def RunE (r tr : W) (s' : St σ) : Prop := ∃ ty' I' fs' R, s'.clock ≤ N ∧ 
 
 /-- At a node with the tag `t`. -/
 def NodeI (t q tr n e : W) (s' : St σ) : Prop := ∃ ty' b' I' fs' ws Ds a ii l, RSt hctx hD hX T Sx nn N v0 base P ty m φ I fs ty' b' I' fs' s' ws Ds (.app (clo (absN fs'.atoms fs'.nodes a) (fs'.atoms.inst ii) l) Ds) tr ∧
-  n = I'.N a ∧ a < fs'.nodes.size ∧ EnvM ty'.pool.ms.at_ I' fs' e ii l ∧ q = n <<< (4 : Nat) ∧ ld8 C s'.mem (n <<< (4 : Nat) + 12) = some t
+  n = I'.N a ∧ a < fs'.nodes.size ∧ EnvM ty'.pool.ms.at_ I' fs' e ii l ∧ q = n ∧ ld8 C s'.mem (n + 12) = some t
 
 /-- What must hold when a part of the loop goes on or breaks, with `t` and `q` in front. -/
 structure NodeQ (Q : SR → St σ → Prop) : Prop where
@@ -139,12 +139,12 @@ theorem RSt.push (h : RS ty' b' I' fs' s' ws Ds Cur tr) (K : RC) (hlt : b'.toNat
 /-! ## The parts under a node -/
 
 /-- What the tags say. -/
-theorem node_inv (h : EPre (lvlSvc hctx hD hX slot S) T nn ty' b' s' I' fs') {a : Nat} (ha : a < fs'.nodes.size) {t : W} (ht : ld8 C s'.mem (I'.N a <<< (4 : Nat) + 12) = some t) :
+theorem node_inv (h : EPre (lvlSvc hctx hD hX slot S) T nn ty' b' s' I' fs') {a : Nat} (ha : a < fs'.nodes.size) {t : W} (ht : ld8 C s'.mem (I'.N a + 12) = some t) :
     ∃ rw', RowIs fs'.nodes a rw' ∧ NRow C s'.mem I' nn (I'.N a) rw' ∧ (∀ m ∈ rw'.kids, m < a) ∧ absN fs'.atoms fs'.nodes a = absNRow fs'.atoms (absN fs'.atoms fs'.nodes) rw' ∧
       (t = 1 → ∃ i, rw' = .bvar i) ∧ (t = 3 → ∃ c ls, rw' = .const c ls) ∧ (t = 4 → ∃ f x hd, rw' = .app f x hd) ∧ (t = 5 → ∃ ty b, rw' = .lam ty b) ∧ (t = 7 → ∃ ty v b, rw' = .letE ty v b) ∧ (t = 12 → ∃ sn j x, rw' = .proj sn j x) := by
   obtain ⟨t', rw', h1, h2, h3, h4, h5, h6, h7, h8, -⟩ := node_tag h ha
   obtain rfl := Option.some.inj (ht.symm.trans h1)
-  have key : ∀ {k : W}, ld8 C s'.mem (I'.N a <<< (4 : Nat) + 12) = some k → t = k := fun q => Option.some.inj (ht.symm.trans q)
+  have key : ∀ {k : W}, ld8 C s'.mem (I'.N a + 12) = some k → t = k := fun q => Option.some.inj (ht.symm.trans q)
   refine ⟨rw', h2, h3, h4, h5, h7.mp, h8, h6.mp, fun q => ?_, fun q => ?_, fun q => ?_⟩ <;> subst q <;> cases rw' with
   | lit k x =>
     obtain ⟨q, q1, q2, -⟩ := h3
@@ -192,7 +192,7 @@ theorem nodeConst_wp (K : RC) {q r tr n e : W} {s1 : St σ} (h : NI 3 q tr n e s
   obtain ⟨-, w1, w2, hc27, hl32⟩ := h3
   have hlsn : ls < fs'.atoms.nls := by
     obtain ⟨e', a1, a2⟩ := h2; have := hwf.nodes.atoms _ e' a1; rw [a2] at this; exact this
-  refine wp_ev (a := nw ls) (by exact w2) (wp_popS (wp_seqI (fun ys s2 => ∃ ls' ty2 I2 fs2, ys = [nw ls', 3, I'.N a <<< (4 : Nat), r, tr, base, 0, I'.N a, e] ∧ ls' < 2 ^ 32 ∧ ls' < fs2.atoms.nls ∧
+  refine wp_ev (a := nw ls) (by exact w2) (wp_popS (wp_seqI (fun ys s2 => ∃ ls' ty2 I2 fs2, ys = [nw ls', 3, I'.N a, r, tr, base, 0, I'.N a, e] ∧ ls' < 2 ^ 32 ∧ ls' < fs2.atoms.nls ∧
     RS ty2 b' I2 fs2 s2 ws Ds (.app (.const (fs2.atoms.name c) (fs2.atoms.lvls ls')) Ds) tr ∧ I2.N = I'.N ∧ fs2.nodes = fs'.nodes ∧ a < fs2.nodes.size) ?_ ?_))
   · have hF : Fact fs' (.app (clo (absN fs'.atoms fs'.nodes a) (fs'.atoms.inst ii) l) Ds) (.app (.const (fs'.atoms.name c) ((fs'.atoms.lvls ls).map (ConLeche.Level.subst (fs'.atoms.inst ii).ps (fs'.atoms.inst ii).us))) Ds) := fun env _ => by
       rw [h5]; exact NM.step_const _ _ _ _ _
@@ -264,7 +264,7 @@ theorem nodeLast_wp (K : RC) {t q r tr n e : W} {s1 : St σ} (h : NI t q tr n e 
   intro w s2 hc2 hw
   obtain ⟨ty2, I2, fs2, hm, R, r1, r2⟩ := hw
   have hS2 := (hS.call hc2 hm).red (Cur2 := .app R Ds) (fun env henv => (Eqv.app (r2 env henv) (.refl _)).red)
-  refine wp_pure (wp_seqI (fun ys s3 => ∃ w, ys = [t, I'.N a <<< (4 : Nat), r, tr, base, 0, w, e] ∧ ∃ ty3 I3 fs3 R3, RS ty3 b' I3 fs3 s3 ws Ds (.app R3 Ds) tr ∧ RefM ty3.pool.ms.at_ I3 fs3 w R3) ?_ ?_)
+  refine wp_pure (wp_seqI (fun ys s3 => ∃ w, ys = [t, I'.N a, r, tr, base, 0, w, e] ∧ ∃ ty3 I3 fs3 R3, RS ty3 b' I3 fs3 s3 ws Ds (.app R3 Ds) tr ∧ RefM ty3.pool.ms.at_ I3 fs3 w R3) ?_ ?_)
   · refine wp_ite (fun _ => wp_callC hc2 (fun hc => by rw [Fd_mrb hctx]; exact K.M.rb v0 _ b' s2.dec _ _ w R (hS2.ini K hc) r1 (hS2.rea K).head) ?_) fun _ => wp_pure ⟨w, rfl, ty2, I2, fs2, R, hS2, r1⟩
     intro w3 s3 hc3 hw
     obtain ⟨ty3, I3, fs3, hm3, v, v1, rfl, v3⟩ := hw
@@ -360,7 +360,7 @@ theorem nodeLam_wp (K : RC) {q r tr n e : W} {s1 : St σ} (h : NI 5 q tr n e s1)
   obtain ⟨ty', b', I', fs', ws, Ds, a, ii, l, hS, rfl, ha, he, rfl, ht⟩ := h
   have hP := hS.st.pre.pre
   have hwf := hS.wf
-  refine wp_ev (a := b') (by exact hP.ss.1) (wp_seqI (fun ys s2 => s2 = s1 ∧ ys = [5, I'.N a <<< (4 : Nat), r, tr, base, 0, I'.N a, e]) (wp_ite (fun c => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_)
+  refine wp_ev (a := b') (by exact hP.ss.1) (wp_seqI (fun ys s2 => s2 = s1 ∧ ys = [5, I'.N a, r, tr, base, 0, I'.N a, e]) (wp_ite (fun c => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_)
   · obtain rfl : b' = base := c
     have hws : ws = [] := List.eq_nil_of_length_eq_zero (by have := hS.hb; omega)
     subst hws
@@ -405,7 +405,7 @@ theorem nodeProj_wp (K : RC) {q r tr n e : W} {s1 : St σ} (h : NI 12 q tr n e s
   intro w s2 hc2 hw
   obtain ⟨ty2, I2, fs2, hm, hR⟩ := hw
   have hS2 := hS0.call hc2 hm
-  refine wp_pure (wp_seqI (fun ys s3 => ∃ w, ys = [12, I'.N a <<< (4 : Nat), r, tr, base, 0, w, e] ∧ s3 = s2 ∧ RedR (.proj (fs'.atoms.name sn) j (clo (absN fs'.atoms fs'.nodes x) (fs'.atoms.inst ii) l)) w ty2.pool.ms.at_ I2 fs2) (wp_ite (fun c => ?_) fun c => ?_) ?_)
+  refine wp_pure (wp_seqI (fun ys s3 => ∃ w, ys = [12, I'.N a, r, tr, base, 0, w, e] ∧ s3 = s2 ∧ RedR (.proj (fs'.atoms.name sn) j (clo (absN fs'.atoms fs'.nodes x) (fs'.atoms.inst ii) l)) w ty2.pool.ms.at_ I2 fs2) (wp_ite (fun c => ?_) fun c => ?_) ?_)
   · have c : w = 0 := c
     rcases hR with ⟨c', -⟩ | ⟨-, v, sn', c', v1, v2, v3, v4, v5⟩
     · exact absurd c c'
@@ -448,11 +448,11 @@ theorem nodeVar_wp (K : RC) {q r tr n e : W} {s1 : St σ} (h : NI 1 q tr n e s1)
   have hW2 : MW C σm mp ep sh s2.mem I' fs' := by rw [k1]; exact hW
   clear hS0 hS hW hle
   have hP2 := hS2.st.pre.pre
-  refine wp_pure (wp_seqI (fun ys s3 => s3 = s2 ∧ ys = [1, I'.N a <<< (4 : Nat), r, tr, base, 0, w, e]) ?_ ?_)
+  refine wp_pure (wp_seqI (fun ys s3 => s3 = s2 ∧ ys = [1, I'.N a, r, tr, base, 0, w, e]) ?_ ?_)
   rotate_left
   · rintro ys s3 ⟨rfl, rfl⟩
     exact wp_pure (hQ.cont ⟨_, b', I', fs', ws, Ds, 1, _, hS2, rfl, .ref hr⟩)
-  have same : (fun ys s3 => s3 = s2 ∧ ys = [1, I'.N a <<< (4 : Nat), r, tr, base, 0, w, e]) [1, I'.N a <<< (4 : Nat), r, tr, base, 0, w, e] s2 := ⟨rfl, rfl⟩
+  have same : (fun ys s3 => s3 = s2 ∧ ys = [1, I'.N a, r, tr, base, 0, w, e]) [1, I'.N a, r, tr, base, 0, w, e] s2 := ⟨rfl, rfl⟩
   refine wp_ite (fun c1 => ?_) fun _ => wp_pure same
   have c1 : w >>> (30 : Nat) = 1 := c1
   refine wp_ev (a := b') (by exact hP2.ss.1) (wp_ite (fun _ => ?_) fun _ => wp_pure same)
@@ -461,7 +461,7 @@ theorem nodeVar_wp (K : RC) {q r tr n e : W} {s1 : St σ} (h : NI 1 q tr n e s1)
   have em : (265214230528 : W) + (w &&& 1073741823) <<< (3 : Nat) = MA i 0 := by rw [ew]; exact madr hi
   simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_succ, List.set_cons_zero]
   rw [em] at y1 y3 ⊢
-  refine wp_ev (a := kw) (by exact y1) (wp_popS (wp_seqI (fun ys s3 => s3 = s2 ∧ ∃ kw i z V, ys = [kw, MA i 0, 1, I'.N a <<< (4 : Nat), r, tr, base, 0, w, e] ∧ i < 2 ^ 29 ∧ σm i = some ⟨.cell V, z⟩ ∧ ld32 C s2.mem (MA i 0) = some kw ∧ Fact fs' (NM.slot l k) V) ?_ ?_))
+  refine wp_ev (a := kw) (by exact y1) (wp_popS (wp_seqI (fun ys s3 => s3 = s2 ∧ ∃ kw i z V, ys = [kw, MA i 0, 1, I'.N a, r, tr, base, 0, w, e] ∧ i < 2 ^ 29 ∧ σm i = some ⟨.cell V, z⟩ ∧ ld32 C s2.mem (MA i 0) = some kw ∧ Fact fs' (NM.slot l k) V) ?_ ?_))
   · refine wp_ite (fun c3 => ?_) fun _ => wp_pure ⟨rfl, kw, i, z, _, rfl, hi, hσ, y1, .refl _ _⟩
     obtain ⟨x, R, u1, u2, u3⟩ := y3 c3
     refine wp_ev (a := x) (by exact u1) (wp_ite (fun c4 => ?_) fun _ => wp_pure ⟨rfl, kw, i, z, _, rfl, hi, hσ, y1, .refl _ _⟩)
@@ -532,7 +532,7 @@ theorem nodeApp1_wp (K : RC) {q r tr n e : W} {s1 : St σ} (h : NI 4 q tr n e s1
     have e1 := tpA_nat hli
     have a8 := align8_toNat (tpA (li.toNat + 1))
     rw [ld32_eq C _ (by omega), ite_eq_left (K.H.dom _ (by omega) (by omega) (by omega))]; exact ⟨_, rfl⟩
-  refine wp_ev (a := li) (by exact w1) (wp_ev (a := cw) (by exact (congrArg (ld32 C s1.mem) ea).trans c1) (wp_popS (wp_seqI (fun ys s2 => ∃ n', ys = [273267294208 + li <<< (2 : Nat), li, 4, I'.N a <<< (4 : Nat), r, tr, base, 0, n', e] ∧
+  refine wp_ev (a := li) (by exact w1) (wp_ev (a := cw) (by exact (congrArg (ld32 C s1.mem) ea).trans c1) (wp_popS (wp_seqI (fun ys s2 => ∃ n', ys = [273267294208 + li <<< (2 : Nat), li, 4, I'.N a, r, tr, base, 0, n', e] ∧
     NodeX (hctx := hctx) (hD := hD) (hX := hX) (T := T) (Sx := Sx) (nn := nn) (N := N) (v0 := v0) (base := base) (P := P) (ty := ty) (m := m) (φ := φ) (I := I) (fs := fs) tr n' e s2) (wp_ite (fun _ => ?_) fun cb => ?_) ?_)))
   · refine wp_callC hS.clk (fun _ => by
       rw [Fd_margs hctx]
@@ -615,10 +615,10 @@ theorem runNode_wp (K : RC) {r tr n e : W} {s1 : St σ} (h : RI tr 0 n e s1) {Q 
     | ref _ => exact absurd hk0 (by decide)
     | const h => rcases h with rfl | rfl <;> exact absurd hk0 (by decide)
   obtain ⟨t, rw2, t1, t2, t3, -⟩ := node_tag hS.st.pre.pre ha
-  show wp (PM.ev (fun x => ld8 C x.mem (I'.N a <<< (4 : Nat) + 12)) fun v => PM.popS (fun vs => vs.tail.tail) ((if v = 4 then nodeApp1 C [r, tr, base, 0, I'.N a, e] v else PM.pure (SR.norm [v, I'.N a <<< (4 : Nat), r, tr, base, 0, I'.N a, e])).seqS (nodeR1 C))) Q X s1
+  show wp (PM.ev (fun x => ld8 C x.mem (I'.N a + 12)) fun v => PM.popS (fun vs => vs.tail.tail) ((if v = 4 then nodeApp1 C [r, tr, base, 0, I'.N a, e] v else PM.pure (SR.norm [v, I'.N a, r, tr, base, 0, I'.N a, e])).seqS (nodeR1 C))) Q X s1
   refine wp_ev (a := t) (by exact t1) (wp_popS ?_)
   have hQ' : NQ (popQ (fun vs => vs.tail.tail) Q) := ⟨fun h => hQ.cont h, fun h => hQ.brk h⟩
-  have hN : NI t (I'.N a <<< (4 : Nat)) tr (I'.N a) e s1 := ⟨ty', b', I', fs', ws, Ds, a, ii, l, hS, rfl, ha, he, rfl, t1⟩
+  have hN : NI t (I'.N a) tr (I'.N a) e s1 := ⟨ty', b', I', fs', ws, Ds, a, ii, l, hS, rfl, ha, he, rfl, t1⟩
   by_cases c : t = 4
   · subst c
     rw [ite_eq_left rfl]
@@ -751,7 +751,7 @@ theorem refRest_wp (K : RC) {r tr n e : W} {s1 : St σ} (h : RI tr 1 n e s1) {Q 
   have cl := is_lit.mp cl
   refine wp_seqI (fun ys s3 => s3 = s2 ∧ ys = [r, tr, base, 1, n, e] ∧ 2 ^ 30 ≤ r.toNat) (wp_ite (fun c => ?_) fun c => wp_pure ⟨rfl, rfl, ?_⟩) ?_
   · -- a value
-    have c : r.toNat < 2 ^ 28 := c
+    have c : r.toNat < 402653184 := c
     obtain ⟨v, hv, rfl, rfl⟩ : ∃ v, VOK fs3 v ∧ r = I3.V v ∧ R = absV fs3 v := by
       cases hR with
       | lit h1 h2 => omega
@@ -795,7 +795,7 @@ theorem refRest_wp (K : RC) {r tr n e : W} {s1 : St σ} (h : RI tr 1 n e s1) {Q 
   · cases hR with
     | lit h1 h2 => omega
     | cell hi hx hs => rw [hx, cref_toNat (by omega)]; omega
-    | val hv hx => exact absurd (show r.toNat < 2 ^ 28 by have := (hP3.v28 hv).2; rw [← hx] at this; exact this) c
+    | val hv hx => exact absurd (show r.toNat < 402653184 by have := (hP3.v28 hv).2; rw [← hx] at this; exact this) c
   rintro ys s3 ⟨rfl, rfl, h30⟩
   obtain ⟨i, z, hi, ew, hσ⟩ := ref_cell hR hP3 (is_cell.mpr ⟨h30, cl⟩)
   obtain ⟨σm, mp, ep, sh, hle, hW, hmp⟩ := hS3.st.pre.open K.H.ma
@@ -839,7 +839,7 @@ theorem runRef_wp (K : RC) {r tr n e : W} {s1 : St σ} (h : RI tr 1 n e s1) {Q :
   dsimp only [runRef]
   refine wp_seqI (fun ys s2 => s2 = s1 ∧ ys = [r, tr, base, 1, n, e]) (wp_ite (fun c => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
   · have hP := hS.st.pre.pre
-    have c : n.toNat < 2 ^ 28 := c
+    have c : n.toNat < 402653184 := c
     cases hr with
     | lit h1 h2 => omega
     | cell hi hx hs => rw [hx, cref_toNat (by omega)] at c; omega

@@ -30,11 +30,11 @@ theorem Scr.num {q : W} (h : Scr q) : q.toNat = 300647743488 ∨ q.toNat = 68719
   · exact .inr (.inr (.inr h))
 
 /-- The words that the tests of a record write. -/
-def Chg (q : W) : Prop := DepC q ∨ TabZ q ∨ Scr q ∨ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 36507222016 ∧ q.toNat % 16 = 8)
+def Chg (q : W) : Prop := DepC q ∨ TabZ q ∨ Scr q ∨ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 4026531840 ∧ q.toNat % 16 = 8)
 
 /-- **A step of the front end's tests**: the cells of `Chg`; in the nodes only the flag `NF_OK`. -/
 def PStep (m m' : W → W) : Prop := ∀ q, ¬ DepC q → ¬ TabZ q → ¬ Scr q →
-  m' q = m q ∨ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 36507222016 ∧ q.toNat % 16 = 8 ∧ m' q = m q ||| okB)
+  m' q = m q ∨ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 4026531840 ∧ q.toNat % 16 = 8 ∧ m' q = m q ||| okB)
 
 theorem ChkStep.p {m m' : W → W} (h : ChkStep m m') : PStep m m' := fun q a b _ => h q a b
 
@@ -55,7 +55,7 @@ theorem PStep.same {m m' : W → W} (h : PStep m m') {q : W} (hq : ¬ Chg q) : m
 theorem Chg.num {q : W} (h : Chg q) : q.toNat = 68719483224 ∨ q.toNat = 68719476792 ∨ q.toNat = 68719476800 ∨ q.toNat = 68719476808 ∨ q.toNat = 68719478160 ∨
     (68719483072 ≤ q.toNat ∧ q.toNat < 68719483136) ∨ (179048546304 ≤ q.toNat ∧ q.toNat < 181196029952) ∨ (68719483712 ≤ q.toNat ∧ q.toNat < 68719483776) ∨
     (226427404288 ≤ q.toNat ∧ q.toNat < 226561622016) ∨ q.toNat = 300647743488 ∨ q.toNat = 68719483448 ∨ q.toNat = 68719483544 ∨
-    (2 ^ 35 ≤ q.toNat ∧ q.toNat < 36507222016 ∧ q.toNat % 16 = 8) ∨
+    (2 ^ 31 ≤ q.toNat ∧ q.toNat < 4026531840 ∧ q.toNat % 16 = 8) ∨
     (108447924224 ≤ q.toNat ∧ q.toNat < 115964116992) ∨ (68719483136 ≤ q.toNat ∧ q.toNat < 68719483208) ∨ (68719483456 ≤ q.toNat ∧ q.toNat < 68719483512) ∨ q.toNat = 68719483392 ∨
     (120259084288 ≤ q.toNat ∧ q.toNat < 120393302016) := by
   rcases h with h | (h | h) | (rfl | rfl | rfl | h) | h
@@ -71,11 +71,11 @@ theorem Chg.num {q : W} (h : Chg q) : q.toNat = 68719483224 ∨ q.toNat = 687194
 theorem Chg.g {q : W} (h : Chg q) : AreaG q := by have := h.num; unfold AreaG; omega
 
 /-- The parts of a node's row after the step. -/
-theorem PStep.node {C : Ctx} (hD : DomAll C) {m m' : W → W} (h : PStep m m') {N : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) :
-    ld8 C m' (N <<< (4 : Nat) + 12) = ld8 C m (N <<< (4 : Nat) + 12) ∧ ld32 C m' (N <<< (4 : Nat) + 8) = ld32 C m (N <<< (4 : Nat) + 8) ∧
-    ld32 C m' (N <<< (4 : Nat)) = ld32 C m (N <<< (4 : Nat)) ∧ ld32 C m' (N <<< (4 : Nat) + 4) = ld32 C m (N <<< (4 : Nat) + 4) ∧
-    ∀ fl, ld8 C m (N <<< (4 : Nat) + 13) = some fl → ∃ fl', ld8 C m' (N <<< (4 : Nat) + 13) = some fl' ∧ fl' &&& 1 = fl &&& 1 := by
-  have hd := (dom_w1 hD h1 h2).1
+theorem PStep.node {C : Ctx} (hD : DomAll C) {m m' : W → W} (h : PStep m m') {N : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (h3 : N.toNat % 16 = 0) :
+    ld8 C m' (N + 12) = ld8 C m (N + 12) ∧ ld32 C m' (N + 8) = ld32 C m (N + 8) ∧
+    ld32 C m' N = ld32 C m N ∧ ld32 C m' (N + 4) = ld32 C m (N + 4) ∧
+    ∀ fl, ld8 C m (N + 13) = some fl → ∃ fl', ld8 C m' (N + 13) = some fl' ∧ fl' &&& 1 = fl &&& 1 := by
+  have hd := (dom_w1 hD h1 h2 h3).1
   have e := w1A_toNat h2
   have hw : m' (w1A N) = m (w1A N) ∨ m' (w1A N) = m (w1A N) ||| okB := by
     rcases h (w1A N) (fun x => by have := x.num; omega) (fun x => by have := x.num; omega) (fun x => by
@@ -87,9 +87,9 @@ theorem PStep.node {C : Ctx} (hD : DomAll C) {m m' : W → W} (h : PStep m m') {
     rcases hw with e | e <;> rw [e]
     · exact ⟨rfl, rfl⟩
     · exact ⟨(okB_parts _).1, (okB_parts _).2.2⟩
-  obtain ⟨a1, a2, a3, -⟩ := row_rd (C := C) m h2 hd
-  obtain ⟨b1, b2, b3, -⟩ := row_rd (C := C) m' h2 hd
-  obtain ⟨e0, ea⟩ := node_ad h2
+  obtain ⟨a1, a2, a3, -⟩ := row_rd (C := C) m h2 h3 hd
+  obtain ⟨b1, b2, b3, -⟩ := row_rd (C := C) m' h2 h3 hd
+  have ea := node_ad h2
   have a4 := ea 4 (by decide)
   simp only [show (4 : W).toNat = 4 from rfl] at a4
   refine ⟨?_, ?_, ld32_congr (by omega) (h.same fun x => ?_), ld32_congr (by omega) (h.same fun x => ?_), fun fl hfl => ⟨_, b2, ?_⟩⟩
@@ -103,17 +103,17 @@ theorem PStep.node {C : Ctx} (hD : DomAll C) {m m' : W → W} (h : PStep m m') {
     omega
 
 /-- The range is not changed by the step. -/
-theorem PStep.rngW {C : Ctx} (hD : DomAll C) {m m' : W → W} (h : PStep m m') {N w : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32)
-    (hw : ld32 C m (N <<< (4 : Nat) + 12) = some w) : ∃ w', ld32 C m' (N <<< (4 : Nat) + 12) = some w' ∧ w' >>> (16 : Nat) = w >>> (16 : Nat) := by
-  have hd := (dom_w1 hD h1 h2).1
+theorem PStep.rngW {C : Ctx} (hD : DomAll C) {m m' : W → W} (h : PStep m m') {N w : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (h3 : N.toNat % 16 = 0)
+    (hw : ld32 C m (N + 12) = some w) : ∃ w', ld32 C m' (N + 12) = some w' ∧ w' >>> (16 : Nat) = w >>> (16 : Nat) := by
+  have hd := (dom_w1 hD h1 h2 h3).1
   have e := w1A_toNat h2
   have hw' : (m' (w1A N)).toNat / 2 ^ 42 = (m (w1A N)).toNat / 2 ^ 42 := by
     rcases h (w1A N) (fun x => by have := x.num; omega) (fun x => by have := x.num; omega) (fun x => by
       have := x.num
       omega) with e | ⟨-, -, -, e⟩ <;> rw [e]
     exact (okB_parts _).2.1
-  obtain ⟨-, -, -, a, -⟩ := row_rd (C := C) m h2 hd
-  obtain ⟨-, -, -, b, -⟩ := row_rd (C := C) m' h2 hd
+  obtain ⟨-, -, -, a, -⟩ := row_rd (C := C) m h2 h3 hd
+  obtain ⟨-, -, -, b, -⟩ := row_rd (C := C) m' h2 h3 hd
   obtain rfl := Option.some.inj (a.symm.trans hw)
   refine ⟨_, b, BitVec.eq_of_toNat_eq ?_⟩
   have := (m (w1A N)).isLt; have := (m' (w1A N)).isLt
@@ -123,11 +123,12 @@ theorem PStep.rngW {C : Ctx} (hD : DomAll C) {m m' : W → W} (h : PStep m m') {
 theorem NodeRep.pstep {C : Ctx} (hD : DomAll C) {m m' : W → W} (hs : PStep m m') {I : IdMap} {nn : Nat} {nodes : Array NEnt} (h : NodeRep C m I nn nodes)
     (hi : ∀ n, n < nn → (I.N n).toNat < 2 ^ 32) : NodeRep C m' I nn nodes := by
   have lt : ∀ {n e}, nodes[n]? = some e → n < nn := fun {n e} q => by rw [← h.sz]; exact (Array.getElem?_eq_some_iff.mp q).1
-  have mk : ∀ {n}, n < nn → ld32 C m' (I.N n <<< (2 : Nat)) = ld32 C m (I.N n <<< (2 : Nat)) := fun {n} q => by
+  have mk : ∀ {n}, n < nn → ld32 C m' (I.N n >>> (2 : Nat) + 536870912) = ld32 C m (I.N n >>> (2 : Nat) + 536870912) := fun {n} q => by
     have h1 := h.lo n q; have h2 := hi n q
-    have e : (I.N n <<< (2 : Nat) : W).toNat = 4 * (I.N n).toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
+    have h16 := h.al n q
+    have e := (node_addr h2).1
     exact ld32_congr (by omega) (hs.same fun x => by have := x.num; rw [align8_toNat] at this; omega)
-  refine ⟨h.sz, h.cap, h.lo, fun n e he => ?_, fun n e he => by rw [mk (lt he)]; exact h.ovf n e he, fun n e he ho => by
+  refine ⟨h.sz, h.cap, h.lo, h.al, fun n e he => ?_, fun n e he => by rw [mk (lt he)]; exact h.ovf n e he, fun n e he ho => by
     rw [mk (lt he)]
     obtain ⟨w, x1, x2, x3⟩ := h.far n e he ho
     obtain ⟨g1, g2⟩ := wmf_ad w
@@ -135,9 +136,9 @@ theorem NodeRep.pstep {C : Ctx} (hD : DomAll C) {m m' : W → W} (hs : PStep m m
     generalize (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat) : W) = p at *
     rw [← x2]; exact ld32_congr g1 (hs.same fun x => by have := x.num; rw [align8_toNat] at this; omega), fun n hn => by
     obtain ⟨w, x1, x2⟩ := h.rng n hn
-    obtain ⟨w', y1, y2⟩ := hs.rngW hD (h.lo n hn) (hi n hn) x1
+    obtain ⟨w', y1, y2⟩ := hs.rngW hD (h.lo n hn) (hi n hn) (h.al n hn) x1
     exact ⟨w', y1, fun A => y2.trans (x2 A)⟩⟩
-  obtain ⟨e1, e2, e3, e4, e5⟩ := hs.node hD (h.lo n (lt he)) (hi n (lt he))
+  obtain ⟨e1, e2, e3, e4, e5⟩ := hs.node hD (h.lo n (lt he)) (hi n (lt he)) (h.al n (lt he))
   obtain ⟨r, ⟨fl, f1, f2⟩, M, ⟨w, w1, w2⟩, M2⟩ := h.row n e he
   obtain ⟨fl', f3, f4⟩ := e5 fl f1
   refine ⟨?_, ⟨fl', f3, f4.trans f2⟩, M, ⟨w, (mk (lt he)).trans w1, w2.imp_right fun ⟨g1, g2, g3, g4⟩ => ⟨g1, g2, (ld64_congr' (hs.same fun x => ?_)).trans g3, g4⟩⟩, M2⟩
@@ -234,7 +235,7 @@ end
 /-! ### The front end's memory -/
 
 /-- The words that `FrS` reads, but for the constants' rows. -/
-def FrA (q : W) : Prop := (2 ^ 35 ≤ q.toNat ∧ q.toNat < 36507222016) ∨ (68719476792 ≤ q.toNat ∧ q.toNat < 68719476816) ∨ (68719477248 ≤ q.toNat ∧ q.toNat < 68719477496) ∨
+def FrA (q : W) : Prop := (2 ^ 31 ≤ q.toNat ∧ q.toNat < 4026531840) ∨ (68719476792 ≤ q.toNat ∧ q.toNat < 68719476816) ∨ (68719477248 ≤ q.toNat ∧ q.toNat < 68719477496) ∨
   (119185342464 ≤ q.toNat ∧ q.toNat < 124554051584) ∨ TabZ q
 
 theorem FrA.g {q : W} (h : FrA q) : AreaG q := by
@@ -249,38 +250,38 @@ section
 variable {C : Ctx} {A A' : Atoms} {B : Nat} {env : Env}
 
 /-- `FrS` stays when its words do, but for the literals' flags, which are exact at the environment afterwards. -/
-theorem FrS.sameL (hD : DomAll C) {m m' : W → W} {env' : Env} (hB : B ≤ 2281701376) (hF : FrS C m A B env) (hm : ∀ q, FrA q → ¬ (68719476792 ≤ q.toNat ∧ q.toNat < 68719476816) → m' q = m q) (hK : Kinds C m' A env')
+theorem FrS.sameL (hD : DomAll C) {m m' : W → W} {env' : Env} (hB : B ≤ 4026531840) (hF : FrS C m A B env) (hm : ∀ q, FrA q → ¬ (68719476792 ≤ q.toNat ∧ q.toNat < 68719476816) → m' q = m q) (hK : Kinds C m' A env')
     (hr : ∀ t : Expr, t.constsResolve env = true → t.constsResolve env' = true) (hL : LitI m' A env') : FrS C m' A B env' := by
   have hm2 : ∀ q, TabZ q → m' q = m q := fun q hq => hm q (.inr (.inr (.inr (.inr hq)))) (by have := hq.num; omega)
-  have nd : ∀ {N k : W}, 2 ^ 31 ≤ N.toNat → N.toNat < 2281701376 → k.toNat < 16 → m' (align8 (N <<< (4 : Nat) + k)) = m (align8 (N <<< (4 : Nat) + k)) := fun {N k} h1 h2 hk =>
-    hm _ (.inl (by have := (node_ad (by omega : N.toNat < 2 ^ 32)).2 k hk; rw [align8_toNat]; omega)) (by have := (node_ad (by omega : N.toNat < 2 ^ 32)).2 k hk; rw [align8_toNat]; omega)
-  have n4 : ∀ {N k : W}, N.toNat < 2 ^ 32 → k.toNat < 16 → k.toNat % 4 = 0 → (N <<< (4 : Nat) + k : W).toNat % 4 = 0 := fun {N k} h2 hk h4 => by have := (node_ad h2).2 k hk; omega
-  have z : ∀ N : W, N <<< (4 : Nat) + 0 = N <<< (4 : Nat) := fun N => BitVec.add_zero _
-  have rd : ∀ N : W, 2 ^ 31 ≤ N.toNat → N.toNat < 2281701376 → ld8 C m' (N <<< (4 : Nat) + 12) = ld8 C m (N <<< (4 : Nat) + 12) ∧
-      ld32 C m' (N <<< (4 : Nat) + 8) = ld32 C m (N <<< (4 : Nat) + 8) ∧ ld32 C m' (N <<< (4 : Nat)) = ld32 C m (N <<< (4 : Nat)) ∧
-      ld32 C m' (N <<< (4 : Nat) + 4) = ld32 C m (N <<< (4 : Nat) + 4) := fun N h1 h2 => by
-    refine ⟨ld8_congr (nd h1 h2 (by decide)), ld32_congr (n4 (by omega) (by decide) (by decide)) (nd h1 h2 (by decide)), ?_, ld32_congr (n4 (by omega) (by decide) (by decide)) (nd h1 h2 (by decide))⟩
-    have := ld32_congr (C := C) (n4 (N := N) (k := 0) (by omega) (by decide) (by decide)) (nd h1 h2 (by decide))
+  have nd : ∀ {N k : W}, 2 ^ 31 ≤ N.toNat → N.toNat < 4026531840 → N.toNat % 16 = 0 → k.toNat < 16 → m' (align8 (N + k)) = m (align8 (N + k)) := fun {N k} h1 h2 h16 hk =>
+    hm _ (.inl (by have := (node_ad (by omega : N.toNat < 2 ^ 32)) k hk; rw [align8_toNat]; omega)) (by have := (node_ad (by omega : N.toNat < 2 ^ 32)) k hk; rw [align8_toNat]; omega)
+  have n4 : ∀ {N k : W}, N.toNat < 2 ^ 32 → N.toNat % 16 = 0 → k.toNat < 16 → k.toNat % 4 = 0 → (N + k : W).toNat % 4 = 0 := fun {N k} h2 h16 hk h4 => by have := (node_ad h2) k hk; omega
+  have z : ∀ N : W, N + 0 = N := fun N => BitVec.add_zero _
+  have rd : ∀ N : W, 2 ^ 31 ≤ N.toNat → N.toNat < 4026531840 → N.toNat % 16 = 0 → ld8 C m' (N + 12) = ld8 C m (N + 12) ∧
+      ld32 C m' (N + 8) = ld32 C m (N + 8) ∧ ld32 C m' N = ld32 C m N ∧
+      ld32 C m' (N + 4) = ld32 C m (N + 4) := fun N h1 h2 h16 => by
+    refine ⟨ld8_congr (nd h1 h2 h16 (by decide)), ld32_congr (n4 (by omega) h16 (by decide) (by decide)) (nd h1 h2 h16 (by decide)), ?_, ld32_congr (n4 (by omega) h16 (by decide) (by decide)) (nd h1 h2 h16 (by decide))⟩
+    have := ld32_congr (C := C) (n4 (N := N) (k := 0) (by omega) h16 (by decide) (by decide)) (nd h1 h2 h16 (by decide))
     rwa [z] at this
-  have bk : ∀ {N t}, Den C m' A B N t → Den C m A B N t := fun h => h.keep (.refl _) (Nat.le_refl _) fun N h1 _ h3 => by
-    obtain ⟨e1, e2, e3, e4⟩ := rd N h1 (by omega); exact ⟨e1.symm, e2.symm, e3.symm, e4.symm⟩
+  have bk : ∀ {N t}, Den C m' A B N t → Den C m A B N t := fun h => h.keepA (.refl _) (Nat.le_refl _) fun N h1 _ h16 h3 => by
+    obtain ⟨e1, e2, e3, e4⟩ := rd N h1 (by omega) h16; exact ⟨e1.symm, e2.symm, e3.symm, e4.symm⟩
   obtain ⟨f, hf⟩ := hF.pn
-  have fw : ∀ N t, Den C m A B N t → Den C m' A B N t := fun _ _ h => h.keep (.refl _) (Nat.le_refl _) fun N h1 _ h3 => rd N h1 (by omega)
+  have fw : ∀ N t, Den C m A B N t → Den C m' A B N t := fun _ _ h => h.keepA (.refl _) (Nat.le_refl _) fun N h1 _ h16 h3 => rd N h1 (by omega) h16
   refine ⟨⟨hK, hL, fun N t hd hq => ?_, hF.dep.cap, hF.dep.tbl.keep (fun q hq => hm q (.inr (.inr (.inr (.inl (by unfold OkT at hq; omega))))) (by unfold OkT at hq; omega)) fw hr⟩, fun N t hd w hw => ?_, fun N t hd => ?_, fun N t hd v hv => ?_, hF.memo.congr (rwL hD) fun a ha => hm2 a (.inl ha),
     ⟨f, hf.congr (pnL hD) fun a ha => hm2 a (.inr ha)⟩⟩
   · obtain ⟨_, _, _, _, r, -⟩ := hd.view
-    have e := w1A_toNat r.hi; have := r.lo; have := r.hi; have := r.bd
+    have e := w1A_toNat r.hi; have := r.lo; have := r.hi; have := r.bd; have := r.al
     rw [hm _ (.inl (by omega)) (by omega)] at hq
     exact hr t (hF.dep.ok N t (bk hd) hq)
   · obtain ⟨_, _, _, _, r, -⟩ := hd.view
-    exact hF.rng N t (bk hd) w ((ld32_congr (n4 r.hi (by decide) (by decide)) (nd r.lo (Nat.lt_of_lt_of_le r.bd hB) (by decide))).symm.trans hw)
+    exact hF.rng N t (bk hd) w ((ld32_congr (n4 r.hi r.al (by decide) (by decide)) (nd r.lo (Nat.lt_of_lt_of_le r.bd hB) r.al (by decide))).symm.trans hw)
   · obtain ⟨_, _, _, _, r, -⟩ := hd.view
-    have hN := r.bd; have hN' := r.lo; have hi := r.hi
+    have hN := r.bd; have hN' := r.lo; have hi := r.hi; have h16 := r.al
     obtain ⟨v, h1, h0, h2, h3⟩ := hF.par N t (bk hd)
     have cg : ∀ {q w : W}, q.toNat % 4 = 0 → 119185342464 ≤ q.toNat → q.toNat < 124554051584 → ld32 C m q = some w → ld32 C m' q = some w := fun h4 a b e =>
       (ld32_congr h4 (hm _ (.inr (.inr (.inr (.inl (by rw [align8_toNat]; omega))))) (by rw [align8_toNat]; omega))).trans e
-    have e1 : (110595407872 + N <<< (2 : Nat) : W).toNat = 110595407872 + 4 * N.toNat := by
-      rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, show (110595407872 : W).toNat = 110595407872 from rfl]; omega
+    have e1 : (118648471552 + N >>> (2 : Nat) : W).toNat = 118648471552 + N.toNat / 4 := by
+      rw [BitVec.toNat_add, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, show (118648471552 : W).toNat = 118648471552 from rfl]; omega
     refine ⟨v, cg (by omega) (by omega) (by omega) h1, h0, h2, fun q => ?_⟩
     obtain ⟨o, n, L, g1, g2, g3, g6, g4, g5⟩ := h3 q
     have e2 : (123480309760 + v <<< (3 : Nat) : W).toNat = 123480309760 + 8 * v.toNat := by
@@ -293,10 +294,10 @@ theorem FrS.sameL (hD : DomAll C) {m m' : W → W} {env' : Env} (hB : B ≤ 2281
     have := ad4_toNat (p := 123481358336 + o <<< (2 : Nat)) (i := i) (by omega)
     exact cg (by omega) (by omega) (by omega) (g4.2 i hi)
   · obtain ⟨_, _, _, _, r, -⟩ := hd.view
-    exact hF.fv N t (bk hd) v ((ld8_congr (nd r.lo (Nat.lt_of_lt_of_le r.bd hB) (by decide))).symm.trans hv)
+    exact hF.fv N t (bk hd) v ((ld8_congr (nd r.lo (Nat.lt_of_lt_of_le r.bd hB) r.al (by decide))).symm.trans hv)
 
 /-- `FrS` stays when its words do; the environment may have grown by constants that no literal needs. -/
-theorem FrS.same (hD : DomAll C) {m m' : W → W} {env' : Env} (hB : B ≤ 2281701376) (hF : FrS C m A B env) (hm : ∀ q, FrA q → m' q = m q) (hK : Kinds C m' A env')
+theorem FrS.same (hD : DomAll C) {m m' : W → W} {env' : Env} (hB : B ≤ 4026531840) (hF : FrS C m A B env) (hm : ∀ q, FrA q → m' q = m q) (hK : Kinds C m' A env')
     (hr : ∀ t : Expr, t.constsResolve env = true → t.constsResolve env' = true) (l1 : natLitStored env' = natLitStored env) (l2 : byteLitStored env' = byteLitStored env)
     (l3 : strLitStored env' = strLitStored env) : FrS C m' A B env' := by
   refine hF.sameL hD hB (fun q hq _ => hm q hq) hK hr ?_
@@ -341,7 +342,7 @@ theorem kinds_of {S : SPar} {Lp : Nat → Nat} {Rl : Nat → W} {nn : Nat} {m : 
 /-- **The terms of the nodes are the same at other atoms**, if the engine's store gives them the same. -/
 theorem den_back (hD : DomAll C) {m : W → W} {I : IdMap} {nn : Nat} {nodes : Array NEnt} (h : NodeRep C m I nn nodes) (hA : NodesOK A nodes) (hA' : NodesOK A' nodes) (hB : B ≤ 2 ^ 32)
     (hhi : ∀ n, n < nn → (I.N n).toNat < B) (hmo : ∀ i j, i < j → j < nn → (I.N i).toNat < (I.N j).toNat) (hs : ∀ N : W, 2 ^ 31 < N.toNat → N.toNat < B → ∃ n, n < nn ∧ I.N n = N)
-    (hz : ld8 C m ((2147483648 : W) <<< (4 : Nat) + 12) = some 0) (he : ∀ n, n < nn → absN A' nodes n = absN A nodes n) : ∀ N t, Den C m A' B N t → Den C m A B N t := fun N t hd => by
+    (hz : ld8 C m ((2147483648 : W) + 12) = some 0) (he : ∀ n, n < nn → absN A' nodes n = absN A nodes n) : ∀ N t, Den C m A' B N t → Den C m A B N t := fun N t hd => by
   obtain ⟨k, _, _, _, r, k13, v⟩ := hd.view
   have hN : 2 ^ 31 < N.toNat := by
     refine Nat.lt_of_le_of_ne r.lo fun e => ?_

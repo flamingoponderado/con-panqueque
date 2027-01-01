@@ -173,9 +173,9 @@ theorem nm_init_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {kee
   have hfr : ∀ t ∈ nmTabs, Fresh' C m t := hfr
   have hout : ∀ a, a ≠ TABP → (∀ t ∈ nmTabs, ¬ (t.d.toNat ≤ a.toNat ∧ a.toNat < t.d.toNat + 64)) → m a = s.mem a := hout
   dsimp only
-  generalize hM : upd1 (upd1 (upd1 m 68719479328 18446744073709551615) 68719477808 0) 68719477768 (134217728 + 1) = M
+  generalize hM : upd1 (upd1 (upd1 m 68719479328 18446744073709551615) 68719477808 0) 68719477768 (268435456 + 1) = M
   have M2 : M 68719477808 = 0 := by subst hM; exact (upd1_ne _ _ (by decide)).trans (upd1_self _ _ _)
-  have M3 : M 68719477768 = 134217729 := by subst hM; exact upd1_self _ _ _
+  have M3 : M 68719477768 = 268435457 := by subst hM; exact upd1_self _ _ _
   have M4 : ∀ a : W, a.toNat ≠ 68719479328 → a.toNat ≠ 68719477808 → a.toNat ≠ 68719477768 → M a = m a :=
     fun a a1 a2 a3 => by
       subst hM

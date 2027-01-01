@@ -22,11 +22,12 @@ variable {σ : Type}
 structure Row (C : Ctx) (m : W → W) (B : Nat) (N : W) (tag : Nat) (a b c : W) : Prop where
   lo : 2 ^ 31 ≤ N.toNat
   hi : N.toNat < 2 ^ 32
+  al : N.toNat % 16 = 0
   bd : N.toNat < B
-  tg : ld8 C m (N <<< (4 : Nat) + 12) = some (nw tag)
-  a : ld32 C m (N <<< (4 : Nat)) = some a
-  b : ld32 C m (N <<< (4 : Nat) + 4) = some b
-  c : ld32 C m (N <<< (4 : Nat) + 8) = some c
+  tg : ld8 C m (N + 12) = some (nw tag)
+  a : ld32 C m N = some a
+  b : ld32 C m (N + 4) = some b
+  c : ld32 C m (N + 8) = some c
 
 /-- **The node `N` is the term `t`.** -/
 inductive Den (C : Ctx) (m : W → W) (A : Atoms) (B : Nat) : W → Expr → Prop
@@ -48,13 +49,13 @@ theorem Den.row {N : W} {t : Expr} (h : Den C m A B N t) : ∃ tag a b c, Row C 
   cases h <;> exact ⟨_, _, _, _, by assumption⟩
 
 /-- **The term stays** when the rows below `B` stay and the atoms grow. -/
-theorem Den.keep (hA : A.Ext A') (hB : B ≤ B')
-    (hr : ∀ N : W, 2 ^ 31 ≤ N.toNat → N.toNat < 2 ^ 32 → N.toNat < B → ld8 C m' (N <<< (4 : Nat) + 12) = ld8 C m (N <<< (4 : Nat) + 12) ∧
-      ld32 C m' (N <<< (4 : Nat) + 8) = ld32 C m (N <<< (4 : Nat) + 8) ∧ ld32 C m' (N <<< (4 : Nat)) = ld32 C m (N <<< (4 : Nat)) ∧
-      ld32 C m' (N <<< (4 : Nat) + 4) = ld32 C m (N <<< (4 : Nat) + 4)) {N : W} {t : Expr} (h : Den C m A B N t) : Den C m' A' B' N t := by
+theorem Den.keepA (hA : A.Ext A') (hB : B ≤ B')
+    (hr : ∀ N : W, 2 ^ 31 ≤ N.toNat → N.toNat < 2 ^ 32 → N.toNat % 16 = 0 → N.toNat < B → ld8 C m' (N + 12) = ld8 C m (N + 12) ∧
+      ld32 C m' (N + 8) = ld32 C m (N + 8) ∧ ld32 C m' N = ld32 C m N ∧
+      ld32 C m' (N + 4) = ld32 C m (N + 4)) {N : W} {t : Expr} (h : Den C m A B N t) : Den C m' A' B' N t := by
   have row : ∀ {N : W} {tag a b c}, Row C m B N tag a b c → Row C m' B' N tag a b c := fun r => by
-    obtain ⟨e1, e2, e3, e4⟩ := hr _ r.lo r.hi r.bd
-    exact ⟨r.lo, r.hi, Nat.lt_of_lt_of_le r.bd hB, e1.trans r.tg, e3.trans r.a, e4.trans r.b, e2.trans r.c⟩
+    obtain ⟨e1, e2, e3, e4⟩ := hr _ r.lo r.hi r.al r.bd
+    exact ⟨r.lo, r.hi, r.al, Nat.lt_of_lt_of_le r.bd hB, e1.trans r.tg, e3.trans r.a, e4.trans r.b, e2.trans r.c⟩
   induction h with
   | bvar r h => exact .bvar (row r) h
   | sort r h h1 => rw [← hA.lvl _ h1]; exact .sort (row r) h (Nat.lt_of_lt_of_le h1 hA.nl)
@@ -67,16 +68,22 @@ theorem Den.keep (hA : A.Ext A') (hB : B ≤ B')
   | proj r h1 h2 o _ i => rw [← hA.name]; exact .proj (row r) h1 h2 o i
   | fvar r h o _ i => exact .fvar (row r) h o i
 
-theorem dom_w1 (hD : DomAll C) {N : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) : C.dom (w1A N) = true ∧ C.dom (N <<< (4 : Nat)) = true := by
-  have e := w1A_toNat h2; have e' := (node_ad h2).1
+theorem Den.keep (hA : A.Ext A') (hB : B ≤ B')
+    (hr : ∀ N : W, 2 ^ 31 ≤ N.toNat → N.toNat < 2 ^ 32 → N.toNat < B → ld8 C m' (N + 12) = ld8 C m (N + 12) ∧
+      ld32 C m' (N + 8) = ld32 C m (N + 8) ∧ ld32 C m' N = ld32 C m N ∧
+      ld32 C m' (N + 4) = ld32 C m (N + 4)) {N : W} {t : Expr} (h : Den C m A B N t) : Den C m' A' B' N t :=
+  h.keepA hA hB fun N h1 h2 _ h3 => hr N h1 h2 h3
+
+theorem dom_w1 (hD : DomAll C) {N : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (h3 : N.toNat % 16 = 0) : C.dom (w1A N) = true ∧ C.dom N = true := by
+  have e := w1A_toNat h2
   exact ⟨hD _ (by omega) (by omega) (by omega), hD _ (by omega) (by omega) (by omega)⟩
 
 theorem Den.step (hD : DomAll C) (h : OkStep m m') {N : W} {t : Expr} (hd : Den C m A B N t) : Den C m' A B N t :=
-  hd.keep (.refl _) (Nat.le_refl _) fun _ h1 h2 _ => h.rd h2 (dom_w1 hD h1 h2).1
+  hd.keepA (.refl _) (Nat.le_refl _) fun _ h1 h2 h3 _ => h.rd h2 h3 (dom_w1 hD h1 h2 h3).1
 
 theorem Den.back (hD : DomAll C) (h : OkStep m m') {N : W} {t : Expr} (hd : Den C m' A B N t) : Den C m A B N t :=
-  hd.keep (.refl _) (Nat.le_refl _) fun _ h1 h2 _ => by
-    obtain ⟨e1, e2, e3, e4⟩ := h.rd (C := C) h2 (dom_w1 hD h1 h2).1
+  hd.keepA (.refl _) (Nat.le_refl _) fun _ h1 h2 h3 _ => by
+    obtain ⟨e1, e2, e3, e4⟩ := h.rd (C := C) h2 h3 (dom_w1 hD h1 h2 h3).1
     exact ⟨e1.symm, e2.symm, e3.symm, e4.symm⟩
 
 theorem nw_inj32 {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) (h : nw a = nw b) : a = b := by
@@ -175,29 +182,29 @@ theorem den_of_rep (hD : DomAll C) {I : IdMap} {nn : Nat} {nodes : Array NEnt} (
     have ha := hA.atoms n e he
     rw [NM.L2.absN_eq hk he]
     have h1 := h.lo n hn; obtain ⟨h2, h3⟩ := hhi n hn
-    obtain ⟨d1, d0⟩ := dom_w1 hD h1 h2
-    obtain ⟨-, -, r8, -⟩ := row_rd (C := C) m h2 d1
-    obtain ⟨e0, ea⟩ := node_ad h2
+    have h16 := h.al n hn; obtain ⟨d1, d0⟩ := dom_w1 hD h1 h2 h16
+    obtain ⟨-, -, r8, -⟩ := row_rd (C := C) m h2 (h.al n hn) d1
+    have ea := node_ad h2
     have e4 := ea 4 (by decide)
     simp only [show (4 : W).toNat = 4 from rfl] at e4
-    have b4 : ∃ b, ld32 C m (I.N n <<< (4 : Nat) + 4) = some b := by
-      rw [ld32_eq C _ (by omega), show align8 (I.N n <<< (4 : Nat) + 4) = I.N n <<< (4 : Nat) from
+    have b4 : ∃ b, ld32 C m (I.N n + 4) = some b := by
+      rw [ld32_eq C _ (by omega), show align8 (I.N n + 4) = I.N n from
         BitVec.eq_of_toNat_eq (by rw [align8_toNat]; omega), ite_eq_left d0]; exact ⟨_, rfl⟩
     obtain ⟨b, b4⟩ := b4
     have hN : ∀ j, j < n → Den C m A B (I.N j) (absN A nodes j) := fun j hj => ih j hj (by omega)
     have hM : ∀ j, j < n → (I.N j).toNat < (I.N n).toNat := fun j hj => hmo j n hj hn
     revert hr hk ha
     cases e.row with
-    | bvar i => exact fun ⟨t, a, hi⟩ _ _ => .bvar ⟨h1, h2, h3, t, a, b4, r8⟩ hi
-    | sort l => exact fun ⟨t, a, hi, _⟩ _ ha => .sort ⟨h1, h2, h3, t, a, b4, r8⟩ hi ha
-    | const c ls => exact fun ⟨t, a, b, hc, hi⟩ _ ha => .const ⟨h1, h2, h3, t, a, b, r8⟩ hc hi ha
-    | app f x hd => exact fun ⟨t, a, b, c, _⟩ hk _ => .app ⟨h1, h2, h3, t, a, b, c⟩ (hM f (hk f (by simp [NRec.kids]))) (hM x (hk x (by simp [NRec.kids]))) (hN f (hk f (by simp [NRec.kids]))) (hN x (hk x (by simp [NRec.kids])))
-    | lam ty b => exact fun ⟨t, a, b', _⟩ hk _ => .lam ⟨h1, h2, h3, t, a, b', r8⟩ (hM ty (hk _ (by simp [NRec.kids]))) (hM b (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids])))
-    | pi ty b => exact fun ⟨t, a, b', _⟩ hk _ => .pi ⟨h1, h2, h3, t, a, b', r8⟩ (hM ty (hk _ (by simp [NRec.kids]))) (hM b (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids])))
+    | bvar i => exact fun ⟨t, a, hi⟩ _ _ => .bvar ⟨h1, h2, h.al n hn, h3, t, a, b4, r8⟩ hi
+    | sort l => exact fun ⟨t, a, hi, _⟩ _ ha => .sort ⟨h1, h2, h.al n hn, h3, t, a, b4, r8⟩ hi ha
+    | const c ls => exact fun ⟨t, a, b, hc, hi⟩ _ ha => .const ⟨h1, h2, h.al n hn, h3, t, a, b, r8⟩ hc hi ha
+    | app f x hd => exact fun ⟨t, a, b, c, _⟩ hk _ => .app ⟨h1, h2, h.al n hn, h3, t, a, b, c⟩ (hM f (hk f (by simp [NRec.kids]))) (hM x (hk x (by simp [NRec.kids]))) (hN f (hk f (by simp [NRec.kids]))) (hN x (hk x (by simp [NRec.kids])))
+    | lam ty b => exact fun ⟨t, a, b', _⟩ hk _ => .lam ⟨h1, h2, h.al n hn, h3, t, a, b', r8⟩ (hM ty (hk _ (by simp [NRec.kids]))) (hM b (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids])))
+    | pi ty b => exact fun ⟨t, a, b', _⟩ hk _ => .pi ⟨h1, h2, h.al n hn, h3, t, a, b', r8⟩ (hM ty (hk _ (by simp [NRec.kids]))) (hM b (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids])))
     | letE ty v b =>
-      exact fun ⟨t, a, b', c, _⟩ hk _ => .letE (E := absN A nodes b) ⟨h1, h2, h3, t, a, b', c⟩ (hM ty (hk _ (by simp [NRec.kids]))) (hM v (hk _ (by simp [NRec.kids]))) (hM b (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids])))
-    | lit k x => exact fun ⟨t, k1, k2, a, hx⟩ _ ha => .lit ⟨h1, h2, h3, t, a, b4, r8⟩ k1 k2 hx ha
-    | proj s i e => exact fun ⟨t, a, b, c, hs, hi, _⟩ hk _ => .proj ⟨h1, h2, h3, t, a, b, c⟩ hs hi (hM e (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids])))
+      exact fun ⟨t, a, b', c, _⟩ hk _ => .letE (E := absN A nodes b) ⟨h1, h2, h.al n hn, h3, t, a, b', c⟩ (hM ty (hk _ (by simp [NRec.kids]))) (hM v (hk _ (by simp [NRec.kids]))) (hM b (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids])))
+    | lit k x => exact fun ⟨t, k1, k2, a, hx⟩ _ ha => .lit ⟨h1, h2, h.al n hn, h3, t, a, b4, r8⟩ k1 k2 hx ha
+    | proj s i e => exact fun ⟨t, a, b, c, hs, hi, _⟩ hk _ => .proj ⟨h1, h2, h.al n hn, h3, t, a, b, c⟩ hs hi (hM e (hk _ (by simp [NRec.kids]))) (hN _ (hk _ (by simp [NRec.kids])))
 
 end
 end ConPanqueque.Lift.Front

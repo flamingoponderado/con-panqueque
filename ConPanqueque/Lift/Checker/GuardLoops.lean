@@ -94,7 +94,7 @@ noncomputable def fldB (C : Ctx) (x : List W) : PM σ SR :=
     (Fd C Nm.prog (nm [112, 105, 95, 100, 111, 109]) [x.getD 4 0]).call (fun w => PM.popS List.tail
       ((if x.getD 0 0 = 0 then PM.upd (fun m => st32 C m (x.getD 2 0 + x.getD 1 0 <<< (2 : Nat)) w) (PM.pure (SR.brk (w :: x.set 1 (x.getD 1 0 + 1))))
         else PM.pure (SR.norm (w :: x))).seqS fun x =>
-      PM.ev (fun s => ld32 C s.mem (x.getD 5 0 <<< (5 : Nat))) fun v => PM.ev (fun s => ld32 C s.mem (v <<< (4 : Nat) + 4)) fun v => PM.ev (fun s => ld32 C s.mem (v <<< (2 : Nat))) fun v =>
+      PM.ev (fun s => ld32 C s.mem (x.getD 5 0 <<< (5 : Nat))) fun v => PM.ev (fun s => ld32 C s.mem (v + 4)) fun v => PM.ev (fun s => ld32 C s.mem (v >>> (2 : Nat) + 536870912)) fun v =>
       (if v &&& 1 = 0 then PM.pure (SR.norm x)
         else PM.upd (fun m => st32 C m (x.getD 3 0 + x.getD 2 0 <<< (2 : Nat)) (x.getD 0 0)) (PM.pure (SR.norm (x.set 2 (x.getD 2 0 + 1))))).seqS fun x =>
       (Nm.l_fresh C (x.getD 4 0) (x.getD 0 0)).call (fun w => PM.popS List.tail
@@ -128,7 +128,7 @@ theorem EPre.fresh_lt (h : EPre L T nn ty b s I fs) {fs0 : NM.L2.State} (hwf : f
   omega
 
 /-- The bit `NM1` of a node. -/
-theorem EPre.nm1 (h : EPre L T nn ty b s I fs) {n : Nat} (hn : n < nn) : ∃ w, ld32 C s.mem (I.N n <<< (2 : Nat)) = some w ∧ (w &&& 1 = 0 ↔ usesVar fs n = false) := by
+theorem EPre.nm1 (h : EPre L T nn ty b s I fs) {n : Nat} (hn : n < nn) : ∃ w, ld32 C s.mem (I.N n >>> (2 : Nat) + 536870912) = some w ∧ (w &&& 1 = 0 ↔ usesVar fs n = false) := by
   obtain ⟨cells, hp, -⟩ := h.far
   have he : fs.nodes[n]? = some (fs.nodes[n]'(hp.evm.nod.sz ▸ hn)) := Array.getElem?_eq_getElem _
   obtain ⟨w, h1, -, h2⟩ := hp.evm.nod.ovf n _ he

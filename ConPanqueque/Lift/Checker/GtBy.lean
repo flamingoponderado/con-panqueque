@@ -179,9 +179,9 @@ theorem type_valued_wp (h : Blt V Z R Q0 P L s') {c : Nat} (hc : c < 2 ^ 27) :
   | true => exact absurd (Level.isEquiv_iff.2 fun φ => Level.isAlwaysZero_iff.1 e' φ) nz
 
 /-- A node read as a constant or as an application. -/
-theorem Blt.rdc {N : W} {t : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) ∈ L) : ∃ k, ld8 C s'.mem (N <<< (4 : Nat) + 12) = some (nw k) ∧ k ≤ 13 ∧
-    (k = 3 → ∃ j l, ld32 C s'.mem (N <<< (4 : Nat)) = some (nw j) ∧ j < 2 ^ 27 ∧ ld32 C s'.mem (N <<< (4 : Nat) + 4) = some l ∧ (l = 0 → t = .const (Q0.fs.atoms.name j) [])) ∧
-    (k = 4 → ∃ a F E, t = .app F E ∧ ld32 C s'.mem (N <<< (4 : Nat)) = some a ∧ Blt V Z R Q0 P ((a, F) :: L) s') := by
+theorem Blt.rdc {N : W} {t : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) ∈ L) : ∃ k, ld8 C s'.mem (N + 12) = some (nw k) ∧ k ≤ 13 ∧
+    (k = 3 → ∃ j l, ld32 C s'.mem N = some (nw j) ∧ j < 2 ^ 27 ∧ ld32 C s'.mem (N + 4) = some l ∧ (l = 0 → t = .const (Q0.fs.atoms.name j) [])) ∧
+    (k = 4 → ∃ a F E, t = .app F E ∧ ld32 C s'.mem N = some a ∧ Blt V Z R Q0 P ((a, F) :: L) s') := by
   obtain ⟨g1, sg, Q, hq, h1, hr, h2⟩ := h
   obtain ⟨cells, hp0, -⟩ := Q.inv.pre.far
   have hR : RepsN C Q.S s'.mem Q.fs.atoms := hp0.evm.lvl

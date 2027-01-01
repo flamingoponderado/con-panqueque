@@ -171,44 +171,44 @@ theorem app2_fin {wr : Bool} {m0 : W → W} {φ0 : HolFfiState σ} {n f a x hd v
 
 /-- The strictness test. -/
 theorem wp_strict {s : St σ} (h : Pre L cells nn ty b s I fs) {f hd : Nat} {fr : FRec} (hf : fs.frames[f]? = some fr) (hh : hd < nn)
-    {x : List W} (hx : x.getD 3 0 = I.F f) {t : W} (ht : ld8 C s.mem (I.N hd <<< (4 : Nat) + 12) = some t) {Q : SR → St σ → Prop}
+    {x : List W} (hx : x.getD 3 0 = I.F f) {t : W} (ht : ld8 C s.mem (I.N hd + 12) = some t) {Q : SR → St σ → Prop}
     (hQ : ∀ s' : St σ, s'.clock ≤ s.clock → s'.mem = s.mem → s'.ffi = s.ffi →
-      Q (.norm ((if strictHead2 fs hd f then 1 else 0) :: t :: I.N hd <<< (4 : Nat) :: x)) s') :
-    wp (if t = 3 then PM.pure (SR.norm (1 :: t :: I.N hd <<< (4 : Nat) :: x))
+      Q (.norm ((if strictHead2 fs hd f then 1 else 0) :: t :: I.N hd :: x)) s') :
+    wp (if t = 3 then PM.pure (SR.norm (1 :: t :: I.N hd :: x))
         else
-          if t = 12 then PM.pure (SR.norm (1 :: t :: I.N hd <<< (4 : Nat) :: x))
+          if t = 12 then PM.pure (SR.norm (1 :: t :: I.N hd :: x))
           else
             if t = 1 then
-              PM.ev (fun s => ld32 C s.mem (I.N hd <<< (4 : Nat))) fun y_1 =>
+              PM.ev (fun s => ld32 C s.mem (I.N hd)) fun y_1 =>
                 (Nm.l_fr_lookup C (x.getD 3 0) y_1).call
                   (fun w =>
-                    if w = 0 then PM.pure (SR.norm (0 :: t :: I.N hd <<< (4 : Nat) :: x))
+                    if w = 0 then PM.pure (SR.norm (0 :: t :: I.N hd :: x))
                     else
                       PM.ev (fun x => ld8 C x.mem (w <<< (5 : Nat) + 20)) fun v_1 =>
                         if v_1 ≠ 8 then
-                          if v_1 ≠ 13 then PM.pure (SR.norm (1 :: t :: I.N hd <<< (4 : Nat) :: x))
-                          else PM.pure (SR.norm (0 :: t :: I.N hd <<< (4 : Nat) :: x))
-                        else PM.pure (SR.norm (0 :: t :: I.N hd <<< (4 : Nat) :: x)))
+                          if v_1 ≠ 13 then PM.pure (SR.norm (1 :: t :: I.N hd :: x))
+                          else PM.pure (SR.norm (0 :: t :: I.N hd :: x))
+                        else PM.pure (SR.norm (0 :: t :: I.N hd :: x)))
                   PM.throw
-            else PM.pure (SR.norm (0 :: t :: I.N hd <<< (4 : Nat) :: x))) Q X s := by
+            else PM.pure (SR.norm (0 :: t :: I.N hd :: x))) Q X s := by
   have hsz := h.evm.nod.sz
   obtain ⟨eh, heh⟩ := NM.L2.get_of_lt (hsz ▸ hh)
   have hrow := (h.evm.nod.row hd eh heh).row
   have key : ∀ (T : W) (c : Bool), T = t → strictHead2 fs hd f = c → (T = 3 ∨ T = 12 → c = true) → (T ≠ 3 → T ≠ 12 → T ≠ 1 → c = false) → T ≠ 1 →
-      wp (if t = 3 then PM.pure (SR.norm (1 :: t :: I.N hd <<< (4 : Nat) :: x)) else if t = 12 then PM.pure (SR.norm (1 :: t :: I.N hd <<< (4 : Nat) :: x))
+      wp (if t = 3 then PM.pure (SR.norm (1 :: t :: I.N hd :: x)) else if t = 12 then PM.pure (SR.norm (1 :: t :: I.N hd :: x))
           else if t = 1 then
-              PM.ev (fun s => ld32 C s.mem (I.N hd <<< (4 : Nat))) fun y_1 =>
+              PM.ev (fun s => ld32 C s.mem (I.N hd)) fun y_1 =>
                 (Nm.l_fr_lookup C (x.getD 3 0) y_1).call
                   (fun w =>
-                    if w = 0 then PM.pure (SR.norm (0 :: t :: I.N hd <<< (4 : Nat) :: x))
+                    if w = 0 then PM.pure (SR.norm (0 :: t :: I.N hd :: x))
                     else
                       PM.ev (fun x => ld8 C x.mem (w <<< (5 : Nat) + 20)) fun v_1 =>
                         if v_1 ≠ 8 then
-                          if v_1 ≠ 13 then PM.pure (SR.norm (1 :: t :: I.N hd <<< (4 : Nat) :: x))
-                          else PM.pure (SR.norm (0 :: t :: I.N hd <<< (4 : Nat) :: x))
-                        else PM.pure (SR.norm (0 :: t :: I.N hd <<< (4 : Nat) :: x)))
+                          if v_1 ≠ 13 then PM.pure (SR.norm (1 :: t :: I.N hd :: x))
+                          else PM.pure (SR.norm (0 :: t :: I.N hd :: x))
+                        else PM.pure (SR.norm (0 :: t :: I.N hd :: x)))
                   PM.throw
-            else PM.pure (SR.norm (0 :: t :: I.N hd <<< (4 : Nat) :: x))) Q X s := by
+            else PM.pure (SR.norm (0 :: t :: I.N hd :: x))) Q X s := by
     rintro T c rfl hc h1 h2 h3
     have := hQ s (Nat.le_refl _) rfl rfl
     rw [hc] at this
@@ -270,7 +270,7 @@ theorem wp_strict {s : St σ} (h : Pre L cells nn ty b s I fs) {f hd : Nat} {fr 
       rcases hk with rfl | rfl | rfl | rfl <;> decide
 
 theorem NodeRep.tag {m : W → W} (h : NodeRep C m I nn fs.nodes) {n : Nat} (hn : n < nn) :
-    ∃ t, ld8 C m (I.N n <<< (4 : Nat) + 12) = some t := by
+    ∃ t, ld8 C m (I.N n + 12) = some t := by
   obtain ⟨e, he⟩ := NM.L2.get_of_lt (h.sz ▸ hn : n < fs.nodes.size)
   have hr := (h.row n e he).row
   cases hr' : e.row <;> rw [hr'] at hr <;> exact ⟨_, hr.1⟩

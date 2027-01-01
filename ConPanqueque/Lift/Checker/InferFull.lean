@@ -255,7 +255,7 @@ theorem infer1_wp (H : FulCtx hctx hD hX slot S Tf Th nn Cv InN InP Ck Wh Iv Sx 
   unfold Fd; rw [Nm.F_infer hctx]
   show wp (Nm.l_infer C (I.N n) (I.F f) 1) _ _ _
   dsimp only [Nm.l_infer, Nm.s_infer]
-  have main : ∀ t : W, ld8 C s.mem (I.N n <<< (4 : Nat) + 12) = some t → ((∃ a x hd, e.row = .app a x hd ∧ t = 4) ∨ (∃ a x, e.row = .lam a x ∧ t = 5) ∨ (∃ a x, e.row = .pi a x ∧ t = 6) ∨
+  have main : ∀ t : W, ld8 C s.mem (I.N n + 12) = some t → ((∃ a x hd, e.row = .app a x hd ∧ t = 4) ∨ (∃ a x, e.row = .lam a x ∧ t = 5) ∨ (∃ a x, e.row = .pi a x ∧ t = 6) ∨
       (∃ a x hd, e.row = .letE a x hd ∧ t = 7) ∨ ∃ a x c, e.row = .proj a x c ∧ t = 12) → wp (Nm.s_infer C (I.N n) (I.F f) 1).1 (fun x s' => ERes (lvlSvc hctx hD hX slot S) ((Tf []).withLsp c) nn ty b s.mem s.ffi I fs
       (fun q fs' I' => Runs (infFM slot cmp Wh Iv InN InP Ck n f) fs q fs' ∧ TyR I' fs' q.1 ∧ x = tyW I' q.1 ∧ NodO fs' n f q) s') X s := by
     intro t ht hrow
@@ -265,7 +265,7 @@ theorem infer1_wp (H : FulCtx hctx hD hX slot S Tf Th nn Cv InN InP Ck Wh Iv Sx 
       rcases hrow with ⟨_, _, _, q, _⟩ | ⟨_, _, q, _⟩ | ⟨_, _, q, _⟩ | ⟨_, _, _, q, _⟩ | ⟨_, _, _, q, _⟩ <;> rw [q] <;> trivial
     dsimp only [Nm.s_infer]
     refine wp_ev (a := t) (by exact ht) (wp_retS (wp_seqS (wp_ite (fun q => absurd (show t ≤ 3 from q) (by rcases ht' with rfl | rfl | rfl | rfl | rfl <;> decide)) fun _ => wp_pure ?_)))
-    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n <<< (4 : Nat), I.N n, I.F f, 1]) (wp_ite (fun q => wp_ite (fun q' => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
+    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n, I.N n, I.F f, 1]) (wp_ite (fun q => wp_ite (fun q' => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
     · have q : 8 ≤ t := q
       have q' : t ≠ 12 := q'
       rcases ht' with rfl | rfl | rfl | rfl | rfl <;> first | exact absurd q (by decide) | exact absurd rfl q'
@@ -281,7 +281,7 @@ theorem infer1_wp (H : FulCtx hctx hD hX slot S Tf Th nn Cv InN InP Ck Wh Iv Sx 
     have hty1 := (hTl.get st1.pre.tab).node n g hns hgl
     refine wp_popS (wp_seqI (fun vs s' => vs = 0 :: ifL I1 n g t (I.F f) ∧ s'.clock ≤ N ∧ s'.mem = s1.mem ∧ s'.ffi = s1.ffi ∧ NM.assoc (.node n g) fs1.c.t.tyf = none)
       (wp_ite (fun q => absurd (show (1 : W) = 0 from q) (by decide)) fun _ => ?_) ?_)
-    · show wp (ifHit C (I1.F g) [t, I.N n <<< (4 : Nat), I.N n, I.F f, 1]) _ _ _
+    · show wp (ifHit C (I1.F g) [t, I.N n, I.N n, I.F f, 1]) _ _ _
       refine ifHit_wp st1.pre hns hgl (by rw [← eN]; rfl) (fun s2 m1 m2 m3 h0 => ?_) fun s2 m1 m2 m3 h0 => ?_
       · refine ⟨by rw [eN]; rfl, Nat.le_trans m3 hc1, m1, m2, ?_⟩
         rw [hty1] at h0

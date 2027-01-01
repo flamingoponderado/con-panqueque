@@ -119,7 +119,7 @@ theorem Mach.quiet {m' : W → W} (h : Mach C m I S F cells nn fs ty) (hm : ∀ 
   have r := IdExt.refl I fs
   have mV : ∀ a, AreaV S a → m' a = m a := fun a ha => hm a (.inl (h.inV a ha))
   have mF : ∀ a, AreaF F a → m' a = m a := fun a ha => hm a (.inr (.inl (h.inF a ha)))
-  have mL : ∀ a : W, 2 ^ 30 ≤ a.toNat → a.toNat < 2 ^ 33 → m' a = m a := fun a a1 a2 => mV a (.inl ⟨a1, a2⟩)
+  have mL : ∀ a : W, 2 ^ 32 ≤ a.toNat → a.toNat < 12884901888 → m' a = m a := fun a a1 a2 => mV a (.inl ⟨a1, a2⟩)
   exact { h with
     st := { h.st with val := h.st.val.frame mV, fra := h.st.fra.frame mF }
     memo := h.memo.frame (fun _ _ => rfl) rfl (fun _ _ => rfl) (fun a ha => hm a (.inr (.inr ha))) fun f hf o ho => by
@@ -132,7 +132,7 @@ theorem Mach.quiet {m' : W → W} (h : Mach C m I S F cells nn fs ty) (hm : ∀ 
       rcases ha with ha | ha
       · exact mL a (by omega) (by omega)
       · exact mV a (.inr (.inr (.inr (.inl ha))))
-    pool := h.pool.frame h.st.val.sp1 fun a a1 a2 => mL a a1 (by omega)
+    pool := h.pool.frame h.st.val.sp1 fun a a1 a2 => mL a (by omega) (by omega)
     dep := h.dep.frame h.st r rfl rfl fun a ha => by
       rcases ha with ha | ⟨f, hf, rfl⟩ | ha
       · exact mL a (by omega) (by omega)
@@ -232,7 +232,7 @@ theorem EntOK.more (hM : More fs fs') {q : NM.L2.TKey × (NM.L2.T2 × NM.L2.Pend
       obtain ⟨h1, h2, h3, h4⟩ := hp
       exact ⟨h1, h2, fun x hx => ⟨(h3 x hx).1, by rw [hM.vals]; exact (h3 x hx).2⟩, ha h4⟩
 
-theorem FyRep.more (h : FyRep C g m I fs []) (hM : More fs fs') (hN : ∀ n, n < fs'.nodes.size → (I.N n).toNat < 2 ^ 31 + 2 ^ 27) : FyRep C (g.cut fs.nodes.size) m I fs' [] where
+theorem FyRep.more (h : FyRep C g m I fs []) (hM : More fs fs') (hN : ∀ n, n < fs'.nodes.size → (I.N n).toNat < 4026531840) : FyRep C (g.cut fs.nodes.size) m I fs' [] where
   vz v hv := h.vz v (by rw [← hM.vals]; exact hv)
   nz f n hf := by
     show (if n < fs.nodes.size then g.ty f n else 0) = 0

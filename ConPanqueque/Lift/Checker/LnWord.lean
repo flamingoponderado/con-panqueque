@@ -127,9 +127,9 @@ structure WdOf (w : W) (k r : Nat) (fl c : W) : Prop where
   tg : w >>> (32 : Nat) &&& 255 = nw k
   lo : w &&& 4294967295 = c
 
-theorem wd_of {C : Ctx} (hA : DomAll C) {m : W → W} {B : Nat} {N a b c fl w : W} {k r : Nat} (h : Row C m B N k a b c) (hf : ld8 C m (N <<< (4 : Nat) + 13) = some fl) (hw : ld32 C m (N <<< (4 : Nat) + 12) = some w)
-    (hr : w >>> (16 : Nat) = nw r) : ld64 C m (N <<< (4 : Nat) + 8) = some (m (w1A N)) ∧ WdOf (m (w1A N)) k r fl c := by
-  obtain ⟨r1, r2, r3, r4, r5⟩ := row_rd (C := C) m h.hi (dom_w1 hA h.lo h.hi).1
+theorem wd_of {C : Ctx} (hA : DomAll C) {m : W → W} {B : Nat} {N a b c fl w : W} {k r : Nat} (h : Row C m B N k a b c) (hf : ld8 C m (N + 13) = some fl) (hw : ld32 C m (N + 12) = some w)
+    (hr : w >>> (16 : Nat) = nw r) : ld64 C m (N + 8) = some (m (w1A N)) ∧ WdOf (m (w1A N)) k r fl c := by
+  obtain ⟨r1, r2, r3, r4, r5⟩ := row_rd (C := C) m h.hi h.al (dom_w1 hA h.lo h.hi h.al).1
   have t1 := Option.some.inj (r1.symm.trans h.tg)
   have t2 := Option.some.inj (r2.symm.trans hf)
   have t3 := Option.some.inj (r3.symm.trans h.c)

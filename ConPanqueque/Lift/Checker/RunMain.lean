@@ -132,7 +132,7 @@ theorem prep_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.D
   have pl0 := hm.plim
   have l0 := hm.lim
   rw [Fd_pin_load hctx, Fd_rk_main hctx]
-  refine wp_seqS (wp_call ((pin_load_wp (Q := fun _ s2 => ∃ S' slot' B' P' nn' ty' I' fs', PlE (RdC.zero hctx hA hE cmpC f s1.mem) smW pl s1.dec (2 ^ 31 + 1) (fsI f) s2 S' slot' B' P' nn' ty' I' fs') (pl := pl) (hbs.frame (s' := s1.dec) (.refl _) (fun _ _ => rfl) fun _ _ => rfl) hE
+  refine wp_seqS (wp_call ((pin_load_wp (Q := fun _ s2 => ∃ S' slot' B' P' nn' ty' I' fs', PlE (RdC.zero hctx hA hE cmpC f s1.mem) smW pl s1.dec (2 ^ 31 + 16) (fsI f) s2 S' slot' B' P' nn' ty' I' fs') (pl := pl) (hbs.frame (s' := s1.dec) (.refl _) (fun _ _ => rfl) fun _ _ => rfl) hE
     (B.l1z hA hm.blank) ((o2 _ (by decide)).trans hm.plen) pl0 (fun i hi => ?_) ?_ g1 (by rw [← e1]; exact g2) (B.pa hA hm.blank _) fun s2 S' slot' B' P' nn' ty' I' fs' h => ⟨S', slot', B', P', nn', ty', I', fs', h⟩).imp ?_ fun _ _ _ x => wp_throw x))
   · exact (bt _ _ (by omega) (by omega)).trans (hm.ptxt i hi)
   · exact (bt _ _ (by omega) (by omega)).trans hm.pend
@@ -151,7 +151,7 @@ theorem prep_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.D
     have a2 := (endS_le (Smre S1 1) basT).1
     rw [← e1] at a1; rw [← e2] at a2
     exact Nat.le_trans a1 a2
-  have h' : PlE (RdC.zero hctx hA hE cmpC f s1.mem) smW pl s1.dec (2 ^ 31 + 1) (fsI f) s2.dec S' slot B' { P with fe := s2.dec.mem } nn ty I fs := { h with bs := h.bs.frame (s' := s2.dec) (.refl _) (fun _ _ => rfl) fun _ _ => rfl }
+  have h' : PlE (RdC.zero hctx hA hE cmpC f s1.mem) smW pl s1.dec (2 ^ 31 + 16) (fsI f) s2.dec S' slot B' { P with fe := s2.dec.mem } nn ty I fs := { h with bs := h.bs.frame (s' := s2.dec) (.refl _) (fun _ _ => rfl) fun _ _ => rfl }
   refine wp_pure (wp_seqS (wp_call ((rk_main_wp (R := RdC.zero hctx hA hE cmpC f s1.mem) (Q := fun _ s3 => Prd (C := C) (X := X) l s3) (l := l) h' hE hPr cmpC_ok (fun _ _ _ => rfl) OfI.empty (fun a n hx => ?_) ?_ ?_ ?_ l0 (fun i hi => ?_) ?_ g3 (by rw [← e3]; exact g4) ⟨rfl, f, f2, rfl⟩ ?_).imp ?_ fun _ _ _ x => wp_throw x)))
   · obtain ⟨i, i1, i2, i3⟩ := B.pcell hA n0 a n hx
     obtain ⟨p1, p2⟩ := pin_kp a n hx

@@ -17,7 +17,7 @@ section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {sl : Nat → W} {cnt hn : Nat}
 
 /-- **The probe loop with the test `CHK`.** -/
-theorem probe_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {k0 k1 : W} (hk : kch (k0, k1) < 2 ^ 31 + cnt) {R : List W} {Q : SR → St σ → Prop} {CHK : List W → PM σ SR}
+theorem probe_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {k0 k1 : W} (hk : kch (k0, k1) < 2 ^ 31 + 16 * cnt) {R : List W} {Q : SR → St σ → Prop} {CHK : List W → PM σ SR}
     (hchk : ∀ n s' e j, 0 < n → n < cnt → Still s s' →
       wp (CHK (enc n (keyOf s.mem n) :: e :: hsh (k0, k1) >>> (32 : Nat) :: htg (k0, k1) :: slA j :: R)) (midQ (fun vs s2 => vs = enc n (keyOf s.mem n) :: e :: hsh (k0, k1) >>> (32 : Nat) :: htg (k0, k1) :: slA j :: R ∧ Still s s2 ∧ keyOf s.mem n ≠ (k0, k1))
         fun r s2 => ∃ w, r = .retv w ∧ Q (.retv w) s2) X s')
@@ -124,7 +124,7 @@ theorem probe_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {k0
     simp only [List.set, List.tail, List.tail_cons]
 
 /-- The number of a node and its tag, out of a slot. -/
-theorem slot_rd {n : Nat} (h : n < 2 ^ 27) (k : W × W) : ((enc n k &&& 134217727) ||| 2147483648) = nid n ∧ enc n k >>> (27 : Nat) = htg k := ⟨enc_lo h k, enc_hi h k⟩
+theorem slot_rd {n : Nat} (h : n < 2 ^ 27) (k : W × W) : enc n k &&& 15 = htg k ∧ enc n k - htg k = nid n := ⟨enc_hi h k, enc_lo n k⟩
 end
 end ConPanqueque.Lift.Nd
 #print axioms ConPanqueque.Lift.Nd.probe_wp

@@ -46,28 +46,103 @@ theorem rn_cg : Cg (Rn m0 g0 (t + 65536) d mc gc) g0.op (t + 65536) := Rn.cg (by
 theorem nxt {s s' : St σ} (h : Mst p E t d lw x top sp n v I Y as s.mem g) (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s' g') : At p (Rn m0 g0 (t + 65536) d s'.mem g') φ N s' g' ∧ Mst p E t d lw x top sp n v I Y as s'.mem g' :=
   ⟨hA.sf, h.step hA.r⟩
 
-theorem case_app {s : St σ} {F A : Expr} {e dl want : W} (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s g) (hM : Mst p E t d lw x top sp n v I (.app F A) as s.mem g) :
+/-- What `sc_en` does, written out in the loop (only levels at a closed term need the call). -/
+noncomputable def enB (C : Ctx) (h y ev top lv : W) (L : W → List W) : PM σ SR :=
+  if 65536 ≤ h then
+    if h &&& 255 = 1 then PM.ev (fun s => ld32 C s.mem (y)) fun a => PM.ev (fun s => ld64 C s.mem (top - (a + 1) <<< (3 : Nat))) fun w => if w >>> (32 : Nat) = 0 then PM.pure (.norm (L w)) else PM.pure (.norm (L (y ||| ev)))
+    else PM.pure (.norm (L (y ||| ev)))
+  else if h &&& 256 = 0 then PM.pure (.norm (L y)) else if lv = 0 then PM.pure (.norm (L y)) else (Nm.l_sc_en C y top lv).call (fun w => PM.pure (.norm (L w))) PM.throw
+
+omit ht tk in
+theorem enB_wp {R : (W → W) → Gs → Prop} (hR : Clu R) (hE : ∀ m g, R m g → CEnv m g.D g.A d) {s : St σ} {g : Gs} (hA : At p R φ N s g) {x t l n : Nat} {v : Nat → Expr} {I : NM.Inst} {Y : Expr} (hx : g.D x = some Y)
+    (hF : Frm d t n v) (hL : Lvc s.mem g.A d t x l I) (hr : NM.rng Y ≤ n) {lw h ev : W} (hev : ev = (nw t - 143881404416) >>> (3 : Nat) <<< (32 : Nat) ||| (if lw ≠ 0 then 1 else 0 : W) <<< (63 : Nat)) (hl : (l = 0 ∧ lw = 0) ∨ (l = 1 ∧ lw = s.mem (nw t))) (hw : Hw x Y h) {L : W → List W} {Q : SR → St σ → Prop}
+    (hQ : ∀ w s', Ens p R φ N d g (inl I v n Y 0) w s' → Q (.norm (L w)) s') :
+    wp (enB p.C h (nw x) ev (nw t) lw L) Q X s := by
+  have hC := K.hY.dm
+  have x32 := hA.inv.rows.lt32 hx
+  have f1 := hF.lo; have f2 := hF.hi
+  have l2 : l < 2 := by rcases hL with h | h <;> omega
+  have hb := NM.rng_le Y
+  have ok3 := (K.hS.ok _ _ hA.inv).2.2.2
+  have lw0 : lw = 0 ↔ l = 0 := by
+    rcases hl with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · simp [h1, h2]
+    · rcases hL with ⟨h3, -⟩ | ⟨-, -, i, i0, i1, i2, -⟩
+      · omega
+      · rw [h2, i2]; exact ⟨fun c => absurd c (nw_ne0 (by omega) i0), fun c => by omega⟩
+  have e0 : (if lw ≠ 0 then 1 else 0 : W) = nw l := by
+    by_cases c : l = 0
+    · rw [ite_eq_right (not_not_intro (lw0.2 c)), c]; rfl
+    · rw [ite_eq_left (mt lw0.1 c), show l = 1 by omega]; rfl
+  have kr : (65536 : W) ≤ h ↔ 1 ≤ NM.rng Y := by have q := hw.k 0 (by decide); unfold kk at q; exact q
+  unfold enB
+  refine wp_ite (fun c => ?_) fun c => ?_
+  · have r0 : NM.rng Y ≠ 0 := by have := kr.1 c; omega
+    have fin : Ens p R φ N d g (inl I v n Y 0) (nw x ||| ev) s := by
+      rw [hev, e0, ← BitVec.or_assoc, clo_or x32 f2.1 l2 hF.al (by omega)]
+      exact ⟨g, hA, Up.refl _, .inr ⟨x, t, l, n, v, I, Y, rfl, hx, hF, hL, hr, fun _ => r0, rfl⟩⟩
+    refine wp_ite (fun c1 => ?_) fun _ => wp_pure (hQ _ _ fin)
+    obtain ⟨i, rfl⟩ := hw.t.1 c1
+    obtain ⟨-, -, q1⟩ := hA.inv.rdBvar hC hx
+    have hin : i < n := bv_lt hr f2.2
+    obtain ⟨q2, q3, q4, q5⟩ := (hE _ _ hA.r).look hC hF hin
+    refine wp_ev q1 (wp_ev (by rw [q2]; exact q3) (wp_ite (fun c2 => wp_pure (hQ _ _ ?_)) fun _ => wp_pure (hQ _ _ fin)))
+    obtain ⟨r, e1, e2⟩ := q5.node (fun h => hA.inv.rows.lt32 h) c2
+    exact ⟨g, hA, Up.refl _, .inl ⟨r, e1, by show g.D r = some (ins v n (.bvar i) 0); rw [ins_bvar (Nat.zero_le _) (by omega)]; exact e2⟩⟩
+  · have r0 : NM.rng Y = 0 := by have := mt kr.2 c; omega
+    have node : lf I Y = Y → Ens p R φ N d g (inl I v n Y 0) (nw x) s := fun h => ⟨g, hA, Up.refl _, .inl ⟨x, rfl, by rw [inl_out (bounded_of_rng (by decide) (by omega)), h]; exact hx⟩⟩
+    refine wp_ite (fun c1 => wp_pure (hQ _ _ (node ?_))) fun _ => wp_ite (fun c1 => wp_pure (hQ _ _ (node ?_))) fun _ => ?_
+    · rcases hL with ⟨-, h⟩ | ⟨-, h, -⟩
+      · rw [h]; exact lf_id _
+      · exact lf_none (hw.l h c1)
+    · rcases hL with ⟨-, h⟩ | ⟨h, -⟩
+      · rw [h]; exact lf_id _
+      · have := lw0.1 c1; omega
+    · refine wp_callN hA.clk (fun _ => sc_en_wp K.ctx K.hY K.hS hR K.hφ hE hA.dec hx hF hL hr hl) ?_
+      rintro w s2 - h
+      exact wp_pure (hQ _ _ h)
+
+omit K ht tk in
+/-- The first tests, backwards: what stands behind them. -/
+theorem skip4' {C : Ctx} {tg : Nat} {L : List W} {s : St σ} {Q : SR → St σ → Prop} (hr : ld8 C s.mem (L.getD 1 0 + 12) = some (nw tg)) (h4 : ¬ nw tg = 4) (h : wp (run_68 C L) Q X s) : wp (run_67 C (nw tg :: L)) (popQ List.tail Q) X s := by
+  delta run_68 at h
+  unfold wp at h ⊢
+  have e : ∀ m : PM σ SR, PM.seqS (if nw tg = 4 then m else PM.pure (SR.norm (nw tg :: L))) (run_67 C) s = run_67 C (nw tg :: L) s := fun m => by rw [ite_eq_right h4]; rfl
+  simp only [PM.ev, hr, PM.popS] at h
+  rw [e] at h
+  rcases hm : run_67 C (nw tg :: L) s with ⟨(vs | vs | vs | r), s'⟩ | ⟨i, r, s'⟩ | s' | ⟨e, s'⟩ | _ <;> rw [hm] at h <;> exact h
+
+/-- **An application**: its arguments are put on the stack, and the round goes on with the head. -/
+theorem case_app {s : St σ} {F A : Expr} {e dl want : W} (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s g) (hM : Mst p E t d lw x top sp n v I (.app F A) as s.mem g)
+    (rest : ∀ {s : St σ} {g : Gs} {d : Den} {x sp : Nat} {Y : Expr} {as : List Expr}, At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s g → Mst p E t d lw x top sp n v I Y as s.mem g → (∀ F A, Y ≠ .app F A) →
+      wp (run_68 p.C [lw, nw x, nw (t + 61440), nw d.hi, nw top, nw sp, nw (t + 16384), nw t, nw t, e, dl, want]) (RQ p φ N m0 g0 t E e want) X s) :
     wp (run_68 p.C [lw, nw x, nw (t + 61440), nw d.hi, nw top, nw sp, nw (t + 16384), nw t, nw t, e, dl, want]) (RQ p φ N m0 g0 t E e want) X s := by
   have hC := K.hY.dm
+  obtain ⟨ev, hev⟩ : ∃ ev : W, ev = (nw top - 143881404416) >>> (3 : Nat) <<< (32 : Nat) ||| (if lw ≠ 0 then 1 else 0 : W) <<< (63 : Nat) := ⟨_, rfl⟩
   delta run_68
-  refine wp_ev (hA.inv.rdApp hC hM.dx).1 (wp_popS (wp_seqS (wp_pos rfl (wp_seqS (wp_while (fun vs s' => ∃ vs', vs = nw 4 :: vs' ∧ Run p φ N m0 g0 t E e want vs' s') ?_ ⟨_, rfl, g, d, lw, x, top, sp, dl, n, v, I, _, as, rfl, hA, hM⟩)))))
+  refine wp_ev (hA.inv.rdApp hC hM.dx).1 (wp_popS (wp_seqS (wp_pos rfl (wp_popS (wp_while (fun vs s' => ∃ g d x sp Y as tg,
+    vs = [ev, nw tg, lw, nw x, nw (t + 61440), nw d.hi, nw top, nw sp, nw (t + 16384), nw t, nw t, e, dl, want] ∧
+      ld8 p.C s'.mem (nw x + 12) = some (nw tg) ∧ At p (Rn m0 g0 (t + 65536) d s'.mem g) φ N s' g ∧ Mst p E t d lw x top sp n v I Y as s'.mem g) ?_ ⟨g, d, x, sp, _, as, 4, by rw [hev]; rfl, (hA.inv.rdApp hC hM.dx).1, hA, hM⟩)))))
   clear hM hA
-  rintro _ s1 ⟨_, rfl, g, d, lw, x, top, sp, dl, n, v, I, Y, as, rfl, hA, hM⟩
-  obtain ⟨tg, _, _, _, rr, t1, -, -, -, r1, -⟩ := hA.inv.dec hC hM.dx
-  refine ⟨if nw tg = 4 then 1 else 0, by show (ld8 _ _ _).bind _ = _; rw [show ([nw 4, lw, nw x, nw (t + 61440), nw d.hi, nw top, nw sp, nw (t + 16384), nw t, nw t, e, dl, want] : List W).getD 2 0 = nw x from rfl, r1]; rfl, fun _ => ?_, fun q => ?_⟩
-  · delta run_2
-    exact wp_pure ⟨g, d, lw, x, top, sp, dl, n, v, I, Y, as, rfl, hA, hM⟩
+  rintro _ s1 ⟨g, d, x, sp, Y, as, tg, rfl, r1, hA, hM⟩
+  obtain ⟨tg', _, _, _, rr, t1, -, -, -, r1', -⟩ := hA.inv.dec hC hM.dx
+  obtain e1 : nw tg' = nw tg := Option.some.inj (r1'.symm.trans r1)
+  refine ⟨if nw tg = 4 then 1 else 0, rfl, fun q => ?_, fun q => ?_⟩
+  · have n4 : ¬ nw tg = 4 := fun c => by rw [ite_eq_left c] at q; exact absurd q (by decide)
+    refine skip4' r1 n4 (rest hA hM fun F A c => n4 ?_)
+    subst c
+    exact Option.some.inj (r1.symm.trans (hA.inv.rdApp hC hM.dx).1)
   have q : nw tg = 4 := Classical.byContradiction fun c => q (ite_eq_right c)
-  obtain rfl := (tgt t1 (by decide)).1 q
+  obtain rfl := (tgt t1 (by decide)).1 (e1.trans q)
   obtain ⟨F, A, rfl⟩ : ∃ F A, Y = .app F A := by cases rr; exact ⟨_, _, rfl⟩
-  clear rr r1
+  clear rr r1 r1'
   have hA := hA.dec.sf
   have hM : Mst p E t d lw x top sp n v I (.app F A) as s1.dec.mem g := hM
   revert hA hM; generalize s1.dec = s; intro hA hM
   obtain ⟨-, a, b, _, -, r2, -, d1, d2, -, l1, l2⟩ := hA.inv.rdApp hC hM.dx
   have sh := hM.sh
   have lo := hM.lo
-  delta run_1
+  delta run_2
   fds K.ctx
   refine wp_ite (fun _ => wp_throw (K.hY.ex _ _ _ hA.inv (K.hφ.same hA.ffi))) fun q => wp_ev r2 ?_
   have q : ¬ nw sp = nw t := q
@@ -76,8 +151,12 @@ theorem case_app {s : St σ} {F A : Expr} {e dl want : W} (hA : At p (Rn m0 g0 (
   have rn := hM.rn
   have rY : NM.rng (.app F A) = max (NM.rng F) (NM.rng A) := rfl
   rw [rY] at rn
-  refine wp_callN hA.clk (fun _ => sc_en_wp K.ctx K.hY K.hS ((Rn.clp (by omega) tk.2.2).clu (Rn.tp ⟨by omega, by omega, tk.2.2⟩)) K.hφ (fun _ _ h => h.env) hA.dec d2 hM.fr (by rcases L1 with h | ⟨h1, h2, h3⟩; exact .inl h; exact .inr ⟨h1, by omega, h3⟩) (by omega) L2) ?_
-  rintro w s2 - ⟨g2, h2, u2, e2⟩
+  obtain ⟨hw, w1, w2⟩ := hA.inv.hw hC d2
+  refine wp_ev w1 (wp_popS (wp_seqS (enB_wp K ((Rn.clp (by omega) tk.2.2).clu (Rn.tp ⟨by omega, by omega, tk.2.2⟩)) (fun _ _ h => h.env) hA d2 hM.fr (by rcases L1 with h | ⟨h1, h2, h3⟩; exact .inl h; exact .inr ⟨h1, by omega, h3⟩) (by omega) hev L2 w2
+    (L := fun w => hw :: nw b :: w :: nw x :: [ev, nw tg, lw, nw x, nw (t + 61440), nw d.hi, nw top, nw sp - 8, nw (t + 16384), nw t, nw t, e, dl, want]) ?_)))
+  clear w1 w2
+  rintro w s2 ⟨g2, h2, u2, e2⟩
+  delta run_1
   have hM2 := hM.step h2.r
   have h2 := h2.sf
   have r := h2.r
@@ -90,11 +169,12 @@ theorem case_app {s : St σ} {F A : Expr} {e dl want : W} (hA : At p (Rn m0 g0 (
     have := r.dh
     exact ⟨by show sp - 8 < d.hi; omega, rA, e2⟩
   obtain ⟨-, a', b', _, k1, -, -, k2, -⟩ := h3.inv.rdApp hC hM2.dx
+  obtain ⟨tg', -, -, -, -, -, -, -, -, r3, -⟩ := h3.inv.dec hC k2
   have hcc : ∀ k, d.lo ≤ k → k < d.hi → (if k = sp - 8 then some (inl I v n A 0) else d.c k) = d.c k ∧ (d.c k = none → s3.mem (nw k) = s2.mem (nw k)) := fun k k1 k2 => by
     have := r.dh
     exact ⟨ite_eq_right (by omega), fun _ => w2 k (by omega) (by omega)⟩
-  refine wp_ev k1 (wp_pure ⟨_, ?_, g2, ⟨fun j => if j = sp - 8 then some (inl I v n A 0) else d.c j, d.lo, d.hi⟩, lw, a', top, sp - 8, dl, n, v, I, F, inl I v n A 0 :: as, rfl, h3, ?_⟩)
-  · show _ :: _ :: _ :: _ :: _ :: _ :: (nw sp - 8) :: _ = _
+  refine wp_ev k1 (wp_ev r3 (wp_pure ⟨g2, ⟨fun j => if j = sp - 8 then some (inl I v n A 0) else d.c j, d.lo, d.hi⟩, a', sp - 8, F, inl I v n A 0 :: as, tg', ?_, r3, h3, ?_⟩))
+  · show _ :: _ :: _ :: _ :: _ :: _ :: _ :: (nw sp - 8) :: _ = _
     rw [show (nw sp - 8 : W) = nw (sp - 8) from nw_sub (b := 8) (by omega) (by omega)]
   · have a'x : a' < x := by
       obtain ⟨-, a2, _, _, m1, -, -, -, -, -, m2, -⟩ := h3.inv.rdApp hC hM2.dx
@@ -114,7 +194,7 @@ theorem case_app {s : St σ} {F A : Expr} {e dl want : W} (hA : At p (Rn m0 g0 (
 
 omit K ht tk in
 /-- The first tests. -/
-theorem skip4 {C : Ctx} {tg : Nat} {L : List W} {s : St σ} {Q : SR → St σ → Prop} (hr : ld8 C s.mem (L.getD 1 0 <<< (4 : Nat) + 12) = some (nw tg)) (h4 : ¬ nw tg = 4) (h : wp (run_67 C (nw tg :: L)) (popQ List.tail Q) X s) : wp (run_68 C L) Q X s := by
+theorem skip4 {C : Ctx} {tg : Nat} {L : List W} {s : St σ} {Q : SR → St σ → Prop} (hr : ld8 C s.mem (L.getD 1 0 + 12) = some (nw tg)) (h4 : ¬ nw tg = 4) (h : wp (run_67 C (nw tg :: L)) (popQ List.tail Q) X s) : wp (run_68 C L) Q X s := by
   delta run_68
   exact wp_ev hr (wp_popS (wp_seqS (wp_neg h4 (wp_pure h))))
 
@@ -182,7 +262,7 @@ theorem case_proj {s : St σ} {S : Name} {i : Nat} {U : Expr} {e dl want : W} (h
   delta run_67
   sk (show ¬ nw 12 = 1 by decide)
   delta run_66
-  refine wp_seqS (wp_pos (show ((if nw 12 = 5 then (1 : W) else 0) ||| if nw 12 = 7 then 1 else 0) = 0 by decide) (wp_pure ?_))
+  refine wp_pos (show BitVec.toNat (nw 12) < 64 by decide) (wp_seqS (wp_pos (show (1 : W) <<< BitVec.toNat (nw 12) &&& 160 = 0 by decide) (wp_pure ?_)))
   delta run_65
   refine wp_seqS (wp_pos rfl (wp_seqS (cTick K (rn_clo K ht tk) hA fun _ s1 h1 => wp_pure ?_)))
   obtain ⟨h1, hM⟩ := nxt K ht tk hM h1

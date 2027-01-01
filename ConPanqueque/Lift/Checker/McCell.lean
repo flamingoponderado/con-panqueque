@@ -123,7 +123,7 @@ variable {C : Ctx} {ops : AtomOps} {X : MlS → W → St σ → Prop} {L : LvlSv
 
 /-- The mask word and the flags of a node. -/
 theorem EPre.maskRd (h : EPre L T nn ty b s I fs) {a : Nat} (ha : a < fs.nodes.size) :
-    ∃ w fl, ld32 C s.mem (I.N a <<< (2 : Nat)) = some w ∧ ld8 C s.mem (I.N a <<< (4 : Nat) + 13) = some fl ∧ (w = 0 → ∀ k, uses (absN fs.atoms fs.nodes a) k = false) ∧
+    ∃ w fl, ld32 C s.mem (I.N a >>> (2 : Nat) + 536870912) = some w ∧ ld8 C s.mem (I.N a + 13) = some fl ∧ (w = 0 → ∀ k, uses (absN fs.atoms fs.nodes a) k = false) ∧
       (fl &&& 1 = 0 ↔ (absN fs.atoms fs.nodes a).hasLevelParam = false) := by
   obtain ⟨cells, hp, -⟩ := h.far
   obtain ⟨e, he⟩ : ∃ e, fs.nodes[a]? = some e := ⟨_, Array.getElem?_eq_getElem ha⟩

@@ -81,9 +81,9 @@ section
 variable {p : Pm} {m m' : W → W} {g : Gs}
 
 /-- **The invariant with more levels**: the core's words are as they were, but for those that mean nothing. -/
-theorem Inv.lev {A' : Atoms} (hC : Dm p.C) (h : Inv p m g) (hx : g.A.Ext A') (hP : p.P m' A') (e : ∀ k, OwnK k ∨ (34359738368 ≤ k ∧ k < 36507222016) → ¬ Qt k → m' (nw k) = m (nw k)) : Inv p m' { g with A := A' } := by
+theorem Inv.lev {A' : Atoms} (hC : Dm p.C) (h : Inv p m g) (hx : g.A.Ext A') (hP : p.P m' A') (e : ∀ k, OwnK k ∨ (2147483648 ≤ k ∧ k < 4026531840) → ¬ Qt k → m' (nw k) = m (nw k)) : Inv p m' { g with A := A' } := by
   have c0 : col N0 = 249108105216 := rfl
-  have cE : col NE = 251524024320 := rfl
+  have cE : col NE = 251255588864 := rfl
   have hL : ∀ j, j = 68720001136 ∨ (246960619520 ≤ j ∧ j < 247497490432) → m' (nw j) = m (nw j) := fun j hj => e j (by unfold OwnK; omega) (by unfold Qt; omega)
   have hc : ∀ j, col N0 ≤ j → j < col NE → m' (nw j) = m (nw j) := fun j h1 h2 => by rw [c0] at h1; rw [cE] at h2; exact e j (by unfold OwnK; omega) (by unfold Qt; omega)
   exact ⟨hP, h.perm,
@@ -96,7 +96,8 @@ theorem Inv.lev {A' : Atoms} (hC : Dm p.C) (h : Inv p m g) (hx : g.A.Ext A') (hP
     (h.facts.congr hC fun k hk => by unfold TbW at hk; exact e k (by unfold OwnK; omega) (by unfold Qt; omega)).mono hx (Le.refl _),
     h.opn.congr h.rows (e _ (by unfold OwnK; omega) (by unfold Qt; omega)) (fun j h1 h2 => e j (by unfold OwnK; omega) (by unfold Qt; omega)) hc,
     h.log.congr hL,
-    h.gch.congr fun j h1 h2 => e j (by unfold OwnK; omega) (by unfold Qt; omega), (h.lch.congr fun j h1 h2 => e j (by unfold OwnK; omega) (by unfold Qt; omega)).mono hx⟩
+    h.gch.congr fun j h1 h2 => e j (by unfold OwnK; omega) (by unfold Qt; omega), (h.lch.congr fun j h1 h2 => e j (by unfold OwnK; omega) (by unfold Qt; omega)).mono hx,
+    h.rwm.congr h.rows hc, (h.sld.congr fun j h1 h2 => e j (by unfold OwnK; omega) (by unfold Qt; omega)).mono (Le.refl _) hx⟩
 
 /-- A quiet step, where no word of the core changed. -/
 theorem stq_lev {A' : Atoms} (h : Inv p m g) (hx : g.A.Ext A') (e : ∀ k, OwnK k → m' (nw k) = m (nw k)) : Stq m m' g { g with A := A' } where
@@ -115,7 +116,7 @@ theorem stq_lev {A' : Atoms} (h : Inv p m g) (hx : g.A.Ext A') (e : ∀ k, OwnK 
   gn' := rfl
   wk' := rfl
 
-theorem k_lvA {k : Nat} (h : OwnK k ∨ (34359738368 ≤ k ∧ k < 36507222016)) : ¬ LvA (nw k) ∧ ¬ LeqOwn (nw k) := by
+theorem k_lvA {k : Nat} (h : OwnK k ∨ (2147483648 ≤ k ∧ k < 4026531840)) : ¬ LvA (nw k) ∧ ¬ LeqOwn (nw k) := by
   have e : (nw k).toNat = k := nw64 (by unfold OwnK at h; omega)
   constructor
   · intro c; have := c.num; unfold OwnK at h; omega
@@ -146,9 +147,9 @@ theorem nx_leq (hA : DomAll C) {s s' : St σ} {g : Gs} {Q : Gs → W → Prop} {
 theorem nmL_li {m m' : W → W} {A A' : Atoms} (h : Reps C m A) (hx : A.Ext A') (e : ∀ q, ¬ LiOwn q → m' q = m q) : ∀ p ps, NmL C m A p ps → NmL C m' A' p ps := fun _ _ q => q.frame h.n26 hx fun q hq => e q (Lvl.LiOwn.nll hq)
 
 /-- The words of the table of the permanent terms are none of the core's. -/
-theorem nds_lev (hA : DomAll C) {m m' : W → W} {sl : Nat → W} {cnt hn : Nat} (h : Nd.NdS C m sl cnt hn) (e : ∀ q, ¬ Wm q → m' q = m q) (hc : 2 ^ 31 + cnt ≤ N1) : Nd.NdS C m' sl cnt hn := by
-  have n1 : N1 = 2281701376 := rfl
-  have o : ∀ q : W, (34359738368 ≤ q.toNat ∧ q.toNat < 36507222016) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 108447924224) ∨ q.toNat = 68719478024 ∨ q.toNat = 68719478144 ∨ q.toNat = 68719476744 → m' q = m q := fun q hq => e q fun c => by
+theorem nds_lev (hA : DomAll C) {m m' : W → W} {sl : Nat → W} {cnt hn : Nat} (h : Nd.NdS C m sl cnt hn) (e : ∀ q, ¬ Wm q → m' q = m q) (hc : 2 ^ 31 + 16 * cnt ≤ N1) : Nd.NdS C m' sl cnt hn := by
+  have n1 : N1 = 4026531840 := rfl
+  have o : ∀ q : W, (2147483648 ≤ q.toNat ∧ q.toNat < 4026531840) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 108447924224) ∨ q.toNat = 68719478024 ∨ q.toNat = 68719478144 ∨ q.toNat = 68719476744 → m' q = m q := fun q hq => e q fun c => by
     rcases c with c | c | c | c
     · have := c.num; omega
     · have := c.num; omega
@@ -156,7 +157,7 @@ theorem nds_lev (hA : DomAll C) {m m' : W → W} {sl : Nat → W} {cnt hn : Nat}
     · have := congrArg BitVec.toNat c; have r : Rem.toNat = 149253259296 := rfl; omega
   have k : ∀ i, i < cnt → Nd.keyOf m' i = Nd.keyOf m i := fun i hi => by
     have hid := Nd.nid_nat (n := i) (by omega)
-    have a0 := (Front.node_ad (N := Nd.nid i) (by omega)).1; have a1 := Front.w1A_toNat (N := Nd.nid i) (by omega)
+    have a1 := Front.w1A_toNat (N := Nd.nid i) (by omega)
     unfold Nd.keyOf; rw [o _ (by omega), o _ (by omega)]
   exact ⟨⟨h.tab.congr k, fun j hj => (Nd.sl_same hA (fun q hq => o q (by unfold Nd.InT at hq; omega)) hj).trans (h.rd j hj), h.hn28, (o _ (by decide)).trans h.hnc⟩, fun i i0 hi => by rw [k i hi]; exact h.ch i i0 hi, h.pos, h.h20,
     (o _ (by decide)).trans h.lim, h.le, (o _ (by decide)).trans h.nd⟩
@@ -168,7 +169,7 @@ theorem addInst_lit (a : Atoms) (ps : List Name) (u : Nat) : (Lvl.addInst a ps u
   · split <;> exact ⟨rfl, rfl⟩
 
 /-- **The functions of the old program do what the core asks.** -/
-theorem svc (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hok : A0.OK) {sl : Nat → W} {cnt hn : Nat} (hT : Nd.NdS C m0 sl cnt hn) (hB : B = 2 ^ 31 + cnt) (hB1 : B ≤ N1) : Svc σ (pq C S m0 A0 env B D0) where
+theorem svc (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hok : A0.OK) {sl : Nat → W} {cnt hn : Nat} (hT : Nd.NdS C m0 sl cnt hn) (hB : B = 2 ^ 31 + 16 * cnt) (hB1 : B ≤ N1) : Svc σ (pq C S m0 A0 env B D0) where
   ok := fun m g h => by
     have h1 := h.old.rep.1.nl; have h2 := h.old.rep.1.n26
     exact ⟨hok.ext h.old.ext, h1.1, by omega, h1.2⟩
@@ -202,7 +203,7 @@ theorem svc (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hok : A0.OK) {sl :
     have gs : Stores.GSS.toNat = 68719477760 := rfl
     -- what is not on the stack
     have o : ∀ q, ¬ LvA q → ¬ AreaT q → q ≠ Stores.GSS → s'.mem q = s.mem q := fun q q1 q2 => h6 q q1 fun c => q2 c.1
-    have ok : ∀ k, OwnK k ∨ (34359738368 ≤ k ∧ k < 36507222016) → ¬ Qt k → s'.mem (nw k) = s.mem (nw k) := fun k hk hq => by
+    have ok : ∀ k, OwnK k ∨ (2147483648 ≤ k ∧ k < 4026531840) → ¬ Qt k → s'.mem (nw k) = s.mem (nw k) := fun k hk hq => by
       have e : (nw k).toNat = k := nw64 (by unfold OwnK at hk; omega)
       refine o _ (k_lvA hk).1 (fun c => hq ?_) fun c => hq ?_
       · unfold AreaT at c; rw [e, sb] at c; unfold Qt; omega

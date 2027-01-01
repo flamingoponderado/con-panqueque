@@ -70,7 +70,7 @@ theorem Bst.ctx (V : Type w) [ConLeche.SetTheory V] (Q : Bst G g s) (Y : Gy G) {
   have h8 := h.checkF (f := s8.mem) (s' := s8) a1 (fun q hq => m8 q hq.c) hx a13 a14 a15 a16 e8 cr
     (h.core.step (fun q hq => m8 q hq.c) (.refl _) ⟨hx.nl, hx.lvl, hx.nls, hx.lvls, hx.nin, hx.inst, hx.name⟩ (Nat.le_refl _) fun _ _ => h.denK (fun q hq => m8 q hq.c) hx)
   have h7 := h8.blk (s' := s7) (.refl _) (fun q hq => (m87 q fun x => hq (.arn x)).symm) (h.xo.keep G.hA fun q hq => hout q hq.g.c fun x => by unfold XoR at hq; unfold Arn at x; omega)
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s7.mem q = s.mem q := fun q q1 q2 => hout q (by unfold AreaGc; omega) (by unfold Arn; omega)
+  have mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 2 ^ 32 → s7.mem q = s.mem q := fun q q1 q2 => hout q (by unfold AreaGc; omega) (by unfold Arn; omega)
   refine ⟨fs', { Q with S := _, ty := ty', b := b', I := I', fs := fs', l := [], c := c', inv := h7 }, seg, ls, q, ⟨a1, hx.name, fun _ _ h => h, fun w t hd => ?_, fun j hj => ⟨Nat.lt_of_lt_of_le hj hx.nl, hx.lvl j hj⟩, fun q _ q2 q3 => hout q q3.c q2, Nat.le_refl _,
     fun n _ => by show I'.N n = _; rw [a16], fun n hn => ((h.after hx a13 a14 a15).2 n hn).2, fun j hj => ⟨Nat.lt_of_lt_of_le hj hx.nls, hx.lvls j hj⟩, fun j hj => ⟨Nat.lt_of_lt_of_le hj hx.nin, hx.inst j hj⟩⟩, a8, a9, a11, a10, ?_⟩
   · -- a term of a node
@@ -85,7 +85,7 @@ theorem Bst.ctx (V : Type w) [ConLeche.SetTheory V] (Q : Bst G g s) (Y : Gy G) {
           have := congrArg BitVec.toNat (Option.some.inj this)
           rw [nw_toNat (by omega)] at this; exact this
         subst k0; cases vv; omega
-    obtain ⟨t', ht'⟩ := h.den w lo rr.bd
+    obtain ⟨t', ht'⟩ := h.den w lo rr.bd rr.al
     have e : t' = t := Den.uniq (ht'.keep (cutN_ext _ _) (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩) hd
     subst e
     exact (Nd.den_mem mn ht').keep hx (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩

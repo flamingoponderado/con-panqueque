@@ -140,7 +140,7 @@ theorem rb_succ (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hctx 
     exact (lit_rb (s := s.dec) H h.pre.dec (by omega)).imp (fun _ _ q => wp_pure q) fun _ _ _ x => wp_throw x
   | @val v hv hx =>
     subst hx
-    refine wp_ite (fun _ => wp_ite (fun _ => wp_pure ⟨_, I, fs, h.pre.refl b, v, hv, rfl, .refl _ _⟩) fun q => absurd (show (I.V v).toNat < (268435456 : W).toNat from (h.pre.pre.v28 hv).2) q) fun q => absurd ((hsh _).mpr (by have := h.pre.pre.v28 hv; omega)) q
+    refine wp_ite (fun _ => wp_ite (fun _ => wp_pure ⟨_, I, fs, h.pre.refl b, v, hv, rfl, .refl _ _⟩) fun q => absurd (show (I.V v).toNat < (402653184 : W).toNat from (h.pre.pre.v28 hv).2) q) fun q => absurd ((hsh _).mpr (by have := h.pre.pre.v28 hv; omega)) q
   | @cell i _ z hi hx hσ =>
     subst hx
     have ci := cref_toNat (i := i) (by omega)
@@ -151,7 +151,7 @@ theorem rb_succ (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hctx 
     have r3 : i + z ≤ mp := r3
     have hhi := hW.hi
     refine wp_ite (fun _ => ?_) fun q => absurd ((hsh _).mpr (by omega)) q
-    refine wp_ite (fun q => absurd (show (cref i).toNat < (268435456 : W).toNat from q) (by rw [ci, show (268435456 : W).toNat = 268435456 from rfl]; omega)) fun _ => ?_
+    refine wp_ite (fun q => absurd (show (cref i).toNat < (402653184 : W).toNat from q) (by rw [ci, show (402653184 : W).toNat = 402653184 from rfl]; omega)) fun _ => ?_
     rw [madr hi, MA4 hi, MA8 hi, MA12 hi]
     have h0 := hpin s.dec rfl rfl
     rcases hob with ⟨rfl, k, x, y, r0, n, ii, l, a0, a1, a2, a3, a4, a5, a6, a7, a8⟩ | ⟨c, ls, r0, as, Ds, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, b1, b2, b3⟩

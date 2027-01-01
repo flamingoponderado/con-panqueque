@@ -29,7 +29,7 @@ noncomputable def ivOrg (C : Ctx) (x : List W) : PM σ SR :=
                   if w_1 = 0 then
                     PM.pure (SR.norm (w :: (x.getD 1 0 &&& 4294967295) :: x))
                   else
-                    PM.ev (fun s => ld32 C s.mem (312995741696 + x.getD 4 0 <<< (2 : Nat)))
+                    PM.ev (fun s => ld32 C s.mem (312458870784 + x.getD 4 0 <<< (2 : Nat)))
                       fun v =>
                       if v = 0 then
                         PM.popS List.tail
@@ -241,7 +241,7 @@ theorem ivOrg_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : FyIn C Tf) (hN : s
         exact ⟨fun q => by have q := congrArg BitVec.toNat q; rw [nw_toNat (by omega), show (0 : W).toNat = 0 from rfl] at q; omega, lo32_small (by rw [nw_toNat (by omega)]; omega)⟩
       refine wp_ite (fun e => absurd e hz.1) fun _ => ?_
       have hty := hR.plain v _ hv.1 hr rfl
-      refine wp_ev (a := ty1.col 5 v) (by show ld32 C s2.mem (312995741696 + I.V v <<< (2 : Nat)) = _; rw [← st1.ext.V v hv.2]; exact st2.pre.vtyf hv) ?_
+      refine wp_ev (a := ty1.col 5 v) (by show ld32 C s2.mem (312458870784 + I.V v <<< (2 : Nat)) = _; rw [← st1.ext.V v hv.2]; exact st2.pre.vtyf hv) ?_
       cases hav : NM.assoc (TKey.val v) fs.c.t.tyf with
       | some q1 =>
         rw [hav] at hty

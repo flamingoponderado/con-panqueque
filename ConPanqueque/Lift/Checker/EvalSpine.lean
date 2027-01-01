@@ -124,7 +124,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {I : IdMap} {nn : Nat} {no
 
 /-- The tag of an application is 4. -/
 theorem NodeRep.tag4 {m : W → W} (h : NodeRep C m I nn nodes) {n : Nat} {e : NEnt} (hn : nodes[n]? = some e) :
-    ∃ t, ld8 C m (I.N n <<< (4 : Nat) + 12) = some t ∧ (t = 4 ↔ ∃ f x hd, e.row = .app f x hd) := by
+    ∃ t, ld8 C m (I.N n + 12) = some t ∧ (t = 4 ↔ ∃ f x hd, e.row = .app f x hd) := by
   have hr := (h.row n e hn).row
   cases he : e.row with
   | app f x hd => rw [he] at hr; exact ⟨4, hr.1, by simp⟩
@@ -139,8 +139,8 @@ theorem NodeRep.tag4 {m : W → W} (h : NodeRep C m I nn nodes) {n : Nat} {e : N
 /-- **The counting loop**: from `y` to the head of its spine. -/
 theorem wp_cnt {s : St σ} (h : NodeRep C s.mem I nn nodes) {y hd : Nat} {xs : List Nat} (hs : Spine nodes y hd xs) (rest : List W)
     {Q : SR → St σ → Prop} (hQ : ∀ s' : St σ, s'.clock ≤ s.clock → s'.mem = s.mem → s'.ffi = s.ffi → Q (.norm (I.N hd :: nw (xs.length + 1) :: rest)) s') :
-    wp (PM.while (fun x1 x2 => (ld8 C x2.mem (x1.getD 0 0 <<< (4 : Nat) + 12)).bind fun x => some (if x = 4 then (1 : W) else 0))
-      (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 <<< (4 : Nat))) fun v =>
+    wp (PM.while (fun x1 x2 => (ld8 C x2.mem (x1.getD 0 0 + 12)).bind fun x => some (if x = 4 then (1 : W) else 0))
+      (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0)) fun v =>
         PM.pure (SR.norm ((x.set 1 (x.getD 1 0 + 1)).set 0 v))) (I.N y :: 1 :: rest)) Q X s := by
   refine wp_while (fun vs s' => ∃ z ys c, vs = I.N z :: nw c :: rest ∧ Spine nodes z hd ys ∧ c + ys.length = xs.length + 1 ∧
     s'.clock ≤ s.clock ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ⟨y, xs, 1, rfl, hs, by omega, Nat.le_refl _, rfl, rfl⟩
@@ -209,13 +209,13 @@ theorem wp_args {s : St σ} (h : NodeRep C s.mem I nn nodes) (hN : ∀ n, n < nn
         PM.upd (fun x_1 => st32 C x_1 ((x.set 1 (x.getD 1 0 - 4)).getD 1 0) v)
           ((if (x.set 1 (x.getD 1 0 - 4)).getD 1 0 = x.getD 5 0 + 8 then PM.pure (SR.brk (x.set 1 (x.getD 1 0 - 4)))
             else PM.pure (SR.norm (x.set 1 (x.getD 1 0 - 4)))).seqS fun x =>
-              PM.ev (fun s => ld32 C s.mem (x.getD 0 0)) fun y => PM.pure (SR.norm (x.set 0 (y <<< (4 : Nat))))))
-      (I.N n <<< (4 : Nat) :: slot4 (b + 8) xs.length :: rest)) Q X s := by
+              PM.ev (fun s => ld32 C s.mem (x.getD 0 0)) fun y => PM.pure (SR.norm (x.set 0 (y)))))
+      (I.N n :: slot4 (b + 8) xs.length :: rest)) Q X s := by
   have b8 : (b + 8).toNat = b.toNat + 8 := addK _ 8 (by have := hb.hi; unfold SSE at this; omega)
   have hlo := hb.lo; have hal := hb.al
   unfold SSE at hf
   have eT : ∀ a, AreaN a → ¬ AreaT a := fun a ha q => q.not (by simp [ha])
-  refine wp_while (fun vs s' => ∃ y ys zs, vs = I.N y <<< (4 : Nat) :: slot4 (b + 8) ys.length :: rest ∧ Spine nodes y hd' ys ∧
+  refine wp_while (fun vs s' => ∃ y ys zs, vs = I.N y :: slot4 (b + 8) ys.length :: rest ∧ Spine nodes y hd' ys ∧
     ys ≠ [] ∧ xs = ys ++ zs ∧ s'.clock ≤ s.clock ∧ s'.ffi = s.ffi ∧ Scr C b s.mem s'.mem ∧
     ∀ j x, zs[j]? = some x → ld32 C s'.mem (slot4 (b + 8) (ys.length + j)) = some (I.N x)) ?_
     ⟨n, xs, [], rfl, hs, h0, by simp, Nat.le_refl _, rfl, Scr.refl _ _ _, fun j x q => by simp at q⟩
@@ -250,7 +250,7 @@ theorem wp_args {s : St σ} (h : NodeRep C s.mem I nn nodes) (hN : ∀ n, n < nn
         rw [e1, g3 _ (by omega) (ne_of_toNat (by omega))]; exact hz j w hw
     have hr5 : rest.getD 3 0 = b := hr
     have hcl2 : (St.dec (⟨m', c', f'⟩ : St σ)).clock ≤ s.clock := Nat.le_trans (Nat.sub_le _ _) hcl
-    refine wp_seqI (fun vs s' => s'.mem = m2 ∧ s'.ffi = f' ∧ s'.clock ≤ s.clock ∧ ys ≠ [] ∧ vs = I.N y <<< (4 : Nat) :: slot4 (b + 8) ys.length :: rest) ?_ ?_
+    refine wp_seqI (fun vs s' => s'.mem = m2 ∧ s'.ffi = f' ∧ s'.clock ≤ s.clock ∧ ys ≠ [] ∧ vs = I.N y :: slot4 (b + 8) ys.length :: rest) ?_ ?_
     · refine wp_ite (fun q => wp_pure ?_) fun q => wp_pure ⟨rfl, rfl, hcl2, fun q2 => q ?_, rfl⟩
       · -- the block is full
         rw [hr5] at q

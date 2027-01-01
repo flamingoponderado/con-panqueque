@@ -197,23 +197,23 @@ theorem Kx.Add.put {x : Kx V G g0 s} {cx : Nat → Option Expr} {d : Nat} {Pend 
 /-- One call after another, below an earlier top. -/
 theorem Kx.Le.then' {k : Nat} {Z : W → Prop} {s'' : St σ} {x : Kx V G g0 s} {y : Kx V G g0 s'} {z : Kx V G g0 s''} (h : x.Le k Z y) (h' : y.Le y.top Z z) (hk : k ≤ x.top := by exact Nat.le_refl _) : x.Le k Z z := h.trans h' (Nat.le_trans hk h.top)
 
-theorem Kx.D.two {x : Kx V G g0 s} {N : W} {t F E : Expr} (h : x.D N t) (ht : t = .app F E ∨ t = .lam F E ∨ t = .forallE F E) : ∃ a b : W, ld32 C s.mem (N <<< (4 : Nat)) = some a ∧ ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧ a.toNat < N.toNat ∧ b.toNat < N.toNat ∧ x.D a F ∧ x.D b E := by
+theorem Kx.D.two {x : Kx V G g0 s} {N : W} {t F E : Expr} (h : x.D N t) (ht : t = .app F E ∨ t = .lam F E ∨ t = .forallE F E) : ∃ a b : W, ld32 C s.mem N = some a ∧ ld32 C s.mem (N + 4) = some b ∧ a.toNat < N.toNat ∧ b.toNat < N.toNat ∧ x.D a F ∧ x.D b E := by
   obtain ⟨_, a, b, _, r, -, v⟩ := Den.view h
   refine ⟨a, b, r.a, r.b, ?_⟩
   rcases ht with rfl | rfl | rfl <;> cases v <;> exact ⟨by assumption, by assumption, by assumption, by assumption⟩
 
-theorem Kx.D.let3 {x : Kx V G g0 s} {N : W} {F E Y : Expr} (h : x.D N (.letE F E Y)) : ∃ a b c : W, ld32 C s.mem (N <<< (4 : Nat)) = some a ∧ ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧ ld32 C s.mem (N <<< (4 : Nat) + 8) = some c ∧
+theorem Kx.D.let3 {x : Kx V G g0 s} {N : W} {F E Y : Expr} (h : x.D N (.letE F E Y)) : ∃ a b c : W, ld32 C s.mem N = some a ∧ ld32 C s.mem (N + 4) = some b ∧ ld32 C s.mem (N + 8) = some c ∧
     a.toNat < N.toNat ∧ b.toNat < N.toNat ∧ c.toNat < N.toNat ∧ x.D a F ∧ x.D b E ∧ x.D c Y := by
   obtain ⟨_, a, b, c, r, -, v⟩ := Den.view h
   cases v with
   | letE o1 o2 o3 h1 h2 h3 => exact ⟨a, b, c, r.a, r.b, r.c, o1, o2, o3, h1, h2, h3⟩
 
-theorem Kx.D.prj {x : Kx V G g0 s} {N : W} {S : Name} {i : Nat} {E : Expr} (h : x.D N (.proj S i E)) : ∃ b : W, ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧ b.toNat < N.toNat ∧ x.D b E := by
+theorem Kx.D.prj {x : Kx V G g0 s} {N : W} {S : Name} {i : Nat} {E : Expr} (h : x.D N (.proj S i E)) : ∃ b : W, ld32 C s.mem (N + 4) = some b ∧ b.toNat < N.toNat ∧ x.D b E := by
   obtain ⟨_, a, b, c, r, -, v⟩ := Den.view h
   cases v with
   | proj e e' g1 g2 o1 h1 => exact ⟨b, r.b, o1, h1⟩
 
-theorem Kx.D.fv {x : Kx V G g0 s} {N : W} {i : Nat} {T : Expr} (h : x.D N (.fvar i T)) : ∃ b : W, ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧ b.toNat < N.toNat ∧ x.D b T := by
+theorem Kx.D.fv {x : Kx V G g0 s} {N : W} {i : Nat} {T : Expr} (h : x.D N (.fvar i T)) : ∃ b : W, ld32 C s.mem (N + 4) = some b ∧ b.toNat < N.toNat ∧ x.D b T := by
   obtain ⟨_, a, b, c, r, -, v⟩ := Den.view h
   cases v with
   | fvar e g1 o1 h1 => exact ⟨b, r.b, o1, h1⟩
@@ -299,7 +299,7 @@ theorem q_add_wp : ∀ (z : Nat) {s : St σ} (x : Kx V G g0 s) {N : W} {t : Expr
     -- the variable is stored, and its type is walked
     have last : cx i = none → ∀ {sz : St σ} (z : Kx V G g0 sz) {d' : Nat} {m0 : W → W} {Q : SR → St σ → Prop}, (∀ k, x.Le k NoW z) → z.Add cx d (fun p => Pend p ∨ p = N) → i < d' → d ≤ d' → d' ≤ 65536 →
         (∀ q, q ≠ 68719478280 → m0 q = sz.mem q) → m0 68719478280 = nw d' → (∀ k, d ≤ k → k < d' → k ≠ i → ld32 C sz.mem (xcA k) = some 0) → (∀ w s5, x.Ret NoW (AddP (.fvar i T) cx Pend) w s5 → Q (SR.retv w) s5) →
-        wp (PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (xcA i) N) (PM.ev (fun s => ld32 C s.mem (N <<< (4 : Nat) + 4)) fun y => PM.call (Fd C Nm.prog (nm [113, 95, 97, 100, 100]) [y]) (fun w => PM.pure (SR.retv w)) PM.throw)) Q X ⟨m0, sz.clock, sz.ffi⟩ :=
+        wp (PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (xcA i) N) (PM.ev (fun s => ld32 C s.mem (N + 4)) fun y => PM.call (Fd C Nm.prog (nm [113, 95, 97, 100, 100]) [y]) (fun w => PM.pure (SR.retv w)) PM.throw)) Q X ⟨m0, sz.clock, sz.ffi⟩ :=
       fun hn {sz} z {d' m0 Q} xz hz h1 h2 h3 h4 h5 h6 hQ => by
         obtain ⟨m1, p1, y, y1, y2⟩ := hz.put h1 h2 h3 hn ((xz 0).den hd) (.inr rfl) h4 h5 h6
         have sub : CxLe cx fun j => if j = i then some T else cx j := fun j U hj => by

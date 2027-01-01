@@ -214,7 +214,7 @@ theorem eval_eng (hops : ops.OK) (hV : EnvN L) (hE : ∀ (wr : Bool) (cells : Ar
 /-- **`fr_build`** for the engine. -/
 theorem fr_build_eng (hV : EnvN L) (h : EPre L T nn ty b s I fs) {i n : Nat} (hi : i < fs.atoms.nin) (hi32 : i < 2 ^ 32) (hn : n < nn) {vp : W} {P : List Nat}
     (hPv : ∀ x ∈ P, VOK fs x) (hPa : ArgsAt C s.mem vp (P.map I.V))
-    (hPo : (2 ^ 30 ≤ vp.toNat ∧ vp.toNat + 4 * P.length ≤ 2 ^ 34) ∨ (SSBn ≤ vp.toNat ∧ vp.toNat + 4 * P.length ≤ 148176371712)) :
+    (hPo : (6442450944 ≤ vp.toNat ∧ vp.toNat + 4 * P.length ≤ 2 ^ 34) ∨ (SSBn ≤ vp.toNat ∧ vp.toNat + 4 * P.length ≤ 148176371712)) :
     wp (Nm.l_fr_build C (nw i) vp (BitVec.ofNat 64 P.length) (I.N n)) (fun x s' => ERes L T nn ty b s.mem s.ffi I fs
       (fun f fs' I' => (NM.L2.frBuild n i P fs = .ok (f, fs') ∧ ∃ fr, fs'.frames[f]? = some fr) ∧ x = I'.F f) s') X s := by
   obtain ⟨⟨cells, hq, hT⟩, hCo, hJ⟩ := h

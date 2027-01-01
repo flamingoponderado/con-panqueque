@@ -81,8 +81,8 @@ theorem withNs_wf {fs : State} {ns : Array NEnt} (h : ∀ (n : Nat) (e : NEnt), 
 /-! ### The words that a new node may change -/
 
 def NW (q : W) : Prop := q.toNat = 68719476744 ∨ q.toNat = 68719476840 ∨ q.toNat = 68719476792 ∨ q.toNat = 68719476800 ∨ q.toNat = 68719476808 ∨ q.toNat = 68719478024 ∨ q.toNat = 68719478144 ∨
-  q.toNat = 68719478152 ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719482176) ∨ (68719482944 ≤ q.toNat ∧ q.toNat < 68719483456) ∨ (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨
-  (34359738368 ≤ q.toNat ∧ q.toNat < 36507222016) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 108447924224) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 119722213384) ∨ (123480309760 ≤ q.toNat ∧ q.toNat < 125896228864) ∨
+  q.toNat = 68719478152 ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719482176) ∨ (68719482944 ≤ q.toNat ∧ q.toNat < 68719483456) ∨ (1073741824 ≤ q.toNat ∧ q.toNat < 1610612736) ∨
+  (2147483648 ≤ q.toNat ∧ q.toNat < 4026531840) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 108447924224) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 119722213384) ∨ (123480309760 ≤ q.toNat ∧ q.toNat < 125896228864) ∨
   (136365211648 ≤ q.toNat ∧ q.toNat < 137438953472) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (264140488704 ≤ q.toNat ∧ q.toNat < 265214230528) ∨ (176898965504 ≤ q.toNat ∧ q.toNat < 176901062656) ∨
   (181196029952 ≤ q.toNat ∧ q.toNat < 181732900864)
 
@@ -189,7 +189,7 @@ theorem EPre.grow (hA : DomAll C) {l : List (Nat × Nat)} {c : Lsp}
     (h : EPre (lvlSvc hctx hA.domL hX slot S) (recSvc hctx hA hX slot S Lp Rl fs.nodes.size cmp l c) fs.nodes.size ty b s I fs)
     (hφ : SameF s.ffi s'.ffi) (hm : ∀ q, ¬ NW q → s'.mem q = s.mem q) (hL : LitI s.mem A env) (hL' : LitI s'.mem A env)
     {K : Nat} (hLR : LitRep C K s'.mem fs.atoms) (hns : ∀ (n : Nat) (e : NEnt), fs.nodes[n]? = some e → ns[n]? = some e) (hwf : NodesOK fs.atoms ns) (hhd : ∀ c, c < 2 ^ 27 → (fs.ct c).kind ≠ 0 → HdOK fs c)
-    (hN : ∀ n, n < fs.nodes.size → N n = I.N n) (hNr : NodeRep C s'.mem (reN I N) ns.size ns) (hN1 : ∀ n, n < ns.size → (N n).toNat < 2 ^ 31 + 2 ^ 27)
+    (hN : ∀ n, n < fs.nodes.size → N n = I.N n) (hNr : NodeRep C s'.mem (reN I N) ns.size ns) (hN1 : ∀ n, n < ns.size → (N n).toNat < 4026531840)
     (hN2 : ∀ n n', n < ns.size → n' < ns.size → N n = N n' → n = n') :
     EPre (lvlSvc hctx hA.domL hX (slotOf N) { S with fe := s'.mem, keep := K }) (recSvc hctx hA hX (slotOf N) { S with fe := s'.mem, keep := K } Lp Rl ns.size cmp l c) ns.size (ty.cut fs.nodes.size) b s'
       (reN I N) (withNs fs ns) := by

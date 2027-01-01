@@ -27,7 +27,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
 
 /-- The tag of an application node. -/
 theorem EPre.appTag {T : RestSvc σ (lvlSvc hctx hD hX slot S).A} (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {n : Nat} {e : NM.L2.NEnt} (hn : fs.nodes[n]? = some e) (ha : e.row.isAL = true) :
-    ∃ t, ld8 C s.mem (I.N n <<< (4 : Nat) + 12) = some t ∧ (t = 4 ↔ ∃ a b c, e.row = .app a b c) := by
+    ∃ t, ld8 C s.mem (I.N n + 12) = some t ∧ (t = 4 ↔ ∃ a b c, e.row = .app a b c) := by
   have q := h.nrow hn
   cases hr : e.row with
   | app a b c => rw [hr] at q; exact ⟨4, q.1, fun _ => ⟨a, b, c, rfl⟩, fun _ => rfl⟩

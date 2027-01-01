@@ -16,20 +16,10 @@ open NM (MRed Eqv Eqvs clo slot uses Val)
 
 variable {σ : Type}
 
-theorem and27 (x : W) : (x &&& 134217727).toNat = x.toNat % 2 ^ 27 := by
-  rw [BitVec.toNat_and, show (134217727 : W).toNat = 2 ^ 27 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-
 section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot' : Nat → Nat → Nat} {S : SPar} {nn : Nat} {hctx : CtxOK C Nm.prog Nm.exns}
   {hD : DomL C} {hX : ∀ s, X (nm [69, 114, 114]) 11 s} {T : RestSvc σ (lvlSvc hctx hD hX slot' S).A} {ty : Gh} {b base : W} {s : St σ} {I : IdMap} {fs : State}
   {Sx : Nat → NM.L2.Steps} {N v0 : Nat} {Lp : Nat → Nat} {Rl : Nat → W}
-
-/-- The word of the table at a node. -/
-theorem tiA_node {x : W} (h1 : 2 ^ 31 ≤ x.toNat) (h2 : x.toNat < 2 ^ 31 + 2 ^ 27) : (272193552384 : W) + (x &&& 134217727) <<< (2 : Nat) = tiA (x.toNat - 2 ^ 31) := by
-  apply BitVec.eq_of_toNat_eq
-  have e := and27 x
-  have e2 : ((x &&& 134217727) <<< (2 : Nat)).toNat = 4 * (x.toNat % 2 ^ 27) := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, e]; omega
-  rw [tiA_nat (by omega), BitVec.toNat_add, e2, show (272193552384 : W).toNat = 272193552384 from rfl]; omega
 
 theorem tpA_word {w : W} {k : Nat} (h : w.toNat + k < 2 ^ 27) : (273267294208 : W) + w <<< (2 : Nat) + BitVec.ofNat 64 (4 * k) = tpA (w.toNat + k) := by
   apply BitVec.eq_of_toNat_eq
@@ -47,12 +37,11 @@ theorem and30b (x : W) : (x &&& 1073741824 = 0) ↔ x.toNat / 2 ^ 30 % 2 = 0 := 
 
 /-- **The list of a node**, if it has one. -/
 theorem McE.list (H : McE C X hctx hD hX slot' S Lp Rl T nn) (h : EPre (lvlSvc hctx hD hX slot' S) T nn ty b s I fs) {σm : MSt} {mp : Nat} {ep sh : W} (hW : MW C σm mp ep sh s.mem I fs) {a : Nat} (ha : a < fs.nodes.size) :
-    ∃ (w : W) (top : Nat), ld32 C s.mem (272193552384 + (I.N a &&& 134217727) <<< (2 : Nat)) = some w ∧ top ≤ 2 ^ 27 ∧ (w.toNat < 2 ∨ ListP C s.mem I fs a w.toNat top) := by
+    ∃ (w : W) (top : Nat), ld32 C s.mem (272193552384 + (I.N a >>> (2 : Nat) &&& 536870908)) = some w ∧ top ≤ 2 ^ 27 ∧ (w.toNat < 2 ∨ ListP C s.mem I fs a w.toNat top) := by
   obtain ⟨j, hj, hn, -⟩ := H.node h ha
   obtain ⟨top, -, t2, -, t4⟩ := hW.fix.tl
   obtain ⟨w, w1, w2⟩ := t4 j hj
-  have e : (I.N a).toNat = 2 ^ 31 + j := by rw [hn, BitVec.toNat_ofNat]; omega
-  refine ⟨w, top, by rw [tiA_node (by omega) (by omega), e, Nat.add_sub_cancel_left]; exact w1, t2, w2.imp_right ?_⟩
+  refine ⟨w, top, by rw [tiA_node hj hn]; exact w1, t2, w2.imp_right ?_⟩
   rintro ⟨n, n1, n2, n3⟩
   obtain rfl := h.N_inj (by rw [← h.nsz.1]; exact n1) (by rw [← h.nsz.1]; exact ha) (n2.trans hn.symm)
   exact n3

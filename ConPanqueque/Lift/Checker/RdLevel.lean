@@ -148,7 +148,7 @@ theorem LvRd.gap {m m' : W → W} {A : Atoms} {N n : Nat} {t : IdTable Level} (h
       rw [a3, this]; unfold LvE; exact ite_eq_left ⟨rfl, n0⟩
     · exact h.up n (Nat.not_lt.mp c)
 
-theorem lvRd {q : W} (h : LvOwn q) : ¬ RdO q ∧ ¬ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36) ∧ ¬ (108447924224 ≤ q.toNat ∧ q.toNat < 114890375168) ∧ ¬ (68719483136 ≤ q.toNat ∧ q.toNat < 68719483208) := by
+theorem lvRd {q : W} (h : LvOwn q) : ¬ RdO q ∧ ¬ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 32) ∧ ¬ (108447924224 ≤ q.toNat ∧ q.toNat < 114890375168) ∧ ¬ (68719483136 ≤ q.toNat ∧ q.toNat < 68719483208) := by
   have e1 : nLV.d.toNat = 68719480832 := rfl
   have e2 : nLV.p.toNat = 153545080832 := rfl
   unfold RdO
@@ -157,7 +157,7 @@ theorem lvRd {q : W} (h : LvOwn q) : ¬ RdO q ∧ ¬ (2 ^ 35 ≤ q.toNat ∧ q.t
   · omega
   · unfold T64.Own at h; omega
 
-theorem pvRd {q : W} (h : PvOwn q) : ¬ RdO q ∧ ¬ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36) ∧ ¬ (108447924224 ≤ q.toNat ∧ q.toNat < 114890375168) ∧ ¬ (68719483136 ≤ q.toNat ∧ q.toNat < 68719483208) := by
+theorem pvRd {q : W} (h : PvOwn q) : ¬ RdO q ∧ ¬ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 32) ∧ ¬ (108447924224 ≤ q.toNat ∧ q.toNat < 114890375168) ∧ ¬ (68719483136 ≤ q.toNat ∧ q.toNat < 68719483208) := by
   unfold RdO
   rcases h with (h | h | h | h) | h
   · rcases h with rfl | rfl | h | h
@@ -219,10 +219,10 @@ theorem RdI.lvm (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l
   have o13 : ∀ q, ¬ LvOwn q → ¬ PvOwn q → s3.mem q = s.mem q := fun q q1 q2 => (hr.fr q q2).trans ((o1 q q1).trans (congrFun hm q))
   have o5 : ∀ q : W, (¬ LvOwn q ∧ ¬ PvOwn q) → ¬ (112742891520 ≤ q.toNat ∧ q.toNat < 113816633344) → q.toNat ≠ 68719483152 → cntL i m2 q = s.mem q := fun q q1 q2 q3 => (o4 q q2 q3).trans (o13 q q1.1 q1.2)
   have hl' : LnAt s.mem p ln (.level i r) := by have := hl; rwa [hm] at this
-  have hden : ∀ w e, Den C s.mem fs.atoms B w e → Den C (cntL i m2) a' B w e := fun w e hd => hd.keep hx (Nat.le_refl _) fun N n1 n2 _ => by
-    have a0 := (node_ad (N := N) (by omega)).1; have a1 := w1A_toNat (N := N) (by omega)
-    have z : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → cntL i m2 q = s.mem q := fun q q1 q2 => o5 q ⟨fun c => (lvRd c).2.1 ⟨q1, q2⟩, fun c => (pvRd c).2.1 ⟨q1, q2⟩⟩ (by omega) (by omega)
-    exact row_same n2 (z _ (by omega) (by omega)) (z _ (by omega) (by omega))
+  have hden : ∀ w e, Den C s.mem fs.atoms B w e → Den C (cntL i m2) a' B w e := fun w e hd => hd.keepA hx (Nat.le_refl _) fun N n1 n2 n0 _ => by
+    have a1 := w1A_toNat (N := N) (by omega)
+    have z : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 2 ^ 32 → cntL i m2 q = s.mem q := fun q q1 q2 => o5 q ⟨fun c => (lvRd c).2.1 ⟨q1, q2⟩, fun c => (pvRd c).2.1 ⟨q1, q2⟩⟩ (by omega) (by omega)
+    exact row_same n2 n0 (z _ (by omega) (by omega)) (z _ (by omega) (by omega))
   obtain ⟨l', e, hE⟩ := h.rest (st' := { st with levels := st.levels.insert i (a'.lvl j) }) (NE' := NE) (NL' := nxN NL i) hl' rfl rfl rfl (.level hfr _) (fun q hq => o5 q ⟨fun c => (lvRd c).1 hq, fun c => (pvRd c).1 hq⟩ (by unfold RdO at hq; omega) (by unfold RdO at hq; omega)) h4 hx hden
     (h.ex.congr hden
       fun q hq => by

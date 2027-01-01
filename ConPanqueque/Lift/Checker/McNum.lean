@@ -268,7 +268,7 @@ theorem num_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hctx h
     · -- a value
       cases hR with
       | lit g1 g2 => have := (hsh f').mp q; omega
-      | @cell i _ _ hi hx => have := cref_toNat (i := i) (by omega); subst hx; rw [BitVec.lt_def, this, show (268435456 : W).toNat = 2 ^ 28 from rfl] at q2; omega
+      | @cell i _ _ hi hx => have := cref_toNat (i := i) (by omega); subst hx; rw [BitVec.lt_def, this, show (402653184 : W).toNat = 402653184 from rfl] at q2; omega
       | @val v hv hx =>
       subst hx
       refine wp_callC hc3 (fun _ => nat_num_eng (s := s3.dec) H.cfg H.ct.mj hm3.pre.pre.dec hv) fun x s4 hc4 hw => ?_
@@ -320,7 +320,7 @@ theorem num_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hctx h
     · -- a cell
       cases hR with
       | lit g1 g2 => have := (hsh f').mp q; omega
-      | val hv hx => have := (hm3.pre.pre.v28 hv).2; subst hx; exact absurd (show _ < (268435456 : W).toNat from this) q2
+      | val hv hx => have := (hm3.pre.pre.v28 hv).2; subst hx; exact absurd (show _ < (402653184 : W).toNat from this) q2
       | @cell i _ z hi hx hσ =>
       subst hx
       obtain ⟨σm, mp, ep, sh, hle, hW, hmp⟩ := hm3.pre.open H.ma

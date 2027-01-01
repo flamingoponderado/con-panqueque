@@ -22,8 +22,8 @@
 #define FE_NMR   (FEB + 7 * GIB)
 #define FE_NMP   (FEB + 9 * GIB)
 #define FE_NPS   (FEB + 10 * GIB)
-#define FE_NPS0  (FE_NPS - 4 * N0)
-#define FE_OKB0  (FEB + 11 * GIB - N0)   // u8 per node: 1 = known to resolve (fe/3rec.pkt fe_deps_ok)
+#define FE_NPS0  (FE_NPS - (N0 >> 2))
+#define FE_OKB0  (FEB + 11 * GIB - (N0 >> 4))   // u8 per node: 1 = known to resolve (fe/3rec.pkt fe_deps_ok)
 #define FE_PSI   (FEB + 14 * GIB)
 #define FE_PSP   (FEB + 14 * GIB + 0x100000)
 #define FE_LVPS  (FEB + 15 * GIB)
@@ -40,15 +40,15 @@
 #define FE_ARG   (FEB + 26 * GIB + 0x300000)
 #define FE_RWS   (FEB + 27 * GIB)
 
-// node hash table: u32 slots at NHCB.  A slot is 0 (empty) or (node id - N0) | t << 27, t = five
+// node hash table: u32 slots at NHCB.  A slot is 0 (empty) or node id + t, t = four
 // bits of the key's hash (a probe reads the node row only when t matches).  FE_NHN home slots (not
 // a power of two): home = (hash >> 32) * FE_NHN >> 32.  FE_NHN starts at max(2^20, input bytes / 40)
 // (an export has about 60 bytes per expression line, so the load is near 2/3) and grows by half,
 // with a rehash from the node rows (nd_room), when the nodes exceed 7/8 of it; at most 2^28.  A
 // probe runs upward and never wraps: a run ends below slot FE_NHN + number of nodes, and the region
-// (2 GiB = 2^29 slots) exceeds 2^28 + the node capacity 2^27.
+// (2 GiB = 2^29 slots) exceeds 2^28 + the node capacity (7 * 2^24).
 // A node with node children (application, binder, let, projection) is looked for FIRST in the sixteen
-// slots from  2 x,  x = (its newest child's id) - N0  (below twice the node count, so below
+// slots from  2 x,  x = ((its newest child's id) - N0) >>> 4  (below twice the node count, so below
 // FE_NHN + node count); only when all of them hold other nodes does the probe go on from the hash's
 // home slot as above.  Nothing is ever removed, so slots found full stay full and a later probe of
 // the same key takes the same way.  An export lists a node right after its children (three of four
@@ -58,7 +58,7 @@
 // (variables, sorts, constants, literals, free variables) have the hash's home slot only.
 #define FE_NHN (GLOB + 0x508)     // home slots
 #define FE_NHLIM (GLOB + 0x580)   // the node id at which nd_room must be called before a node is made
-#define FE_NDCAP (N0 + 0x08000000)
+#define FE_NDCAP (N0 + 0x70000000)
 #define FE_PS_MAX 65533
 #define FE_PSP_MAX 0xFFC0000   // ids in FE_PSP (it ends at FE_LVPS)
 
@@ -134,7 +134,7 @@
 #define FE_VD      (GLOB + 0x1F00)   // 5 words for @verdict: record (or accepted), checked, trusted, line, code
 #define FE_SORT0   (GLOB + 0x1A90)   // the node Sort 0 (made on demand)
 
-#macro FE_PS(n) (ld32 (FE_NPS0 + (n << 2)))
+#macro FE_PS(n) (ld32 (FE_NPS0 + (n >>> 2)))
 // the eight bytes at any address, from the two 8-aligned words that hold them (an access that is not
 // aligned has no meaning in the Pancake semantics; tools/pnk2c.py --check finds such accesses)
 #macro LDU(q) (((ld64 (q & 0xFFFFFFFFFFFFFFF8)) >>> ((q & 7) << 3)) | (((ld64 ((q & 0xFFFFFFFFFFFFFFF8) + 8)) << 1) << (63 ^ ((q & 7) << 3))))

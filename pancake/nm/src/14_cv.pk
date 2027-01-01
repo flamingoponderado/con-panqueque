@@ -743,18 +743,22 @@ fun cv_lazy(a, b, ty) {
 // ------------------------------------------------------------ record entry
 // The checks of a theorem / definition record: the type is a type, a theorem's statement is a
 // proposition, the value has the declared type.  Throws Err.
-fun nm_check(err, ty, vl, kind) {
+// on shared terms (61_sc.pk): 1 if the value has the type, 0 if that is not settled there
+fun nm_first(ty, vl, kind) {
   nm_boundary();
   st G_SS, SSB; st G_CHEAP, 0; st G_ATT, ATTMAX; st G_ATC, 0; st G_ATS, 512; st G_FUEL, NOFUEL; st G_LSPN, 0; st G_SIPN, 0;
-  // first on shared terms (61_sc.pk); what that does not settle is done here
-  { var so = 0; var er = 0; //#C sc_try
-    try so = sc_try(ty, vl, kind) catch Err => er { so = 0; //#C sc_throw
-    }
-    // (a store that is full is full for both ways)
-    if er { if er != E_SC { throw Err er; } }
-    st G_SS, SSB; st G_CHEAP, 0;
-    if so { //#C sc_ok
-      return 0; } };
+  var so = 0; var er = 0; //#C sc_try
+  try so = sc_try(ty, vl, kind) catch Err => er { so = 0; //#C sc_throw
+  }
+  // (a store that is full is full for both ways)
+  if er { if er != E_SC { throw Err er; } }
+  st G_SS, SSB; st G_CHEAP, 0;
+  return so;
+}
+// on values
+fun nm_check0(err, ty, vl, kind) {
+  nm_boundary();
+  st G_SS, SSB; st G_CHEAP, 0; st G_ATT, ATTMAX; st G_ATC, 0; st G_ATS, 512; st G_FUEL, NOFUEL; st G_LSPN, 0; st G_SIPN, 0;
   var fr = fr_root(0);
   var t = infer(ty, fr, 1);
   var u = ensure_sort(t);
@@ -765,6 +769,11 @@ fun nm_check(err, ty, vl, kind) {
   if (VTAG(vt)) == V_LAMTY { ok = check_lam(0, vt, dt); } else { ok = conv(vt, dt); }
   if ok == 0 { throw Err err; }
   return 0;
+}
+fun nm_check(err, ty, vl, kind) {
+  var so = nm_first(ty, vl, kind);
+  if so { return 0; }
+  return nm_check0(err, ty, vl, kind);
 }
 
 // A closed judgement: a and b are lambda telescopes of at least n binders with the same domains.

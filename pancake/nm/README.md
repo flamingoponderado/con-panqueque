@@ -38,26 +38,28 @@ milliseconds, medians, best run in brackets:
 
 | input | this program | doppio | this program, one process |
 |---|---|---|---|
-| reachability | 451 (445) | 518 (510) | 488 (487) |
-| init | 786 (785) | 1704 (1701) | 1701 (1689) |
-| std | 1323 (1312) | 2745 (2745) | 2827 (2812) |
-| con-leche | 1536 (1528) | 2901 (2895) | 3534 (3529) |
-| cedar (both decline it) | 1584 (1580) | 1998 (1994) | 2277 (2275) |
-| navier-stokes-euler | 3412 (3399) | 7746 (7740) | 9118 (9088) |
-| cslib | 6390 (6366) | 12966 (12945) | 15597 (15578) |
-| Mathlib | 15714 (15628) | 36488 (36433) | 44477 (44425) |
+| reachability | 437 (434) | 516 (510) | 484 (482) |
+| init | 711 (707) | 1725 (1721) | 1656 (1653) |
+| std | 1214 (1202) | 2756 (2753) | 2731 (2728) |
+| con-leche | 1293 (1285) | 2898 (2897) | 3401 (3379) |
+| cedar (both decline it) | 1318 (1316) | 1994 (1994) | 2170 (2169) |
+| navier-stokes-euler | 3080 (3074) | 7830 (7807) | 8468 (8458) |
+| cslib | 5705 (5675) | 13006 (12955) | 14609 (14562) |
+| Mathlib | 14373 (14369) | 36654 (36617) | 41337 (41267) |
 
-There were 3 rounds for each (2 for Mathlib with one process). On the arena's 492 small inputs (up to 5 rounds) it is
-ahead on every one by median, with eight processes and with one. The geometric mean of the ratio of the times is 0.64 in
-both cases. The closest are `church-numerals` and `proj-lazy-struct`: 0.95 to 1.00, and 1.02 for the second in a longer
-series (41 rounds), so these two are level. Most of the small inputs take 2 to 5 ms, and there the time to start a program
+There were 3 rounds for each (2 for Mathlib with one process). On the arena's 492 small inputs (up to 9 rounds) the
+geometric mean of the ratio of the times is 0.63 with eight processes and 0.64 with one. It is ahead on all of them by
+median, except that `proj-lazy-struct` and `church-numerals` are level: in a longer series (61 rounds) their ratios are
+1.02 and 1.00. Most of the small inputs take 2 to 5 ms, and there the time to start a program
 counts most.
 
 The first column is wall time with eight processes against one thread. **With one process this program is slower than
-doppio on most of the large libraries**, by a factor of up to 1.25; on init and reachability it is level or ahead. Eight
+doppio on most of the large libraries**, by a factor of up to 1.17; on reachability, init and std it is level or ahead. Eight
 processes also use more processor time in total than one.
 
-The arena ranks by the user instructions for Mathlib. With eight processes they are 381 G (version 0.2.4: 589 G).
+The arena ranks by the user instructions for Mathlib. With eight processes they are 287 G (version 0.2.6: 381 G, version 0.2.4: 589 G).
+Part of the last step is that a node's number is the address of its row, so that no shift is needed to read it. This is
+also from doppio, where a number leads to the node in the same way.
 
 A definition or a theorem is checked on shared terms first (`src/61_sc.pk`): equal terms are one node, and a term keeps its
 type and its normal forms. What this core does not settle (a difference it finds, a case it does not have, its

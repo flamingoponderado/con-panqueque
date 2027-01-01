@@ -18,7 +18,7 @@ section
 variable {p : Pm} {m m' : W → W} {g : Gs}
 
 theorem Inv.ft (hP : Fr p.P) (h : Inv p m g) (hf : Facts p.C p.env m' g.D g.A) (o : ∀ k, k < 2 ^ 64 → ¬ TbW k → m' (nw k) = m (nw k)) : Inv p m' g ∧ Stq m m' g g := by
-  have cn : ∀ j, col j = 214748366848 + 16 * j := fun _ => rfl
+  have cn : ∀ j, col j = 246960621568 + j := fun _ => rfl
   have o : ∀ k, k < 2 ^ 64 → ¬ (68720001280 ≤ k ∧ k < 68720001600) → ¬ (227903799296 ≤ k ∧ k < 237567475712) → m' (nw k) = m (nw k) := fun k h1 h2 h3 => o k h1 (by unfold TbW; omega)
   have hc : ∀ j, col N0 ≤ j → j < col NE → m' (nw j) = m (nw j) := fun j h1 h2 => by rw [cn] at h1 h2; exact o j (by omega) (by omega) (by omega)
   have hL : ∀ j, j = 68720001136 ∨ (246960619520 ≤ j ∧ j < 247497490432) → m' (nw j) = m (nw j) := fun j hj => o j (by omega) (by omega) (by omega)
@@ -28,7 +28,7 @@ theorem Inv.ft (hP : Fr p.P) (h : Inv p m g) (hf : Facts p.C p.env m' g.D g.A) (
       h.hn.congr (Nat.le_refl _) (by decide) (o _ (by decide) (by omega) (by omega)) fun j h1 h2 => o j (by omega) (by omega) (by omega),
       h.walks.congr (o _ (by decide) (by omega) (by omega)) fun j h1 h2 => o j (by omega) (by omega) (by omega), hf,
       h.opn.congr h.rows (o _ (by decide) (by omega) (by omega)) (fun j h1 h2 => o j (by omega) (by omega) (by omega)) hc,
-      h.log.congr hL, h.gch.congr fun k h1 h2 => o k (by omega) (by omega) (by omega), h.lch.congr fun k h1 h2 => o k (by omega) (by omega) (by omega)⟩,
+      h.log.congr hL, h.gch.congr fun k h1 h2 => o k (by omega) (by omega) (by omega), h.lch.congr fun k h1 h2 => o k (by omega) (by omega) (by omega), h.rwm.congr h.rows hc, h.sld.congr fun k h1 h2 => o k (by omega) (by omega) (by omega)⟩,
     Stq.of_eq h fun j h1 h2 => by rw [cn, cn] at h2; unfold Par at h2; exact o j h1 (by omega) (by omega)⟩
 
 /-- A table that was not written. -/

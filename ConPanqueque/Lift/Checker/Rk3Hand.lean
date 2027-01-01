@@ -95,7 +95,7 @@ theorem RdI.node (h : RdI R S l st p s slot B P nn ty I fs NE NL) {w : W} {e : E
   have h' := h.inv
   obtain ⟨cnt, ps, k, Q, sl, hn, rfl, hM⟩ := h'.ndm
   obtain ⟨cells, hp, -⟩ := h'.pre.far
-  have dn := den_of_rep R.hA hp.evm.nod h'.wf.nodes (B := 2 ^ 31 + cnt) (fun n hn => ⟨by have := h'.hi n hn; have := h'.bB; omega, h'.hi n hn⟩) h'.mono n n1
+  have dn := den_of_rep R.hA hp.evm.nod h'.wf.nodes (B := 2 ^ 31 + 16 * cnt) (fun n hn => ⟨by have := h'.hi n hn; have := h'.bB; omega, h'.hi n hn⟩) h'.mono n n1
   rw [n2] at dn
   exact dn.uniq hd
 

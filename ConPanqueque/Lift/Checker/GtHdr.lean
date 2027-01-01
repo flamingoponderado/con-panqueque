@@ -18,19 +18,6 @@ open NM.L2 (State Atoms CtOK CtOK' absN numNm fresh_num)
 
 variable {σ : Type}
 
-/-- The header but for the name. -/
-structure HdN (env : Env) (cv : ConstantVal) : Prop where
-  fresh : env.find? cv.name = none
-  closed : cv.type.looseBVarsBounded 0 = true
-  nofvar : cv.type.hasFvar = false
-  lps : cv.type.allLevelParamsDefined cv.levelParams = true
-  resolve : cv.type.constsResolve env = true
-
-/-- It is the header of the same record at another name. -/
-theorem HdN.num {env : Env} {cv : ConstantVal} (h : HdN env cv) : ∃ k, NM.HeaderG env ⟨numNm k, cv.levelParams, cv.type⟩ := by
-  obtain ⟨k, hk⟩ := fresh_num env
-  exact ⟨k, hk, h.closed, h.nofvar, h.lps, h.resolve, litShapeAt_of_reservedRec rfl, rfl⟩
-
 theorem HdN.at {env : Env} {cv : ConstantVal} (h : HdN env cv) (h1 : LitShapeAt cv) (h2 : reservedBasisNames.contains cv.name = false) : NM.HeaderG env cv :=
   ⟨h.fresh, h.closed, h.nofvar, h.lps, h.resolve, h1, h2⟩
 

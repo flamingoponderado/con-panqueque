@@ -71,7 +71,7 @@ theorem Rd.le {D D' : Nat → Option Expr} {n t a b c : Nat} {e : Expr} (h : Le 
 
 theorem Cell.envM {m : W → W} {D : Nat → Option Expr} {n : Nat} {e : Expr} (hE : EnvLeT env env') (h : Cell env m D n e) : Cell env' m D n e := by
   have f : ∀ {j : Expr → J} {r : Nat}, Fct env D e j r → Fct env' D e j r := fun ⟨R, h1, h2, h3⟩ => ⟨R, h1, h2.mono hE, h3⟩
-  exact ⟨fun a => f (h.ty1 a), fun a b => f (h.ty0 a b), fun a b c => f (h.un a b c), fun a b => f (h.co a b), fun a b => f (h.wh a b), h.lty, h.lun, h.lco, h.lwh⟩
+  exact ⟨fun a b => f (h.ty1 a b), fun a b c => f (h.ty0 a b c), fun a b c => f (h.un a b c), fun a b c => f (h.co a b c), fun a b c => f (h.wh a b c), h.lty, h.lun, h.lco, h.lwh⟩
 
 theorem Facts.envM {m : W → W} {D : Nat → Option Expr} (hE : EnvLeT env env') (h : Facts C env m D A) : Facts C env' m D A := by
   obtain ⟨h1, ⟨f2, a2, b2⟩, h3, ⟨f4, a4, b4⟩, ⟨f5, a5, b5, c5⟩⟩ := h
@@ -105,7 +105,9 @@ theorem Lch.lvE {m : W → W} (hA : LvE A A') (h : Lch m A) : Lch m A' := by
 structure Perm (m : W → W) (D0 : Nat → Option Expr) (A : Atoms) (B : Nat) : Prop where
   rng : ∀ n e, D0 n = some e → N0 < n ∧ n < B
   hB : N0 < B ∧ B ≤ N1
-  all : ∀ n, N0 < n → n < B → D0 n ≠ none ∨ ∃ a b c t fl rg, Rw m n a b c t fl rg ∧ Nrd D0 t a b c
+  /-- a number is the address of its row -/
+  al : (∀ n e, D0 n = some e → n % 16 = 0) ∧ B % 16 = 0
+  all : ∀ n, N0 < n → n < B → n % 16 = 0 → D0 n ≠ none ∨ ∃ a b c t fl rg, Rw m n a b c t fl rg ∧ Nrd D0 t a b c
   row : ∀ n e, D0 n = some e → ∃ a b c t fl rg, Rw m n a b c t fl rg ∧ Rd D0 A n t a b c e ∧ rg = NM.rng e ∧ (fl % 2 = 0 ↔ e.hasLevelParam = false)
   fv : ∀ n e, D0 n = some e → e.hasFvar = false
 
@@ -115,7 +117,7 @@ theorem Core.enter (h : Core C env m A B T) (hC : Dm C) {P : (W → W) → Atoms
   obtain ⟨env0, m0, g, B0, h, hm, hE, hE', hB, hT'⟩ := h
   have w : ∀ k, k < 2 ^ 64 → CoreW k → m (nw k) = m0 (nw k) := fun k h1 h2 => hm _ (by rw [nw64 h1]; exact h2)
   have c0 : col N0 = 249108105216 := rfl
-  have cE : col NE = 251524024320 := rfl
+  have cE : col NE = 251255588864 := rfl
   have b0 := h.rows.hB; have b1 := h.rows.hk; have b2 := h.rows.hn; have b3 := hp.hB
   dsimp only at b0
   let D : Nat → Option Expr := fun n => if n < N1 then D0 n else g.D n
@@ -127,10 +129,10 @@ theorem Core.enter (h : Core C env m A B T) (hC : Dm C) {P : (W → W) → Atoms
     · rw [hi c]; exact q
   have pD : Le D0 D := fun n e q => by rw [lo (by have := hp.rng n e q; omega)]; exact q
   have L : ∀ j, j = 68720001136 ∨ (246960619520 ≤ j ∧ j < 247497490432) → m (nw j) = m0 (nw j) := fun j hj => w j (by omega) (by unfold CoreW; omega)
-  have cl : ∀ n, N0 < n → n < NE → ∀ q, q = 0 ∨ q = 4 ∨ q = 8 ∨ q = 12 → rd m (col n + q) = rd m0 (col n + q) := fun n h1 h2 q hq => rd_congr (by unfold col; omega) (w _ (by unfold col; omega) (by unfold CoreW col; omega))
-  refine ⟨{ g with D := D, A := A }, ⟨hP, pD, ⟨fun n e q => ?_, fun n h1 h2 => ?_, fun n h1 h2 => ?_, fun n h1 h2 => ?_, hp.hB, b1, b2, fun n e q => ?_, fun n e q => ?_⟩, by rw [w _ (by decide) (by unfold CoreW; decide)]; exact h.nk, by rw [w _ (by decide) (by unfold CoreW; decide)]; exact h.nn,
-    ⟨fun n e q => ?_, fun n h1 h2 h3 => ?_⟩, h.hk.congr (Nat.le_refl _) (by decide) (w _ (by decide) (by unfold CoreW; decide)) fun j h1 h2 => w j (by omega) (by unfold CoreW; omega),
-    h.hn.congr (Nat.le_refl _) (by decide) (w _ (by decide) (by unfold CoreW; decide)) fun j h1 h2 => w j (by omega) (by unfold CoreW; omega), ?_, ?_, ?_, h.log.congr L, ?_, ?_⟩, rfl⟩
+  have cl : ∀ n, n % 16 = 0 → N0 < n → n < NE → ∀ q, q = 0 ∨ q = 4 ∨ q = 8 ∨ q = 12 → rd m (col n + q) = rd m0 (col n + q) := fun n h0 h1 h2 q hq => rd_congr (by unfold col; omega) (w _ (by unfold col; omega) (by unfold CoreW col; omega))
+  refine ⟨{ g with D := D, A := A }, ⟨hP, pD, ⟨fun n e q => ?_, fun n h1 h2 h16 => ?_, fun n h1 h2 h16 => ?_, fun n h1 h2 h16 => ?_, hp.hB, b1, b2, fun n e q => ?_, ⟨fun n e q => ?_, hp.al.2, h.rows.al.2.2⟩, fun n e q => ?_⟩, by rw [w _ (by decide) (by unfold CoreW; decide)]; exact h.nk, by rw [w _ (by decide) (by unfold CoreW; decide)]; exact h.nn,
+    ⟨fun n e q => ?_, fun n h1 h2 h16 h3 => ?_⟩, h.hk.congr (Nat.le_refl _) (by decide) (w _ (by decide) (by unfold CoreW; decide)) fun j h1 h2 => w j (by omega) (by unfold CoreW; omega),
+    h.hn.congr (Nat.le_refl _) (by decide) (w _ (by decide) (by unfold CoreW; decide)) fun j h1 h2 => w j (by omega) (by unfold CoreW; omega), ?_, ?_, ?_, h.log.congr L, ?_, ?_, ?_, ?_⟩, rfl⟩
   · by_cases c : n < N1
     · have q : D n = some e := q
       rw [lo c] at q; exact .inl (hp.rng n e q)
@@ -143,11 +145,11 @@ theorem Core.enter (h : Core C env m A B T) (hC : Dm C) {P : (W → W) → Atoms
   · show D n ≠ none ∨ _
     dsimp only at h2
     rw [lo (by omega)]
-    exact (hp.all n h1 h2).imp id fun ⟨a, b, c, t, fl, rg, w, q⟩ => ⟨a, b, c, t, fl, rg, w, q.mono fun j hj e => (lo hj).trans e⟩
+    exact (hp.all n h1 h2 h16).imp id fun ⟨a, b, c, t, fl, rg, w, q⟩ => ⟨a, b, c, t, fl, rg, w, q.mono fun j hj e => (lo hj).trans e⟩
   · show D n ≠ none
-    rw [hi (by omega)]; exact h.rows.all2 n h1 h2
+    rw [hi (by omega)]; exact h.rows.all2 n h1 h2 h16
   · show D n ≠ none
-    rw [hi (by omega)]; exact h.rows.all3 n h1 h2
+    rw [hi (by omega)]; exact h.rows.all3 n h1 h2 h16
   · have q : D n = some e := q
     by_cases c : n < N1
     · rw [lo c] at q
@@ -159,6 +161,10 @@ theorem Core.enter (h : Core C env m A B T) (hC : Dm C) {P : (W → W) → Atoms
       exact ⟨a, b, c', t, fl, rg, x1.congr (w _ (by omega) (by unfold CoreW; omega)) (w _ (by omega) (by unfold CoreW; omega)), (x2.lvE hE').le old, x3, fun y => by omega, x5⟩
   · have q : D n = some e := q
     by_cases c : n < N1
+    · rw [lo c] at q; exact hp.al.1 n e q
+    · rw [hi c] at q; exact h.rows.al.1 n e q
+  · have q : D n = some e := q
+    by_cases c : n < N1
     · rw [lo c] at q
       rw [hp.fv n e q]; exact ⟨fun y => by omega, fun y => nomatch y⟩
     · rw [hi c] at q; exact h.rows.fv n e q
@@ -167,27 +173,31 @@ theorem Core.enter (h : Core C env m A B T) (hC : Dm C) {P : (W → W) → Atoms
       by_cases c : n < N1
       · rw [lo c] at q; have := hp.rng n e q; omega
       · rw [hi c] at q; have hr := h.rows.Rng q; unfold Rng at hr; omega
-    have z0 := cl n n0.1 n0.2 0 (.inl rfl); have z4 := cl n n0.1 n0.2 4 (by omega); have z8 := cl n n0.1 n0.2 8 (by omega); have z12 := cl n n0.1 n0.2 12 (by omega)
+    have n16 : n % 16 = 0 := by
+      by_cases c : n < N1
+      · rw [lo c] at q; exact hp.al.1 n e q
+      · rw [hi c] at q; exact h.rows.al.1 n e q
+    have z0 := cl n n16 n0.1 n0.2 0 (.inl rfl); have z4 := cl n n16 n0.1 n0.2 4 (by omega); have z8 := cl n n16 n0.1 n0.2 8 (by omega); have z12 := cl n n16 n0.1 n0.2 12 (by omega)
     cases gn : g.D n with
     | some e' =>
       obtain rfl : e' = e := Option.some.inj ((old n e' gn).symm.trans q)
       exact (((h.cells.at_ n e' gn).congr (fun k hk => hk.congr h.log L) z0 z4 z8 z12).mono old).envM hE
     | none =>
       have n1 : n < N1 := Nat.lt_of_not_le fun c => by rw [hi (by omega), gn] at q; exact nomatch q
-      obtain ⟨y1, y2⟩ := h.cells.zero n n0.1 n1 gn
+      obtain ⟨y1, y2⟩ := h.cells.zero n n0.1 n1 n16 gn
       have cm : col n % 8 = 0 := by unfold col; omega
       have w0 : rd m (col n) = 0 := z0.trans (rd_z (k := col n) (by omega) (by rw [show col n - col n % 8 = col n by omega]; exact y1))
       have w4 : rd m (col n + 4) = 0 := z4.trans (rd_z (by omega) (by rw [show col n + 4 - (col n + 4) % 8 = col n by omega]; exact y1))
       have w8 : rd m (col n + 8) = 0 := z8.trans (rd_z (by omega) (by rw [show col n + 8 - (col n + 8) % 8 = col n + 8 by omega]; exact y2))
       have w12 : rd m (col n + 12) = 0 := z12.trans (rd_z (by omega) (by rw [show col n + 12 - (col n + 12) % 8 = col n + 8 by omega]; exact y2))
-      exact ⟨by rw [w0]; intro c; exact absurd c (by decide), by rw [w0]; intro c; exact absurd rfl c, by rw [w4]; intro _ _ c; exact absurd rfl c, by rw [w8]; intro _ c; exact absurd rfl c, by rw [w12]; intro _ c; exact absurd rfl c,
-        by rw [w0]; intro _ c; omega, by rw [w4]; intro _ _ c; omega, by rw [w8]; intro _ c; omega, by rw [w12]; intro _ c; omega⟩
+      exact ⟨by rw [w0]; intro _ c; exact absurd c (by decide), by rw [w0]; intro _ c; exact absurd rfl c, by rw [w4]; intro _ _ c; exact absurd rfl c, by rw [w8]; intro _ _ c; exact absurd rfl c, by rw [w12]; intro _ _ c; exact absurd rfl c,
+        by rw [w0]; intro _ _ c; omega, by rw [w4]; intro _ _ c; omega, by rw [w8]; intro _ _ c; omega, by rw [w12]; intro _ _ c; omega⟩
   · have h3 : D n = none := h3
     have g3 : g.D n = none := by
       cases gn : g.D n with
       | none => rfl
       | some e => rw [old n e gn] at h3; exact nomatch h3
-    obtain ⟨y1, y2⟩ := h.cells.zero n h1 h2 g3
+    obtain ⟨y1, y2⟩ := h.cells.zero n h1 h2 h16 g3
     exact ⟨(w _ (by unfold col; omega) (by unfold CoreW col; omega)).trans y1, (w _ (by unfold col; omega) (by unfold CoreW col; omega)).trans y2⟩
   · exact (h.walks.congr (w _ (by decide) (by unfold CoreW; decide)) fun j h1 h2 => w j (by omega) (by unfold CoreW; omega)).mono old
   · exact (((h.facts.congr hC fun k hk => w k (by unfold TbW at hk; omega) (by unfold TbW at hk; unfold CoreW; omega)).envM hE).lvE hE').monoD old
@@ -201,9 +211,17 @@ theorem Core.enter (h : Core C env m A B T) (hC : Dm C) {P : (W → W) → Atoms
       · rw [lo c] at q; exact absurd (hp.fv _ _ q) (by simp [Expr.hasFvar])
       · rw [hi c] at q
         have hr := h.rows.Rng q; unfold Rng at hr
-        rw [cl n (by omega) (by omega) 4 (by omega)]; exact h.opn.say n T q
+        rw [cl n (h.rows.al.1 _ _ q) (by omega) (by omega) 4 (by omega)]; exact h.opn.say n T q
   · exact (h.gch.congr fun j h1 h2 => w j (by omega) (by unfold CoreW; omega)).mono old
   · exact (h.lch.congr fun j h1 h2 => w j (by omega) (by unfold CoreW; omega)).lvE hE'
+  · refine (h.rwm.congr h.rows fun j h1 h2 => w j (by omega) (by unfold CoreW; omega)).mono old fun n e q gn => ?_
+    have q : D n = some e := q
+    have n1 : n < N1 := Nat.lt_of_not_le fun c => by rw [hi (by omega), gn] at q; exact nomatch q
+    have n16 : n % 16 = 0 := by rw [lo n1] at q; exact hp.al.1 n e q
+    have n0 : N0 < n := by rw [lo n1] at q; exact (hp.rng n e q).1
+    exact (cl n n16 n0 (by omega) 12 (by omega)).trans (rd_z (by unfold col; omega) (by rw [show col n + 12 - (col n + 12) % 8 = col n + 8 by unfold col; omega]; exact (h.cells.zero n n0 n1 n16 gn).2))
+  · obtain ⟨s⟩ := (h.sld.congr fun j h1 h2 => w j (by omega) (by unfold CoreW; omega)).mono old hE'.ex
+    exact ⟨s⟩
 
 end ConPanqueque.Lift.Sh
 

@@ -17,7 +17,7 @@ open NM (MRed Eqv Eqvs clo slot uses Val)
 variable {σ : Type}
 
 /-- Only a lambda has tag 5. -/
-theorem NRow.lamT {C : Ctx} {m : W → W} {I : IdMap} {nn : Nat} {N : W} {r : NRec} (h : NRow C m I nn N r) : ∃ t, ld8 C m (N <<< (4 : Nat) + 12) = some t ∧ (t = 5 → ∃ ty b, r = .lam ty b) := by
+theorem NRow.lamT {C : Ctx} {m : W → W} {I : IdMap} {nn : Nat} {N : W} {r : NRec} (h : NRow C m I nn N r) : ∃ t, ld8 C m (N + 12) = some t ∧ (t = 5 → ∃ ty b, r = .lam ty b) := by
   cases r <;> simp only [NRow] at h
   case lam ty b => exact ⟨5, h.1, fun _ => ⟨_, _, rfl⟩⟩
   case lit k x =>

@@ -123,14 +123,14 @@ theorem Arb.push {m m' : W → W} {D D' : Nat → Option Expr} {b n u : Nat} {v 
   | zero => rw [show n + 1 - 1 - 0 = n by omega, e1]; exact e2
   | succ j => rw [show n + 1 - 1 - (j + 1) = n - 1 - j by omega, e _ (by omega)]; exact hD _ _ (h4 j (by omega))
 
-theorem bn_tag (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n k : Nat} {T C : Expr} (hk : k = 5 ∨ k = 6) (he : g.D n = some (bn k T C)) : ld8 p.C m (nw n <<< (4 : Nat) + 12) = some (nw k) := by
+theorem bn_tag (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n k : Nat} {T C : Expr} (hk : k = 5 ∨ k = 6) (he : g.D n = some (bn k T C)) : ld8 p.C m (nw n + 12) = some (nw k) := by
   obtain ⟨tg, _, _, _, rr, t1, -, -, -, r1, -⟩ := h.dec hC he
   rcases hk with rfl | rfl
   · rw [show bn 5 T C = .lam T C from rfl] at rr; cases rr; exact r1
   · rw [show bn 6 T C = .forallE T C from rfl] at rr; cases rr; exact r1
 
-theorem bn_of (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {x k : Nat} {Xe : Expr} (hk : k = 5 ∨ k = 6) (he : g.D x = some Xe) : ∃ tg, ld8 p.C m (nw x <<< (4 : Nat) + 12) = some (nw tg) ∧
-    (nw tg = nw k → ∃ T C c, Xe = bn k T C ∧ ld32 p.C m (nw x <<< (4 : Nat) + 4) = some (nw c) ∧ g.D c = some C ∧ c < x) := by
+theorem bn_of (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {x k : Nat} {Xe : Expr} (hk : k = 5 ∨ k = 6) (he : g.D x = some Xe) : ∃ tg, ld8 p.C m (nw x + 12) = some (nw tg) ∧
+    (nw tg = nw k → ∃ T C c, Xe = bn k T C ∧ ld32 p.C m (nw x + 4) = some (nw c) ∧ g.D c = some C ∧ c < x) := by
   obtain ⟨tg, _, c, _, rr, t1, -, -, -, r1, -, r3, -⟩ := h.dec hC he
   refine ⟨tg, r1, fun q => ?_⟩
   obtain rfl := (tgt t1 (by omega)).1 q
@@ -164,7 +164,7 @@ theorem step_inf1_bn (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : 
   refine wp_neg (kn 14 (by decide) (by omega)) ?_
   sk (kn 3 (by decide) (by omega))
   sk (kn 2 (by decide) (by omega))
-  refine wp_seqS (wp_neg (show ¬ ((if nw k = 5 then 1 else 0) ||| if nw k = 6 then 1 else 0 : W) = 0 by rcases hk with rfl | rfl <;> decide) (wp_ev (ld_top K hG hA.r) (wp_popS ?_)))
+  refine wp_pos (show BitVec.toNat (nw k) < 64 by rcases hk with rfl | rfl <;> decide) (wp_seqS (wp_neg (show ¬ (1 : W) <<< BitVec.toNat (nw k) &&& 96 = 0 by rcases hk with rfl | rfl <;> decide) (wp_ev (ld_top K hG hA.r) (wp_popS ?_))))
   -- the chain
   refine wp_sr (fun vs s' => ∃ n x Xe, vs = [nw x, nw n, nw t, nw k, nw e, fw f] ∧ At p R φ N s' g ∧ g.D x = some Xe ∧ unb k n E = some Xe ∧ x + n ≤ e ∧ n ≠ 0) (fun _ _ => False) (by exact fun _ _ h => h.elim)
     (wp_while (fun vs s' => ∃ n x Xe, vs = [nw x, nw n, nw t, nw k, nw e, fw f] ∧ At p R φ N s' g ∧ g.D x = some Xe ∧ unb k n E = some Xe ∧ x + n ≤ e) ?_ ⟨0, e, E, rfl, hA, he, rfl, Nat.le_refl _⟩) ?_

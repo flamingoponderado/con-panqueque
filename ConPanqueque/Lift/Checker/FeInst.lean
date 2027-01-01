@@ -69,10 +69,9 @@ theorem fe_inst_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hA : DomAll C) 
   refine wp_ev (a := v) hv (wp_ite (fun _ => wp_throw (hX14 _)) fun hv0 => wp_popS ?_)
   have hv0 : v = 0 := Decidable.not_not.mp hv0
   subst hv0
-  refine wp_seqI (fun vs s' => vs = [rowA i, nw c, kd, fl, I.N ty, vl, p, nw xs.length] ∧ s'.ffi = s.ffi ∧ (∀ q : W, q.toNat ≠ 68719477984 → s'.mem q = s1.mem q))
-    (wp_call ((fe_pk_wp (s := s1.dec) hA (nw c)).imp (fun _ s' q => wp_pure ⟨rfl, q.1.trans f1, fun x hx => q.2 x (ne_of_toNat hx)⟩) fun _ _ _ x => wp_throw x)) ?_
-  rintro vs s2 ⟨rfl, f2, o2⟩
-  simp only [List.getD_cons_zero, List.getD_cons_succ]
+  obtain ⟨s2, rfl⟩ : ∃ s2, s2 = s1 := ⟨_, rfl⟩
+  have f2 := f1
+  have o2 : ∀ q : W, q.toNat ≠ 68719477984 → s2.mem q = s2.mem q := fun _ _ => rfl
   have o12 : ∀ q : W, q.toNat ≠ 68719476848 → q.toNat ≠ 68719477984 → ¬ (98784247808 ≤ q.toNat ∧ q.toNat < 99321118720) → s2.mem q = s.mem q := fun q a1 a2 a3 => (o2 q a2).trans (o1 q a1 a3)
   have hS2 : RepsN C S s2.mem fs.atoms := by
     have fr : ∀ q, AtA q → s2.mem q = s.mem q := fun q hq => by
@@ -170,11 +169,11 @@ theorem fe_inst_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hA : DomAll C) 
   refine wp_upd (m := m1) g1 (wp_upd (m := m2) g2 (wp_upd (m := m3) g3 (wp_upd (m := m4) g4 (wp_upd (m := m5) g5 (wp_upd (m := m6) g6 (wp_upd (m := m7) g7 (wp_upd (m := m8) g8 (wp_upd (m := m9) g9 (wp_pure ?_)))))))))
   refine ⟨by show SameF s.ffi s5.ffi; rw [e2]; exact f3, i, pl, k, n, a', ?_⟩
   have iB := P.lt
-  have o35 : ∀ q : W, ¬ LlOwn q → ¬ (94489280512 + 128 * i ≤ q.toNat ∧ q.toNat < 94489280512 + 128 * i + 32) → q.toNat ≠ 68719477984 → m9 q = s1.mem q := fun q a1 a2 a3 => by
+  have o35 : ∀ q : W, ¬ LlOwn q → ¬ (94489280512 + 128 * i ≤ q.toNat ∧ q.toNat < 94489280512 + 128 * i + 32) → q.toNat ≠ 68719477984 → m9 q = s2.mem q := fun q a1 a2 a3 => by
     rw [ho q a2, e1, o3 q a1, o2 q a3]
-  have cx : ∀ q : W, 98784247808 ≤ q.toNat → q.toNat < 99321118720 → m9 q = s1.mem q := fun q a1 a2 =>
+  have cx : ∀ q : W, 98784247808 ≤ q.toNat → q.toNat < 99321118720 → m9 q = s2.mem q := fun q a1 a2 =>
     o35 q (fun x => by have := (show LvA q from .inr (.inl x.ls)).num; omega) (by omega) (by omega)
-  have cx32 : ∀ c', c' < 2 ^ 27 → ld32 C m9 (cxC c') = ld32 C s1.mem (cxC c') := fun c' h' => by
+  have cx32 : ∀ c', c' < 2 ^ 27 → ld32 C m9 (cxC c') = ld32 C s2.mem (cxC c') := fun c' h' => by
     have := cxC_nat h'; have := align8_toNat (cxC c')
     exact ld32_congr (by omega) (cx _ (by omega) (by omega))
   refine ⟨fun j hj j0 jl => ?_, P.pos, P.lt, P.cin.keep ?_ cx, (cx32 c h).trans P.own, fun c' h' hne => ⟨(cx32 c' h').trans (P.oth c' h' hne).1, (P.oth c' h' hne).2⟩, hpl, hmo, fun F => ?_, hpi, hF, fun q a1 a2 a3 a4 a5 => ?_⟩

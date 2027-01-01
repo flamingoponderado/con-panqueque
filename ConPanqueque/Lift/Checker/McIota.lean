@@ -176,7 +176,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
 
 /-- The words `as`, one after the other from `p` on, in the pool of arguments or in an object of the machine. -/
 def MSrcW (C : Ctx) (σm : MSt) (m : W → W) (p : W) (as : List W) : Prop := ∀ (j : Nat) w, as[j]? = some w → ld32 C m (p + nw (4 * j)) = some w ∧ (p + nw (4 * j)).toNat % 4 = 0 ∧
-  ((2 ^ 30 ≤ (p + nw (4 * j)).toNat ∧ (p + nw (4 * j)).toNat < 2 ^ 31) ∨ ∃ i e, σm i = some e ∧ 265214230528 + 8 * i ≤ (p + nw (4 * j)).toNat ∧ (p + nw (4 * j)).toNat + 4 ≤ 265214230528 + 8 * (i + e.sz))
+  ((6442450944 ≤ (p + nw (4 * j)).toNat ∧ (p + nw (4 * j)).toNat < 7516192768) ∨ ∃ i e, σm i = some e ∧ 265214230528 + 8 * i ≤ (p + nw (4 * j)).toNat ∧ (p + nw (4 * j)).toNat + 4 ≤ 265214230528 + 8 * (i + e.sz))
 
 theorem headArgs_const (hwf : fs.WF) {r hd cj ls : Nat} (hr : VOK fs r) (hh : NM.L2.headArgs2 fs r = (hd, argsD fs r)) (hv : fs.vals[hd]? = some (.const cj ls)) :
     (absV fs r).headArgs = (.const (fs.atoms.name cj) (fs.atoms.lvls ls), (argsD fs r).map (absV fs)) := by

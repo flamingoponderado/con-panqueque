@@ -128,7 +128,7 @@ theorem Fd_sc_en (a0 a1 a2 : W) : Fd (σ := σ) C Nm.prog (nm [115, 99, 95, 101,
 end
 
 /-- The kind, for a loop's condition. -/
-theorem Inv.tag (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n : Nat} {e : Expr} (hn : g.D n = some e) : ∃ t, t < 256 ∧ ld8 p.C m (nw n <<< (4 : Nat) + 12) = some (nw t) ∧ (t = 4 ↔ ∃ F Y, e = .app F Y) ∧ (t = 5 ↔ ∃ T B, e = .lam T B) := by
+theorem Inv.tag (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n : Nat} {e : Expr} (hn : g.D n = some e) : ∃ t, t < 256 ∧ ld8 p.C m (nw n + 12) = some (nw t) ∧ (t = 4 ↔ ∃ F Y, e = .app F Y) ∧ (t = 5 ↔ ∃ T B, e = .lam T B) := by
   obtain ⟨a, b, c, t, fl, rg, w, r, -⟩ := h.rows.row n _ hn
   refine ⟨t, w.t, w.rdT hC (h.rows.Rng hn), ?_, ?_⟩ <;> cases r <;> simp
 
@@ -148,7 +148,7 @@ theorem sc_nargs_wp (hY : Hyp p X) {s : St σ} {g : Gs} (hA : At p R φ N s g) {
   rintro _ s1 ⟨k, e', E', rfl, h1, h2, h3, h4, h5⟩
   obtain ⟨t, t1, t2, t3, -⟩ := h5.inv.tag hC h1
   refine ⟨if nw t = 4 then 1 else 0, ?_, fun c => ?_, fun c => ?_⟩
-  · show (ld8 p.C s1.mem (nw e' <<< (4 : Nat) + 12)).bind _ = _
+  · show (ld8 p.C s1.mem (nw e' + 12)).bind _ = _
     rw [t2]; rfl
   · have n4 : ¬ nw t = 4 := fun q => by rw [ite_eq_left q] at c; exact absurd c (by decide)
     have ha := (args_none fun q => n4 (by rw [t3.2 q]; rfl)).1
