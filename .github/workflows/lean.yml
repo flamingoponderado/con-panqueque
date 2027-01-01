@@ -52,3 +52,19 @@ jobs:
 
       - name: The main theorems use only the three standard axioms
         run: python3 scripts/check_axioms.py
+
+      # The theorems are about the output of the compiler in deps/flapjack; the checker's Makefile names its own revision.
+      - name: The checker is compiled by the Flapjack of the proofs
+        run: |
+          proofs=$(git -C deps/flapjack rev-parse HEAD)
+          checker=$(sed -n 's/^FLAPJACK_REV = //p' pancake/nm/Makefile)
+          echo "deps/flapjack: $proofs"
+          echo "pancake/nm/Makefile: $checker"
+          test "$proofs" = "$checker"
+
+      # Most of it has been built by `lake build`, and .lake is kept, so this does not clone Flapjack as the Makefile would.
+      - name: Build the Pancake compiler
+        run: lake build Flapjack/x64main
+
+      - name: Build the checker and run its tests
+        run: make -C pancake test X64MAIN="$PWD/deps/flapjack/.lake/build/bin/x64main"
