@@ -171,6 +171,210 @@ theorem step_pty (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R
     refine .tyProj (us := g2.A.lvls l1) (ps := T2.getAppArgs) ?_ hfp (by rw [hn]; exact hna) hl' gd
     rw [← n2, ← hf, Expr.mkAppN_getApp]; exact .tyRed c2 d2
 
+/-! ## Lets -/
+
+/-- What stands behind `k` lets. -/
+def unl : Nat → Expr → Option Expr
+  | 0, e => some e
+  | k + 1, e => match unl k e with | some (.letE _ _ b) => some b | _ => none
+
+theorem unl_lt {E : Expr} {i : Nat} : ∀ {n : Nat} {Z : Expr}, unl n E = some Z → i < n → ∃ A v b, unl i E = some (.letE A v b)
+  | 0, _, _, h => absurd h (Nat.not_lt_zero _)
+  | n + 1, Z, h, hi => by
+    have : ∃ A v b, unl n E = some (.letE A v b) := by
+      unfold unl at h
+      split at h
+      · rename_i A v b q; exact ⟨A, v, b, q⟩
+      · exact nomatch h
+    by_cases c : i = n
+    · rw [c]; exact this
+    · obtain ⟨A, v, b, q⟩ := this; exact unl_lt q (by omega)
+
+theorem let_rng {A v b : Expr} {k : Nat} (h1 : NM.rng (.letE A v b) ≤ k) (h2 : NM.rng (.letE A v b) < 65535) :
+    (NM.rng A ≤ k ∧ NM.rng A < 65535) ∧ (NM.rng v ≤ k ∧ NM.rng v < 65535) ∧ NM.rng b ≤ k + 1 ∧ NM.rng b < 65535 := by
+  have e : NM.rng (.letE A v b) = max (max (NM.rng A) (NM.rng v)) (NM.rng b - 1 + NM.rng b / 65535) := rfl
+  have := NM.rng_le b
+  rw [e] at h1 h2; omega
+
+theorem let_lv {A v b E : Expr} (h : LeavesSub (.letE A v b) E) : LeavesSub A E ∧ LeavesSub v E ∧ LeavesSub b E := by
+  refine ⟨fun l q => h l ?_, fun l q => h l ?_, fun l q => h l ?_⟩ <;> rw [Expr.fvarLeaves] <;> simp [q]
+
+/-- The values are parts of `E`. -/
+def Vls (E : Expr) (n : Nat) (v : Nat → Expr) : Prop := ∀ j, j < n → NM.rng (v j) = 0 ∧ LeavesSub (v j) E
+
+theorem Vls.sb {op : List Nat} {E : Expr} {n : Nat} {v : Nat → Expr} (h : Vls E n v) (hE : Sb op E) : ∀ j, j < n → Sb op (v j) := fun j hj => hE.sub (h j hj).1 (h j hj).2
+theorem Vls.ins {E e : Expr} {n : Nat} {v : Nat → Expr} (h : Vls E n v) (h1 : NM.rng e ≤ n) (h2 : NM.rng e < 65535) (h3 : LeavesSub e E) : NM.rng (ins v n e 0) = 0 ∧ LeavesSub (ins v n e 0) E :=
+  ⟨Nat.le_zero.1 (rng_ins (fun j hj => (h j hj).1) h2 (by rw [Nat.zero_add]; exact h1)).2, fun l q => (leaves_ins e 0 q).elim (h3 l) fun ⟨j, hj, q⟩ => (h j hj).2 l q⟩
+theorem Vls.cons {E x : Expr} {n : Nat} {v : Nat → Expr} (h : Vls E n v) (hx : NM.rng x = 0 ∧ LeavesSub x E) : Vls E (n + 1) (NM.Sh.cons x v)
+  | 0, _ => hx
+  | j + 1, hj => h j (by omega)
+
+/-- What is known of `Y` is known of `E`. -/
+def Lr (env : Env) (f : Bool) (Y E : Expr) : Prop := (∀ T, Der env (.ty f Y T) → Der env (.ty f E T)) ∧ (f = true → ∀ T, Der env (.chk Y T) → Der env (.chk E T))
+
+/-- After `i` lets. -/
+def LtI (p : Pm) (φ : HolFfiState σ) (N : Nat) (m0 : W → W) (g0 : Gs) (T b : Nat) (E : Expr) (f : Bool) (n i x : Nat) (s : St σ) : Prop :=
+  ∃ g mc gc v Xe, i ≤ n ∧ At p (Nst m0 g0 T [] mc gc) φ N s g ∧ Arb mc gc.D b i v ∧ Vls E i v ∧ g.D x = some Xe ∧ unl i E = some Xe ∧ NM.rng Xe ≤ i ∧ NM.rng Xe < 65535 ∧ LeavesSub Xe E ∧ Lr p.env f (ins v i Xe 0) E
+
+theorem step_lets (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R op t) (s : St σ) (g : Gs) (e : Nat) (E : Expr) (f : Bool) (hA : At p R φ N s g) (he : g.D e = some E) (hE : Sb op E) :
+    wp (Nm.l_sc_lets p.C (nw e) (fw f)) (Lts p R φ N g E f) X s := by
+  have hC := K.hY.dm
+  have tk := hG.ok
+  have bad : ∀ {s1 : St σ} {g1 : Gs} {R1 : (W → W) → Gs → Prop}, At p R1 φ N s1 g1 → X (nm [69, 114, 114]) 22 s1 := fun h => K.hY.ex _ _ _ h.inv (K.hφ.same h.ffi)
+  have e32 := hA.inv.rows.lt32 he
+  show wp (PM.ev _ _) _ _ _
+  fds K.ctx
+  refine wp_ev (ld_top K hG hA.r) (wp_retS (wp_sr (fun vs s' => ∃ k x Xe, vs = [nw x, nw k, nw t, nw e, fw f] ∧ At p R φ N s' g ∧ g.D x = some Xe ∧ unl k E = some Xe ∧ x + k ≤ e) _ (by exact fun _ _ h => h) (wp_while (fun vs s' => ∃ k x Xe, vs = [nw x, nw k, nw t, nw e, fw f] ∧ At p R φ N s' g ∧ g.D x = some Xe ∧ unl k E = some Xe ∧ x + k ≤ e) ?_ ⟨0, e, E, rfl, hA, he, rfl, Nat.le_refl _⟩) ?_))
+  · rintro _ s1 ⟨k, x, Xe, rfl, h1, x1, x2, x3⟩
+    obtain ⟨tg, _, _, c, rr, t1, -, -, -, r1, -, -, r4⟩ := h1.inv.dec hC x1
+    refine ⟨if nw tg = 7 then 1 else 0, by show (ld8 _ _ _).bind _ = _; rw [show [nw x, nw k, nw t, nw e, fw f].getD 0 0 = nw x from rfl, r1]; rfl, fun _ => ⟨k, x, Xe, rfl, h1, x1, x2, x3⟩, fun q => ?_⟩
+    have q : nw tg = 7 := Classical.byContradiction fun c => q (ite_eq_right c)
+    obtain rfl := (tgt t1 (by decide)).1 q
+    cases rr with | letE d1 d2 d3 d4 d5 d6 =>
+    refine wp_ev r4 (wp_pure ⟨k + 1, c, _, ?_, h1.dec, d3, by unfold unl; rw [x2], by omega⟩)
+    show [nw c, nw k + 1, _, _, _] = _
+    rw [show (nw k + 1 : W) = nw (k + 1) from nw_add k 1]
+  rintro _ s1 ⟨n, xn, Xn, rfl, h1, x1, x2, x3⟩
+  refine wp_ite (fun _ => wp_throw (bad h1)) fun q => ?_
+  have q : ¬ (148176367616 : W) < nw t + nw n <<< (2 : Nat) + 64 := q
+  rw [nw_shl (by omega), nw_add, show (64 : W) = nw 64 from rfl, nw_add, show (148176367616 : W) = nw 148176367616 from rfl, nw_lt (by omega) (by omega)] at q
+  show wp (PM.upd (fun x => st64 p.C x 68719477760 (nw t + (nw n + 2) <<< (2 : Nat) &&& 18446744073709551608)) _) _ _ _
+  rw [round8 (by omega) (by omega)]
+  generalize hT' : (t + 4 * (n + 2)) / 8 * 8 = T'
+  refine ent_wp K hG h1 (by omega) (by omega) fun s2 h2 _ => wp_popS ?_
+  have hop := (hG.op _ _ h1.r).1
+  have hss := hG.ss _ _ h1.r
+  have hG' : ∀ {mc gc}, Cg (Nst s1.mem g T' [] mc gc) op T' := fun {mc gc} => by rw [← hop, ← List.append_nil g.op]; exact Nst.cg ⟨by omega, by omega, by omega⟩
+  refine wp_sr (fun vs s' => ∃ x, vs = [nw n, nw x, nw n, nw t, nw e, fw f] ∧ LtI p φ N s1.mem g T' t E f n n x s') _ (by exact fun _ _ h => h)
+    (wp_while (fun vs s' => ∃ i x, vs = [nw i, nw x, nw n, nw t, nw e, fw f] ∧ LtI p φ N s1.mem g T' t E f n i x s') ?_ ⟨0, e, rfl, g, s2.mem, g, fun _ => default, E, Nat.zero_le _, h2, ⟨by omega, by omega, by omega, fun j hj => absurd hj (Nat.not_lt_zero _)⟩, fun j hj => absurd hj (Nat.not_lt_zero _), he, rfl, Nat.le_of_eq hE.1, by rw [hE.1]; decide, LeavesSub.rfl', by
+      rw [ins_zero]; exact ⟨fun _ h => h, fun _ _ h => h⟩⟩) ?_
+  · rintro _ s3 ⟨i, x, rfl, g3, mc, gc, v, Xe, i1, h3, ar, sv, x4, x5, x6, x7, x8, x9⟩
+    refine ⟨if nw i < nw n then 1 else 0, rfl, fun q => ?_, fun q => ?_⟩
+    · have : ¬ nw i < nw n := fun c => by rw [ite_eq_left c] at q; exact absurd q (by decide)
+      rw [nw_lt (by omega) (by omega)] at this
+      obtain rfl : i = n := by omega
+      exact ⟨x, rfl, g3, mc, gc, v, Xe, i1, h3, ar, sv, x4, x5, x6, x7, x8, x9⟩
+    have hi : i < n := (nw_lt (by omega) (by omega)).1 (Classical.byContradiction fun c => q (ite_eq_right c))
+    have h3 := h3.dec
+    revert h3; generalize s3.dec = s3; intro h3
+    obtain ⟨A, V, B, x5'⟩ := unl_lt x2 hi
+    obtain rfl : Xe = .letE A V B := Option.some.inj (x5.symm.trans x5')
+    obtain ⟨-, a, b, c, r2, r3, r4, d1, d2, d3, -⟩ := h3.inv.rdLet hC x4
+    obtain ⟨⟨bA1, bA2⟩, ⟨bV1, bV2⟩, bB1, bB2⟩ := let_rng x6 x7
+    obtain ⟨lA, lV, lB⟩ := let_lv x8
+    have vV := sv.ins bV1 bV2 lV
+    have vA := sv.ins bA1 bA2 lA
+    refine wp_ev r3 (cA h3 (sc_inst_wp K.ctx K.hY K.hS hG'.cl.cla K.hφ h3.dec d2 (h3.dec.r.arb ar (by omega) (by omega)) bV2 bV1) fun s4 g4 v' h4 u4 e4 => wp_popS ?_)
+    refine wp_sr (fun vs s' => vs = [nw v', nw i, nw x, nw n, nw t, nw e, fw f] ∧ ∃ g5, At p (Nst s1.mem g T' [] mc gc) φ N s' g5 ∧ Up g4 g5 ∧ (f = true → (∃ u, Der p.env (.ty true (ins v i A 0) (.sort u))) ∧ Der p.env (.chk (ins v i V 0) (ins v i A 0)))) (fun _ _ => False) (by exact fun _ _ h => h.elim) ?_ ?_
+    · cases f with
+      | false => exact wp_pos rfl (wp_pure ⟨rfl, g4, h4, Up.refl _, fun h => nomatch h⟩)
+      | true =>
+        obtain ⟨-, a, _, _, r2, -, -, d1, -⟩ := h4.inv.rdLet hC (u4.D _ _ x4)
+        refine wp_neg (show ¬ (fw true = 0) by decide) (wp_ev r2 (cA h4 (sc_inst_wp K.ctx K.hY K.hS hG'.cl.cla K.hφ h4.dec d1 (h4.dec.r.arb ar (by omega) (by omega)) bA2 bA1) fun s5 g5 a' h5 u5 e5 => wp_popS ?_))
+        refine wp_sr (fun vs s' => vs = [nw a', nw v', nw i, nw x, nw n, nw t, nw e, fw true] ∧ ∃ g6, At p (Nst s1.mem g T' [] mc gc) φ N s' g6 ∧ Up g5 g6 ∧ ∃ u, Der p.env (.ty true (ins v i A 0) (.sort u))) (fun _ _ => False) (by exact fun _ _ h => h.elim) ?_ ?_
+        · exact cSrt h5 (fun hc => (ih _ hc).sort _ _ _ hG' _ _ a' _ true h5.dc e5 (hE.sub vA.1 vA.2)) fun l s6 g6 h6 u6 l1 l2 => wp_pure ⟨rfl, g6, h6, u6, _, l2⟩
+        rintro _ s6 ⟨rfl, g6, h6, u6, ty⟩
+        exact cBo h6 (fun hc => (ih _ hc).chk _ _ _ hG' _ _ v' a' _ _ h6.dc ((u5.trans u6).D _ _ e4) (u6.D _ _ e5) (hE.sub vV.1 vV.2) (hE.sub vA.1 vA.2)) fun w s7 g7 h7 u7 ok => wp_ite (fun _ => wp_throw (bad h7)) fun q => wp_pure ⟨rfl, g7, h7, (u5.trans u6).trans u7, fun _ => ⟨ty, ok q⟩⟩
+    clear h4 h3
+    rintro _ s5 ⟨rfl, g5, h5, u5, ok⟩
+    refine push_wp K (by rw [hss]; omega) h5 ar (by omega) (by rw [hss]; exact Nat.le_refl _) (by omega) (by omega) (by omega) (u5.D _ _ e4) (by rw [show [nw v', nw i, nw x, nw n, nw t, nw e, fw f].getD 1 0 = nw i from rfl, nw_shl (by omega)]; exact nw_add _ _) fun s6 h6 ar6 => ?_
+    obtain ⟨-, _, _, c, -, -, r4, -, -, d3, -⟩ := h6.inv.rdLet hC ((u4.trans u5).D _ _ x4)
+    refine wp_ev r4 (wp_pure ⟨i + 1, c, ?_, g5, s6.mem, g5, _, B, hi, h6, ar6, sv.cons vV, d3, by unfold unl; rw [x5], bB1, bB2, lB, ?_, ?_⟩)
+    · show [nw i + 1, _, _, _, _, _] = _
+      rw [show (nw i + 1 : W) = nw (i + 1) from nw_add i 1]
+    · intro T h
+      rw [← ins_cons (Sb.cl (sv.sb hE))] at h
+      refine x9.1 T ?_
+      by_cases c : f = true
+      · obtain ⟨⟨u, a1⟩, a2⟩ := ok c; exact .tyLet (fun _ => a1) (fun _ => a2) h
+      · exact .tyLet (u := .zero) (fun h => absurd h c) (fun h => absurd h c) h
+    · intro c T h
+      rw [← ins_cons (Sb.cl (sv.sb hE))] at h
+      obtain ⟨⟨u, a1⟩, a2⟩ := ok c; exact x9.2 c T (.chkLet a1 a2 h)
+  rintro _ s3 ⟨x, rfl, g3, mc, gc, v, Xe, i1, h3, ar, sv, x4, x5, x6, x7, x8, x9⟩
+  refine wp_sr (fun vs s' => ∃ r g4, vs = [nw n, nw r, nw n, nw t, nw e, fw f] ∧ At p (Nst s1.mem g T' [] mc gc) φ N s' g4 ∧ g4.D r = some (ins v n Xe 0)) (fun _ _ => False) (by exact fun _ _ h => h.elim) ?_ ?_
+  · exact cA h3 (sc_inst_wp K.ctx K.hY K.hS hG'.cl.cla K.hφ h3.dec x4 (h3.dec.r.arb ar (by omega) (by omega)) x7 x6) fun s4 g4 r h4 u4 e4 => wp_pure ⟨r, g4, rfl, h4, e4⟩
+  rintro _ s4 ⟨r, g4, rfl, h4, e4⟩
+  have vX := sv.ins x6 x7 x8
+  exact out_wp K hG h1 h4 fun s5 h5 u5 => wp_pure ⟨g4, r, _, rfl, e4, vX.1, vX.2, x9.1, x9.2, h5, u5⟩
+
+/-! ## An argument -/
+
+/-- An instance, or none. -/
+def Ins0 (g : Gs) (i d : Nat) (I : NM.Inst) : Prop := i = 0 ∧ I = NM.Inst.id ∨ i ≠ 0 ∧ d < N1 ∧ i < g.A.nin ∧ I = g.A.inst i
+
+theorem Ins0.up {g g' : Gs} {i d : Nat} {I : NM.Inst} (h : Ins0 g i d I) (u : Up g g') : Ins0 g' i d I :=
+  h.imp id fun ⟨a, b, c, e⟩ => ⟨a, b, Nat.lt_of_lt_of_le c u.A.nin, by rw [u.A.inst i c]; exact e⟩
+
+theorem instl0_wp (K : Kx p φ X) (hR : Cla R) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e n b i : Nat} {E : Expr} {v : Nat → Expr} {I : NM.Inst} (he : g.D e = some E) (hv : Arb s.mem g.D b n v)
+    (h1 : NM.rng E < 65535) (h2 : NM.rng E ≤ n) (hi : Ins0 g i e I) : wp (Nm.l_sc_instl p.C (nw e) (nw b) (nw n) (nw i)) (Ans p R φ N g (inl I v n E 0)) X s := by
+  rcases hi with ⟨rfl, rfl⟩ | ⟨-, a, b, rfl⟩
+  · rw [inl_id]
+    have h0 : nw 0 = 0 := rfl
+    revert h0; generalize nw 0 = z; intro h0
+    show wp (if z = 0 then _ else _) _ _ _
+    fds K.ctx
+    exact wp_ite (fun _ => wp_retS (wp_callN hA.clk (fun _ => sc_inst_wp K.ctx K.hY K.hS hR K.hφ hA.dec he hv h1 h2) fun w s' _ h' => wp_pure h')) fun c => absurd h0 c
+  · exact sc_instl_wp K.ctx K.hY K.hS hR K.hφ hA he a hv h1 h2 b
+
+theorem step_ca (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R op t) (s : St σ) (g : Gs) (a d b n i : Nat) (A B : Expr) (v : Nat → Expr) (I : NM.Inst) (hA : At p R φ N s g) (ha : g.D a = some A) (sA : Sb op A) (hd : g.D d = some B)
+    (hv : ∀ m g', R m g' → Arb m g'.D b n v) (sv : ∀ j, j < n → Sb op (v j)) (b1 : NM.rng B ≤ n) (b2 : NM.rng B < 65535) (b3 : ∀ l ∈ B.fvarLeaves, l.1 ∈ op) (hi : i = 0 ∧ I = NM.Inst.id ∨ i ≠ 0 ∧ d < N1 ∧ i < g.A.nin ∧ I = g.A.inst i) :
+    wp (Nm.l_sc_ca p.C (nw a) (nw d) (nw b) (nw n) (nw i)) (fun _ s' => ∃ g', At p R φ N s' g' ∧ Up g g' ∧ Der p.env (.chk A (inl I v n B 0))) X s := by
+  have hC := K.hY.dm
+  have hc := hG.cl.cla
+  have hi : Ins0 g i d I := hi
+  have bad : ∀ {s1 : St σ} {g1 : Gs} {R1 : (W → W) → Gs → Prop}, At p R1 φ N s1 g1 → X (nm [69, 114, 114]) 22 s1 := fun h => K.hY.ex _ _ _ h.inv (K.hφ.same h.ffi)
+  have a32 := hA.inv.rows.lt32 ha
+  have i32 : i < 2 ^ 64 := by
+    rcases hi with ⟨rfl, -⟩ | ⟨-, -, c, -⟩
+    · decide
+    · obtain ⟨-, -, -, c3⟩ := K.hS.ok _ _ hA.inv; omega
+  have sD : Sb op (inl I v n B 0) := by
+    rcases hi with ⟨-, rfl⟩ | ⟨-, c, -⟩
+    · rw [inl_id]; exact Bd.ins ⟨b1, b2, b3⟩ sv
+    · exact (Bd.lf' _ (Bool.eq_false_iff.2 fun q => absurd ((hA.inv.rows.fv _ _ hd).2 q) (by have n1 : N1 = 2281701376 := rfl; have n3 : N3 = 2290089984 := rfl; omega)) b1 b2).ins sv
+  show wp (PM.ev _ _) _ _ _
+  fds K.ctx
+  obtain ⟨tg, _, _, _, -, -, -, -, -, r1, -⟩ := hA.inv.dec hC ha
+  refine wp_ev r1 (wp_retS (wp_sr (fun vs s' => vs = [nw a, nw d, nw b, nw n, nw i] ∧ ∃ g1, At p R φ N s' g1 ∧ Up g g1) _ (by exact fun _ _ h => h) ?_ ?_))
+  · refine wp_ite (fun _ => ?_) fun _ => wp_pure ⟨rfl, g, hA, Up.refl _⟩
+    have w1 := (hA.inv.cw hC ha (m' := s.mem)).1.1
+    refine wp_ev w1 (wp_ev w1 (wp_ite (fun _ => ?_) fun _ => wp_pure ⟨rfl, g, hA, Up.refl _⟩))
+    refine cA hA (instl0_wp K hc hA.dec hd (hv _ _ hA.dec.r) b2 b1 hi) fun s1 g1 r h1 u1 e1 => wp_popS ?_
+    exact cBo h1 (fun hc => (ih _ hc).chk R op t hG _ _ a r A _ h1.dc (u1.D _ _ ha) e1 sA sD) fun w s2 g2 h2 u2 ok => wp_ite (fun _ => wp_throw (bad h2)) fun q => wp_pure ⟨g2, h2, u1.trans u2, ok q⟩
+  rintro _ s1 ⟨rfl, g1, h1, u1⟩
+  refine cFc h1 (fun hc => (ih _ hc).inf R op t hG _ _ a A true h1.dc (u1.D _ _ ha) sA) fun s2 g2 ta T h2 u2 c1 c2 c3 c4 => ?_
+  have u12 := u1.trans u2
+  refine par_wp K hc h2 (c := 68720001056) (by unfold Par; omega) fun s3 h3 _ => wp_popS ?_
+  refine wp_sr (fun vs s' => vs = [nw ta, nw a, nw d, nw b, nw n, nw i] ∧ ∃ g3, At p R φ N s' g3 ∧ Up g2 g3) _ (by exact fun _ _ h => h) (wp_popS (wp_sr (fun vs s' => ∃ w, vs = [w, nw ta, nw a, nw d, nw b, nw n, nw i] ∧ ∃ g3, At p R φ N s' g3 ∧ Up g2 g3 ∧ (w ≠ 0 → T = inl I v n B 0)) (fun _ _ => False) (by exact fun _ _ h => h.elim) ?_ ?_)) ?_
+  · refine wp_ite (fun q => ?_) fun q => ?_
+    · obtain rfl : i = 0 := (nw_iff (b := 0) i32 (by decide)).1 q
+      have hI : I = NM.Inst.id := hi.elim (fun h => h.2) fun h => absurd rfl h.1
+      exact cBo (P := T = ins v n B 0) h3 (fun _ => (sc_dm_wp K.ctx K.hY hc.cls hv _ _ _ d ta 0 B T h3.dc (u12.D _ _ hd) c1 (by decide))) fun w s4 g4 h4 u4 ok => wp_pure ⟨w, rfl, g4, h4, u4, fun q => by rw [hI, inl_id]; exact ok q⟩
+    · have q : i ≠ 0 := fun c => q (by rw [c]; rfl)
+      have hI : d < N1 ∧ i < g.A.nin ∧ I = g.A.inst i := hi.elim (fun h => absurd h.1 q) fun h => h.2
+      -- the class also says that the instance is known
+      have hR' : ClS SBd fun m g' => R m g' ∧ g.A.Ext g'.A := fun m m' g1 g2 h1 h2 h3 => ⟨hc.cls m m' g1 g2 h1.1 h2 h3, h1.2.trans h2.A⟩
+      exact (cBo (P := T = inl I v n B 0) (R := fun m g' => R m g' ∧ g.A.Ext g'.A) ⟨h3.inv, ⟨h3.r, u12.A⟩, h3.ffi, h3.clk⟩ (fun _ => (sc_dml_wp K.ctx K.hY K.hS K.hφ hR' (fun m g' h => hv m g' h.1) (fun m g' h => ⟨Nat.lt_of_lt_of_le hI.2.1 h.2.nin, by rw [hI.2.2]; exact h.2.inst i hI.2.1⟩) _ _ _ d ta 0 B T ⟨h3.inv, ⟨h3.r, u12.A⟩, h3.ffi, Nat.le_refl _⟩ (u12.D _ _ hd) c1 hI.1 (by decide))) fun w s4 g4 h4 u4 ok => wp_pure ⟨w, rfl, g4, ⟨h4.inv, h4.r.1, h4.ffi, h4.clk⟩, u4, ok⟩)
+  · rintro _ s4 ⟨w, rfl, g4, h4, u4, ok⟩
+    refine wp_ite (fun _ => wp_pure ⟨rfl, g4, h4, u4⟩) fun q => wp_pure ⟨g4, h4, u12.trans u4, ?_⟩
+    rw [← ok q]; exact .chkOf c2 .cvRefl
+  rintro _ s4 ⟨rfl, g4, h4, u4⟩
+  have u14 := u12.trans u4
+  refine cA h4 (instl0_wp K hc h4.dec (u14.D _ _ hd) (hv _ _ h4.dec.r) b2 b1 (hi.up u14)) fun s5 g5 r h5 u5 e5 => wp_ite (fun q => wp_pure ⟨g5, h5, u14.trans u5, ?_⟩) fun _ => wp_popS ?_
+  · have c5 := (u4.trans u5).D _ _ c1
+    have : r = ta := (nw_iff (by have := h5.inv.rows.lt32 e5; omega) (by have := h5.inv.rows.lt32 c5; omega)).1 q
+    rw [this] at e5
+    rw [← Option.some.inj (c5.symm.trans e5)]; exact .chkOf c2 .cvRefl
+  refine wp_sr (fun vs s' => vs = [nw r, nw ta, nw a, nw d, nw b, nw n, nw i] ∧ ∃ g6, At p R φ N s' g6 ∧ Up g5 g6 ∧ Der p.env (.cv T (inl I v n B 0))) (fun _ _ => False) (by exact fun _ _ h => h.elim) ?_ ?_
+  · exact cBo h5 (fun hc => (ih _ hc).eq R op t hG _ _ ta r T _ h5.dc ((u4.trans u5).D _ _ c1) e5 (sA.sub c4 c3) sD) fun w s6 g6 h6 u6 ok => wp_ite (fun _ => wp_throw (bad h6)) fun q => wp_pure ⟨rfl, g6, h6, u6, ok q⟩
+  rintro _ s6 ⟨rfl, g6, h6, u6, ok⟩
+  exact wp_pure ⟨g6, h6, (u14.trans u5).trans u6, .chkOf c2 ok⟩
+
 end
 
 end ConPanqueque.Lift.Sh
+
+#print axioms ConPanqueque.Lift.Sh.step_pty
+#print axioms ConPanqueque.Lift.Sh.step_lets
+#print axioms ConPanqueque.Lift.Sh.step_ca
