@@ -84,8 +84,6 @@ fun sc_tick() {
 #define G_SNS (SCG + 64)            // 64 - the bits of the table
 #define G_SNL (SCG + 72)            // the number at which it grows
 #define SCREG 20000
-#define G_SBG (SCG + 152)           // is there a temporary term with a big number?
-#define G_SEP (SCG + 160)           // the region (G_EPOCH) that such terms are of
 #macro SCH(k0, k1) ((k0 ^ ((k1 - (N_APP << 32)) * MIX2)) * GOLD)
 fun sn_clear(bits) {
   var p = SNTB; var e = SNTB + (4 << bits);
@@ -141,7 +139,7 @@ fun sn_reset() {
 // the closed ones, too; what terms that stay remember of them is forgotten
 fun sk_reset() {
   { var p = SCLG; var e = SCLG + ((ld64 G_SLN) << 3); while p <+ e { st32 (ld64 p), 0; p = p + 8; } st G_SLN, 0; };
-  st G_SKN, N1 + 1; st G_SBG, 0;
+  st G_SKN, N1 + 1;
   sk_clear(64 - (ld64 G_SKS));   // (it keeps its size: growing again would cost more than the drop)
   tab_clear(T_SCL, 12, 4);
   sn_reset();
@@ -186,7 +184,7 @@ fun sc_mk(tag, a, b, c) {
   var m = 0;
   if tag == N_PROJ { m = b; } else {
     if (tag >=+ N_APP) & (tag <=+ N_LET) { m = a; if b >+ m { m = b; } if tag == N_LET { if c >+ m { m = c; } } }
-    else { if tag == N_BIG { st G_SBG, 1; } } }
+    }
   if m >=+ N3 { return sn_mk(tag, a, b, c); }
   if m <+ N1 { var r = nd_get(tag, a, b, c); if r { return r; } }
   return sk_mk(tag, a, b, c);
@@ -623,69 +621,7 @@ fun sc_re(f, e) {
 }
 
 // ---- reduction
-// `[ofNat x0, ...] : List elem` from the elements of a blob (as lit_list of 12_red.pk, on terms)
-fun sc_llist(elem, ofn, blob) {
-  var b = ld64 G_SS;
-  if (b + 64) >+ SSEND { throw Err E_CAP; }
-  st32 b, 0;
-  var l0 = ll_mk(b, 1, 0);
-  var et = sc_mk(N_CONST, elem, 0, 0);
-  var x = sc_mk(N_CONST, ld64 G_P_LIST_NIL, l0, 0); x = sc_mka(x, et);
-  var co = sc_mk(N_CONST, ld64 G_P_LIST_CONS, l0, 0); co = sc_mka(co, et);
-  var of = sc_mk(N_CONST, ofn, 0, 0);
-  var bp = blob_ptr(blob); var n = ld32 bp;
-  while n {
-    n = n - 1;
-    bp = blob_ptr(blob);
-    var l = sc_mk(N_NAT, ld32 (bp + 8 + (n << 2)), 0, 0);
-    l = sc_mka(of, l); l = sc_mka(co, l); x = sc_mka(l, x);
-  }
-  return x;
-}
-fun sc_strl(blob) {
-  var l = sc_llist(ld64 G_P_CHAR, ld64 G_P_CHAR_OFNAT, blob);
-  var of = sc_mk(N_CONST, ld64 G_P_STRING_OFLIST, 0, 0);
-  return sc_mka(of, l);
-}
-// is a string literal to be written as String.ofList against u?
-fun sc_strq(u) {
-  if (NTAG(u)) != N_APP { return 0; }
-  var h = NA(u);
-  if (NTAG(h)) != N_CONST { return 0; }
-  if (NA(h)) != (ld64 G_P_STRING_OFLIST) { return 0; }
-  if NB(h) { return 0; }
-  if (ld64 G_STRLIT) == 0 { return 0; }
-  var ok = str_table_ok();
-  if ok == 0 { return 0; }
-  if (CKIND(ld64 G_P_STRING_OFLIST)) != K_DEFN { return 0; }
-  if (CKIND(ld64 G_P_CHAR_OFNAT)) != K_DEFN { return 0; }
-  if (CKIND(ld64 G_P_CHAR)) == K_NONE { return 0; }
-  return 1;
-}
-// field 0 of a string or byte array literal
-fun sc_litp(s, i, c) {
-  if i { return 0; }
-  if (NTAG(c)) == N_STR {
-    if s != (ld64 G_P_STRING) { return 0; }
-    if (ld64 G_STRLIT) == 0 { return 0; }
-    { var ok = str_table_ok(); if ok == 0 { return 0; } };
-    var v = str_to_bytes(NA(c));
-    return sc_mk(N_BYTES, VA(v), 0, 0);
-  }
-  if s != (ld64 G_P_BYTEARRAY) { return 0; }
-  if (ld64 G_BYTELIT) == 0 { return 0; }
-  { var ok = byte_table_ok(); if ok == 0 { return 0; } };
-  var l = sc_llist(ld64 G_P_UINT8, ld64 G_P_UINT8_OFNAT, NA(c));
-  var b = ld64 G_SS;
-  st32 b, 0;
-  var l0 = ll_mk(b, 1, 0);
-  var m = sc_mk(N_CONST, ld64 G_P_ARRAY_MK, l0, 0);
-  var et = sc_mk(N_CONST, ld64 G_P_UINT8, 0, 0);
-  m = sc_mka(m, et);
-  return sc_mka(m, l);
-}
 fun sc_projf(s, i, c) {
-  if ((NTAG(c)) == N_STR) | ((NTAG(c)) == N_BYTES) { return sc_litp(s, i, c); }
   var h = sc_hd(c);
   if (NTAG(h)) != N_CONST { return 0; }
   if ((CFLAGS(s)) & CF_TBL) == 0 { return 0; }
@@ -1007,6 +943,7 @@ fun sc_big(x) {
   if SOPN(x) { return 0; }
   var w = sc_whnf(x);
   var v = sc_num(w);
+  if (NTAG(w)) == N_BIG { return 1; }
   if v == NONUM { return 0; }
   return v >+ 255;
 }
@@ -1038,18 +975,38 @@ fun sc_dproj(e) {
 fun sc_num(e) {
   var t = NTAG(e);
   if t == N_NAT { return NA(e); }
-  if t == N_BIG { return BG_BIG | (NA(e)); }
   if t == N_CONST { if (NA(e)) == (ld64 G_P_NAT_ZERO) { if (NB(e)) == 0 { return 0; } } }
   return NONUM;
 }
-// the node of a literal value or a constant value
-fun sc_vn(v) {
-  var t = VTAG(v);
-  if t == V_NAT { return sc_mk(N_NAT, VA(v), 0, 0); }
-  if t == V_BIG { return sc_mk(N_BIG, VA(v), 0, 0); }
-  if t == V_CONST { return sc_mk(N_CONST, VA(v), VB(v), 0); }
-  throw Err E_INTERNAL;
-  return 0;
+// the numeral n.  (Numbers of 2^32 and more are the proved engine's business, except as they stand in a term.)
+fun sc_nn(n) {
+  if n >=+ 0x100000000 { throw Err E_CAP; }
+  return sc_mk(N_NAT, n, 0, 0);
+}
+fun sc_nbool(b) {
+  var c = ld64 G_P_BOOL_FALSE; if b { c = ld64 G_P_BOOL_TRUE; }
+  return sc_mk(N_CONST, c, 0, 0);
+}
+// the operation op (in the order of G_P_OPS: add sub mul pow beq ble div mod gcd land lor xor shiftLeft shiftRight)
+// on two numbers below 2^32
+fun sc_nop(op, x, y) {
+  var r = 0;
+  if op == 0 { r = x + y; }
+  if op == 1 { if x >+ y { r = x - y; } }
+  if op == 2 { r = x * y; }
+  if op == 3 { r = 1; while y { r = r * x; if r >=+ 0x100000000 { break; } y = y - 1; if x <=+ 1 { break; } } }
+  if op == 4 { r = x == y; r = sc_nbool(r); return r; }
+  if op == 5 { r = x <=+ y; r = sc_nbool(r); return r; }
+  if op == 6 { if y { r = nat_divmod(x, y); } }
+  if op == 7 { r = x; if y { nat_divmod(x, y); r = ld64 (BIGP + 32); } }
+  if op == 8 { while y { nat_divmod(x, y); x = y; y = ld64 (BIGP + 32); } r = x; }
+  if op == 9 { r = x & y; }
+  if op == 10 { r = x | y; }
+  if op == 11 { r = x ^ y; }
+  if op == 12 { if x { if y >=+ 32 { throw Err E_CAP; } r = x << y; } }
+  if op == 13 { if y <+ 32 { r = x >>> y; } }
+  r = sc_nn(r);
+  return r;
 }
 fun sc_nat(e) {
   if (NTAG(e)) != N_APP { return 0; }
@@ -1064,9 +1021,7 @@ fun sc_nat(e) {
     var w = sc_whnf(NB(e));
     var x = sc_num(w);
     if x == NONUM { return 0; }
-    var v = 0;
-    if x <+ BG_M32 { v = intern(V_NAT, x + 1, 0, 0); } else { v = nat_big_op(0, x, 1); }
-    return sc_vn(v);
+    return sc_nn(x + 1);
   }
   var e1 = NA(e);
   if (NA(e1)) != h { return 0; }
@@ -1081,8 +1036,7 @@ fun sc_nat(e) {
   w = sc_whnf(NB(e));
   var y = sc_num(w);
   if y == NONUM { return 0; }
-  var v = nat_op(op, x, y);
-  return sc_vn(v);
+  return sc_nop(op, x, y);
 }
 fun sc_whnf(e) {
   var t = NTAG(e);
@@ -1159,9 +1113,8 @@ fun sc_major(rec, m) {
   if (t == N_NAT) | (t == N_BIG) {
     if (ld64 G_NATLIT) == 0 { return w; }
     if t == N_NAT { if (NA(w)) == 0 { return sc_mk(N_CONST, ld64 G_P_NAT_ZERO, 0, 0); } }
-    var x = sc_num(w); var v = 0;
-    if x <+ BG_BIG { v = intern(V_NAT, x - 1, 0, 0); } else { var p = bg_pred(x); v = mk_num(p); }
-    var y = sc_vn(v);
+    if t == N_BIG { throw Err E_CAP; }
+    var y = sc_mk(N_NAT, (NA(w)) - 1, 0, 0);
     var s = sc_mk(N_CONST, ld64 G_P_NAT_SUCC, 0, 0);
     return sc_mka(s, y);
   }
@@ -1180,7 +1133,12 @@ fun sc_certs(rl, inst, rec, cj, us, mj, args, margs, cnp) {
     cmp = ll_mk(b, n, 0);
     st G_SS, b;
   } else { cmp = lsinst(RLVLS(rl), inst); }
-  { var c3 = iota_case3(0, CINDUCT(cj), cmp); if c3 == 0 { return 1; } };
+  { var ind = CINDUCT(cj);
+    if (CKIND(ind)) == K_IND { if (CNLPS(ind)) == (LLLEN(cmp)) { if (CRESSORT(ind)) != NONE32 {
+      var i2 = inst_mk(CLPS(ind), cmp);
+      var l = linst(CRESSORT(ind), i2);
+      var nz = lv_never_zero(l);
+      if nz { return 1; } } } } };
   { var ok = lvs_eq(us, cmp); if ok == 0 { return 0; } };
   var k = 0;
   while k <+ cnp {
@@ -1285,6 +1243,36 @@ fun sc_ca(a, dom, p, n, lv) {
   { var ok = sc_eq(ta, d); if ok == 0 { throw Err E_APP; } };
   return 0;
 }
+// May the field i of the structure s be projected?  (As in con-leche: of a structure that is not declared a proposition
+// every one; otherwise it has to be a proof, and every field before it that a later one's type uses.)
+fun sc_guard(s, us, i) {
+  var rs = CRESSORT(s);
+  if rs == NONE32 { throw Err E_CAP; }
+  { var z = sc_lz(rs); if z == 0 { return 0; } };
+  var c = CTCTOR(s);
+  var key = sc_mk(N_CONST, c, us, 0); key = (key << 32) | i;
+  { var h = tab_get(T_SCK, key); if h { return 0; } };
+  if (LLLEN(us)) != (CNLPS(c)) { throw Err E_CAP; }
+  var inst = inst_mk(CLPS(c), us);
+  var np = CTNP(s); var n = np + i;
+  var b = ld64 G_SS;
+  if (b + (n << 2) + 64) >+ SSEND { throw Err E_CAP; }
+  st G_SS, (b + ((n + 2) << 2)) & 0xFFFFFFFFFFFFFFF8;
+  var x = CTY(c); var k = 0;
+  while 1 {
+    if (NTAG(x)) != N_PI { throw Err E_CAP; }
+    var d = sc_instl(NA(x), b, k, inst);
+    if k >=+ np { if (k == n) | (NM1(NB(x))) { var ok = sc_isprop(d); if ok == 0 { throw Err E_PROP; } } }
+    if k == n { break; }
+    var v = sc_open(d);
+    st32 b + (k << 2), v;
+    x = NB(x); k = k + 1;
+  }
+  sc_close(n);
+  st G_SS, b;
+  tab_put(T_SCK, key, 1);
+  return 0;
+}
 // the type of a projection, to be instantiated with the G_SCPN terms that it leaves at G_SS
 #define G_SCPN (SCG + 88)
 fun sc_pty(e, full) {
@@ -1299,8 +1287,7 @@ fun sc_pty(e, full) {
   if i >=+ (CTNBODIES(s)) { throw Err E_PROJ; }
   { var na = sc_nargs(te); if na != (CTNP(s)) { throw Err E_PROJ; } };
   if (LLLEN(us)) != (LLLEN(CTLPS(s))) { throw Err E_PROJ; }
-  var hv = mk_const(s, us);
-  check_proj_guard(hv, s, us, i);
+  sc_guard(s, us, i);
   var inst = inst_mk(CTLPS(s), us);
   var body = sc_instlv(CX((CTBODIES(s)) + i), inst);
   var b = ld64 G_SS;
@@ -1568,8 +1555,8 @@ fun sc_eq1(a, b) {
     var ra = 0;
     if (SOPN(a)) == 0 { ra = sc_nat(a); if ra { a = ra; continue; } }
     if (SOPN(b)) == 0 { ra = sc_nat(b); if ra { b = ra; continue; } }
-    if ta == N_STR { var q = sc_strq(b); if q { a = sc_strl(NA(a)); continue; } }
-    if tb == N_STR { var q = sc_strq(a); if q { b = sc_strl(NA(b)); continue; } }
+    // (a string spelled out is the proved engine's business)
+    if (ta == N_STR) | (tb == N_STR) { throw Err E_CAP; }
     var ua = sc_uc(a); var ub = sc_uc(b);
     if ua == 0 {
       ra = sc_dproj(a); if ra { a = sc_core(ra); continue; }
@@ -1669,8 +1656,6 @@ fun sc_try(ty, vl, kind) {
   st G_SCF, SCFUEL;
   // (what an attempt that was given up left open)
   sc_close(ld64 G_SOD);
-  { var ep = ld64 G_EPOCH;
-    if ep != (ld64 G_SEP) { st G_SEP, ep; if ld64 G_SBG { sk_reset(); } } };
   if (ld64 G_SKN) >+ (N1 + SKREG) { sk_reset(); }
   if (ld64 G_SNN) >+ (N3 + SCREG) { sn_reset(); }
   var u = sc_sort(ty, 1);
