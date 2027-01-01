@@ -14,7 +14,7 @@
 //
 // It is tried first at every definition and theorem.  Whatever it does not settle (a difference it finds, a
 // case it does not have, its budget used up) goes to the proved engine, so it never rejects.
-#define SCB   (TABB + 48 * GIB + 0x800)     // (not at the same place in a page as the terms' rows)
+#define SCB   (TABB + 89 * GIB + 0x800 - (N0 << 4))   // (not at the same place in a page as the terms' rows)
                                    // 16 B per node: type; type found without checks; head normal form
                                    // (of a constant: its unfolding); normal form of the head with unfolding
 #define SCM   (TABB + 83 * GIB)     // memo of the walk in progress: 2^SCMB entries of 16 B

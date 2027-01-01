@@ -26,8 +26,8 @@ fun prep() {
   fe_init();
   nm_init();
   xo_init();
-  sc_init();
   pin_tabs();
+  sc_init();    // after all others: their tables stay where they are
   pin_load();   // the pins, src/74_pin3_aux.pk
   rk_main();
   return 0;
