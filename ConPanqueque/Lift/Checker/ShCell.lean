@@ -44,7 +44,7 @@ theorem Sto.stq {m m' : W → W} {g g' : Gs} (h : Sto m m' g g') (ho : g'.op = g
   ⟨⟨h.D, h.A, by rw [h.gn']; exact Nat.le_refl _, fun _ _ => by rw [h.wk'], ho, hs, h.top, fun k h1 _ h2 => h.all k h1 h2⟩, h.par, h.all, h.gn', h.wk'⟩
 
 /-- A cell is written; the place of a variable has to be right. -/
-theorem Inv.putG (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {n o w : Nat} {e : Expr} (hn : g.D n = some e) (hw : Wrt p.env g.D e o w) (hl : n < N1 → Big o w → Lg m (col n + o)) (hsy : o = 4 → ∀ T, e = .fvar n T → w ≠ 0 → g.op[w - 1]? = some n) :
+theorem Inv.putG (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {n o w : Nat} {e : Expr} (hn : g.D n = some e) (hw : Wrt p.env g.D e o w) (hl : n < N1 → Big o w → (o = 4 → isApp e = true) → Lg m (col n + o)) (hsy : o = 4 → ∀ T, e = .fvar n T → w ≠ 0 → g.op[w - 1]? = some n) :
     Inv p (w32 m (col n + o) (nw w)) g ∧ Sto m (w32 m (col n + o) (nw w)) g g := by
   have hr := h.rows.Rng hn; unfold Rng at hr
   have ho := hw.ho
@@ -95,16 +95,16 @@ theorem Inv.putG (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {n o w : Nat} {e : 
         · subst c; rw [slf]; exact hw.co (.inr rfl)
         · rw [e12 c]; exact q.wh
       · by_cases c : o = 0
-        · subst c; rw [show rd m' (col i) = w from slf]; exact fun h1 h2 => lg _ (hl h1 (h2.imp id fun h => ⟨rfl, h⟩))
+        · subst c; rw [show rd m' (col i) = w from slf]; exact fun h1 h2 => lg _ (hl h1 (h2.imp id fun h => ⟨rfl, h⟩) fun c => absurd c (by decide))
         · rw [e0 c]; exact fun h1 h2 => lg _ (q.lty h1 h2)
       · by_cases c : o = 4
-        · subst c; rw [slf]; exact fun h1 _ h2 => lg _ (hl h1 (.inl h2))
+        · subst c; rw [slf]; exact fun h1 h3 h2 => lg _ (hl h1 (.inl h2) fun _ => h3)
         · rw [e4 c]; exact fun h1 h2 h3 => lg _ (q.lun h1 h2 h3)
       · by_cases c : o = 8
-        · subst c; rw [slf]; exact fun h1 h2 => lg _ (hl h1 (.inl h2))
+        · subst c; rw [slf]; exact fun h1 h2 => lg _ (hl h1 (.inl h2) fun c => absurd c (by decide))
         · rw [e8 c]; exact fun h1 h2 => lg _ (q.lco h1 h2)
       · by_cases c : o = 12
-        · subst c; rw [slf]; exact fun h1 h2 => lg _ (hl h1 (.inl h2))
+        · subst c; rw [slf]; exact fun h1 h2 => lg _ (hl h1 (.inl h2) fun c => absurd c (by decide))
         · rw [e12 c]; exact fun h1 h2 => lg _ (q.lwh h1 h2)
     · exact (h.cells.at_ i x hi).congr lg (oc i x 0 hi c (.inl rfl)) (oc i x 4 hi c (by omega)) (oc i x 8 hi c (by omega)) (oc i x 12 hi c (by omega))
   · have hB := h.rows.hB
@@ -121,7 +121,7 @@ theorem Inv.putG (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {n o w : Nat} {e : 
 
 theorem rd_w32_self {m : W → W} {k w : Nat} (h4 : k % 4 = 0) (hw : w < 2 ^ 32) : rd (w32 m k (nw w)) k = w := by rw [rd_self _ h4, nw64 (by omega), Nat.mod_eq_of_lt hw]
 
-theorem Inv.put (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {n o w : Nat} {e : Expr} (hn : g.D n = some e) (hw : Wrt p.env g.D e o w) (hnv : o = 4 → isVar e = false) (hl : n < N1 → Big o w → Lg m (col n + o)) :
+theorem Inv.put (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {n o w : Nat} {e : Expr} (hn : g.D n = some e) (hw : Wrt p.env g.D e o w) (hnv : o = 4 → isVar e = false) (hl : n < N1 → Big o w → (o = 4 → isApp e = true) → Lg m (col n + o)) :
     Inv p (w32 m (col n + o) (nw w)) g ∧ Stq m (w32 m (col n + o) (nw w)) g g := by
   obtain ⟨i1, i2⟩ := h.putG hP hC hn hw hl fun c T hT => by have := hnv c; rw [hT] at this; exact nomatch this
   have hr := h.rows.Rng hn; unfold Rng at hr
@@ -181,7 +181,7 @@ theorem sc_keep_wp (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) (hf :
   have z2 : nw n < (2281701376 : W) ↔ n < N1 := nw_lt (b := N1) (by omega) (by omega)
   have fin : ∀ s1 : St σ, Inv p s1.mem g → Stq s.mem s1.mem g g → s1.ffi = s.ffi → (n < N1 → Big o w → Lg s1.mem (col n + o)) →
       wp (PM.upd (fun x_1 => st32 p.C x_1 (nw (col n + o)) (nw w)) (PM.pure (SR.retv 0))) (retQ fun _ s' => Inv p s'.mem g ∧ Stq s.mem s'.mem g g ∧ s'.ffi = s.ffi) X s1 := fun s1 h1 h2 h3 h4 => by
-    have := h1.put hY.fr hC hn hw hnv h4
+    have := h1.put hY.fr hC hn hw hnv fun a b _ => h4 a b
     exact wp_upd (st32_w hC _ (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega)) (wp_pure ⟨this.1, h2.trans this.2, h3⟩)
   have hlog := h.log.len
   show wp (PM.retS _) _ X s

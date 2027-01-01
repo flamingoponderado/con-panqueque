@@ -843,6 +843,7 @@ fun sc_projf(s, i, c) {
   if (NTAG(h)) != N_CONST { return 0; }
   if ((CFLAGS(s)) & CF_TBL) == 0 { return 0; }
   if (NA(h)) != (CTCTOR(s)) { return 0; }
+  if (CKIND(NA(h))) != K_CTOR { return 0; }
   var na = sc_nargs(c); var np = CTNP(s); var nf = CTNF(s);
   if na != (np + nf) { return 0; }
   if i >=+ nf { return 0; }
@@ -1090,6 +1091,7 @@ inline fun sc_cval(h) {
   var c = NA(h);
   var inst = inst_mk(CLPS(c), NB(h));
   v = sc_instlv(CVAL(c), inst);
+  if (NRNG(v)) != 0 { throw Err E_SC; }   // (the range of a term is not exact from 65535 on)
   sc_keep(SCB + (h << 4) + 8, h, v, v);
   return v;
 }
@@ -1206,7 +1208,7 @@ fun sc_run(e, dl, want) {
         st32 SCB + (x << 4) + 4, (SCU(x)) + 64;
         if NLP(CVAL(c)) {
           lv = inst_mk(CLPS(c), NB(x));
-          if lv { x = CVAL(c); st bp, lv; top = bp; bp = bp + 8; continue; }
+          if lv { x = CVAL(c); if (NRNG(x)) != 0 { throw Err E_SC; } st bp, lv; top = bp; bp = bp + 8; continue; }
         }
       } }
       x = sc_cval(x); continue;
@@ -1230,7 +1232,13 @@ fun sc_run(e, dl, want) {
     var cnp = CCNP(cj); var nf = RNFIELDS(rl); var rp = CRP(c);
     { var nm = sc_nargs(mj); if nm != (cnp + nf) { break; } };
     var inst = inst_mk(CLPS(c), NB(x));
-    if ((CFLAGS(c)) & CF_ISK) == 0 { if ((CFLAGS(CINDUCT(cj))) & CF_NEVERZ) == 0 {
+    // (no certificates: a K rule, or a family that is never a proposition, at as many levels as it has)
+    var nz = (CFLAGS(c)) & CF_ISK;
+    if nz == 0 { var ind = CINDUCT(cj); if (CKIND(ind)) == K_IND { if (CFLAGS(ind)) & CF_NEVERZ {
+      var nl = CNLPS(cj); if RFIRE(rl) { nl = LLLEN(RLVLS(rl)); }
+      nz = nl == (CNLPS(ind));
+    } } }
+    if nz == 0 {
       var b = ld64 G_SS; var k = 0;
       if (b + ((mi + cnp + nf + 8) << 2)) >+ SSEND { throw Err E_SC; }
       // (first all of them: building one can use the room at b)
@@ -1243,7 +1251,7 @@ fun sc_run(e, dl, want) {
       var ok = sc_certs(rl, inst, c, cj, NB(mh), mj, b, mb, cnp);
       st G_SS, b;
       if ok == 0 { break; }
-    } }
+    }
     if (bp + ((rp + nf) << 3)) >=+ lim {
       x = sc_rb(x, top, sp, se, lv); sp = se; top = se; bp = se;
       if (((rp + nf) << 3) + RNA + 0x2000) >=+ RNE { throw Err E_SC; }
@@ -1254,13 +1262,14 @@ fun sc_run(e, dl, want) {
     bp = bp + (nf << 3); top = bp;
     sp = sp + ((mi + 1) << 3);
     x = sc_instlv(RBODY(rl), inst);
+    if (NRNG(x)) == 65535 { throw Err E_SC; }
   }
   var r = 0;
   if want {
     var s = want >>> 32;
     if (NTAG(x)) == N_CONST { if (NA(x)) == (CTCTOR(s)) { if ((se - sp) >>> 3) == ((CTNP(s)) + (CTNF(s))) {
       var i = (want & 0xFFFFFFFF) - 1;
-      if (i <+ (CTNF(s))) & ((CARITY(NA(x))) >=+ ((CTNP(s)) + (CTNF(s)))) & ((LLLEN(NB(x))) == (LLLEN(CTLPS(s)))) { r = ld64 (sp + (((CTNP(s)) + i) << 3)); r = sc_fo(r); }
+      if (i <+ (CTNF(s))) & ((CARITY(NA(x))) >=+ ((CTNP(s)) + (CTNF(s)))) & ((LLLEN(NB(x))) == (LLLEN(CTLPS(s)))) & ((CKIND(NA(x))) == K_CTOR) { r = ld64 (sp + (((CTNP(s)) + i) << 3)); r = sc_fo(r); }
     } } }
   } else { r = sc_rb(x, top, sp, se, lv); }
   st G_SS, ss0;
@@ -1402,6 +1411,7 @@ fun sc_isctor(e) {
 // structure eta: w as an application of the family's constructor (0 = not so)
 fun sc_etaf(rec, w) {
     var ctor = RCTOR(CRULES(rec)); var ind = CINDUCT(ctor);
+    if (CKIND(ctor)) != K_CTOR { return 0; }
     if (CKIND(ind)) != K_IND { return 0; }
     if ((CFLAGS(ind)) & (CF_ETA | CF_TBL)) != (CF_ETA | CF_TBL) { return 0; }
     if (CTCTOR(ind)) != ctor { return 0; }
@@ -1448,7 +1458,9 @@ fun sc_major(rec, m) {
   } return m; }
   if (CNRULES(rec)) == 0 { return m; }
   // a proof is not reduced for a rule (as in con-leche and in Lean's master)
-  if ((CFLAGS(CINDUCT(RCTOR(CRULES(rec))))) & CF_NEVERZ) == 0 {
+  var nz = 0;
+  { var ctor = RCTOR(CRULES(rec)); if (CKIND(ctor)) == K_CTOR { nz = (CFLAGS(CINDUCT(ctor))) & CF_NEVERZ; } };
+  if nz == 0 {
     var tm = sc_inf(m, 0);
     var ip = sc_isprop(tm);
     if ip { if one { var fb = sc_etaf(rec, m); if fb { return fb; } } return m; }
@@ -1474,6 +1486,7 @@ fun sc_certs(rl, inst, rec, cj, us, mj, args, margs, cnp) {
   var cmp = 0;
   if (RFIRE(rl)) == 0 {
     var b = ld64 G_SS; var cl = CLPS(cj); var n = LLLEN(cl); var k = 0;
+    if (b + (n << 2) + 64) >+ SSEND { throw Err E_SC; }
     st G_SS, b + (((n + 2) << 2) & 0xFFFFFFF8);
     while k <+ n { var pl = lv_mk(L_PARAM, LLAT(cl, k), 0); var x = linst(pl, inst); st32 b + (k << 2), x; k = k + 1; }
     cmp = ll_mk(b, n, 0);
@@ -1486,10 +1499,11 @@ fun sc_certs(rl, inst, rec, cj, us, mj, args, margs, cnp) {
       var nz = lv_never_zero(l);
       if nz { return 1; } } } } };
   { var ok = lvs_eq(us, cmp); if ok == 0 { return 0; } };
+  if (RFIRE(rl)) == 1 { if (RPINLEN(rl)) != cnp { return 0; } } else { if cnp >+ (CMI(rec)) { return 0; } }
   var k = 0;
   while k <+ cnp {
     var y = ld32 (args + (k << 2));
-    if (RFIRE(rl)) == 1 { y = sc_instlv(CX((RPINOFF(rl)) + k), inst); y = sc_inst(y, args, CRP(rec)); }
+    if (RFIRE(rl)) == 1 { y = sc_instlv(CX((RPINOFF(rl)) + k), inst); if (NRNG(y)) == 65535 { throw Err E_SC; } y = sc_inst(y, args, CRP(rec)); }
     var ok = sc_eq(ld32 (margs + (k << 2)), y);
     if ok == 0 { return 0; }
     k = k + 1;
@@ -1497,6 +1511,7 @@ fun sc_certs(rl, inst, rec, cj, us, mj, args, margs, cnp) {
   if (LLLEN(us)) != (CNLPS(cj)) { return 0; }
   var ci = inst_mk(CLPS(cj), us);
   var ty = sc_instlv(CTY(cj), ci);
+  if (NRNG(ty)) != 0 { throw Err E_SC; }
   var nm = cnp + (RNFIELDS(rl));
   k = 0;
   while k <+ nm {
@@ -1592,10 +1607,12 @@ inline fun sc_ca(a, dom, p, n, lv) {
 // May the field i of the structure s be projected?  (As in con-leche: of a structure that is not declared a proposition
 // every one; otherwise it has to be a proof, and every field before it that a later one's type uses.)
 fun sc_guard(s, us, i) {
+  if (CKIND(s)) != K_IND { throw Err E_SC; }
   var rs = CRESSORT(s);
   if rs == NONE32 { throw Err E_SC; }
   { var z = sc_lz(rs); if z == 0 { return 0; } };
   var c = CTCTOR(s);
+  if (CKIND(c)) != K_CTOR { throw Err E_SC; }
   var key = sc_mk(N_CONST, s, us, 0); key = (key << 32) | i;
   { var h = tab_get(T_SCK, key); if h { return 0; } };
   if (LLLEN(us)) != (CNLPS(c)) { throw Err E_SC; }
@@ -1605,6 +1622,7 @@ fun sc_guard(s, us, i) {
   if (b + (n << 2) + 64) >+ SSEND { throw Err E_SC; }
   st G_SS, (b + ((n + 2) << 2)) & 0xFFFFFFFFFFFFFFF8;
   var x = CTY(c); var k = 0;
+  if (NRNG(x)) != 0 { throw Err E_SC; }
   while 1 {
     if (NTAG(x)) != N_PI { throw Err E_SC; }
     var d = sc_instl(NA(x), b, k, inst);
@@ -1636,6 +1654,7 @@ fun sc_pty(e, full) {
   sc_guard(s, us, i);
   var inst = inst_mk(CTLPS(s), us);
   var body = sc_instlv(CX((CTBODIES(s)) + i), inst);
+  if (NRNG(body)) == 65535 { throw Err E_SC; }
   var b = ld64 G_SS;
   var na = sc_args(te, b);
   st32 b + (na << 2), sn;
@@ -1680,7 +1699,7 @@ fun sc_inf1(e, full) {
       var c = NA(h);
       if (CKIND(c)) == K_NONE { throw Err E_SC; }
       if (LLLEN(NB(h))) != (CNLPS(c)) { throw Err E_SC; }
-      if NLP(CTY(c)) { lv = inst_mk(CLPS(c), NB(h)); if lv { ft = CTY(c); } }
+      if NLP(CTY(c)) { lv = inst_mk(CLPS(c), NB(h)); if lv { ft = CTY(c); if (NRNG(ft)) != 0 { throw Err E_SC; } } }
     } } } }
     if ft == 0 { ft = sc_inf(NC(e), full); }
     while i <+ cnt {
@@ -1702,7 +1721,9 @@ fun sc_inf1(e, full) {
     if (CKIND(c)) == K_NONE { throw Err E_SC; }
     if (LLLEN(NB(e))) != (CNLPS(c)) { throw Err E_SC; }
     var inst = inst_mk(CLPS(c), NB(e));
-    return sc_instlv(CTY(c), inst);
+    var r = sc_instlv(CTY(c), inst);
+    if (NRNG(r)) != 0 { throw Err E_SC; }
+    return r;
   }
   if t == N_SORT { var l = lv_mk(L_SUCC, NA(e), 0); return sc_mk(N_SORT, l, 0, 0); }
   if (t == N_LAM) | (t == N_PI) {
@@ -1981,6 +2002,7 @@ fun sc_seta(a, b) {
   var s = ld64 G_SS;
   var n = sc_args(b, s);
   if n != (np + nf) { return 0; }
+  if n != ((CCNP(c)) + (CCNF(c))) { return 0; }
   st G_SS, (s + ((n + 2) << 2)) & 0xFFFFFFFFFFFFFFF8;
   var ta = sc_inf(a, 0); ta = sc_whnf(ta);
   var ok = 0; var ht = sc_hd(ta);
@@ -2012,6 +2034,8 @@ fun sc_try(ty, vl, kind) {
   sc_close(ld64 G_SOD);
   if (ld64 G_SKN) >+ (N1 + SKREG) { sk_reset(); }
   if (ld64 G_SNN) >+ (N3 + SCREG) { sn_reset(); }
+  if (NRNG(ty)) != 0 { throw Err E_SC; }
+  if (NRNG(vl)) != 0 { throw Err E_SC; }
   var u = sc_sort(ty, 1);
   if kind == K_THM { var z = sc_lz(u); if z == 0 { throw Err E_SC; } }
   return sc_chk(vl, ty);

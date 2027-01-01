@@ -23,7 +23,7 @@ structure RlR (p : Pm) (m : W → W) (g : Gs) (r rP : Nat) (rl : RecRule) : Prop
   fire : ∃ f ls o, ld32 p.C m (104152956928 + nw r <<< (5 : Nat) + 12) = some (nw f) ∧ f < 3 ∧ ld32 p.C m (104152956928 + nw r <<< (5 : Nat) + 16) = some (nw ls) ∧ ld32 p.C m (104152956928 + nw r <<< (5 : Nat) + 20) = some (nw o) ∧
     match rl.fire with
     | .plain => f = 0
-    | .nested lvls pins => f = 1 ∧ ls < g.A.nls ∧ g.A.lvls ls = lvls ∧ o + pins.length < 2 ^ 28 ∧ ∀ k e, pins[k]? = some e → ∃ n, ld32 p.C m (103079215104 + nw (o + k) <<< (2 : Nat)) = some (nw n) ∧ Pt0 g n rP e
+    | .nested lvls pins => f = 1 ∧ ls < g.A.nls ∧ g.A.lvls ls = lvls ∧ ld32 p.C m (104152956928 + nw r <<< (5 : Nat) + 24) = some (nw pins.length) ∧ o + pins.length < 2 ^ 28 ∧ ∀ k e, pins[k]? = some e → ∃ n, ld32 p.C m (103079215104 + nw (o + k) <<< (2 : Nat)) = some (nw n) ∧ Pt0 g n rP e
     | .levels lvls => f = 2 ∧ ls < g.A.nls ∧ g.A.lvls ls = lvls
 
 /-- **The row `w` of the constant `c`**; `r`: where its rules are. -/
@@ -51,6 +51,22 @@ structure CnR (p : Pm) (m : W → W) (g : Gs) (c w r : Nat) : Prop where
     ld32 p.C m (94489280512 + nw w <<< (7 : Nat) + 100) = some (nw o) ∧ o + t.numFields < 2 ^ 28 ∧
     ∀ i, i < t.numFields → ∃ n, ld32 p.C m (103079215104 + nw (o + i) <<< (2 : Nat)) = some (nw n) ∧ Pt0 g n (t.numParams + 1) (t.bodies.getD i default)
 
+theorem kind_lt (o : Option ConstantInfo) : kindOf o < 256 := by unfold kindOf; split <;> decide
+theorem kind_ctor {o : Option ConstantInfo} (h : kindOf o = 5) : ∃ cv nP nF T, o = some (.ctorInfo cv nP nF T) := by
+  rcases o with _ | _ | _ | _ | _ | _ | _ <;> first | exact ⟨_, _, _, _, rfl⟩ | (simp [kindOf] at h)
+theorem kind_ind {o : Option ConstantInfo} (h : kindOf o = 4) : ∃ cv caps, o = some (.indInfo cv caps) := by
+  rcases o with _ | _ | _ | _ | _ | _ | _ <;> first | exact ⟨_, _, rfl⟩ | (simp [kindOf] at h)
+theorem kind_defn {o : Option ConstantInfo} (h : kindOf o = 2) : ∃ cv v hint, o = some (.defnInfo cv v hint) := by
+  rcases o with _ | _ | _ | _ | _ | _ | _ <;> first | exact ⟨_, _, _, rfl⟩ | (simp [kindOf] at h)
+theorem kind_rec {o : Option ConstantInfo} (h : kindOf o = 6) : ∃ cv mI rP isK rules, o = some (.recInfo cv mI rP isK rules) := by
+  rcases o with _ | _ | _ | _ | _ | _ | _ <;> first | exact ⟨_, _, _, _, _, rfl⟩ | (simp [kindOf] at h)
+theorem kind_none {o : Option ConstantInfo} (h : kindOf o ≠ 0) : ∃ ci, o = some ci := by
+  cases o with
+  | none => exact absurd rfl h
+  | some ci => exact ⟨ci, rfl⟩
+/-- The kind as the program tests it. -/
+theorem kindW {o : Option ConstantInfo} {k : Nat} (hk : k < 2 ^ 64) : nw (kindOf o) = nw k ↔ kindOf o = k := nw_iff (by have := kind_lt o; omega) hk
+
 /-- The names with a cell of their own that the core reads. -/
 def prms : List (Nat × Name) := [(68719477248, natName), (68719477256, natZeroName), (68719477264, natSuccName), (68719477272, natAddName), (68719477280, natSubName), (68719477288, natMulName),
   (68719477296, natPowName), (68719477304, natBeqName), (68719477312, natBleName), (68719477320, natDivName), (68719477328, natModName), (68719477336, natGcdName), (68719477344, natLandName), (68719477352, natLorName),
@@ -60,8 +76,8 @@ def prms : List (Nat × Name) := [(68719477248, natName), (68719477256, natZeroN
 structure Cts (σ : Type) (p : Pm) : Prop where
   wf : EnvWF p.env
   row : ∃ Rl : Nat → Nat, ∀ m g, Inv p m g → ∀ c, c < 2 ^ 27 → ∃ w, CnR p m g c w (Rl c)
-  /-- the constructor of a projection table is stored -/
-  tc : ∀ s t, p.env.findTable? s = some t → ∃ cv nP nF T, p.env.find? t.ctor = some (.ctorInfo cv nP nF T)
+  /-- a name has one number -/
+  inj : ∀ m g, Inv p m g → ∀ a b, a < 2 ^ 27 → b < 2 ^ 27 → g.A.name a = g.A.name b → a = b
   /-- the length of a list of names, and its members -/
   ln : ∀ m g, Inv p m g → ∀ q ps, Lvl.NmL p.C m g.A q ps → ∃ o, ld32 p.C m (91268055040 + nw q <<< (4 : Nat)) = some (nw o) ∧ ld32 p.C m (91268055040 + nw q <<< (4 : Nat) + 4) = some (nw ps.length) ∧ o + ps.length < 2 ^ 29 ∧
     ∀ k x, ps[k]? = some x → ∃ y, y < 2 ^ 28 ∧ g.A.name y = x ∧ ld32 p.C m (92341796864 + (nw o + nw k) <<< (2 : Nat)) = some (nw y)
@@ -141,8 +157,11 @@ theorem sc_projf_wp (hY : Hyp p X) (hT : Cts σ p) {s : St σ} {g : Gs} (hA : At
   refine wp_ev hw.ix (wp_ev f1 (wp_ite (fun _ => no hA) fun q => ?_))
   obtain ⟨tb, htb⟩ := f2 q
   obtain ⟨np32, nf32, tc, ql, o, t80, tc27, tcn, t84, t88, t92, tq, -⟩ := hw.tbl tb htb
-  refine wp_ev r2 (wp_ev hw.ix (wp_ev t80 (wp_ite (fun _ => no hA) fun q => wp_popS ?_)))
+  refine wp_ev r2 (wp_ev hw.ix (wp_ev t80 (wp_ite (fun _ => no hA) fun q => ?_)))
   obtain rfl := (nw_iff (by omega) (by omega)).1 (Classical.not_not.1 q)
+  obtain ⟨w', hw'⟩ := row _ _ hA.inv a k1
+  refine wp_ev r2 (wp_ev hw'.ix (wp_ev hw'.kd (wp_ite (fun _ => no hA) fun q => wp_popS ?_)))
+  obtain ⟨cv, nP, nF, T, hct⟩ := kind_ctor ((kindW (by decide)).1 (Classical.not_not.1 q))
   refine wp_callN hA.clk (fun _ => sc_nargs_wp hY hA.dec he) ?_
   rintro _ s1 _ ⟨rfl, n1, m1, hA1⟩
   have nol : ∀ {f}, wp (PM.pure (SR.retv 0)) (popQ f (retQ (FcO p R φ N g E (.rd (.proj (g.A.name sn) i E) ·)))) X s1 := fun {f} => wp_pure ⟨g, hA1, Up.refl _, .inl rfl⟩
@@ -153,8 +172,6 @@ theorem sc_projf_wp (hY : Hyp p X) (hT : Cts σ p) {s : St σ} {g : Gs} (hA : At
   rw [nw_add] at q
   have hn := (nw_iff (by omega) (by omega)).1 q
   have hi2 : i < tb.numFields := by have := mt (nw_le (a := tb.numFields) (b := i) (by omega) (by omega)).2 q2; omega
-  obtain ⟨cv, nP, nF, T, hct⟩ := hT.tc _ _ htb
-  rw [← tcn] at hct
   obtain ⟨w', hw'⟩ := row _ _ hA1.inv a k1
   obtain ⟨_, _, ar, _, -, -, -, -, -, g1, g2, g3, -⟩ := hw'.gen _ hct
   refine wp_ev r2 (wp_ev hw'.ix (wp_ev g1 (wp_ite (fun _ => nol) fun q3 => ?_)))
