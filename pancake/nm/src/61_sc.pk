@@ -1244,7 +1244,7 @@ fun sc_run(e, dl, want) {
       // (first all of them: building one can use the room at b)
       while k <+ mi { var a = ld64 (sp + (k << 3)); a = sc_fo(a); st sp + (k << 3), a; k = k + 1; }
       k = 0;
-      while k <+ mi { st32 b + (k << 2), ld64 (sp + (k << 3)); k = k + 1; }
+      while k <+ mi { var a = ld64 (sp + (k << 3)); if a >>> 32 { throw Err E_SC; } st32 b + (k << 2), a; k = k + 1; }
       var mb = b + (mi << 2);
       sc_args(mj, mb);
       st G_SS, (mb + ((cnp + nf + 2) << 2)) & 0xFFFFFFFFFFFFFFF8;
