@@ -413,7 +413,7 @@ theorem wrMark_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : MPre (lvlSvc h
     h.same (s := virt s) (s' := virt s') b (by unfold virt; rw [e1]) e2
   dsimp only [wrMark]
   refine wp_ite (fun c => ?_) fun _ => wp_pure ⟨rfl, rfl, hN, ty, fs, same s rfl rfl⟩
-  have c : k.toNat < 2 ^ 28 := c
+  have c : k.toNat < 402653184 := c
   obtain ⟨v, hv, rfl, rfl⟩ : ∃ v, VOK fs v ∧ k = I.V v ∧ R = absV fs v := by
     cases hR with
     | lit h1 h2 => omega

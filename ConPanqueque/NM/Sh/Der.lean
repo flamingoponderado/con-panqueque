@@ -64,7 +64,7 @@ inductive Der (env : Env) : J → Prop
   | natSucc {a w n} : natLitStored env = true → Der env (.rd a w) → rawNatLit? w = some n →
       Der env (.rd (.app (.const natSuccName []) a) (.lit (.natVal (n + 1))))
   | natOp {c a wa b wb r n₁ n₂} : c ∈ Rules.natBinOpNames → Der env (.rd a wa) → rawNatLit? wa = some n₁ → Der env (.rd b wb) → rawNatLit? wb = some n₂ →
-      natOpResult c n₁ n₂ = some r → Der env (.rd (.app (.app (.const c []) a) b) r)
+      natOpResult c n₁ n₂ = some r → r.constsResolve env = true → Der env (.rd (.app (.app (.const c []) a) b) r)
   | proj {sn i e entry us cvC nP nF T} : env.findProj? sn i = some entry → e.getAppFn = .const entry.ctor us → i < entry.numFields →
       e.getAppArgs.length = entry.numParams + entry.numFields → us.length = entry.levelParams.length →
       env.find? entry.ctor = some (.ctorInfo cvC nP nF T) → (Expr.peelPis e.getAppArgs.length cvC.type).isSome = true →
@@ -86,7 +86,7 @@ inductive Der (env : Env) : J → Prop
   | rdsOf {a b} : Der env (.rd a b) → Der env (.rds a b)
   | rdsTrans {a b c} : Der env (.rds a b) → Der env (.rds b c) → Der env (.rds a c)
   /-- a proof, for the constructor of its proposition -/
-  | rescueK {e t s w ctor us T ust ps n} : Der env (.ty false e t) → Der env (.ty false t s) → Der env (.rd s (.sort w)) → LZero w →
+  | rescueK {e t s w ctor us T ust ps n} : (env.find? ctor).isSome = true → Der env (.ty false e t) → Der env (.ty false t s) → Der env (.rd s (.sort w)) → LZero w →
       Der env (.rd t (Expr.mkAppN (.const T ust) ps)) → Der env (.rds e (Expr.mkAppN (.const ctor us) (ps.take n)))
   | rescueEta {e t us T ps recName cv mI rP isK rl cvj cnP cnF cvT caps tbl} : env.find? recName = some (.recInfo cv mI rP isK [rl]) →
       env.find? rl.ctor = some (.ctorInfo cvj cnP cnF T) → env.find? T = some (.indInfo cvT caps) → env.findTable? T = some tbl → caps.eta = true → tbl.ctor = rl.ctor →
@@ -159,6 +159,15 @@ inductive Der (env : Env) : J → Prop
       (∀ j, j ≤ entry.idx → (j = entry.idx ∨ structUsedLater cvC.type entry.numParams j = true) → ns[entry.numParams + j]? = some true) →
       Der env (.rows ns (cvC.type.instantiateLevelParams cvC.levelParams us)) → Der env (.guard entry us)
 
+/-- The head of a term with a type is declared. -/
+theorem Der.head {env : Env} {j : J} (h : Der env j) : ∀ {f : Bool} {e t : Expr} {n : Name} {us : List Level}, j = .ty f e t → e.getAppFn = .const n us → (env.find? n).isSome = true := by
+  induction h with
+  | tyRed _ _ i _ | tyIo _ i => intro f e t n us q hh; cases q; exact i rfl hh
+  | tyConst h1 _ => intro f e t n us q hh; cases q; cases hh; rw [h1]; rfl
+  | tyApp _ _ i _ => intro f e t n us q hh; cases q; exact i rfl (by rw [Expr.getAppFn] at hh; exact hh)
+  | tySort | tyVar | tyNat | tyStr | tyBytes | tyPi | tyLam | tyLet | tyProj | tyChk => intro f e t n us q hh; cases q; exact nomatch hh
+  | _ => intro f e t n us q; exact nomatch q
+
 /-! ## The environment grows -/
 
 theorem findTable?_mono {env env' : Env} (h : EnvLeT env env') {T : Name} {t : ProjTable} (ht : env.findTable? T = some t) : env'.findTable? T = some t := by
@@ -218,13 +227,13 @@ theorem Der.mono {env env' : Env} (h : EnvLeT env env') {j : J} (hj : Der env j)
   | delta h1 h2 => exact .delta (h.1 _ _ h1) h2
   | natLit => exact .natLit
   | natSucc h1 _ h2 i => exact .natSucc (natLitStored_mono h h1) i h2
-  | natOp h1 _ h2 _ h3 h4 i1 i2 => exact .natOp h1 i1 h2 i2 h3 h4
+  | natOp h1 _ h2 _ h3 h4 h5 i1 i2 => exact .natOp h1 i1 h2 i2 h3 h4 (Expr.constsResolve_of_find (fun _ => h.isSome) h5)
   | proj h1 h2 h3 h4 h5 h6 h7 => exact .proj (findProj?_mono h h1) h2 h3 h4 h5 (h.1 _ _ h6) h7
   | iota h1 h2 h3 h4 _ h5 h6 h7 h8 h9 h10 _ h11 _ h12 _ i1 i2 i3 i4 =>
     exact .iota h1 (h.1 _ _ h2) h3 h4 i1 h5 (h.1 _ _ h6) h7 h8 (h9.mono h) h10 i2 h11 i3 h12 i4
   | rdsOf _ i => exact .rdsOf i
   | rdsTrans _ _ i1 i2 => exact .rdsTrans i1 i2
-  | rescueK _ _ _ h1 _ i1 i2 i3 i4 => exact .rescueK i1 i2 i3 h1 i4
+  | rescueK h0 _ _ _ h1 _ i1 i2 i3 i4 => exact .rescueK (h.isSome h0) i1 i2 i3 h1 i4
   | rescueEta h1 h2 h3 h4 h5 h6 h7 _ _ h8 h9 i1 i2 => exact .rescueEta (h.1 _ _ h1) (h.1 _ _ h2) (h.1 _ _ h3) (findTable?_mono h h4) h5 h6 h7 i1 i2 h8 h9
   | cvRefl => exact .cvRefl
   | cvSymm _ i => exact .cvSymm i
@@ -322,7 +331,7 @@ theorem Der.sound (m : EnvModel V env) {φ : Name → Nat} (hin : RulesInputs m 
   | delta h1 h2 => exact Rd.of (fun d => Red.delta_sound m (by simp [unfoldDefinition, Expr.getAppFn, Expr.getAppArgs, h1, h2, Expr.mkAppN])) (fun h => h)
   | natLit => exact Rd.of (fun d => Red.natLit_soundU.cond) (fun h => h)
   | natSucc h1 _ h2 i => exact Rd.of (fun d => Red.natSucc_sound m hin h1 (i.sem d) h2) (fun h => h)
-  | natOp h1 _ h2 _ h3 h4 i1 i2 => exact Rd.of (fun d => Red.natOp_sound m hin h1 (i1.sem d) h2 (i2.sem d) h3 h4) (fun h => h)
+  | natOp h1 _ h2 _ h3 h4 _ i1 i2 => exact Rd.of (fun d => Red.natOp_sound m hin h1 (i1.sem d) h2 (i2.sem d) h3 h4) (fun h => h)
   | proj h1 h2 h3 h4 h5 h6 h7 =>
     exact Rd.of (fun d => Red.proj_sound m h1 h2 h3 h4 h5 h6 (teleArity_sound (Rules.peelPis_isSome_instantiateLevelParams _ _ _ h7))) (fun h => h)
   | @iota e c us cv mI rP isK rules major cj usj cvj cnP cnF T rl residual c3 h1 h2 h3 h4 _ h5 h6 h7 h8 h9 h10 _ h11 _ h12 _ i1 i2 i3 i4 =>
@@ -342,7 +351,7 @@ theorem Der.sound (m : EnvModel V env) {φ : Name → Nat} (hin : RulesInputs m 
         | false => exact iotaCase_sound m hin hh (.never h13 h14 h15)
   | rdsOf _ i => exact i.sem
   | rdsTrans _ _ i1 i2 => exact fun d => Red.trans_sound (i1 d) (i2 d)
-  | rescueK _ _ _ h1 _ i1 i2 i3 i4 => exact rescueK_sem i1.ty i2.ty i3 (h1 φ) i4
+  | rescueK _ _ _ _ h1 _ i1 i2 i3 i4 => exact rescueK_sem i1.ty i2.ty i3 (h1 φ) i4
   | @rescueEta e t us T ps recName cv mI rP isK rl cvj cnP cnF cvT caps tbl h1 h2 h3 h4 h5 h6 h7 _ _ h8 h9 i1 i2 =>
     intro d hf
     have hio := (i1.ty.io.red i2) d

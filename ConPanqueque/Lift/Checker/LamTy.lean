@@ -49,8 +49,8 @@ structure LmRd (C : Ctx) (s : St σ) (I : IdMap) (nn : Nat) (fs : NM.L2.State) (
   tag : ld8 C s.mem (I.T n f <<< (5 : Nat) + 20) = some 10
   wn : ld32 C s.mem (I.T n f <<< (5 : Nat)) = some (I.N n)
   wf : ld32 C s.mem (I.T n f <<< (5 : Nat) + 4) = some (I.F f)
-  wd : ld32 C s.mem (I.N n <<< (4 : Nat)) = some (I.N dn)
-  wb : ld32 C s.mem (I.N n <<< (4 : Nat) + 4) = some (I.N bn)
+  wd : ld32 C s.mem (I.N n) = some (I.N dn)
+  wb : ld32 C s.mem (I.N n + 4) = some (I.N bn)
   dep : ld32 C s.mem (I.T n f <<< (5 : Nat) + 12) = some (nw (fvdOf fs f))
   nlt : n < nn
   dlt : dn < nn

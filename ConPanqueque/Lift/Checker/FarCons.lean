@@ -39,7 +39,7 @@ structure DvOK (C : Ctx) (m : W → W) (I : IdMap) (nv : Nat) (dv : Nat → Nat)
 /-- What is needed of the ids of the values. -/
 structure VIds (I : IdMap) (nv : Nat) : Prop where
   z : I.V 0 = 0
-  lt : ∀ v, v < nv → (I.V v).toNat < 2 ^ 28
+  lt : ∀ v, v < nv → (I.V v).toNat < 402653184
   inj : ∀ u v, u < nv → v < nv → I.V u = I.V v → u = v
 
 theorem layFAR {C : Ctx} (hG : Region.Dom C) : T64.Lay C nFAR.d nFAR.p 25 := lay16 hG (by decide)

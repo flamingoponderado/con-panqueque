@@ -288,7 +288,7 @@ structure FyRep (C : Ctx) (g : Gh) (m : W → W) (I : IdMap) (fs : State) (e : L
   node : ∀ n f, n < fs.nodes.size → f < fs.frames.size → g.ty f n = optT I (NM.assoc (.node n f) fs.c.t.tyf)
   org : OrgRep C m I (e ++ fs.c.t.tyf)
   /-- no node has the word that marks a value's key -/
-  nhi : ∀ n, n < fs.nodes.size → (I.N n).toNat < 2 ^ 31 + 2 ^ 27
+  nhi : ∀ n, n < fs.nodes.size → (I.N n).toNat < 4026531840
 
 section
 variable {C : Ctx} {g g' : Gh} {m m' : W → W} {I I' : IdMap} {fs fs' : State} {e : List (TKey × (T2 × Pend2))}

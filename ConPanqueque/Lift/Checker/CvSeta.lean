@@ -398,7 +398,7 @@ theorem seta_rule_wp {Iv : Nat × Nat → Nat → K Nat} {Sx : Nat → NM.L2.Ste
       obtain ⟨⟨e, he, hal⟩, -⟩ := st2.pre.wf.rows _ _ hrt
       obtain ⟨r2, -⟩ := st2.pre.vrow b2.1 hrt rfl
       have hnr := st2.pre.nrow he
-      have : ∃ g, ld8 C s2.mem (I2.N n <<< (4 : Nat) + 12) = some g ∧ (g = 4 ∨ g = 7) := by
+      have : ∃ g, ld8 C s2.mem (I2.N n + 12) = some g ∧ (g = 4 ∨ g = 7) := by
         cases hr : e.row with
         | app a b c => rw [hr] at hnr; exact ⟨4, hnr.1, .inl rfl⟩
         | letE a b c => rw [hr] at hnr; exact ⟨7, hnr.1, .inr rfl⟩

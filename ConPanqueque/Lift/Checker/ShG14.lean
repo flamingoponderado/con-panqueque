@@ -288,7 +288,7 @@ theorem step_major (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg
     refine cFc h6 (fun hc => (ih _ hc).inf R op t hG _ _ fab _ false h6.dc n6 (hE.sub ok.2 ok.1)) fun s7 g7 z3 C3 h7 u7 b1 b2 b3 b4 => wp_popS ?_
     refine cBo h7 (fun hc => (ih _ hc).eq R op t hG _ _ z2 z3 C2 C3 h7.dc ((u6.trans u7).D _ _ d1) b1 ((hE.sub c4 c3).sub d4 d3) ((hE.sub ok.2 ok.1).sub b4 b3)) fun w s8 g8 h8 u8 _ => wp_ite (fun _ => wp_pure (go h8 ((u6.trans u7).trans u8))) fun _ => wp_pure ?_
     refine ⟨g8, fab, rfl, ⟨_, (u7.trans u8).D _ _ n6, ?_, ok.1, ok.2⟩, h8, ((u.trans u6).trans u7).trans u8⟩
-    refine .rescueK (T := g3.A.name y1) (ust := us) (ps := C2.getAppArgs) c2 i1 i2 i3 ?_
+    refine .rescueK (T := g3.A.name y1) (ust := us) (ps := C2.getAppArgs) (b2.head rfl (Expr.getAppFn_mkAppN _ _)) c2 i1 i2 i3 ?_
     have hh : Expr.mkAppN (.const (g3.A.name y1) us) C2.getAppArgs = C2 := by
       have := Expr.mkAppN_getApp C2
       rw [hf'] at this; exact this
@@ -356,7 +356,7 @@ theorem step_major (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg
   · refine wp_ite (fun _ => wp_pure ⟨rfl, h2⟩) fun q => ?_
     obtain ⟨v, v1⟩ : ∃ v, ld64 p.C s2.mem 68719476792 = some v := ⟨_, by rw [show (68719476792 : W) = nw 68719476792 from rfl, ld64_nw hC (by decide) (by decide) (by decide)]⟩
     refine wp_ev v1 (wp_ite (fun _ => wp_pure (mz h2 (Up.refl _))) fun _ => ?_)
-    refine wp_sr (fun vs s' => vs = [nw tg, nw z, nz, one, nw rec, nw e] ∧ At p R φ N s' g2 ∧ (tg = 8 → a ≠ 0) ∧ ld32 p.C s'.mem (nw z <<< (4 : Nat)) = some (nw a)) (fun w s' => Fc p R φ N g E (.rds E ·) w s') (by exact fun _ _ h => h) ?_ ?_
+    refine wp_sr (fun vs s' => vs = [nw tg, nw z, nz, one, nw rec, nw e] ∧ At p R φ N s' g2 ∧ (tg = 8 → a ≠ 0) ∧ ld32 p.C s'.mem (nw z) = some (nw a)) (fun w s' => Fc p R φ N g E (.rds E ·) w s') (by exact fun _ _ h => h) ?_ ?_
     · refine wp_ite (fun q => ?_) fun q => wp_pure ⟨rfl, h2, fun c => absurd (by rw [c]; rfl) q, r2⟩
       refine wp_ev r2 (wp_ite (fun q0 => ?_) fun q0 => wp_pure ⟨rfl, h2, fun _ c => q0 (by rw [c]; rfl), r2⟩)
       obtain rfl := (tgt t1 (by decide)).1 q

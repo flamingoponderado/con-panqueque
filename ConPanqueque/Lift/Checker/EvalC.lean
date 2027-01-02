@@ -123,14 +123,14 @@ theorem eval_c_lit {s : St σ} (h : Pre L cells nn ty b s I fs) {wr : Bool} {n e
     dsimp only [lEvalC, Nm.l_eval_c, Nm.l_evalw_c, Nm.s_eval_c, Nm.s_evalw_c]
     refine wp_ev (a := nw (k + 6)) (by exact t1) (wp_ite (fun q => ?_) fun _ => wp_retS ?_)
     · have := congrArg BitVec.toNat q; rw [ht, show (1 : W).toNat = 1 from rfl] at this; omega
-    refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw (k + 6), I.N n <<< (4 : Nat), I.N n, I.F env])
+    refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw (k + 6), I.N n, I.N n, I.F env])
       (wp_ite (fun q => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
     · have q : (nw (k + 6)).toNat ≤ (3 : W).toNat := q
       rw [ht, show (3 : W).toNat = 3 from rfl] at q; omega
     rintro vs s' ⟨rfl, rfl⟩
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     refine wp_seqI (fun _ _ => False) (wp_ite (fun _ => ?_) fun q => ?_) fun _ _ q => q.elim
-    · refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw (k + 6), I.N n <<< (4 : Nat), I.N n, I.F env])
+    · refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw (k + 6), I.N n, I.N n, I.F env])
         (wp_ite (fun q => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
       · have := congrArg BitVec.toNat q; rw [ht, show (12 : W).toNat = 12 from rfl] at this; omega
       rintro vs s' ⟨rfl, rfl⟩
@@ -154,7 +154,7 @@ theorem eval_c_lit {s : St σ} (h : Pre L cells nn ty b s I fs) {wr : Bool} {n e
 /-- **A binder or a `let`**: a closure over the node's own frame. -/
 theorem eval_c_clo {s : St σ} (h : Pre L cells nn ty b s I fs) {wr : Bool} {n env : Nat} {fr : FRec} {e : NEnt} {t tg : W}
     (hf : fs.frames[env]? = some fr) (hn : fs.nodes[n]? = some e) (g : Nat → Nat → VRec)
-    (ht : ld8 C s.mem (I.N n <<< (4 : Nat) + 12) = some t)
+    (ht : ld8 C s.mem (I.N n + 12) = some t)
     (hc : (t = 5 ∧ g = .lam ∧ tg = 8 ∧ ∃ a c, e.row = .lam a c) ∨ (t = 6 ∧ g = .pi ∧ tg = 9 ∧ ∃ a c, e.row = .pi a c) ∨
       (t = 7 ∧ g = .thunk ∧ tg = 13 ∧ ∃ a c d, e.row = .letE a c d)) :
     wp (lEvalC C wr (I.N n) (I.F env)) (fun x s' => Res L cells nn ty b s.mem s.ffi I fs
@@ -166,12 +166,12 @@ theorem eval_c_clo {s : St σ} (h : Pre L cells nn ty b s I fs) {wr : Bool} {n e
     dsimp only [lEvalC, Nm.l_eval_c, Nm.l_evalw_c, Nm.s_eval_c, Nm.s_evalw_c]
     refine wp_ev (a := t) (by exact ht) (wp_ite (fun q => ?_) fun _ => wp_retS ?_)
     · subst q; rcases ht5 with q | q | q <;> exact absurd q (by decide)
-    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n <<< (4 : Nat), I.N n, I.F env])
+    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n, I.N n, I.F env])
       (wp_ite (fun q => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
     · rcases ht5 with rfl | rfl | rfl <;> exact absurd q (by decide)
     rintro vs s' ⟨rfl, rfl⟩
     simp only [List.getD_cons_zero, List.getD_cons_succ]
-    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n <<< (4 : Nat), I.N n, I.F env])
+    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n, I.N n, I.F env])
       (wp_ite (fun q => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
     · rcases ht5 with rfl | rfl | rfl <;> exact absurd q (by decide)
     rintro vs s' ⟨rfl, rfl⟩
@@ -225,7 +225,7 @@ theorem eval_c_proj (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {s : St σ}
   all_goals
     dsimp only [lEvalC, Nm.l_eval_c, Nm.l_evalw_c, Nm.s_eval_c, Nm.s_evalw_c]
     refine wp_ev (a := 12) (by exact t1) (wp_ite (fun q => absurd q (by decide)) fun _ => wp_retS ?_)
-    refine wp_seqI (fun vs s' => s = s' ∧ vs = [12, I.N n <<< (4 : Nat), I.N n, I.F env])
+    refine wp_seqI (fun vs s' => s = s' ∧ vs = [12, I.N n, I.N n, I.F env])
       (wp_ite (fun q => absurd q (by decide)) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
     rintro vs s' ⟨rfl, rfl⟩
     simp only [List.getD_cons_zero, List.getD_cons_succ]
@@ -291,12 +291,12 @@ theorem eval_c_sort {s : St σ} (h : Pre L cells nn ty b s I fs) {wr : Bool} {n 
     refine wp_ev (a := 2) (by exact t1) (wp_ite (fun q => absurd q (by decide)) fun _ => wp_retS ?_)
     refine wp_seqI (fun _ _ => False) (wp_ite (fun _ => ?_) fun q => absurd (by decide) q) fun _ _ q => q.elim
     refine wp_ev (a := nw l) (by exact t2) (wp_ev (a := w4) (by exact t4) (wp_popS ?_))
-    refine wp_seqI (fun vs s' => s = s' ∧ vs = [w4, nw l, 2, I.N n <<< (4 : Nat), I.N n, I.F env])
+    refine wp_seqI (fun vs s' => s = s' ∧ vs = [w4, nw l, 2, I.N n, I.N n, I.F env])
       (wp_ite (fun q => absurd q (by decide)) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
     rintro vs s' ⟨rfl, rfl⟩
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     refine wp_ev (a := fl) (by exact hfl) (wp_popS ?_)
-    refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw (instOf fs env e.lp), w4, nw l, 2, I.N n <<< (4 : Nat), I.N n, I.F env])
+    refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw (instOf fs env e.lp), w4, nw l, 2, I.N n, I.N n, I.F env])
       (wp_ite (fun q => wp_pure ⟨rfl, ?_⟩) fun q => wp_ev (a := nw fr.inst) (by exact (h.evm.inst hf).1) (wp_pure ⟨rfl, ?_⟩)) ?_
     · cases hlp : e.lp with
       | true => rw [hfl', hlp] at q; exact absurd q (by decide)
@@ -352,12 +352,12 @@ theorem eval_c_constL {s : St σ} (h : Pre L cells nn ty b s I fs) {wr : Bool} {
     refine wp_ev (a := 3) (by exact t1) (wp_ite (fun q => absurd q (by decide)) fun _ => wp_retS ?_)
     refine wp_seqI (fun _ _ => False) (wp_ite (fun _ => ?_) fun q => absurd (by decide) q) fun _ _ q => q.elim
     refine wp_ev (a := nw c) (by exact t2) (wp_ev (a := nw ls) (by exact t3) (wp_popS ?_))
-    refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw ls, nw c, 3, I.N n <<< (4 : Nat), I.N n, I.F env])
+    refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw ls, nw c, 3, I.N n, I.N n, I.F env])
       (wp_ite (fun _ => wp_ite (fun q => absurd (nw_inj t5 (by decide) q) h0) fun _ => wp_pure ⟨rfl, rfl⟩) fun q => (q (by trivial)).elim) ?_
     rintro vs s' ⟨rfl, rfl⟩
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     refine wp_ev (a := fl) (by exact hfl) (wp_popS ?_)
-    refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw (instOf fs env e.lp), nw ls, nw c, 3, I.N n <<< (4 : Nat), I.N n, I.F env])
+    refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw (instOf fs env e.lp), nw ls, nw c, 3, I.N n, I.N n, I.F env])
       (wp_ite (fun q => wp_pure ⟨rfl, ?_⟩) fun q => wp_ev (a := nw fr.inst) (by exact (h.evm.inst hf).1) (wp_pure ⟨rfl, ?_⟩)) ?_
     · cases hlp : e.lp with
       | true => rw [hfl', hlp] at q; exact absurd q (by decide)

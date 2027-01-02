@@ -135,7 +135,7 @@ theorem ArS.open (H : McE C X hctx hD hX slot' S Lp Rl T nn) (h : ArS hctx hD hX
 
 /-- **A cell of a closed node.** -/
 theorem ArS.closed (H : McE C X hctx hD hX slot' S Lp Rl T nn) (h : ArS hctx hD hX slot' S T Sx nn v0 b ty s I fs n ii l ws ty' m sp mp vs as hd) (hmp : mp < 520093696) {a j : Nat} {ep : W} (ha : a < fs.nodes.size)
-    (hc : ClosedN fs a) (hj : j < 2 ^ 27) (hN : I.N a = BitVec.ofNat 64 (2 ^ 31 + j)) (hep : ld64 C m MEPc = some ep) :
+    (hc : ClosedN fs a) (hj : j < 2 ^ 27) (hN : I.N a = BitVec.ofNat 64 (2 ^ 31 + 16 * j)) (hep : ld64 C m MEPc = some ep) :
     C.dom (MA mp 0) = true ∧ C.dom (MA mp 2) = true ∧ C.dom (nbA j) = true ∧
       ∃ ty2, NewR hctx hD hX slot' S T Sx nn v0 b ty s I fs ii l ty' m sp a (cref mp) ty2 (upd1 (upd1 (upd1 m (nbA j) (ep ||| cref mp)) (MA mp 0) (I.N a <<< (32 : Nat) ||| 4)) (MA mp 2) 0) (mp + 2) := by
   have hlo : 229376 ≤ mp := by obtain ⟨_, _, _, -, -, hW⟩ := h.v.view H; exact hW.lo
@@ -187,14 +187,13 @@ theorem ArS.view (H : McE C X hctx hD hX slot' S Lp Rl T nn) (h : ArS hctx hD hX
 
 /-- The node of a spine: its function and its argument. -/
 theorem ArS.app (h : ArS hctx hD hX slot' S T Sx nn v0 b ty s I fs n ii l ws ty' m sp mp vs as hd) {t : W} {r : NRec} (h2 : RowIs fs.nodes hd r) (h3 : NRow C m I nn (I.N hd) r) (h4 : ∀ m ∈ r.kids, m < hd) (h5 : t = 4 ↔ ∃ f x k, r = .app f x k) (ht : t = 4) :
-    ∃ f a k, RowIs fs.nodes hd (.app f a k) ∧ f < fs.nodes.size ∧ a < fs.nodes.size ∧ ld32 C m (I.N hd <<< (4 : Nat)) = some (I.N f) ∧ ld32 C m (I.N hd <<< (4 : Nat) + 4) = some (I.N a) := by
+    ∃ f a k, RowIs fs.nodes hd (.app f a k) ∧ f < fs.nodes.size ∧ a < fs.nodes.size ∧ ld32 C m (I.N hd) = some (I.N f) ∧ ld32 C m (I.N hd + 4) = some (I.N a) := by
   obtain ⟨f, a, k, rfl⟩ := h5.mp ht
   obtain ⟨-, w1, w2, -⟩ := h3
   exact ⟨f, a, k, h2, Nat.lt_trans (h4 f (by simp [NRec.kids])) h.hh, Nat.lt_trans (h4 a (by simp [NRec.kids])) h.hh, w1, w2⟩
 
-theorem node_mem (h : VSt hctx hD hX slot' S T Sx nn v0 b ty s I fs ty' m φ sp mp) {a : Nat} (ha : a < fs.nodes.size) {x : W} (hx : (I.N a <<< (4 : Nat)).toNat ≤ x.toNat ∧ x.toNat < (I.N a <<< (4 : Nat)).toNat + 16) : ¬ ArgA x := by
+theorem node_mem (h : VSt hctx hD hX slot' S T Sx nn v0 b ty s I fs ty' m φ sp mp) {a : Nat} (ha : a < fs.nodes.size) {x : W} (hx : (I.N a).toNat ≤ x.toNat ∧ x.toNat < (I.N a).toNat + 16) : ¬ ArgA x := by
   have h32 := h.pre.N32 (n := a) (by rw [← h.pre.nsz.1]; exact ha)
-  have e : (I.N a <<< (4 : Nat)).toNat = 16 * (I.N a).toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
   have eB : SSBn = 143881404416 := rfl
   unfold ArgA AreaT; omega
 
@@ -240,9 +239,9 @@ theorem args1_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot' S Lp R
     clear q5 q6
     refine wp_ev (by exact w2) ?_
     obtain ⟨t, r, b1, b2, b3, b4, b5, -, t1, t3, t8⟩ := hA.v.node has
-    obtain ⟨x, hx⟩ : ∃ x, ld32 C s2.mem (I.N a <<< (4 : Nat)) = some x := by
+    obtain ⟨x, hx⟩ : ∃ x, ld32 C s2.mem (I.N a) = some x := by
       cases r <;> first | exact ⟨_, b3.2.1⟩ | exact ⟨_, b3.2.2.2.1⟩
-    refine wp_ev (by exact b1) (wp_ev (by exact hx) (wp_popS (wp_seqI (fun ys s3 => s3.ffi = s.ffi ∧ ∃ r k' ty2 mp2, ys = [r, k', t, I.N a <<< (4 : Nat), I.N a, I.N hd <<< (4 : Nat), ep, nw mp2, sp, I.N hd, e] ∧
+    refine wp_ev (by exact b1) (wp_ev (by exact hx) (wp_popS (wp_seqI (fun ys s3 => s3.ffi = s.ffi ∧ ∃ r k' ty2 mp2, ys = [r, k', t, I.N a, I.N a, I.N hd, ep, nw mp2, sp, I.N hd, e] ∧
       NewR hctx hD hX slot' S T Sx nn v0 b ty s I fs ii l ty' s2.mem sp a r ty2 s3.mem mp2) ?_ ?_)))
     · refine wp_ite (fun q1 => ?_) fun q1 => ?_
       · -- a variable
@@ -257,8 +256,8 @@ theorem args1_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot' S Lp R
         refine ⟨hA3.v, hl3, fun _ _ => rfl, _, hr.resolve_left q0, fun env _ => ?_⟩
         rw [b5, nw_toNat c3]; exact NM.clo_bvar i _ _
       refine wp_seqS (wp_ite (fun _ => wp_pure stay) fun q8 => wp_pure ?_)
-      refine wp_seqI (fun ys s3 => s3 = s2 ∧ ∃ r, ys = [r, x, t, I.N a <<< (4 : Nat), I.N a, I.N hd <<< (4 : Nat), ep, nw mp, sp, I.N hd, e] ∧ (r = 0 ∨ NewR hctx hD hX slot' S T Sx nn v0 b ty s I fs ii l ty' s2.mem sp a r ty' s2.mem mp)) ?_ ?_
-      · have plain := (⟨rfl, 0, rfl, .inl rfl⟩ : s2 = s2 ∧ ∃ r, [0, x, t, I.N a <<< (4 : Nat), I.N a, I.N hd <<< (4 : Nat), ep, nw mp, sp, I.N hd, e] = [r, x, t, I.N a <<< (4 : Nat), I.N a, I.N hd <<< (4 : Nat), ep, nw mp, sp, I.N hd, e] ∧
+      refine wp_seqI (fun ys s3 => s3 = s2 ∧ ∃ r, ys = [r, x, t, I.N a, I.N a, I.N hd, ep, nw mp, sp, I.N hd, e] ∧ (r = 0 ∨ NewR hctx hD hX slot' S T Sx nn v0 b ty s I fs ii l ty' s2.mem sp a r ty' s2.mem mp)) ?_ ?_
+      · have plain := (⟨rfl, 0, rfl, .inl rfl⟩ : s2 = s2 ∧ ∃ r, [0, x, t, I.N a, I.N a, I.N hd, ep, nw mp, sp, I.N hd, e] = [r, x, t, I.N a, I.N a, I.N hd, ep, nw mp, sp, I.N hd, e] ∧
           (r = 0 ∨ NewR hctx hD hX slot' S T Sx nn v0 b ty s I fs ii l ty' s2.mem sp a r ty' s2.mem mp))
         refine wp_ite (fun q3 => ?_) fun _ => wp_pure plain
         obtain ⟨c, ls, rfl⟩ := t3 q3
@@ -273,7 +272,7 @@ theorem args1_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot' S Lp R
       rintro ys s3 ⟨rfl, r, rfl, hr⟩
       refine wp_ite (fun q0 => ?_) fun q0 => wp_pure ⟨hf, r, x, ty', mp, rfl, hr.resolve_left q0⟩
       obtain ⟨w, fl, m1, m2, m3⟩ := hA.v.mask has
-      refine wp_ev (by exact m1) (wp_popS (wp_seqI (fun ys s4 => s4 = s3 ∧ ∃ cl : W, ys = [cl, r, x, t, I.N a <<< (4 : Nat), I.N a, I.N hd <<< (4 : Nat), ep, nw mp, sp, I.N hd, e] ∧ (cl = 0 ∨ ClosedN fs a)) ?_ ?_))
+      refine wp_ev (by exact m1) (wp_popS (wp_seqI (fun ys s4 => s4 = s3 ∧ ∃ cl : W, ys = [cl, r, x, t, I.N a, I.N a, I.N hd, ep, nw mp, sp, I.N hd, e] ∧ (cl = 0 ∨ ClosedN fs a)) ?_ ?_))
       · refine wp_ite (fun q1 => wp_ev (by exact m2) (wp_ite (fun q2 => wp_pure ⟨rfl, 1, rfl, .inr (m3 q1 q2)⟩) fun _ => wp_pure ⟨rfl, 0, rfl, .inl rfl⟩)) fun _ => wp_pure ⟨rfl, 0, rfl, .inl rfl⟩
       rintro ys s4 ⟨rfl, cl, rfl, hcl⟩
       have eMA : (265214230528 : W) + nw mp <<< (3 : Nat) = MA mp 0 := MA_zero (by omega)
@@ -290,11 +289,11 @@ theorem args1_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot' S Lp R
         have hep : ld64 C s4.mem MEPc = some ep := by
           unfold ld64 at epc ⊢; rw [hA.fr _ (by unfold ArgA AreaT; omega)]; exact epc
         obtain ⟨u, u1, u2⟩ := hA.v.nb H (ii := ii) (l := l) has hc hj hNj hep
-        refine wp_ev (a := u) (by show ld64 C s4.mem ((269509197824 : W) + (I.N a &&& 268435455) <<< (3 : Nat)) = _; rw [hnb]; exact u1) (wp_ite (fun q2 => ?_) fun _ => ?_)
+        refine wp_ev (a := u) (by show ld64 C s4.mem ((269509197824 : W) + (I.N a >>> (1 : Nat) &&& 1073741816)) = _; rw [hnb]; exact u1) (wp_ite (fun q2 => ?_) fun _ => ?_)
         · obtain ⟨ty2, g1, g2, g3⟩ := u2 q2
           exact wp_pure ⟨hf, u ^^^ ep, x, ty2, mp, rfl, g2, g1, fun _ _ => rfl, _, g3, .refl _ _⟩
         · obtain ⟨d0, d2, d3, ty2, hN⟩ := hA.closed H hcap has hc hj hNj hep
-          refine wp_st64 (by show C.dom ((269509197824 : W) + (I.N a &&& 268435455) <<< (3 : Nat)) = true; rw [hnb]; exact d3) (wp_st64 (by show C.dom ((265214230528 : W) + nw mp <<< (3 : Nat)) = true; rw [eMA]; exact d0)
+          refine wp_st64 (by show C.dom ((269509197824 : W) + (I.N a >>> (1 : Nat) &&& 1073741816)) = true; rw [hnb]; exact d3) (wp_st64 (by show C.dom ((265214230528 : W) + nw mp <<< (3 : Nat)) = true; rw [eMA]; exact d0)
             (wp_st64 (by show C.dom ((265214230528 : W) + nw mp <<< (3 : Nat) + 8) = true; rw [eMA, MA8 (by omega)]; exact d2) (wp_pure ?_)))
           simp only [List.set_cons_zero, List.set_cons_succ, List.getD_cons_zero, List.getD_cons_succ, eMA, MA8 (show mp < 2 ^ 29 by omega), eP2, ecr, hnb]
           exact ⟨hf, cref mp, x, ty2, mp + 2, rfl, hN⟩
@@ -340,14 +339,12 @@ theorem ArgsR.after {ty1 : Gh} {w : W} {s' : St σ} (h1 : MStep (lvlSvc hctx hD 
   obtain ⟨ty', sp, hd, vs, as, h2, h3, h4, h5⟩ := h
   exact ⟨ty', sp, hd, vs, as, h2, h3, h1.trans h4 (Nat.le_refl _), h5⟩
 
-theorem xor30 {w : W} {j : Nat} (hj : j < 2 ^ 27) (hw : w.toNat = 2 ^ 30 + j) : w ^^^ 3221225472 = BitVec.ofNat 64 (2 ^ 31 + j) := by
+/-- The node of a packed word. -/
+theorem unpack {w : W} {j : Nat} (hj : j < 2 ^ 27) (hw : w.toNat = 2 ^ 30 + j) : (2147483648 : W) ||| (w &&& 134217727) <<< (4 : Nat) = BitVec.ofNat 64 (2 ^ 31 + 16 * j) := by
   apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_xor, hw, show (3221225472 : W).toNat = 3 * 2 ^ 30 from rfl, BitVec.toNat_ofNat]
-  have h1 : ((2 ^ 30 + j) ^^^ (3 * 2 ^ 30)) / 2 ^ 30 = 2 := by
-    rw [Nat.xor_div_two_pow, show (2 ^ 30 + j) / 2 ^ 30 = 1 by omega, show (3 * 2 ^ 30) / 2 ^ 30 = 3 by omega]; rfl
-  have h2 : ((2 ^ 30 + j) ^^^ (3 * 2 ^ 30)) % 2 ^ 30 = j := by
-    rw [Nat.xor_mod_two_pow, show (2 ^ 30 + j) % 2 ^ 30 = j by omega, show (3 * 2 ^ 30) % 2 ^ 30 = 0 by omega, Nat.xor_zero]
-  omega
+  have e : (w &&& 134217727).toNat = j := by
+    rw [BitVec.toNat_and, hw, show (134217727 : W).toNat = 2 ^ 27 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]; omega
+  rw [BitVec.toNat_or, BitVec.toNat_shiftLeft, e, Nat.shiftLeft_eq, show (2147483648 : W).toNat = 2 ^ 31 * 1 from rfl, Nat.mod_eq_of_lt (by omega), ← Nat.two_pow_add_eq_or_of_lt (by omega), BitVec.toNat_ofNat]; omega
 
 theorem tpA_plus (t d : Nat) : tpA t + BitVec.ofNat 64 (4 * d) = tpA (t + d) := by
   unfold tpA; rw [← BitVec.ofNat_add]; congr 1; omega
@@ -369,8 +366,8 @@ theorem args_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot' S Lp Rl
       wp ((Nm.l_m_args1 C (I.N n) e).call (fun w => PM.pure (SR.retv w)) PM.throw) (retQ (ArgsR hctx hD hX slot' S T Sx nn v0 b ty s.mem s.ffi I fs n ii l ws)) X s1 := fun s1 ty1 q =>
     wp_call ((args1_wp (v0 := v0) Sx H q.pre.dec hn (he.up q.pm hwf) (hS.keep ht.al q.keep (Nat.le_refl _))).imp (fun w s2 r => wp_pure (ArgsR.after q r)) fun _ _ _ x => wp_throw x)
   obtain ⟨jn, hjn, hNn, -⟩ := H.node h.pre hn
-  have enn : (I.N n).toNat = 2 ^ 31 + jn := by rw [hNn, BitVec.toNat_ofNat]; omega
-  have eti : (272193552384 : W) + (I.N n &&& 134217727) <<< (2 : Nat) = tiA jn := by rw [tiA_node (by omega) (by omega), enn, Nat.add_sub_cancel_left]
+  have enn : (I.N n).toNat = 2 ^ 31 + 16 * jn := by rw [hNn, BitVec.toNat_ofNat]; omega
+  have eti : (272193552384 : W) + (I.N n >>> (2 : Nat) &&& 536870908) = tiA jn := tiA_node hjn hNn
   obtain ⟨w0, top, g1, g2, g3⟩ := H.list h.pre hW hn
   unfold Nm.l_m_args
   show wp (Nm.s_m_args C _ _).1 _ _ _
@@ -467,7 +464,7 @@ theorem args_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot' S Lp Rl
     have hcap' : mp' < 520093696 := by omega
     have hab : absN fs.atoms fs.nodes a = absNRow fs.atoms (absN fs.atoms fs.nodes) er.row := NM.L2.absN_eq (hwf.nodes.kids a er er1) er1
     obtain ⟨ja, hja, hNa, hnb⟩ := H.node hA.v.pre has
-    have ena : (I.N a).toNat = 2 ^ 31 + ja := by rw [hNa, BitVec.toNat_ofNat]; omega
+    have ena : (I.N a).toNat = 2 ^ 31 + 16 * ja := by rw [hNa, BitVec.toNat_ofNat]; omega
     have eMA : (265214230528 : W) + nw mp' <<< (3 : Nat) = MA mp' 0 := MA_zero (by omega)
     have eP2 : nw mp' + 2 = nw (mp' + 2) := by apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_add, nw_toNat (by omega), nw_toNat (by omega), show (2 : W).toNat = 2 from rfl]; omega
     have ecr : nw mp' ||| 1073741824 = cref mp' := cref_or (by omega)
@@ -485,7 +482,7 @@ theorem args_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot' S Lp Rl
       · -- a variable
         have q1 : w.toNat < 2 ^ 30 := q1
         obtain ⟨i, x1, x2, x3⟩ : ∃ i, er.row = .bvar i ∧ i < 2 ^ 30 ∧ w = nw i := by
-          rcases er2 with x | ⟨-, -, x⟩ | ⟨-, x⟩ | ⟨c, -, x0, x⟩
+          rcases er2 with x | ⟨-, -, x⟩ | ⟨-, xn, x⟩ | ⟨c, -, x0, x⟩
           · exact x
           all_goals exfalso; have := congrArg BitVec.toNat x; first | (rw [BitVec.toNat_ofNat] at this; omega) | omega
         obtain ⟨ty3, ep3, sh3, hl3, hA3, hW3⟩ := hA.view H
@@ -502,7 +499,7 @@ theorem args_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot' S Lp Rl
         · -- a cell under the environment
           have q3 : 2 ^ 31 ≤ w.toNat := q3
           obtain rfl : w = I.N a := by
-            rcases er2 with ⟨i, -, x1, x⟩ | ⟨-, -, x⟩ | ⟨-, x⟩ | ⟨c, -, x0, x⟩
+            rcases er2 with ⟨i, -, x1, x⟩ | ⟨-, -, x⟩ | ⟨-, xn, x⟩ | ⟨c, -, x0, x⟩
             · exfalso; rw [x, nw_toNat (by omega)] at q3; omega
             · exfalso; rw [x, BitVec.toNat_ofNat] at q3; omega
             · exact x
@@ -514,16 +511,17 @@ theorem args_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot' S Lp Rl
         · -- a closed node
           have q3 : w.toNat < 2 ^ 31 := Nat.lt_of_not_le q3
           obtain ⟨hc, hw1⟩ : ClosedN fs a ∧ w.toNat = 2 ^ 30 + ja := by
-            rcases er2 with ⟨i, -, x1, x⟩ | ⟨-, x1, x⟩ | ⟨-, x⟩ | ⟨c, -, x0, x⟩
+            rcases er2 with ⟨i, -, x1, x⟩ | ⟨-, x1, x⟩ | ⟨-, xn, x⟩ | ⟨c, -, x0, x⟩
             · exfalso; rw [x, nw_toNat (by omega)] at q1; omega
             · exact ⟨x1, by rw [x, BitVec.toNat_ofNat, ena]; omega⟩
             · exfalso; rw [x] at q3; omega
             · exfalso; rw [x, BitVec.toNat_ofNat] at q2; omega
-          have ewn : w ^^^ 3221225472 = I.N a := (xor30 hja hw1).trans hNa.symm
+          have ewn : (2147483648 : W) ||| (w &&& 134217727) <<< (4 : Nat) = I.N a := (unpack hja hw1).trans hNa.symm
           have ewb : (269509197824 : W) + (w &&& 268435455) <<< (3 : Nat) = nbA ja := by
-            rw [← hnb]; congr 2
             apply BitVec.eq_of_toNat_eq
-            rw [BitVec.toNat_and, BitVec.toNat_and, show (268435455 : W).toNat = 2 ^ 28 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, Nat.and_two_pow_sub_one_eq_mod, hw1, ena]; omega
+            have e : ((w &&& 268435455) <<< (3 : Nat)).toNat = 8 * ja := by
+              rw [BitVec.toNat_shiftLeft, BitVec.toNat_and, hw1, show (268435455 : W).toNat = 2 ^ 28 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, Nat.shiftLeft_eq]; omega
+            rw [nbA_nat (by omega), BitVec.toNat_add, e, show (269509197824 : W).toNat = 269509197824 from rfl]; omega
           have hep : ld64 C s3.mem MEPc = some ep1 := by
             have epc := hW1.epc
             unfold ld64 at epc ⊢; rw [hA.fr _ (by unfold ArgA AreaT; omega)]; exact epc
@@ -539,7 +537,7 @@ theorem args_wp (Sx : Nat → NM.L2.Steps) (H : McE C X hctx hD hX slot' S Lp Rl
       · -- a constant
         have q2 : 3 * 2 ^ 30 ≤ w.toNat := Nat.le_of_not_lt q2
         obtain ⟨c, x1, x2, x3⟩ : ∃ c, er.row = .const c 0 ∧ c < 2 ^ 27 ∧ w.toNat = 3 * 2 ^ 30 + c := by
-          rcases er2 with ⟨i, -, x1, x⟩ | ⟨-, x1, x⟩ | ⟨-, x⟩ | ⟨c, x1, x0, x⟩
+          rcases er2 with ⟨i, -, x1, x⟩ | ⟨-, x1, x⟩ | ⟨-, xn, x⟩ | ⟨c, x1, x0, x⟩
           · exfalso; rw [x, nw_toNat (by omega)] at q1; omega
           · exfalso; rw [x, BitVec.toNat_ofNat] at q2; omega
           · exfalso; rw [x] at q2; omega

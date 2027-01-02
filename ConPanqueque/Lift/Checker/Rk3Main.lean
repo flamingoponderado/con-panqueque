@@ -139,7 +139,7 @@ theorem RdI.dens (h : RdI R S l st p s slot B P nn ty I fs NE NL) (n : Nat) (hn 
   have h' := h.inv
   obtain ⟨cnt, ps, k, Q, sl, hn', rfl, hM⟩ := h'.ndm
   obtain ⟨cells, hp, -⟩ := h'.pre.far
-  exact ⟨by have := h'.hi n hn; have := h'.bB; omega, den_of_rep R.hA hp.evm.nod h'.wf.nodes (B := 2 ^ 31 + cnt) (fun n hn => ⟨by have := h'.hi n hn; have := h'.bB; omega, h'.hi n hn⟩) h'.mono n hn⟩
+  exact ⟨by have := h'.hi n hn; have := h'.bB; omega, den_of_rep R.hA hp.evm.nod h'.wf.nodes (B := 2 ^ 31 + 16 * cnt) (fun n hn => ⟨by have := h'.hi n hn; have := h'.bB; omega, h'.hi n hn⟩) h'.mono n hn⟩
 end
 
 /-- **The end of `rk_main`.** -/

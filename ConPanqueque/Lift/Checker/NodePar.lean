@@ -45,7 +45,7 @@ theorem ad4_lt {p : W} {i n : Nat} (h : p.toNat + 4 * n < 2 ^ 64) (hi : i ≤ n)
 def nms (A : Atoms) (L : List W) : List Name := L.map fun w => A.name w.toNat
 
 /-- **The parameter sets of the nodes.** -/
-def ParC (C : Ctx) (m : W → W) (A : Atoms) (B : Nat) : Prop := ∀ N t, Den C m A B N t → ∃ v, ld32 C m (110595407872 + N <<< (2 : Nat)) = some v ∧ v.toNat < 2 ^ 16 ∧
+def ParC (C : Ctx) (m : W → W) (A : Atoms) (B : Nat) : Prop := ∀ N t, Den C m A B N t → ∃ v, ld32 C m (118648471552 + N >>> (2 : Nat)) = some v ∧ v.toNat < 2 ^ 16 ∧
   (v = 0 → t.allLevelParamsDefined [] = true) ∧
   (v ≠ 0 → ∃ o n L, ld32 C m (123480309760 + v <<< (3 : Nat)) = some o ∧ ld32 C m (123480309760 + v <<< (3 : Nat) + 4) = some n ∧ n.toNat = L.length ∧ o.toNat + n.toNat ≤ 268173312 ∧
     IdA C m (123481358336 + o <<< (2 : Nat)) L ∧ t.allLevelParamsDefined (nms A L) = true)

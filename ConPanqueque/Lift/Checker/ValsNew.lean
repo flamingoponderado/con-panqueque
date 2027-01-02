@@ -18,17 +18,17 @@ open ConPanqueque.Lift.Memo (M IdxAt Two Buf Apart ZeroFrom slot4 cell tag_eq ta
 variable {σ : Type}
 
 def SPP : W := 68719477776
-def TYB : W := 312995741696
+def TYB : W := 312458870784
 def auxV (i : W) : W := i <<< (4 : Nat)
 def tyA (i : W) : W := TYB + i <<< (2 : Nat)
 
-theorem rowV_toNat {i : W} (h : i.toNat < 2 ^ 28) : (rowV i).toNat = 32 * i.toNat := by
+theorem rowV_toNat {i : W} (h : i.toNat < 402653184) : (rowV i).toNat = 32 * i.toNat := by
   simp only [rowV, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
-theorem auxV_toNat {i : W} (h : i.toNat < 2 ^ 28) : (auxV i).toNat = 16 * i.toNat := by
+theorem auxV_toNat {i : W} (h : i.toNat < 402653184) : (auxV i).toNat = 16 * i.toNat := by
   simp only [auxV, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
-theorem tyA_toNat {i : W} (h : i.toNat < 2 ^ 28) :
-    (tyA i).toNat = 312995741696 + 4 * i.toNat := by
-  have : TYB.toNat = 312995741696 := rfl
+theorem tyA_toNat {i : W} (h : i.toNat < 402653184) :
+    (tyA i).toNat = 312458870784 + 4 * i.toNat := by
+  have : TYB.toNat = 312458870784 := rfl
   simp only [tyA, BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, this]; omega
 
 theorem ld8_congr {C : Ctx} {m m' : W → W} {a : W} (e : m' (align8 a) = m (align8 a)) :
@@ -36,8 +36,8 @@ theorem ld8_congr {C : Ctx} {m m' : W → W} {a : W} (e : m' (align8 a) = m (ali
 
 /-- A row depends on its first three words and on its arguments. -/
 theorem RowAt.frame {C : Ctx} {m m' : W → W} {sp sp' : Nat} {i : W} {k : VKey}
-    (h : RowAt C m sp i k) (hi : i.toNat < 2 ^ 28) (hsp : sp ≤ sp') (hsp1 : sp ≤ 2 ^ 29)
-    (hs : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * sp →
+    (h : RowAt C m sp i k) (hi : i.toNat < 402653184) (hsp : sp ≤ sp') (hsp1 : sp ≤ 1879048192)
+    (hs : ∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * sp →
       ld32 C m' a = ld32 C m a)
     (hr : ∀ a : W, 32 * i.toNat ≤ a.toNat → a.toNat < 32 * i.toNat + 24 → m' a = m a) :
     RowAt C m' sp' i k := by
@@ -90,17 +90,17 @@ def ValSt.push (S : ValSt) (k : VKey) (sp : Nat) : ValSt :=
 
 /-- A slot area is away from the rows, the counters and the type column. -/
 structure LayV (b : W) (cap : Nat) : Prop where
-  hi : 2 ^ 33 ≤ b.toNat
+  hi : 12884901888 ≤ b.toNat
   vn : Apart b.toNat (4 * 2 ^ cap) 68719477768 16
   ty : Apart b.toNat (4 * 2 ^ cap) (312995741696 + 2 ^ 29) (2 ^ 29)
   /-- it is in the area of the index, which has room for two -/
   win : cap = 28 ∧ 181732900864 ≤ b.toNat ∧ b.toNat ≤ 181732900864 + 2 ^ 30
 
 structure DomV (C : Ctx) : Prop where
-  lo : ∀ a : W, a.toNat % 8 = 0 → 2 ^ 31 ≤ a.toNat → a.toNat < 2 ^ 33 → C.dom a = true
+  lo : ∀ a : W, a.toNat % 8 = 0 → 2 ^ 32 ≤ a.toNat → a.toNat < 12884901888 → C.dom a = true
   vn : C.dom VN = true
   spp : C.dom SPP = true
-  pool : ∀ a : W, a.toNat % 8 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 2 ^ 31 → C.dom a = true
+  pool : ∀ a : W, a.toNat % 8 = 0 → 6442450944 ≤ a.toNat → a.toNat < 7516192768 → C.dom a = true
   ty : ∀ a : W, a.toNat % 8 = 0 → 312995741696 + 2 ^ 29 ≤ a.toNat →
     a.toNat < 312995741696 + 2 ^ 30 → C.dom a = true
 
@@ -112,20 +112,20 @@ structure ValRep (C : Ctx) (m : W → W) (S : ValSt) : Prop where
   idx : IdxAt C m VT S.b S.bits (encV S.key) S.slots
   inv : OA.Inv S.key (homeV S.bits) S.slots
   nxt : m VN = BitVec.ofNat 64 S.n
-  n0 : 2 ^ 27 < S.n
-  n1 : S.n < 2 ^ 28
+  n0 : 2 ^ 28 < S.n
+  n1 : S.n < 402653184
   spw : m SPP = BitVec.ofNat 64 S.sp
-  sp0 : 2 ^ 28 ≤ S.sp
-  sp1 : S.sp ≤ 2 ^ 29
-  cnt : m (VT + 24) = BitVec.ofNat 64 (S.n - 2 ^ 27 - 1)
-  room : OA.load S.slots = S.n - 2 ^ 27 - 1
-  ids : ∀ i : W, (∃ j : Nat, S.slots[j]? = some (some i)) ↔ 2 ^ 27 < i.toNat ∧ i.toNat < S.n
-  rows : ∀ i : W, 2 ^ 27 < i.toNat → i.toNat < S.n → RowAt C m S.sp i (S.key i)
+  sp0 : 1610612736 ≤ S.sp
+  sp1 : S.sp ≤ 1879048192
+  cnt : m (VT + 24) = BitVec.ofNat 64 (S.n - 2 ^ 28 - 1)
+  room : OA.load S.slots = S.n - 2 ^ 28 - 1
+  ids : ∀ i : W, (∃ j : Nat, S.slots[j]? = some (some i)) ↔ 2 ^ 28 < i.toNat ∧ i.toNat < S.n
+  rows : ∀ i : W, 2 ^ 28 < i.toNat → i.toNat < S.n → RowAt C m S.sp i (S.key i)
 
 /-- The store is in the form the lookup reads. -/
 theorem ValRep.toIdx {C : Ctx} {m : W → W} {S : ValSt} (h : ValRep C m S) :
     ValIdx C m S.sp S.b S.bits S.slots S.key := by
-  have h0 : V0.toNat = 2 ^ 27 := rfl
+  have h0 : V0.toNat = 2 ^ 28 := rfl
   have h1 := h.n1
   refine ⟨h.idx, h.inv, fun j i hj => ?_, fun j i hj => ?_⟩ <;>
     obtain ⟨i1, i2⟩ := (h.ids i).mp ⟨j, hj⟩
@@ -137,7 +137,7 @@ def Post (n : Nat) (b : W) (bits : Nat) (a : W) : Prop :=
   a = VN ∨ a = VT + 24 ∨ (16 * n ≤ a.toNat ∧ a.toNat < 16 * n + 16) ∨ a = align8 (tyA (BitVec.ofNat 64 n)) ∨
     (b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + 4 * 2 ^ bits)
 
-theorem encV_lo {key : W → VKey} {i : W} (h1 : V0.toNat ≤ i.toNat) (h2 : i.toNat < 2 ^ 28) :
+theorem encV_lo {key : W → VKey} {i : W} (h1 : V0.toNat ≤ i.toNat) (h2 : i.toNat < 402653184) :
     lo32 (encV key i) = encV key i := by
   apply lo32_small
   rw [encV, BitVec.toNat_or, BitVec.toNat_and]
@@ -145,12 +145,12 @@ theorem encV_lo {key : W → VKey} {i : W} (h1 : V0.toNat ≤ i.toNat) (h2 : i.t
     (Nat.lt_of_lt_of_le (sub_V0 h1 h2).2 (by decide))
 
 theorem ValRep.push {C : Ctx} {m m3 : W → W} {S : ValSt} (h : ValRep C m S) {k : VKey}
-    {sp j : Nat} (hn : S.n + 1 < 2 ^ 28) (hc : S.n - 2 ^ 27 - 1 < 2 ^ (S.bits - 1))
-    (hsp : S.sp ≤ sp) (hsp1 : sp ≤ 2 ^ 29)
+    {sp j : Nat} (hn : S.n + 1 < 402653184) (hc : S.n - 2 ^ 28 - 1 < 2 ^ (S.bits - 1))
+    (hsp : S.sp ≤ sp) (hsp1 : sp ≤ 1879048192)
     (hp : OA.probe S.key S.slots (homeV S.bits k) k S.slots.length 0 = some (j, none))
     (e3 : ∀ a : W, a ≠ SPP → (a.toNat < 32 * S.n ∨ 32 * S.n + 32 ≤ a.toNat) →
-      (a.toNat < 2 ^ 30 ∨ 2 ^ 31 ≤ a.toNat) → m3 a = m a)
-    (s3 : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * S.sp →
+      (a.toNat < 6442450944 ∨ 7516192768 ≤ a.toNat) → m3 a = m a)
+    (s3 : ∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * S.sp →
       ld32 C m3 a = ld32 C m a)
     (hspw : m3 SPP = BitVec.ofNat 64 sp) (hrow : RowAt C m3 sp (BitVec.ofNat 64 S.n) k) :
     ∃ m4 m5 m6 m7 m8 m9, st64 C m3 (auxV (BitVec.ofNat 64 S.n)) 0 = some m4 ∧
@@ -158,8 +158,8 @@ theorem ValRep.push {C : Ctx} {m m3 : W → W} {S : ValSt} (h : ValRep C m S) {k
       st32 C m5 (tyA (BitVec.ofNat 64 S.n)) 0 = some m6 ∧
       st64 C m6 VN (BitVec.ofNat 64 S.n + 1) = some m7 ∧
       st32 C m7 (slot4 S.b j) ((k.hash &&& M) ||| (BitVec.ofNat 64 S.n - V0)) = some m8 ∧
-      ld64 C m8 (VT + 24) = some (BitVec.ofNat 64 (S.n - 2 ^ 27 - 1)) ∧
-      st64 C m8 (VT + 24) (BitVec.ofNat 64 (S.n - 2 ^ 27 - 1) + 1) = some m9 ∧
+      ld64 C m8 (VT + 24) = some (BitVec.ofNat 64 (S.n - 2 ^ 28 - 1)) ∧
+      st64 C m8 (VT + 24) (BitVec.ofNat 64 (S.n - 2 ^ 28 - 1) + 1) = some m9 ∧
       ValRep C m9 (S.push k sp) ∧
       m9 (auxV (BitVec.ofNat 64 S.n)) = 0 ∧ m9 (auxV (BitVec.ofNat 64 S.n) + 8) = 0 ∧
       ld32 C m9 (tyA (BitVec.ofNat 64 S.n)) = some 0 ∧
@@ -168,7 +168,7 @@ theorem ValRep.push {C : Ctx} {m m3 : W → W} {S : ValSt} (h : ValRep C m S) {k
         ld32 C m9 a = ld32 C m3 a) ∧
       ∀ a, ¬ Post S.n S.b S.bits a → m9 a = m3 a := by
   have h1w : (1 : W).toNat = 1 := rfl
-  have v0 : V0.toNat = 2 ^ 27 := rfl
+  have v0 : V0.toNat = 2 ^ 28 := rfl
   have eVT : VT.toNat = 68719481216 := rfl
   have eVT24 : (VT + 24).toNat = 68719481240 := rfl
   have eVN : VN.toNat = 68719477768 := rfl
@@ -228,7 +228,7 @@ theorem ValRep.push {C : Ctx} {m m3 : W → W} {S : ValSt} (h : ValRep C m S) {k
       m7 a = m3 a := fun a n1 n2 n3 n4 => by
     rw [f7 a n1, f6 a n4, f5 a (ne_of_toNat (by omega)), f4 a (ne_of_toNat (by omega))]
   -- above the rows, and away from the counters and the type column
-  have hi7 : ∀ a : W, 2 ^ 33 ≤ a.toNat → a ≠ VN → a ≠ SPP →
+  have hi7 : ∀ a : W, 12884901888 ≤ a.toNat → a ≠ VN → a ≠ SPP →
       (a.toNat < 312995741696 + 2 ^ 29 ∨ 312995741696 + 2 ^ 30 ≤ a.toNat) → m7 a = m a :=
     fun a n1 n2 n3 n4 => by
       rw [old7 a n2 (by omega) (by omega) (ne_of_toNat (by omega)), e3 a n3 (by omega) (by omega)]
@@ -248,10 +248,10 @@ theorem ValRep.push {C : Ctx} {m m3 : W → W} {S : ValSt} (h : ValRep C m S) {k
   have hen : encV (updK S.key i k) i = (k.hash &&& M) ||| (i - V0) := by rw [encV, hki]
   rw [hen] at e8
   have d24 : C.dom (VT + 24) = true := h.two.d_dom _ (by decide) (by decide) (by decide)
-  have c8 : m8 (VT + 24) = BitVec.ofNat 64 (S.n - 2 ^ 27 - 1) := by
+  have c8 : m8 (VT + 24) = BitVec.ofNat 64 (S.n - 2 ^ 28 - 1) := by
     rw [f8 _ (ne_of_toNat (by omega)), hi7 _ (by decide) (by decide) (by decide) (by decide), h.cnt]
   obtain ⟨m9, e9, w9, -, f9⟩ := st64_frame (C := C) (m := m8)
-    (BitVec.ofNat 64 (S.n - 2 ^ 27 - 1) + 1) d24
+    (BitVec.ofNat 64 (S.n - 2 ^ 28 - 1) + 1) d24
   have old9 : ∀ a : W, a ≠ VT + 24 → a ≠ align8 (slot4 S.b j) → m9 a = m7 a := fun a n1 n2 => by
     rw [f9 a n1, f8 a n2]
   have rest : ∀ a, ¬ (a = VN ∨ a = VT + 24 ∨ (16 * S.n ≤ a.toNat ∧ a.toNat < 16 * S.n + 16) ∨
@@ -265,16 +265,16 @@ theorem ValRep.push {C : Ctx} {m m3 : W → W} {S : ValSt} (h : ValRep C m S) {k
       fun e => hna (.inr (.inr (.inr (.inr e))))
     rw [old9 a n2 (ne_of_toNat (by omega)), old7 a n1 (by omega) (by omega) n4]
   -- below the slots everything but the aux words is as after the row was written
-  have low9 : ∀ a : W, 2 ^ 32 ≤ a.toNat ∨ a.toNat < 2 ^ 31 → a.toNat < 2 ^ 33 → m9 a = m3 a :=
+  have low9 : ∀ a : W, 6442450944 ≤ a.toNat ∨ a.toNat < 2 ^ 32 → a.toNat < 12884901888 → m9 a = m3 a :=
     fun a n1 n2 => rest a (by
       rintro (rfl | rfl | ⟨c1, c2⟩ | rfl | ⟨c1, c2⟩) <;> omega)
-  have top9 : ∀ a : W, 2 ^ 33 ≤ a.toNat → a ≠ VN → a ≠ SPP → a ≠ VT + 24 →
+  have top9 : ∀ a : W, 12884901888 ≤ a.toNat → a ≠ VN → a ≠ SPP → a ≠ VT + 24 →
       (a.toNat < 312995741696 + 2 ^ 29 ∨ 312995741696 + 2 ^ 30 ≤ a.toNat) →
       (a.toNat < S.b.toNat ∨ S.b.toNat + 4 * 2 ^ S.bits ≤ a.toNat) → m9 a = m a :=
     fun a n1 n2 n3 n4 n5 n6 => by
       rw [old9 a n4 (ne_of_toNat (by omega)), hi7 a n1 n2 n3 n5]
-  have ld9 : ∀ a : W, a.toNat % 4 = 0 → a.toNat < 2 ^ 31 → ld32 C m9 a = ld32 C m3 a :=
-    fun a n1 n2 => ld32_congr n1 (low9 _ (by rw [align8_toNat]; omega) (by rw [align8_toNat]; omega))
+  have ld9 : ∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 7516192768 → ld32 C m9 a = ld32 C m3 a :=
+    fun a n1 n0 n2 => ld32_congr n1 (low9 _ (by rw [align8_toNat]; omega) (by rw [align8_toNat]; omega))
   refine ⟨m4, m5, m6, m7, m8, m9, e4, e5, e6, e7, e8, by rw [ld64, ite_eq_left d24, c8], e9,
     ?_, ?_, ?_, ?_, fun a n1 n2 n3 n4 => ?_, rest⟩
   · refine {
@@ -293,7 +293,7 @@ theorem ValRep.push {C : Ctx} {m m3 : W → W} {S : ValSt} (h : ValRep C m S) {k
       cnt := ?_
       room := ?_
       ids := fun x => ?_
-      rows := fun x (x1 : 2 ^ 27 < x.toNat) (x2 : x.toNat < S.n + 1) => ?_ }
+      rows := fun x (x1 : 2 ^ 28 < x.toNat) (x2 : x.toNat < S.n + 1) => ?_ }
     · refine h.two.frame (fun a a1 a2 a3 => ?_) (fun a a1 a2 => ?_) (fun a a1 a2 => ?_)
       · rw [eVT] at a1 a2 a3
         exact top9 a (by omega) (ne_of_toNat (by omega)) (ne_of_toNat (by omega))
@@ -315,13 +315,13 @@ theorem ValRep.push {C : Ctx} {m m3 : W → W} {S : ValSt} (h : ValRep C m S) {k
     · show m9 SPP = BitVec.ofNat 64 sp
       rw [old9 _ (by decide) (ne_of_toNat (by omega)), old7 _ (by decide) (by omega) (by omega)
         (ne_of_toNat (by omega)), hspw]
-    · show m9 (VT + 24) = BitVec.ofNat 64 (S.n + 1 - 2 ^ 27 - 1)
+    · show m9 (VT + 24) = BitVec.ofNat 64 (S.n + 1 - 2 ^ 28 - 1)
       rw [w9]
       exact BitVec.eq_of_toNat_eq (by
         rw [BitVec.toNat_add, BitVec.toNat_ofNat, h1w, BitVec.toNat_ofNat]; omega)
-    · show OA.load (OA.put _ _ _ _) = S.n + 1 - 2 ^ 27 - 1
+    · show OA.load (OA.put _ _ _ _) = S.n + 1 - 2 ^ 28 - 1
       rw [hput, OA.load_set_none _ _ hj, h.room]; omega
-    · show (∃ j : Nat, (OA.put _ _ _ _)[j]? = some (some x)) ↔ 2 ^ 27 < x.toNat ∧ x.toNat < S.n + 1
+    · show (∃ j : Nat, (OA.put _ _ _ _)[j]? = some (some x)) ↔ 2 ^ 28 < x.toNat ∧ x.toNat < S.n + 1
       rw [hmem x, hki]
       constructor
       · rintro (rfl | ⟨-, hx⟩)
@@ -336,13 +336,13 @@ theorem ValRep.push {C : Ctx} {m m3 : W → W} {S : ValSt} (h : ValRep C m S) {k
       by_cases hx : x = i
       · subst hx
         rw [hki]
-        exact hrow.frame (by omega) (Nat.le_refl _) hsp1 (fun a b1 b2 b3 => ld9 a b1 (by omega))
+        exact hrow.frame (by omega) (Nat.le_refl _) hsp1 (fun a b1 b2 b3 => ld9 a b1 b2 (by omega))
           (fun a b1 b2 => low9 a (by omega) (by omega))
       · have hx' : x.toNat ≠ i.toNat := fun e => hx (BitVec.eq_of_toNat_eq e)
         simp only [updK, hx, ite_false]
         have h1 := h.sp1
         exact (h.rows x x1 (by omega)).frame (by omega) hsp h1
-          (fun a b1 b2 b3 => (ld9 a b1 (by omega)).trans (s3 a b1 b2 b3))
+          (fun a b1 b2 b3 => (ld9 a b1 b2 (by omega)).trans (s3 a b1 b2 b3))
           (fun a b1 b2 => (low9 a (by omega) (by omega)).trans
             (e3 a (ne_of_toNat (by omega)) (by omega) (by omega)))
   · rw [old9 _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)), f7 _ (ne_of_toNat (by omega)),

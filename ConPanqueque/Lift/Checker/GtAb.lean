@@ -60,7 +60,7 @@ theorem absr_closed : ∀ {e : Expr} {d k c : Nat}, e.hasFvar = false → e.abst
   induction e <;> intro d k c h <;> simp_all [Expr.hasFvar, Expr.abstractRange]
 
 /-- The bound on a node and the depth: the depth grows by one where the node goes down. -/
-def capA : Nat := 2 ^ 31 + 2 ^ 27 + 2 ^ 14
+def capA : Nat := 251658240 + 2 ^ 14
 
 theorem mem1 {α : Type} {P : α → Prop} {x : α} {l : List α} (h : P x) (hl : ∀ p ∈ l, P p) : ∀ p ∈ x :: l, P p := fun p hp => by
   rcases List.mem_cons.1 hp with rfl | hp
@@ -99,7 +99,7 @@ instance (priority := low) {R : ∀ (g : State) (s : St σ), Bst G g s → Prop}
 variable {Z : W → Prop} {R : ∀ (g : State) (s : St σ), Bst G g s → Prop} {Q0 : Bst G g s} {P : ConLeche.Model.EnvModel V G.env → Prop} {L : List (W × Expr)} {s' : St σ}
 
 /-- **The row of a node of the list.** -/
-theorem Blt.view {N : W} {t : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) ∈ L) : ∃ (k : Nat) (a b c : W) (Bn : Nat) (A : Atoms) (D : W → Expr → Prop), Row C s'.mem Bn N k a b c ∧ Bn ≤ 2281701376 ∧ k ≤ 13 ∧ View A D N a b c k t ∧ A.name = Q0.fs.atoms.name ∧
+theorem Blt.view {N : W} {t : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) ∈ L) : ∃ (k : Nat) (a b c : W) (Bn : Nat) (A : Atoms) (D : W → Expr → Prop), Row C s'.mem Bn N k a b c ∧ Bn ≤ 4026531840 ∧ k ≤ 13 ∧ View A D N a b c k t ∧ A.name = Q0.fs.atoms.name ∧
     (∀ x T, D x T → Blt V Z R Q0 P ((x, T) :: L) s') ∧ (∀ x T y T', D x T → D y T' → Blt V Z R Q0 P ((x, T) :: (y, T') :: L) s') := by
   obtain ⟨g1, sg, Q, hq, h1, hr, h2⟩ := h
   obtain ⟨k, a, b, c, r, hk, v⟩ := (h2 _ hN).view
@@ -108,20 +108,19 @@ theorem Blt.view {N : W} {t : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) ∈ L
     fun x T y T' hx hy => ⟨g1, sg, Q, hq, h1, hr, mem1 (P := fun p : W × Expr => Q.D p.1 p.2) hx (mem1 (P := fun p : W × Expr => Q.D p.1 p.2) hy h2)⟩⟩
 
 /-- **The flags of a node of the list.** -/
-theorem Blt.flag {N : W} {t : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) ∈ L) : ∃ v, ld8 C s'.mem (N <<< (4 : Nat) + 13) = some v ∧ (v &&& 4 = 0 ↔ t.hasFvar = false) := by
+theorem Blt.flag {N : W} {t : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) ∈ L) : ∃ v, ld8 C s'.mem (N + 13) = some v ∧ (v &&& 4 = 0 ↔ t.hasFvar = false) := by
   obtain ⟨g1, sg, Q, hq, h1, hr, h2⟩ := h
   have hd : Q.D N t := h2 _ hN
   obtain ⟨_, _, _, _, _, _, q⟩ := Q.inv.nd
   obtain ⟨_, _, _, _, r⟩ := hd.row
-  have e := (node_ad r.hi).1
   have lo := r.lo; have hi := r.hi
-  have e13 : (N <<< (4 : Nat) + 13).toNat = 16 * N.toNat + 13 := by rw [BitVec.toNat_add, e, show (13 : W).toNat = 13 from rfl]; omega
-  have a8 := align8_toNat (N <<< (4 : Nat) + 13)
-  have hv : ∃ v, ld8 C s'.mem (N <<< (4 : Nat) + 13) = some v := ⟨_, by rw [ld8_eq, ite_eq_left (G.hA _ (by omega) (by omega) (by omega))]⟩
+  have e13 : (N + 13).toNat = N.toNat + 13 := by rw [BitVec.toNat_add, show (13 : W).toNat = 13 from rfl]; omega
+  have a8 := align8_toNat (N + 13)
+  have hv : ∃ v, ld8 C s'.mem (N + 13) = some v := ⟨_, by rw [ld8_eq, ite_eq_left (G.hA _ (by omega) (by omega) (by omega))]⟩
   obtain ⟨v, hv⟩ := hv
   exact ⟨v, hv, Q.inv.fr.fv N t hd v hv⟩
 /-- The parts of a node with two terms. -/
-theorem Blt.two {N : W} {t F E : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) ∈ L) (ht : t = .app F E ∨ t = .lam F E ∨ t = .forallE F E) : ∃ a b : W, ld32 C s'.mem (N <<< (4 : Nat)) = some a ∧ ld32 C s'.mem (N <<< (4 : Nat) + 4) = some b ∧
+theorem Blt.two {N : W} {t F E : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) ∈ L) (ht : t = .app F E ∨ t = .lam F E ∨ t = .forallE F E) : ∃ a b : W, ld32 C s'.mem N = some a ∧ ld32 C s'.mem (N + 4) = some b ∧
     a.toNat < N.toNat ∧ b.toNat < N.toNat ∧ Blt V Z R Q0 P ((a, F) :: (b, E) :: L) s' := by
   obtain ⟨k, a, b, c, Bn, A, D, r, -, -, v, -, -, u⟩ := h.view hN
   refine ⟨a, b, r.a, r.b, ?_⟩
@@ -133,13 +132,13 @@ theorem Blt.two {N : W} {t F E : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) �
   · cases v with
     | pi o1 o2 h1 h2 => exact ⟨o1, o2, u _ _ _ _ h1 h2⟩
 
-theorem Blt.three {N : W} {F E Y : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, .letE F E Y) ∈ L) : ∃ a b c : W, ld32 C s'.mem (N <<< (4 : Nat)) = some a ∧ ld32 C s'.mem (N <<< (4 : Nat) + 4) = some b ∧ ld32 C s'.mem (N <<< (4 : Nat) + 8) = some c ∧
+theorem Blt.three {N : W} {F E Y : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, .letE F E Y) ∈ L) : ∃ a b c : W, ld32 C s'.mem N = some a ∧ ld32 C s'.mem (N + 4) = some b ∧ ld32 C s'.mem (N + 8) = some c ∧
     a.toNat < N.toNat ∧ b.toNat < N.toNat ∧ c.toNat < N.toNat ∧ Blt V Z R Q0 P [(a, F)] s' ∧ Blt V Z R Q0 P ((b, E) :: L) s' ∧ Blt V Z R Q0 P ((c, Y) :: L) s' ∧ Blt V Z R Q0 P ((a, F) :: L) s' := by
   obtain ⟨k, a, b, c, Bn, A, D, r, -, -, v, -, u, -⟩ := h.view hN
   cases v with
   | letE o1 o2 o3 h1 h2 h3 => exact ⟨a, b, c, r.a, r.b, r.c, o1, o2, o3, (u _ _ h1).sub fun p hp => by obtain rfl := List.mem_singleton.1 hp; exact .head _, u _ _ h2, u _ _ h3, u _ _ h1⟩
 
-theorem Blt.prj {N : W} {S : Name} {i : Nat} {E : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, .proj S i E) ∈ L) : ∃ (j : Nat) (b : W), ld32 C s'.mem (N <<< (4 : Nat)) = some (nw j) ∧ ld32 C s'.mem (N <<< (4 : Nat) + 4) = some b ∧ ld32 C s'.mem (N <<< (4 : Nat) + 8) = some (nw i) ∧
+theorem Blt.prj {N : W} {S : Name} {i : Nat} {E : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, .proj S i E) ∈ L) : ∃ (j : Nat) (b : W), ld32 C s'.mem N = some (nw j) ∧ ld32 C s'.mem (N + 4) = some b ∧ ld32 C s'.mem (N + 8) = some (nw i) ∧
     j < 2 ^ 27 ∧ i < 2 ^ 32 ∧ S = Q0.fs.atoms.name j ∧ b.toNat < N.toNat ∧ Blt V Z R Q0 P ((b, E) :: L) s' := by
   obtain ⟨k, a, b, c, Bn, A, D, r, -, -, v, hn, u, -⟩ := h.view hN
   cases v with
@@ -192,22 +191,22 @@ noncomputable def goAbs (C : Ctx) (N c : W) : PM σ W := Fd C Nm.prog (nm [120, 
 
 set_option maxRecDepth 8000 in
 /-- **The walk.** -/
-theorem absr_go_wp (hz : ∀ q, XaW q → Z q) (hdk : d + k ≤ 2 ^ 30) : ∀ (z : Nat) {N c : W} {t : Expr} {L : List (W × Expr)} {s' : St σ}, N.toNat = z → Blt V Z (And2 R (Rab d k)) Q0 P L s' → (N, t) ∈ L → c.toNat + N.toNat ≤ capA →
+theorem absr_go_wp (hz : ∀ q, XaW q → Z q) (hdk : d + k ≤ 2 ^ 30) : ∀ (z : Nat) {N c : W} {t : Expr} {L : List (W × Expr)} {s' : St σ}, N.toNat = z → Blt V Z (And2 R (Rab d k)) Q0 P L s' → (N, t) ∈ L → c.toNat + N.toNat / 16 ≤ capA →
     wp (goAbs C N c) (fun w s2 => Blt V Z (And2 R (Rab d k)) Q0 P ((w, t.abstractRange d k c.toNat) :: L) s2) X s' := by
   intro z
   induction z using Nat.strongRecOn with
   | _ z ih =>
   intro N c t L s' hN h hm hcap
   have hN2 : N.toNat < 2 ^ 32 := h.lt hm
-  have hNl : 2 ^ 31 ≤ N.toNat := by obtain ⟨_, _, _, _, _, _, _, r, -⟩ := h.view hm; exact r.lo
+  obtain ⟨hNl, hNa⟩ : 2 ^ 31 ≤ N.toNat ∧ N.toNat % 16 = 0 := by obtain ⟨_, _, _, _, _, _, _, r, -⟩ := h.view hm; exact ⟨r.lo, r.al⟩
   have hc : c.toNat < 2 ^ 28 := by unfold capA at hcap; omega
   have hc1 : (c + 1).toNat = c.toNat + 1 := by rw [BitVec.toNat_add, show (1 : W).toNat = 1 from rfl]; omega
   have kid : ∀ {x : W} {T : Expr} {L' : List (W × Expr)} {s2 : St σ} {κ : W → PM σ SR} {Q : SR → St σ → Prop}, x.toNat < N.toNat → Blt V Z (And2 R (Rab d k)) Q0 P L' s2 → (x, T) ∈ L' → (∀ w s3, Blt V Z (And2 R (Rab d k)) Q0 P ((w, T.abstractRange d k c.toNat) :: L') s3 → wp (κ w) Q X s3) →
       wp (PM.call (Fd C Nm.prog (nm [120, 111, 95, 97, 98, 115, 114, 95, 103, 111]) [x, c]) κ PM.throw) Q X s2 :=
-    fun hx h2 hT hQ => wp_call ((ih _ (by omega) rfl h2.dec hT (by omega)).imp (fun w s3 q => hQ w s3 q) fun _ _ _ x => wp_throw x)
+    fun hx h2 hT hQ => wp_call ((ih _ (by omega) rfl h2.dec hT (by obtain ⟨_, _, _, _, _, _, _, r, -⟩ := h2.view hT; have := r.al; omega)).imp (fun w s3 q => hQ w s3 q) fun _ _ _ x => wp_throw x)
   have kid1 : ∀ {x : W} {T : Expr} {L' : List (W × Expr)} {s2 : St σ} {κ : W → PM σ SR} {Q : SR → St σ → Prop}, x.toNat < N.toNat → Blt V Z (And2 R (Rab d k)) Q0 P L' s2 → (x, T) ∈ L' → (∀ w s3, Blt V Z (And2 R (Rab d k)) Q0 P ((w, T.abstractRange d k (c.toNat + 1)) :: L') s3 → wp (κ w) Q X s3) →
       wp (PM.call (Fd C Nm.prog (nm [120, 111, 95, 97, 98, 115, 114, 95, 103, 111]) [x, c + 1]) κ PM.throw) Q X s2 :=
-    fun hx h2 hT hQ => wp_call ((ih _ (by omega) rfl h2.dec hT (by omega)).imp (fun w s3 q => hQ w s3 (hc1 ▸ q)) fun _ _ _ x => wp_throw x)
+    fun hx h2 hT hQ => wp_call ((ih _ (by omega) rfl h2.dec hT (by obtain ⟨_, _, _, _, _, _, _, r, -⟩ := h2.view hT; have := r.al; omega)).imp (fun w s3 q => hQ w s3 (hc1 ▸ q)) fun _ _ _ x => wp_throw x)
   obtain ⟨fl, f1, f2⟩ := h.flag hm
   unfold goAbs Fd
   rw [Nm.F_xo_absr_go G.hctx]
@@ -349,7 +348,7 @@ theorem xo_absr_wp (hz : ∀ q, XaW q → Z q) (hdk : d + k ≤ 2 ^ 30) {N c : W
     show (N, t.abstractRange d 0 c.toNat) ∈ L
     rw [abstractRange_zero]; exact hm
   have hc : c.toNat < 16384 := Nat.lt_of_not_le fun x => hc (BitVec.le_def.2 x)
-  have hN2 : N.toNat ≤ 2 ^ 31 + 2 ^ 27 := by obtain ⟨_, _, _, _, _, _, _, r, q, -⟩ := h.view hm; have := r.bd; omega
+  have hN2 : N.toNat ≤ 4026531840 := by obtain ⟨_, _, _, _, _, _, _, r, q, -⟩ := h.view hm; have := r.bd; omega
   obtain ⟨g1, sg, Q, hq, h1, ⟨r0, f, r3⟩, h2⟩ := h
   refine wp_retS (wp_seqS (wp_call ((T64.tab_clear_wp (s := s'.dec) (layXO G.hA) r3 Q.inv.drop).imp (fun _ s2 ⟨e1, e2, e3⟩ => wp_pure ?_) fun _ _ _ x => wp_throw x)))
   show wp _ _ _ _

@@ -59,7 +59,7 @@ def «b_rtab_enter» : ProgHOL 64 :=
 /-- `vt_grow_ret`: 25 statements. -/
 def «b_vt_grow_ret» : ProgHOL 64 :=
   (.seq (.call (some (none, none)) (nm [114, 116, 97, 98, 95, 100, 111, 117, 98, 108, 101]) [(.const 68719481216)])
-  (.dec (nm [105, 100]) .one (.op .add [(.const 134217728), (.const 1)])
+  (.dec (nm [105, 100]) .one (.op .add [(.const 268435456), (.const 1)])
   (.dec (nm [101, 110, 100]) .one (.load .one (.const 68719477768))
   (.seq (.while (.cmp .lower (.var .local (nm [105, 100])) (.var .local (nm [101, 110, 100])))
     (.dec (nm [113]) .one (.shift .lsl (.var .local (nm [105, 100])) (.const 5))
@@ -81,7 +81,7 @@ def «b_vt_grow_ret» : ProgHOL 64 :=
         (.assign .local (nm [107]) (.load32 (.op .add [(.shift .lsl (.var .local (nm [105, 100])) (.const 5)), (.const 8)])))
         .skip)
       (.assign .local (nm [104]) (.panop .mul [(.op .xor [(.panop .mul [(.op .or [(.shift .lsl (.var .local (nm [97])) (.const 32)), (.var .local (nm [98]))]), (.const 11400714819323198485)]), (.shift .lsr (.panop .mul [(.op .or [(.shift .lsl (.var .local (nm [97])) (.const 32)), (.var .local (nm [98]))]), (.const 11400714819323198485)]) (.const 32)), (.var .local (nm [116, 97, 103])), (.shift .lsl (.var .local (nm [107])) (.const 8))]), (.const 14029467366897019727)])))))))
-    (.seq (.call (some (none, none)) (nm [114, 116, 97, 98, 95, 101, 110, 116, 101, 114]) [(.const 68719481216), (.var .local (nm [104])), (.op .or [(.op .and [(.var .local (nm [104])), (.const 4160749568)]), (.op .sub [(.var .local (nm [105, 100])), (.const 134217728)])])])
+    (.seq (.call (some (none, none)) (nm [114, 116, 97, 98, 95, 101, 110, 116, 101, 114]) [(.const 68719481216), (.var .local (nm [104])), (.op .or [(.op .and [(.var .local (nm [104])), (.const 4160749568)]), (.op .sub [(.var .local (nm [105, 100])), (.const 268435456)])])])
     (.assign .local (nm [105, 100]) (.op .add [(.var .local (nm [105, 100])), (.const 1)]))))))))
   (.return (.var .local (nm [114])))))))
 
@@ -89,7 +89,7 @@ def «b_vt_grow_ret» : ProgHOL 64 :=
 def «b_intern_new» : ProgHOL 64 :=
   (.dec (nm [103, 98]) .one (.const 68719476736)
   (.dec (nm [105, 100]) .one (.load .one (.op .add [(.var .local (nm [103, 98])), (.op .sub [(.const 68719477768), (.const 68719476736)])]))
-  (.seq (.ite (.cmp .notLower (.var .local (nm [105, 100])) (.op .sub [(.const 268435456), (.const 1)]))
+  (.seq (.ite (.cmp .notLower (.var .local (nm [105, 100])) (.op .sub [(.const 402653184), (.const 1)]))
     (.raise (nm [69, 114, 114]) (.const 11))
     .skip)
   (.dec (nm [118, 100]) .one (.const 0)
@@ -109,9 +109,9 @@ def «b_intern_new» : ProgHOL 64 :=
   (.seq (.store (.op .add [(.var .local (nm [112])), (.const 24)]) (.const 0))
   (.seq (.store (.shift .lsl (.var .local (nm [105, 100])) (.const 4)) (.const 0))
   (.seq (.store (.op .add [(.shift .lsl (.var .local (nm [105, 100])) (.const 4)), (.const 8)]) (.const 0))
-  (.seq (.store32 (.op .add [(.var .local (nm [103, 98])), (.op .sub [(.const 312995741696), (.const 68719476736)]), (.shift .lsl (.var .local (nm [105, 100])) (.const 2))]) (.const 0))
+  (.seq (.store32 (.op .add [(.var .local (nm [103, 98])), (.op .sub [(.const 312458870784), (.const 68719476736)]), (.shift .lsl (.var .local (nm [105, 100])) (.const 2))]) (.const 0))
   (.seq (.store (.op .add [(.var .local (nm [103, 98])), (.op .sub [(.const 68719477768), (.const 68719476736)])]) (.op .add [(.var .local (nm [105, 100])), (.const 1)]))
-  (.seq (.store32 (.var .local (nm [115])) (.op .or [(.var .local (nm [119, 97, 110, 116])), (.op .sub [(.var .local (nm [105, 100])), (.const 134217728)])]))
+  (.seq (.store32 (.var .local (nm [115])) (.op .or [(.var .local (nm [119, 97, 110, 116])), (.op .sub [(.var .local (nm [105, 100])), (.const 268435456)])]))
   (.dec (nm [99]) .one (.op .add [(.load .one (.op .add [(.var .local (nm [103, 98])), (.op .sub [(.const 68719481216), (.const 68719476736)]), (.const 24)])), (.const 1)])
   (.seq (.store (.op .add [(.var .local (nm [103, 98])), (.op .sub [(.const 68719481216), (.const 68719476736)]), (.const 24)]) (.var .local (nm [99])))
   (.seq (.ite (.cmp .notLower (.var .local (nm [99])) (.load .one (.op .add [(.var .local (nm [103, 98])), (.op .sub [(.const 68719481216), (.const 68719476736)]), (.const 32)])))
@@ -134,7 +134,7 @@ def «b_intern» : ProgHOL 64 :=
       .skip)
     (.seq (.assign .local (nm [120]) (.op .xor [(.var .local (nm [120])), (.var .local (nm [119, 97, 110, 116]))]))
     (.seq (.ite (.cmp .lower (.var .local (nm [120])) (.const 134217728))
-      (.dec (nm [113]) .one (.shift .lsl (.op .add [(.var .local (nm [120])), (.const 134217728)]) (.const 5))
+      (.dec (nm [113]) .one (.shift .lsl (.op .add [(.var .local (nm [120])), (.const 268435456)]) (.const 5))
       (.ite (.cmp .equal (.load .one (.var .local (nm [113]))) (.var .local (nm [97, 98])))
        (.ite (.cmp .equal (.loadByte (.op .add [(.var .local (nm [113])), (.const 20)])) (.var .local (nm [116, 97, 103])))
         (.seq (.ite (.cmp .notEqual (.var .local (nm [116, 97, 103])) (.const 12))

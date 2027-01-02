@@ -110,15 +110,15 @@ theorem wp_mk (hR : Clo R) {m : PM σ W} {s : St σ} {g : Gs} {e : Expr} (hA : A
 /-- **The text of a plain walk** (`e` is `a0`, where the value of the variable 0 would be `a1`, the binders passed and one, times 2^16, `a2`; then the
 levels).  `B q K lv adr x k`: the part at `adr`, pushed on `x`; `L x k`: a loose variable, or on with `k`; `dq`: the size of a value. -/
 noncomputable def plP (C : Ctx) (B : W → W → W → W → List W → (List W → PM σ SR) → PM σ SR) (L : List W → (List W → PM σ SR) → PM σ SR) (dq : W) (a0 a1 a2 : W) (tl : List W) : PM σ W :=
-  PM.ev (fun x => ld8 C x.mem (a0 <<< (4 : Nat) + 12)) fun v =>
+  PM.ev (fun x => ld8 C x.mem (a0 + 12)) fun v =>
       ((if v = 4 then
-              B a1 a2 (tl.getD 0 0) (a0 <<< (4 : Nat)) (v :: a0 <<< (4 : Nat) :: a0 :: a1 :: a2 :: tl) fun x =>
+              B a1 a2 (tl.getD 0 0) (a0) (v :: a0 :: a0 :: a1 :: a2 :: tl) fun x =>
                 B (x.getD 4 0) (x.getD 5 0) (x.getD 6 0) (x.getD 2 0 + 4) x fun x =>
-                  if 2290089984 ≤ x.getD 1 0 then (Nm.l_sn_app C (x.getD 1 0) (x.getD 0 0)).call (fun w => PM.pure (SR.retv w)) PM.throw
+                  if 4160749568 ≤ x.getD 1 0 then (Nm.l_sn_app C (x.getD 1 0) (x.getD 0 0)).call (fun w => PM.pure (SR.retv w)) PM.throw
                   else
-                    if 2290089984 ≤ x.getD 0 0 then (Nm.l_sn_app C (x.getD 1 0) (x.getD 0 0)).call (fun w => PM.pure (SR.retv w)) PM.throw
+                    if 4160749568 ≤ x.getD 0 0 then (Nm.l_sn_app C (x.getD 1 0) (x.getD 0 0)).call (fun w => PM.pure (SR.retv w)) PM.throw
                     else (Nm.l_sc_mka C (x.getD 1 0) (x.getD 0 0)).call (fun w => PM.pure (SR.retv w)) PM.throw
-            else PM.pure (SR.norm (v :: a0 <<< (4 : Nat) :: a0 :: a1 :: a2 :: tl))).seqS
+            else PM.pure (SR.norm (v :: a0 :: a0 :: a1 :: a2 :: tl))).seqS
           fun x =>
           L x fun x =>
             if (65520 : W) <<< (16 : Nat) ≤ x.getD 4 0 then PM.throw (nm [69, 114, 114]) 22
@@ -137,7 +137,7 @@ noncomputable def plP (C : Ctx) (B : W → W → W → W → List W → (List W 
                       else PM.pure (SR.norm x)).seqS
                     fun x =>
                     B (x.getD 4 0 + dq) (x.getD 5 0 + 65536) (x.getD 6 0) (x.getD 2 0 + 4) x fun x =>
-                      (Nm.l_sc_mk C (x.getD 2 0) (x.getD 1 0) (x.getD 0 0) 0).call (fun w => PM.pure (SR.retv w)) PM.throw).retS
+                      (Nm.l_sc_mkb C (x.getD 2 0) (x.getD 1 0) (x.getD 0 0)).call (fun w => PM.pure (SR.retv w)) PM.throw).retS
 
 /-- The word `K` of the program. -/
 @[irreducible] def kk (k : Nat) : W := nw (65536 * (k + 1))

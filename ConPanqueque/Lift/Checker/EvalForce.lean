@@ -239,7 +239,7 @@ theorem mkApp2_all {f : Nat} {more : List Nat} {fs fs' : NM.L2.State} {v : Nat} 
 /-- **`mk_app`** with its arguments on the scratch stack or in the pinned pool. -/
 theorem EvM.mkAppP {s : St σ} (h : EvM L cells nn ty b s.mem s.ffi I fs) (hC : EvC L I nn) (hb : TopOK b) {f : Nat} {more : List Nat} {p : W}
     (f0 : 0 < f) (f1 : f < fs.vals.size) (hm : ∀ x ∈ more, 0 < x ∧ x < fs.vals.size) (hx : ArgsAt C s.mem p (more.map I.V))
-    (hp : 2 ^ 36 + 2 ^ 20 ≤ p.toNat ∨ (2 ^ 30 ≤ p.toNat ∧ p.toNat + 4 * more.length ≤ 4 * ty.sp)) :
+    (hp : 2 ^ 36 + 2 ^ 20 ≤ p.toNat ∨ (6442450944 ≤ p.toNat ∧ p.toNat + 4 * more.length ≤ 4 * ty.sp)) :
     wp (Nm.l_mk_app C (I.V f) p (BitVec.ofNat 64 more.length)) (fun x s' => Res L cells nn ty b s.mem s.ffi I fs
       (fun v fs' I' => mkApp2 f more fs = .ok (v, fs') ∧ x = I'.V v) s') X s := by
   obtain ⟨S, F, hM⟩ := h.mach
@@ -304,8 +304,8 @@ theorem wp_force (wr : Bool) (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N
       C.dom (T - 8) = true → s8.clock ≤ N → ArgSt L cells nn ty wr b T f xs hv rv I fs fsh s.mem s.ffi xs.length s8 vs I2 fs2 →
       wp (K [slot4 (b + 8) xs.length, w1, T, slot4 (b + 8) xs.length, w4, w5, b, w7, w8])
         (popQ (fun vs => vs.tail.tail) (popQ List.tail (popQ List.tail Q))) X s8) :
-    wp ((PM.while (fun x1 x2 => (ld8 C x2.mem (x1.getD 0 0 <<< (4 : Nat) + 12)).bind fun x => some (if x = 4 then (1 : W) else 0))
-        (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 <<< (4 : Nat))) fun v =>
+    wp ((PM.while (fun x1 x2 => (ld8 C x2.mem (x1.getD 0 0 + 12)).bind fun x => some (if x = 4 then (1 : W) else 0))
+        (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0)) fun v =>
           PM.pure (SR.norm ((x.set 1 (x.getD 1 0 + 1)).set 0 v))) [I.N a, 1, b, I.N n, I.F f]).seqS fun x =>
       if 148176367616 < x.getD 2 0 + 8 + x.getD 1 0 <<< (2 : Nat) then PM.throw (nm [69, 114, 114]) 11
       else PM.popS List.tail ((PM.popS (fun vs => vs.tail.tail) (PM.while (fun x1 x2 => some 1)
@@ -313,8 +313,8 @@ theorem wp_force (wr : Bool) (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N
             PM.upd (fun x_1 => st32 C x_1 ((x.set 1 (x.getD 1 0 - 4)).getD 1 0) v)
               ((if (x.set 1 (x.getD 1 0 - 4)).getD 1 0 = x.getD 5 0 + 8 then PM.pure (SR.brk (x.set 1 (x.getD 1 0 - 4)))
                 else PM.pure (SR.norm (x.set 1 (x.getD 1 0 - 4)))).seqS fun x =>
-                  PM.ev (fun s => ld32 C s.mem (x.getD 0 0)) fun y => PM.pure (SR.norm (x.set 0 (y <<< (4 : Nat))))))
-          (x.getD 3 0 <<< (4 : Nat) :: (x.getD 2 0 + 8 + x.getD 1 0 <<< (2 : Nat)) :: (x.getD 2 0 + 8 + x.getD 1 0 <<< (2 : Nat)) :: x))).seqS fun x =>
+                  PM.ev (fun s => ld32 C s.mem (x.getD 0 0)) fun y => PM.pure (SR.norm (x.set 0 (y)))))
+          (x.getD 3 0 :: (x.getD 2 0 + 8 + x.getD 1 0 <<< (2 : Nat)) :: (x.getD 2 0 + 8 + x.getD 1 0 <<< (2 : Nat)) :: x))).seqS fun x =>
         PM.upd (fun x_1 => st32 C x_1 (x.getD 0 0) 0)
           (PM.upd (fun x_1 => st64 C x_1 ((x.getD 0 0 + 19 &&& 18446744073709551608) - 8) (x.getD 3 0))
             (PM.upd (fun x_1 => st64 C x_1 68719477760 (x.getD 0 0 + 19 &&& 18446744073709551608))

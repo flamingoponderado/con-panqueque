@@ -17,8 +17,8 @@ variable {σ : Type} {C : Ctx} {m m' : W → W} {I I' : IdMap} {A : Atoms} {ns :
 
 /-- A row elsewhere, with more nodes. -/
 theorem NRow.tr {N : W} {r : NRec} (h : NRow C m I nn N r) (hnn : nn ≤ nn') (hN : ∀ n, n < nn → I'.N n = I.N n)
-    (e : ld8 C m' (N <<< (4 : Nat) + 12) = ld8 C m (N <<< (4 : Nat) + 12) ∧ ld32 C m' (N <<< (4 : Nat) + 8) = ld32 C m (N <<< (4 : Nat) + 8) ∧
-      ld32 C m' (N <<< (4 : Nat)) = ld32 C m (N <<< (4 : Nat)) ∧ ld32 C m' (N <<< (4 : Nat) + 4) = ld32 C m (N <<< (4 : Nat) + 4)) : NRow C m' I' nn' N r := by
+    (e : ld8 C m' (N + 12) = ld8 C m (N + 12) ∧ ld32 C m' (N + 8) = ld32 C m (N + 8) ∧
+      ld32 C m' N = ld32 C m N ∧ ld32 C m' (N + 4) = ld32 C m (N + 4)) : NRow C m' I' nn' N r := by
   obtain ⟨e1, e2, e3, e4⟩ := e
   have lt : ∀ {x}, x < nn → x < nn' := fun q => Nat.lt_of_lt_of_le q hnn
   cases r <;> simp only [NRow] at h ⊢ <;> simp only [e1, e2, e3, e4]
@@ -51,7 +51,7 @@ theorem nodeRep_of (hA : DomAll C) {B : Nat} {env : Env} {ps : Nat → List W} {
     (hr : ∀ (n : Nat) (e : NEnt), ns[n]? = some e → NRow C m I nn (I.N n) e.row) (hd : ∀ n, n < nn → Den C m A B (I.N n) (absN A ns n))
     (hall : NdAll C m A B env ps n0) (hw : WmN m) (hok : NodesOK A ns) : NodeRep C m I nn ns := by
   have lt : ∀ {n e}, ns[n]? = some e → n < nn := fun q => hsz ▸ (Array.getElem?_eq_some_iff.mp q).1
-  refine ⟨hsz, hcap, hlo, fun n e he => ?_, fun n e he => ?_, fun n e he ho => ?_, fun n hn => by
+  refine ⟨hsz, hcap, hlo, fun n hn => by obtain ⟨_, _, _, _, r, -⟩ := (hd n hn).view; exact r.al, fun n e he => ?_, fun n e he => ?_, fun n e he ho => ?_, fun n hn => by
     obtain ⟨-, ⟨w, f1, f2⟩, -, -⟩ := hall _ _ (hd n hn)
     exact ⟨w, f1, fun A' => by rw [f2, rng_absN (fun n e q => hok.kids n e q) A' A n]⟩⟩ <;> obtain ⟨⟨w, f1, o, f2, -⟩, -, ⟨M, F, g1, g2, g3⟩, -⟩ := hall _ _ (hd n (lt he)) <;>
     have em : e.mask = ow M := (hok.mask n e he).trans g2.symm
@@ -70,7 +70,7 @@ theorem nodeRep_of (hA : DomAll C) {B : Nat} {env : Env} {ps : Nat → List W} {
 
 /-- The heads of the spines. -/
 theorem head_at (hok : NodesOK A ns) (hsz : ns.size = nn) (hrow : ∀ (n : Nat) (e : NEnt), ns[n]? = some e → NRow C m I nn (I.N n) e.row) {f : Nat} (hf : f < nn) {c' : W}
-    (h : ∃ kt, ld8 C m (I.N f <<< (4 : Nat) + 12) = some kt ∧ (kt = 4 → ld32 C m (I.N f <<< (4 : Nat) + 8) = some c') ∧ (kt ≠ 4 → c' = I.N f)) :
+    (h : ∃ kt, ld8 C m (I.N f + 12) = some kt ∧ (kt = 4 → ld32 C m (I.N f + 8) = some c') ∧ (kt ≠ 4 → c' = I.N f)) :
     ∃ hd, hd < nn ∧ c' = I.N hd ∧ absN A ns hd = (absN A ns f).getAppFn := by
   obtain ⟨e, he⟩ : ∃ e, ns[f]? = some e := ⟨_, Array.getElem?_eq_getElem (by rw [hsz]; exact hf)⟩
   have hr := hrow f e he

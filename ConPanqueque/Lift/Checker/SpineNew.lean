@@ -19,22 +19,22 @@ variable {σ : Type}
 theorem wp_full {C : Ctx} {X : MlS → W → St σ → Prop} (hX : ∀ s, X (nm [69, 114, 114]) 11 s)
     {S : ValSt} {k : VKey} {sp : Nat} {st : St σ} {i : W} {Q : SR → St σ → Prop}
     {g : List W → List W}
-    (hR : ValRep C st.mem (S.push k sp)) (hs : SlackV S) (n0 : 2 ^ 27 < S.n)
+    (hR : ValRep C st.mem (S.push k sp)) (hs : SlackV S) (n0 : 2 ^ 28 < S.n)
     (hf : HintOk st.ffi relName)
     (hQ : ∀ m c f, SameF st.ffi f → (∃ S', ValRep C m S' ∧ SlackV S' ∧ S'.n = S.n + 1 ∧ S'.sp = sp ∧
       S'.cap = S.cap ∧ S'.key = updK S.key (BitVec.ofNat 64 S.n) k ∧ ∀ a, IxOwn S' a ↔ IxOwn S a) →
       (∀ a, ¬ IxOwn S a → m a = st.mem a) → popQ g Q (.retv i) ⟨m, c, f⟩ ∧ Q (.retv i) ⟨m, c, f⟩) :
     wp (PM.ev (fun s => ld64 C s.mem (VT + 32)) fun v =>
-      if v ≤ BitVec.ofNat 64 (S.n - 2 ^ 27 - 1) + 1 then
+      if v ≤ BitVec.ofNat 64 (S.n - 2 ^ 28 - 1) + 1 then
         PM.popS g (PM.call (l_vt_grow_ret C i) (fun w => PM.pure (.retv w)) PM.throw)
       else PM.pure (.retv i)) Q X st := by
   obtain ⟨m9, c0, f0⟩ := st
-  have n1 : S.n + 1 < 2 ^ 28 := hR.n1
+  have n1 : S.n + 1 < 402653184 := hR.n1
   have hbits : (S.push k sp).bits = S.bits := by simp only [ValSt.push]
   have hlim : ld64 C m9 (VT + 32) = some (BitVec.ofNat 64 (2 ^ (S.bits - 1))) := by
     rw [ld64, ite_eq_left (hR.two.d_dom _ (by decide) (by decide) (by decide)), ← hbits]
     exact congrArg some hR.two.p4
-  have hin1 : (BitVec.ofNat 64 (S.n - 2 ^ 27 - 1) + 1).toNat = S.n - 2 ^ 27 := by
+  have hin1 : (BitVec.ofNat 64 (S.n - 2 ^ 28 - 1) + 1).toNat = S.n - 2 ^ 28 := by
     have h1w : (1 : W).toNat = 1 := rfl
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, h1w]; omega
   have hl2 : (BitVec.ofNat 64 (2 ^ (S.bits - 1))).toNat = 2 ^ (S.bits - 1) := by
@@ -43,7 +43,7 @@ theorem wp_full {C : Ctx} {X : MlS → W → St σ → Prop} (hX : ∀ s, X (nm 
     have h0 := Nat.two_pow_pos (S.bits - 1)
     rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
   refine wp_ev hlim (wp_ite (fun _ => ?_) fun hlt => ?_)
-  · have hfull : (S.push k sp).n - 2 ^ 27 - 1 ≤ 2 ^ ((S.push k sp).bits - 1) := full_push hs n0
+  · have hfull : (S.push k sp).n - 2 ^ 28 - 1 ≤ 2 ^ ((S.push k sp).bits - 1) := full_push hs n0
     refine wp_popS (wp_call ((vt_grow_wp (s := St.dec ⟨m9, c0, f0⟩) (r := i) hX hR hfull hf).imp
       ?_ fun _ _ _ hx => wp_throw hx))
     rintro w ⟨m10, c10, f10⟩ ⟨rfl, hf10, ⟨B1, slots, -, hR', hS'⟩, hfr⟩
@@ -60,8 +60,8 @@ noncomputable def depM (C : Ctx) (m : W → W) (x : W) : W := (ld32 C m (rowV x 
 
 /-- Where the arguments may be: in the pool, or above the rows. -/
 def MoreOK (S : ValSt) (more : W) (n : Nat) : Prop :=
-  (2 ^ 30 ≤ more.toNat ∧ more.toNat + 4 * n ≤ 4 * S.sp) ∨
-    (2 ^ 33 ≤ more.toNat ∧ Apart more.toNat (4 * n) SPP.toNat 8)
+  (6442450944 ≤ more.toNat ∧ more.toNat + 4 * n ≤ 4 * S.sp) ∨
+    (12884901888 ≤ more.toNat ∧ Apart more.toNat (4 * n) SPP.toNat 8)
 
 /-- `m'` is `m` with a new row for the spine `hd as`, of depth `vd`. -/
 def FreshA (C : Ctx) (m m' : W → W) (S : ValSt) (hd : W) (as : List W) (vd : W) : Prop :=
@@ -74,22 +74,22 @@ def FreshA (C : Ctx) (m m' : W → W) (S : ValSt) (hd : W) (as : List W) (vd : W
   m' (rowV (BitVec.ofNat 64 S.n) + 24) = 0 ∧
   m' (auxV (BitVec.ofNat 64 S.n)) = 0 ∧ m' (auxV (BitVec.ofNat 64 S.n) + 8) = 0 ∧
   ld32 C m' (tyA (BitVec.ofNat 64 S.n)) = some 0 ∧
-  (∀ a : W, a.toNat % 4 = 0 → 312995741696 + 2 ^ 29 ≤ a.toNat →
-    a.toNat < 312995741696 + 2 ^ 30 → a ≠ tyA (BitVec.ofNat 64 S.n) → ld32 C m' a = ld32 C m a) ∧
-  (∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * S.sp → ld32 C m' a = ld32 C m a) ∧
+  (∀ a : W, a.toNat % 4 = 0 → 313532612608 ≤ a.toNat →
+    a.toNat < 314069483520 → a ≠ tyA (BitVec.ofNat 64 S.n) → ld32 C m' a = ld32 C m a) ∧
+  (∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * S.sp → ld32 C m' a = ld32 C m a) ∧
   ∀ a, ¬ IxOwn S a → a ≠ VN → a ≠ SPP → a ≠ align8 (tyA (BitVec.ofNat 64 S.n)) →
     ¬ (16 * S.n ≤ a.toNat ∧ a.toNat < 16 * S.n + 16) →
     ¬ (32 * S.n ≤ a.toNat ∧ a.toNat < 32 * S.n + 32) →
-    ¬ (2 ^ 30 ≤ a.toNat ∧ a.toNat < 2 ^ 31) → m' a = m a
+    ¬ (6442450944 ≤ a.toNat ∧ a.toNat < 7516192768) → m' a = m a
 
 theorem mkNew_wp {C : Ctx} {X : MlS → W → St σ → Prop}
     (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {S : ValSt} {f more hd off u : W}
     {xs as : List W} {j : Nat}
-    (h : ValRep C s.mem S) (hs : SlackV S) (hf1 : 2 ^ 27 < f.toNat) (hf2 : f.toNat < S.n)
+    (h : ValRep C s.mem S) (hs : SlackV S) (hf1 : 2 ^ 28 < f.toNat) (hf2 : f.toNat < S.n)
     (hhd : hd.toNat < 2 ^ 32) (hx : ArgsAt C s.mem more xs) (hne : xs ≠ [])
-    (hmo : MoreOK S more xs.length) (hxs : ∀ x ∈ xs, 2 ^ 27 < x.toNat ∧ x.toNat < S.n)
+    (hmo : MoreOK S more xs.length) (hxs : ∀ x ∈ xs, 2 ^ 28 < x.toNat ∧ x.toNat < S.n)
     (hlen : (as ++ xs).length ≤ 65535) (hoff : ArgsAt C s.mem off as)
-    (hob : off.toNat + 4 * as.length ≤ 4 * S.sp) (hol : as ≠ [] → 2 ^ 30 ≤ off.toNat)
+    (hob : off.toNat + 4 * as.length ≤ 4 * S.sp) (hol : as ≠ [] → 6442450944 ≤ off.toNat)
     (hu : (VKey.app hd (as ++ xs)).hash = u)
     (hpr : OA.probe S.key S.slots (homeV S.bits (.app hd (as ++ xs))) (.app hd (as ++ xs))
       S.slots.length 0 = some (j, none))
@@ -115,14 +115,14 @@ theorem mkNew_wp {C : Ctx} {X : MlS → W → St σ → Prop}
   have hnx : (BitVec.ofNat 64 xs.length).toNat = xs.length := by rw [BitVec.toNat_ofNat]; omega
   have hoa := hoff.al; have hxa := hx.al
   -- the pool may be written, and a little beyond it
-  have dpool : ∀ a : W, 2 ^ 30 ≤ a.toNat → a.toNat < 2 ^ 32 → C.dom (align8 a) = true :=
+  have dpool : ∀ a : W, 6442450944 ≤ a.toNat → a.toNat < 12884901888 → C.dom (align8 a) = true :=
     fun a a1 a2 => by
       have q := align8_toNat a
-      by_cases c : a.toNat < 2 ^ 31
+      by_cases c : a.toNat < 7516192768
       · exact h.dom.pool _ (by omega) (by omega) (by omega)
       · exact h.dom.lo _ (by omega) (by omega) (by omega)
-  have hdep : ∀ x : W, 2 ^ 27 < x.toNat → x.toNat < S.n → ∀ m' : W → W,
-      (∀ a : W, 2 ^ 32 ≤ a.toNat → a.toNat < 2 ^ 33 → m' a = s.mem a) →
+  have hdep : ∀ x : W, 2 ^ 28 < x.toNat → x.toNat < S.n → ∀ m' : W → W,
+      (∀ a : W, 2 ^ 33 ≤ a.toNat → a.toNat < 12884901888 → m' a = s.mem a) →
       ld32 C m' (rowV x + 12) = some (depM C s.mem x) := fun x x1 x2 m' hm' => by
     have r0 := rowV_toNat (i := x) (by omega)
     have r12 : (rowV x + 12).toNat = 32 * x.toNat + 12 := by rw [← r0]; exact addK _ 12 (by omega)
@@ -133,9 +133,9 @@ theorem mkNew_wp {C : Ctx} {X : MlS → W → St σ → Prop}
   refine wp_ev (a := BitVec.ofNat 64 S.n)
     (by show ld64 C s.mem VN = _; rw [ld64, ite_eq_left h.dom.vn, h.nxt])
     (wp_ite (fun _ => wp_throw (hX _)) fun hcap => ?_)
-  have hcap : S.n + 1 < 2 ^ 28 := by
-    have hc : ¬ (268435455 : W) ≤ BitVec.ofNat 64 S.n := hcap
-    have e : (268435455 : W).toNat = 268435455 := rfl
+  have hcap : S.n + 1 < 402653184 := by
+    have hc : ¬ (402653183 : W) ≤ BitVec.ofNat 64 S.n := hcap
+    have e : (402653183 : W).toNat = 402653183 := rfl
     rw [BitVec.le_def, hin, e] at hc; omega
   refine wp_ev (a := BitVec.ofNat 64 S.sp)
     (by show ld64 C s.mem SPP = _; rw [ld64, ite_eq_left h.dom.spp, h.spw]) (wp_popS ?_)
@@ -162,11 +162,11 @@ theorem mkNew_wp {C : Ctx} {X : MlS → W → St σ → Prop}
   obtain rfl : f0 = s.ffi := hf0
   -- the arguments of the old spine
   refine wp_seqM (fun vs s' => ∃ noff e1 : W, vs = sh :: noff :: e1 :: i :: tl ∧ s'.ffi = s.ffi ∧
-    2 ^ 30 ≤ noff.toNat ∧ noff.toNat + 4 * as.length = e1.toNat ∧ 4 * S.sp ≤ e1.toNat ∧
+    6442450944 ≤ noff.toNat ∧ noff.toNat + 4 * as.length = e1.toNat ∧ 4 * S.sp ≤ e1.toNat ∧
     e1.toNat ≤ 4 * S.sp + 4 * as.length ∧ ArgsAt C s'.mem noff as ∧
     (∀ a : W, a.toNat % 4 = 0 → (a.toNat < 4 * S.sp ∨ e1.toNat ≤ a.toNat) →
       ld32 C s'.mem a = ld32 C s.mem a) ∧
-    (∀ a : W, (a.toNat < 2 ^ 30 ∨ e1.toNat ≤ a.toNat) → s'.mem a = s.mem a)) ?_ ?_
+    (∀ a : W, (a.toNat < 6442450944 ∨ e1.toNat ≤ a.toNat) → s'.mem a = s.mem a)) ?_ ?_
   · refine wp_ite (fun e => ?_) fun e => ?_
     · obtain rfl : sh = 0 := e
       refine wp_popS (wp_seqS ?_)
@@ -198,7 +198,7 @@ theorem mkNew_wp {C : Ctx} {X : MlS → W → St σ → Prop}
   have hA1 : ArgsAt C m1 noff as := hA1
   have g1 : ∀ a : W, a.toNat % 4 = 0 → (a.toNat < 4 * S.sp ∨ e1.toNat ≤ a.toNat) →
       ld32 C m1 a = ld32 C s.mem a := g1
-  have g2 : ∀ a : W, (a.toNat < 2 ^ 30 ∨ e1.toNat ≤ a.toNat) → m1 a = s.mem a := g2
+  have g2 : ∀ a : W, (a.toNat < 6442450944 ∨ e1.toNat ≤ a.toNat) → m1 a = s.mem a := g2
   have hnoa := hA1.al
   have hx1 : ArgsAt C m1 more xs := hx.congr fun a a1 a2 a3 => g1 a a1 (by omega)
   subst htl
@@ -236,14 +236,14 @@ theorem mkNew_wp {C : Ctx} {X : MlS → W → St σ → Prop}
   have he2 : e1 + off4 xs.length = slot4 e1 xs.length := rfl
   have e2n := slot4_toNat (b := e1) (j := xs.length) (n := xs.length) (by omega) (Nat.le_refl _)
   refine wp_pure (wp_ite (fun _ => wp_throw (hX _)) fun hsz => ?_)
-  have hsz : (slot4 e1 xs.length).toNat < 2 ^ 31 - 4096 := by
-    have hc : ¬ (2147479552 : W) ≤ slot4 e1 xs.length := hsz
-    have e : (2147479552 : W).toNat = 2147479552 := rfl
+  have hsz : (slot4 e1 xs.length).toNat < 7516188672 := by
+    have hc : ¬ (7516188672 : W) ≤ slot4 e1 xs.length := hsz
+    have e : (7516188672 : W).toNat = 7516188672 := rfl
     rw [BitVec.le_def, e] at hc; omega
   have g1' : ∀ a : W, a.toNat % 4 = 0 →
       (a.toNat < 4 * S.sp ∨ (slot4 e1 xs.length).toNat ≤ a.toNat) → ld32 C m2 a = ld32 C s.mem a :=
     fun a a1 a2 => (k1 a a1 (by omega)).trans (g1 a a1 (by omega))
-  have g2' : ∀ a : W, (a.toNat < 2 ^ 30 ∨ 2 ^ 31 ≤ a.toNat) → m2 a = s.mem a := fun a a1 =>
+  have g2' : ∀ a : W, (a.toNat < 6442450944 ∨ 7516192768 ≤ a.toNat) → m2 a = s.mem a := fun a a1 =>
     (k2 a fun j hj => ne_of_toNat (by
       have q := slot4_toNat (b := e1) (j := j) (n := xs.length) (by omega) (by omega)
       have q2 := align8_toNat (slot4 e1 j)
@@ -314,7 +314,7 @@ theorem mkNew_wp {C : Ctx} {X : MlS → W → St σ → Prop}
       rw [upd1_ne _ _ (ne_of_toNat (by omega)), upd1_ne _ _ (ne_of_toNat (by omega)),
         upd1_ne _ _ (ne_of_toNat (by omega)), upd1_ne _ _ (ne_of_toNat (by omega)), upd1_ne _ _ hs]
   clear hm3
-  have lowp : ∀ a : W, a.toNat % 4 = 0 → a.toNat < 2 ^ 31 → ld32 C m3 a = ld32 C m2 a :=
+  have lowp : ∀ a : W, a.toNat % 4 = 0 → a.toNat < 2 ^ 33 → ld32 C m3 a = ld32 C m2 a :=
     fun a a1 a2 => ld32_congr a1 (by
       have q := align8_toNat a
       exact xo2 _ (ne_of_toNat (by omega)) (by omega))
@@ -376,9 +376,9 @@ theorem mkNew_wp {C : Ctx} {X : MlS → W → St σ → Prop}
       rintro (rfl | rfl | ⟨u1, u2⟩ | rfl | ⟨u1, u2⟩) <;> omega)
   refine wp_full (st := ⟨m9, c2, s.ffi⟩) hX hR hs n0 hfo fun m10 c10 f10 hf10 hS' hfr => ?_
   obtain ⟨S', hR', hS', hn', hsp'', hcap', hkey', hown⟩ := hS'
-  have away : ∀ c : W, c.toNat < 2 ^ 33 → m10 c = m9 c := fun c hc => hfr c (by
+  have away : ∀ c : W, c.toNat < 12884901888 → m10 c = m9 c := fun c hc => hfr c (by
     simp only [IxOwn, eVT]; omega)
-  have tyaway : ∀ c : W, 312995741696 + 2 ^ 29 ≤ c.toNat → c.toNat < 312995741696 + 2 ^ 30 →
+  have tyaway : ∀ c : W, 313532612608 ≤ c.toNat → c.toNat < 314069483520 →
       m10 (align8 c) = m9 (align8 c) := fun c c1 c2 => hfr _ (by
     have := align8_toNat c
     simp only [IxOwn, eVT]; omega)
@@ -423,15 +423,15 @@ theorem mkNew_wp {C : Ctx} {X : MlS → W → St σ → Prop}
 changes); else a new row, whose id is the next one. -/
 theorem mk_app_spec {C : Ctx} {X : MlS → W → St σ → Prop}
     (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {S : ValSt} {f more : W} {xs : List W}
-    (h : ValRep C s.mem S) (hs : SlackV S) (hf1 : 2 ^ 27 < f.toNat) (hf2 : f.toNat < S.n)
+    (h : ValRep C s.mem S) (hs : SlackV S) (hf1 : 2 ^ 28 < f.toNat) (hf2 : f.toNat < S.n)
     (hx : ArgsAt C s.mem more xs) (hmo : MoreOK S more xs.length)
-    (hxs : ∀ x ∈ xs, 2 ^ 27 < x.toNat ∧ x.toNat < S.n) (hfo : HintOk s.ffi relName) :
+    (hxs : ∀ x ∈ xs, 2 ^ 28 < x.toNat ∧ x.toNat < S.n) (hfo : HintOk s.ffi relName) :
     wp (Nm.l_mk_app C f more (BitVec.ofNat 64 xs.length)) (fun w s' => SameF s.ffi s'.ffi ∧
       ((xs = [] ∧ w = f ∧ s'.mem = s.mem) ∨
         (xs ≠ [] ∧ ((spineOf S.key f).2 ++ xs).length ≤ 65535 ∧
-          ((s'.mem = s.mem ∧ 2 ^ 27 < w.toNat ∧ w.toNat < S.n ∧
+          ((s'.mem = s.mem ∧ 2 ^ 28 < w.toNat ∧ w.toNat < S.n ∧
               S.key w = .app (spineOf S.key f).1 ((spineOf S.key f).2 ++ xs)) ∨
-            ((∀ i : W, 2 ^ 27 < i.toNat → i.toNat < S.n →
+            ((∀ i : W, 2 ^ 28 < i.toNat → i.toNat < S.n →
                 S.key i ≠ .app (spineOf S.key f).1 ((spineOf S.key f).2 ++ xs)) ∧
               w = BitVec.ofNat 64 S.n ∧
               FreshA C s.mem s'.mem S (spineOf S.key f).1 ((spineOf S.key f).2 ++ xs)

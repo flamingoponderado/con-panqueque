@@ -28,6 +28,17 @@ theorem nop_lf {c : Name} {x y : Nat} {r : Expr} (h : natOpResult c x y = some r
   iterate 2 refine nop_it (Q := fun r => r.fvarLeaves = [] ∧ NM.rng r = 0) (q1 _) ?_
   exact fun h => nomatch h
 
+/-- The answer of an operation has only declared constants. -/
+theorem nop_res {env : Env} {k : Nat} (hk : k < 14) {x y : Nat} {r : Expr} (h : natOpResult (nops.getD k default) x y = some r) (hl : natLitStored env = true)
+    (hb : k = 4 ∨ k = 5 → (env.find? boolTrueName).isSome = true ∧ (env.find? boolFalseName).isSome = true) : r.constsResolve env = true := by
+  have q0 : ∀ n, (Expr.lit (.natVal n)).constsResolve env = true := fun _ => hl
+  have q1 : k = 4 ∨ k = 5 → ∀ (P : Prop) [Decidable P], (Expr.const (if P then boolTrueName else boolFalseName) []).constsResolve env = true := fun c P _ => by
+    simp only [Expr.constsResolve]; split
+    · exact (hb c).1
+    · exact (hb c).2
+  have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 13 := by omega
+  rcases this with h' | h' | h' | h' | h' | h' | h' | h' | h' | h' | h' | h' | h' | h' <;> subst h' <;> cases h <;> first | exact q0 _ | exact q1 (.inl rfl) _ | exact q1 (.inr rfl) _
+
 theorem nops_prms : ∀ k, k < 14 → (68719477272 + 8 * k, nops.getD k default) ∈ prms := by
   intro k hk
   have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 13 := by omega
@@ -191,7 +202,7 @@ theorem step_fld (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R
     · show wp _ _ _ _
       rw [show (([nw tg, nw sn, nw i, nw e].getD 2 0 <<< (27 : Nat) ||| [nw tg, nw sn, nw i, nw e].getD 1 0) <<< (32 : Nat) ||| [nw tg, nw sn, nw i, nw e].getD 3 0) = key from hk]
       exact rest (fun _ _ h => h) hA
-  · obtain ⟨C, c1, c2, c3, c4⟩ := (hA.inv.cells.at_ _ _ he).wh hv fun c => q (by rw [c]; rfl)
+  · obtain ⟨C, c1, c2, c3, c4⟩ := (hA.inv.cells.at_ _ _ he).wh hv hE.1 fun c => q (by rw [c]; rfl)
     exact pj (fun _ _ h => h) hA (Up.refl _) c1 c2 c3 c4
 
 theorem step_dproj (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R op t) (s : St σ) (g : Gs) (e : Nat) (E : Expr) (hA : At p R φ N s g) (he : g.D e = some E) (hE : Sb op E) : wp (Nm.l_sc_dproj p.C (nw e)) (FcO p R φ N g E (.rd E ·)) X s := by

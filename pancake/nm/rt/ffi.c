@@ -272,7 +272,7 @@ static struct pool_shared *pool_sh;
 static pid_t pool_kid[POOL_MAX];               /* 0: ended */
 static int pool_me, pool_ids = 1, pool_live, pool_bad, pool_noearly, pool_spawned, pool_early;
 static long pool_jobs = -1;
-static unsigned long pool_own, pool_n, pool_k, pool_lo, pool_hi, pool_block = 64, pool_guide = 4, pool_div = 2, pool_min = 8;
+static unsigned long pool_own, pool_n, pool_k, pool_lo, pool_hi, pool_block = 64, pool_guide = 4, pool_div = 1, pool_min = 60;
 /* NM_POOLSTAT=1 (measurement only): wall and CPU seconds of each process at some points */
 static void pool_stat(const char *w) {
   static int on = -1; static double t0; if (on < 0) on = getenv("NM_POOLSTAT") != NULL;
@@ -340,7 +340,7 @@ void ffiearly(unsigned char *c, long clen, unsigned char *a, long alen) {
   v[0] = 0; memcpy(a, v, 16);
   if (!pool_on()) return;
   pool_reap(0);
-  unsigned long next = pool_sh->next, need = v[1] / pool_div > total / pool_min ? v[1] / pool_div : total / pool_min;
+  unsigned long next = pool_sh->next, need = v[1] / pool_div > total / 100 * pool_min ? v[1] / pool_div : total / 100 * pool_min;
   while (!pool_noearly && pool_sh->failed == ~0UL && pool_live < pool_jobs - 1 && v[1] >= next + need) {
     if (pool_live == 0) pool_stat("early");
     if (pool_fork()) { v[0] = 1; memcpy(a, v, 16); pool_early = 1; return; }

@@ -94,7 +94,7 @@ theorem Kx.conRow (x : Kx V G g0 s) {c : W} {n : Name} (hc : x.Nm c n) : ∃ w, 
 theorem Kx.D.uniq {x : Kx V G g0 s} {N : W} {t u : Expr} (h : x.D N t) (h' : x.D N u) : t = u := Den.uniq (show Den C s.mem x.Q.fs.atoms x.Q.B N t from h) h'
 
 /-- `Kx.vBvar`, with the other case. -/
-theorem Kx.vBvar' (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a, ld8 C s.mem (N <<< (4 : Nat) + 12) = some tg ∧ ld32 C s.mem (N <<< (4 : Nat)) = some a ∧ (tg = 1 → ∃ i, t = .bvar i ∧ a = nw i ∧ i < 2 ^ 32) ∧ (tg ≠ 1 → ∀ i, t ≠ .bvar i) := by
+theorem Kx.vBvar' (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a, ld8 C s.mem (N + 12) = some tg ∧ ld32 C s.mem N = some a ∧ (tg = 1 → ∃ i, t = .bvar i ∧ a = nw i ∧ i < 2 ^ 32) ∧ (tg ≠ 1 → ∀ i, t ≠ .bvar i) := by
   obtain ⟨k, a, b, c, r, hk, v⟩ := Den.view h
   refine ⟨_, a, r.tg, r.a, fun e => ?_, fun e i q => ?_⟩
   · have e : k = 1 := nw_inj (a := k) (b := 1) (by omega) (by decide) e

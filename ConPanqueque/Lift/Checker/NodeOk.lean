@@ -20,19 +20,19 @@ def LitK (A : Atoms) : Prop := ∀ k x, A.litR k x → (k = 2 ∨ k = 3 → ∃ 
   (k = 5 → ∃ b, A.lit k x = .byteArrayVal b)
 
 /-- **The table of the nodes that resolve**: a byte is zero, or its node resolves. -/
-def OkTab (C : Ctx) (m : W → W) (A : Atoms) (B : Nat) (env : Env) : Prop := ∀ N : W, 2 ^ 31 ≤ N.toNat → N.toNat < 2281701376 →
+def OkTab (C : Ctx) (m : W → W) (A : Atoms) (B : Nat) (env : Env) : Prop := ∀ N : W, 2 ^ 31 ≤ N.toNat → N.toNat < 4026531840 → N.toNat % 16 = 0 →
   ld8 C m (okA N) = some 0 ∨ ∃ t, Den C m A B N t ∧ t.constsResolve env = true
 
 theorem OkTab.keep {C : Ctx} {m m' : W → W} {A A' : Atoms} {B B' : Nat} {env env' : Env} (h : OkTab C m A B env) (hm : ∀ q, OkT q → m' q = m q)
-    (hd : ∀ N t, Den C m A B N t → Den C m' A' B' N t) (hr : ∀ t : Expr, t.constsResolve env = true → t.constsResolve env' = true) : OkTab C m' A' B' env' := fun N h1 h2 =>
-  (h N h1 h2).imp (fun q => (ld8_congr (hm _ (okA_nat h1 h2).2.2)).trans q) fun ⟨t, a, b⟩ => ⟨t, hd N t a, hr t b⟩
+    (hd : ∀ N t, Den C m A B N t → Den C m' A' B' N t) (hr : ∀ t : Expr, t.constsResolve env = true → t.constsResolve env' = true) : OkTab C m' A' B' env' := fun N h1 h2 h3 =>
+  (h N h1 h2 h3).imp (fun q => (ld8_congr (hm _ (okA_nat h1 h2).2.2)).trans q) fun ⟨t, a, b⟩ => ⟨t, hd N t a, hr t b⟩
 
 /-- **What the resolution walk needs and keeps.** -/
 structure DepS (C : Ctx) (m : W → W) (A : Atoms) (B : Nat) (env : Env) : Prop where
   kinds : Kinds C m A env
   lits : LitI m A env
   ok : ∀ N t, Den C m A B N t → m (w1A N) &&& okB ≠ 0 → t.constsResolve env = true
-  cap : B ≤ 2281701376
+  cap : B ≤ 4026531840
   tbl : OkTab C m A B env
 
 /-- What the walk of the term `t` gives. -/
@@ -70,7 +70,7 @@ theorem DepS.cell (hD : DomAll C) {m m' : W → W} (h : DepS C m A B env) {c0 : 
 theorem DepS.set (hD : DomAll C) {m : W → W} (h : DepS C m A B env) {N : W} {t : Expr} (hd : Den C m A B N t) (ht : t.constsResolve env = true) :
     OkStep m (upd1 m (w1A N) (m (w1A N) ||| okB)) ∧ DepS C (upd1 m (w1A N) (m (w1A N) ||| okB)) A B env := by
   obtain ⟨k, a, b, c, r, -⟩ := hd.view
-  have hs := OkStep.set m r.lo (Nat.lt_of_lt_of_le r.bd h.cap)
+  have hs := OkStep.set m r.lo (Nat.lt_of_lt_of_le r.bd h.cap) r.al
   have e := w1A_toNat r.hi
   have hi := r.hi
   have hl : ∀ q : W, 68719476736 ≤ q.toNat → upd1 m (w1A N) (m (w1A N) ||| okB) q = m q := fun q hq => upd1_ne _ _ fun e' => by
@@ -89,37 +89,37 @@ theorem DepS.set (hD : DomAll C) {m : W → W} (h : DepS C m A B env) {N : W} {t
       exact h.ok N' t' hd2 hq
 
 /-- **A byte of the table is set.** -/
-theorem okT_st {C : Ctx} (hD : DomAll C) (m : W → W) {N : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2281701376) :
-    ∃ m', st8 C m (okA N) 1 = some m' ∧ OkStep m m' ∧ (∀ q, ¬ OkT q → m' q = m q) ∧ ∀ N' : W, 2 ^ 31 ≤ N'.toNat → N'.toNat < 2281701376 → N' ≠ N → ld8 C m' (okA N') = ld8 C m (okA N') := by
+theorem okT_st {C : Ctx} (hD : DomAll C) (m : W → W) {N : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 4026531840) (h3 : N.toNat % 16 = 0) :
+    ∃ m', st8 C m (okA N) 1 = some m' ∧ OkStep m m' ∧ (∀ q, ¬ OkT q → m' q = m q) ∧ ∀ N' : W, 2 ^ 31 ≤ N'.toNat → N'.toNat < 4026531840 → N'.toNat % 16 = 0 → N' ≠ N → ld8 C m' (okA N') = ld8 C m (okA N') := by
   obtain ⟨e, -, a⟩ := okA_nat h1 h2
   have a' := a; unfold OkT at a'
   obtain ⟨m', g1, -, g2, g3, -⟩ := st8_frame (m := m) (a := okA N) 1 (hD _ (by rw [align8_toNat]; omega) (by omega) (by omega))
   have o : ∀ q, ¬ OkT q → m' q = m q := fun q hq => g2 q fun c => hq (by rw [c]; exact a)
-  refine ⟨m', g1, .cell fun q hq => o q fun c => hq (.inr (.inr (.inr (.inr (.inr c))))), o, fun N' h1' h2' hne => g3 _ fun c => hne ?_⟩
+  refine ⟨m', g1, .cell fun q hq => o q fun c => hq (.inr (.inr (.inr (.inr (.inr c))))), o, fun N' h1' h2' h3' hne => g3 _ fun c => hne ?_⟩
   have := (okA_nat h1' h2').1
   exact BitVec.eq_of_toNat_eq (by have := congrArg BitVec.toNat c; omega)
 
 /-- The byte of a node. -/
 theorem DepS.byte (hD : DomAll C) {m : W → W} (h : DepS C m A B env) {N : W} {t : Expr} (hd : Den C m A B N t) :
-    ∃ v, ld8 C m (118111600640 + N) = some v ∧ (v ≠ 0 → t.constsResolve env = true) := by
+    ∃ v, ld8 C m (120124866560 + N >>> (4 : Nat)) = some v ∧ (v ≠ 0 → t.constsResolve env = true) := by
   obtain ⟨k, a, b, c, r, -⟩ := hd.view
   have h1 := r.lo; have h2 := r.bd; have h3 := h.cap
-  have e := okA_nat h1 (show N.toNat < 2281701376 by omega)
+  have e := okA_nat h1 (show N.toNat < 4026531840 by omega)
   have a8 := align8_toNat (okA N)
-  refine ⟨_, by rw [show (118111600640 + N : W) = okA N from rfl, ld8_eq, ite_eq_left (hD _ (by omega) (by omega) (by omega))], fun hv => ?_⟩
-  rcases h.tbl N h1 (by omega) with q | ⟨t', q1, q2⟩
+  refine ⟨_, by rw [show (120124866560 + N >>> (4 : Nat) : W) = okA N from rfl, ld8_eq, ite_eq_left (hD _ (by omega) (by omega) (by omega))], fun hv => ?_⟩
+  rcases h.tbl N h1 (by omega) r.al with q | ⟨t', q1, q2⟩
   · rw [ld8_eq, ite_eq_left (hD _ (by omega) (by omega) (by omega))] at q
     exact absurd (Option.some.inj q) hv
   · rw [hd.uniq q1]; exact q2
 
 /-- **The mark is set** at a node that resolves. -/
 theorem DepS.mark (hD : DomAll C) {m : W → W} (h : DepS C m A B env) {N : W} {t : Expr} (hd : Den C m A B N t) (ht : t.constsResolve env = true) :
-    ∃ m', st8 C m (118111600640 + N) 1 = some m' ∧ OkStep m m' ∧ DepS C m' A B env := by
+    ∃ m', st8 C m (120124866560 + N >>> (4 : Nat)) 1 = some m' ∧ OkStep m m' ∧ DepS C m' A B env := by
   obtain ⟨k, a, b, c, r, -⟩ := hd.view
   have h1 := r.lo; have h2 := r.bd; have h3 := h.cap
-  obtain ⟨m', g1, g2, g3, g4⟩ := okT_st hD m h1 (show N.toNat < 2281701376 by omega)
+  obtain ⟨m', g1, g2, g3, g4⟩ := okT_st hD m h1 (show N.toNat < 4026531840 by omega) r.al
   have hl : ∀ q : W, q.toNat < 120259084288 → m' q = m q := fun q hq => g3 q fun c => by unfold OkT at c; omega
-  refine ⟨m', g1, g2, h.kinds.step g2, ?_, fun N' t' hd' hq => ?_, h.cap, fun N' a1 a2 => ?_⟩
+  refine ⟨m', g1, g2, h.kinds.step g2, ?_, fun N' t' hd' hq => ?_, h.cap, fun N' a1 a2 a3 => ?_⟩
   · exact ⟨by rw [hl _ (by decide)]; exact h.lits.fN, by rw [hl _ (by decide)]; exact h.lits.fB, by rw [hl _ (by decide)]; exact h.lits.fS,
       fun p N hp => by have := litCells_num hp; rw [hl _ (by omega)]; exact h.lits.cell p N hp⟩
   · obtain ⟨_, _, _, _, r', -⟩ := hd'.view
@@ -127,12 +127,12 @@ theorem DepS.mark (hD : DomAll C) {m : W → W} (h : DepS C m A B env) {N : W} {
     exact h.ok N' t' (hd'.back hD g2) hq
   · by_cases e : N' = N
     · subst e; exact .inr ⟨t, hd.step hD g2, ht⟩
-    · rw [g4 N' a1 a2 e]
-      exact (h.tbl N' a1 a2).imp id fun ⟨t', q1, q2⟩ => ⟨t', q1.step hD g2, q2⟩
+    · rw [g4 N' a1 a2 a3 e]
+      exact (h.tbl N' a1 a2 a3).imp id fun ⟨t', q1, q2⟩ => ⟨t', q1.step hD g2, q2⟩
 
 /-- The tag in the second word. -/
 theorem Row.tagw (hD : DomAll C) {m : W → W} {N a b c : W} {k : Nat} (r : Row C m B N k a b c) : m (w1A N) >>> (32 : Nat) &&& 255 = nw k := by
-  obtain ⟨h1, -⟩ := row_rd (C := C) m r.hi (dom_w1 hD r.lo r.hi).1
+  obtain ⟨h1, -⟩ := row_rd (C := C) m r.hi r.al (dom_w1 hD r.lo r.hi r.al).1
   rw [← Option.some.inj (h1.symm.trans r.tg)]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_and, show (255 : W).toNat = 2 ^ 8 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow,
@@ -143,8 +143,8 @@ theorem seq_norm {k : List W → PM σ SR} {Q : SR → St σ → Prop} {vs : Lis
   wp_seqS (wp_pure h)
 
 theorem Row.step (hD : DomAll C) {m m' : W → W} (h : OkStep m m') {N a b c : W} {k : Nat} (r : Row C m B N k a b c) : Row C m' B N k a b c := by
-  obtain ⟨e1, e2, e3, e4⟩ := h.rd (C := C) r.hi (dom_w1 hD r.lo r.hi).1
-  exact ⟨r.lo, r.hi, r.bd, e1.trans r.tg, e3.trans r.a, e4.trans r.b, e2.trans r.c⟩
+  obtain ⟨e1, e2, e3, e4⟩ := h.rd (C := C) r.hi r.al (dom_w1 hD r.lo r.hi r.al).1
+  exact ⟨r.lo, r.hi, r.al, r.bd, e1.trans r.tg, e3.trans r.a, e4.trans r.b, e2.trans r.c⟩
 
 /-- Evaluate the tests on a known tag. -/
 syntax "nrm" (Lean.Parser.Tactic.location)? : tactic
@@ -162,7 +162,7 @@ theorem DepP.trans {s s1 s2 : St σ} {P P' : Prop} {w : W} (h1 : s1.ffi = s.ffi)
 theorem deps_fin (hD : DomAll C) {s s1 : St σ} {N r : W} {t : Expr} (f1 : s1.ffi = s.ffi) (st : OkStep s.mem s1.mem) (hS : DepS C s1.mem A B env)
     (hd : Den C s1.mem A B N t) (hr : r ≠ 0 → t.constsResolve env = true) {vs : List W} {g : List W → W} (hg : g vs = r) :
     wp (PM.seqS (if r = 0 then PM.pure (SR.norm vs) else
-      PM.upd (fun x_1 => st8 C x_1 (118111600640 + N) 1) (PM.pure (SR.norm vs))) fun x => PM.pure (SR.retv (g x)))
+      PM.upd (fun x_1 => st8 C x_1 (120124866560 + N >>> (4 : Nat)) 1) (PM.pure (SR.norm vs))) fun x => PM.pure (SR.retv (g x)))
       (retQ (DepP C A B env s (t.constsResolve env = true))) X s1 := by
   refine wp_seqS (wp_ite (fun q => wp_pure (wp_pure ?_)) fun q => ?_)
   · rw [hg]; exact ⟨f1, st, hS, hr⟩
@@ -184,7 +184,7 @@ theorem deps_ok_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomAll C) (hK : LitK A
       (T.constsResolve env = true → P) → wp (goDeps C x) (DepP C A B env s P) X s1 := fun hx f1 st hS1 hT hP =>
     (ih _ (by omega) rfl hS1 (hT.step hD st)).imp (fun _ _ h => h.trans f1 st fun _ => hP) fun _ _ _ x => x
   obtain ⟨k, a, b, c, r, hk, v⟩ := hd.view
-  have dw := (dom_w1 hD r.lo r.hi).1
+  have dw := (dom_w1 hD r.lo r.hi r.al).1
   unfold goDeps Fd
   rw [Nm.F_fe_deps_ok hctx]
   show wp (Nm.l_fe_deps_ok C N) _ _ _
@@ -201,12 +201,12 @@ theorem deps_ok_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomAll C) (hK : LitK A
   have hd1 := hd.step hD st1
   have fin : ∀ {s2 : St σ} {r : W} {v : W} {tg : W}, s2.ffi = s.ffi → OkStep s.mem s2.mem → DepS C s2.mem A B env → (r ≠ 0 → t.constsResolve env = true) →
       wp (PM.seqS (if r = 0 then PM.pure (SR.norm [r, tg, v, N]) else
-        PM.upd (fun x_1 => st8 C x_1 (118111600640 + N) 1) (PM.pure (SR.norm [r, tg, v, N]))) fun x => PM.pure (SR.retv (x.getD 0 0)))
+        PM.upd (fun x_1 => st8 C x_1 (120124866560 + N >>> (4 : Nat)) 1) (PM.pure (SR.norm [r, tg, v, N]))) fun x => PM.pure (SR.retv (x.getD 0 0)))
       (retQ (DepP C A B env s (t.constsResolve env = true))) X s2 := fun f2 st2 hS2 h =>
     deps_fin hD f2 st2 hS2 (hd.step hD st2) h rfl
   have fin1 : ∀ {s2 : St σ} {r : W} {v : W} {tg : W}, s2.ffi = s.ffi → OkStep s.mem s2.mem → DepS C s2.mem A B env → r ≠ 0 → t.constsResolve env = true →
       wp (PM.seqS (
-        PM.upd (fun x_1 => st8 C x_1 (118111600640 + N) 1) (PM.pure (SR.norm [r, tg, v, N]))) fun x => PM.pure (SR.retv (x.getD 0 0)))
+        PM.upd (fun x_1 => st8 C x_1 (120124866560 + N >>> (4 : Nat)) 1) (PM.pure (SR.norm [r, tg, v, N]))) fun x => PM.pure (SR.retv (x.getD 0 0)))
       (retQ (DepP C A B env s (t.constsResolve env = true))) X s2 := fun {_ r v tg} f2 st2 hS2 hr h => by
     have := fin (r := r) (v := v) (tg := tg) f2 st2 hS2 fun _ => h
     rwa [ite_eq_right hr] at this
@@ -347,8 +347,8 @@ theorem deps_ok_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomAll C) (hK : LitK A
 
 /-- The first word of a row. -/
 theorem Row.word0 (hD : DomAll C) {m : W → W} {N a b c : W} {k : Nat} (r : Row C m B N k a b c) :
-    ∃ w, ld64 C m (N <<< (4 : Nat)) = some w ∧ w &&& 4294967295 = a ∧ w >>> (32 : Nat) = b := by
-  have e := (node_ad r.hi).1
+    ∃ w, ld64 C m N = some w ∧ w &&& 4294967295 = a ∧ w >>> (32 : Nat) = b := by
+  have h16 := r.al
   obtain ⟨w, h1, h2, h3⟩ := ld64_halves (by omega) r.a r.b
   refine ⟨w, h1, h2 ▸ ?_, h3 ▸ ?_⟩
   rotate_left
@@ -358,102 +358,6 @@ theorem Row.word0 (hD : DomAll C) {m : W → W} {N a b c : W} {k : Nat} (r : Row
   rw [BitVec.toNat_and, show (4294967295 : W).toNat = 2 ^ 32 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, lo32, BitVec.toNat_ofNat]
   omega
 
-/-- **`fe_ok_sweep`** only sets flags that are right. -/
-theorem sweep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomAll C) (hK : LitK A) {up : W} {s : St σ} (hu : up.toNat < 2 ^ 32) (hS : DepS C s.mem A B env)
-    (hd : ∀ N : W, 2 ^ 31 < N.toNat → N.toNat ≤ up.toNat → ∃ t, Den C s.mem A B N t) :
-    wp (Nm.l_fe_ok_sweep C up) (fun _ s' => DepP C A B env s True 0 s') X s := by
-  have dc : C.dom 68719478160 = true := hD _ (by decide) (by decide) (by decide)
-  dsimp only [Nm.l_fe_ok_sweep, Nm.s_fe_ok_sweep]
-  refine wp_ev (a := s.mem 68719478160) (ld64_dom dc) (wp_retS (wp_seqI (fun vs s' => s' = s ∧ ∃ n : W, 2 ^ 31 < n.toNat ∧ vs = [n, up]) ?_ ?_))
-  · refine wp_ite (fun q => wp_pure ⟨rfl, _, by decide, rfl⟩) fun q => wp_pure ⟨rfl, _, ?_, rfl⟩
-    rw [BitVec.lt_def, show (2147483648 + 1 : W).toNat = 2 ^ 31 + 1 from rfl] at q; omega
-  rintro vs s' ⟨rfl, n0, hn0, rfl⟩
-  nrm
-  refine wp_ite (fun _ => wp_pure ⟨rfl, .refl _, hS, fun h => absurd rfl h⟩) fun _ => wp_ite (fun _ => wp_pure ⟨rfl, .refl _, hS, fun h => absurd rfl h⟩) fun _ => ?_
-  refine wp_upd (st64_dom dc) (wp_popS (wp_seqS ?_))
-  obtain ⟨st1, hS1⟩ := hS.cell hD (m' := upd1 s'.mem 68719478160 (up + 1)) (.inr rfl) fun q hq => upd1_ne _ _ hq
-  refine wp_while (fun vs s2 => s2.ffi = s'.ffi ∧ OkStep s'.mem s2.mem ∧ DepS C s2.mem A B env ∧ ∃ z n : W, 2 ^ 31 < n.toNat ∧ vs = [z, n, up]) ?_
-    ⟨rfl, st1, hS1, 0, n0, hn0, rfl⟩
-  rintro vs s2 ⟨f2, st2, hS2, zz, n, hn, rfl⟩
-  refine ⟨_, rfl, fun _ => wp_pure ⟨f2, st2, hS2, fun h => absurd rfl h⟩, fun z => ?_⟩
-  nrm at z
-  have hle : n.toNat ≤ up.toNat := Classical.byContradiction fun h => z (ite_eq_right fun h' => h (BitVec.le_def.1 h'))
-  have hn1 : 2 ^ 31 < (n + 1).toNat := by rw [BitVec.toNat_add, show (1 : W).toNat = 1 from rfl]; omega
-  nrm
-  obtain ⟨t, hd0⟩ := hd n hn hle
-  have hdn := hd0.step hD st2
-  obtain ⟨k, a, b, c, r, hk, v⟩ := hdn.view
-  obtain ⟨u0, hu0, -⟩ := hS2.byte hD hdn
-  refine wp_ev hu0 ?_
-  refine wp_seqI (fun vs s3 => s3.ffi = s'.ffi ∧ OkStep s'.mem s3.mem ∧ DepS C s3.mem A B env ∧ ∃ z : W, vs = [z, n, up]) ?_ ?_
-  rotate_left
-  · rintro vs s3 ⟨f3, st3, hS3, z, rfl⟩
-    exact wp_pure ⟨f3, st3, hS3, z, n + 1, hn1, rfl⟩
-  refine wp_ite (fun _ => ?_) fun _ => wp_pure ⟨f2, st2, hS2, _, rfl⟩
-  obtain ⟨w0, g1, g2, g3⟩ := r.word0 hD
-  refine wp_ev g1 (wp_ev r.tg ?_)
-  rw [g2, g3]
-  have walkC : ∀ {x c : W} {Q : SR → St σ → Prop} {s4 : St σ}, s4.mem = s2.mem → s4.ffi = s2.ffi → (c ≠ 0 → t.constsResolve env = true) →
-      (∀ (vs : List W) (s3 : St σ), vs.tail.tail.tail = [zz, n, up] → s3.ffi = s'.ffi → OkStep s'.mem s3.mem → DepS C s3.mem A B env → Q (.norm vs) s3) →
-      wp (PM.seqS (if c = 0 then PM.call (Fd C Nm.prog (nm [102, 101, 95, 100, 101, 112, 115, 95, 111, 107]) [n]) (fun w => PM.pure (SR.norm [w, x, w0, zz, n, up])) PM.throw
-          else PM.pure (SR.norm [c, x, w0, zz, n, up]))
-        fun x => if x.getD 0 0 = 0 then PM.pure (SR.norm x) else PM.upd (fun m => st8 C m (118111600640 + x.getD 4 0) 1) (PM.pure (SR.norm x))) Q X s4 :=
-    fun {x c Q s4} e1 e2 hc hQ => by
-      refine wp_seqI (fun vs s3 => ∃ c' : W, vs = [c', x, w0, zz, n, up] ∧ s3.ffi = s'.ffi ∧ OkStep s'.mem s3.mem ∧ DepS C s3.mem A B env ∧ (c' ≠ 0 → t.constsResolve env = true)) ?_ ?_
-      · refine wp_ite (fun _ => ?_) fun _ => wp_pure ⟨c, rfl, e2.trans f2, by rw [e1]; exact st2, by rw [e1]; exact hS2, hc⟩
-        exact wp_call ((deps_ok_wp (X := X) hctx hD hK _ rfl (s := s4.dec) (show DepS C s4.mem A B env by rw [e1]; exact hS2) (show Den C s4.mem A B n t by rw [e1]; exact hdn)).imp
-          (fun w s3 ⟨a1, a2, a3, a4⟩ => wp_pure ⟨w, rfl, a1.trans (e2.trans f2), (show OkStep s'.mem s4.mem by rw [e1]; exact st2).trans a2, a3, a4⟩) fun _ _ _ x => wp_throw x)
-      · rintro vs s3 ⟨c', rfl, a1, a2, a3, a4⟩
-        nrm
-        refine wp_ite (fun _ => wp_pure (hQ _ _ rfl a1 a2 a3)) fun q => ?_
-        obtain ⟨m', m1, m2, m3⟩ := a3.mark hD (hd0.step hD a2) (a4 q)
-        exact wp_upd m1 (wp_pure (hQ _ _ rfl a1 (a2.trans m2) m3))
-  have walk : ∀ {x : W} {QW : SR → St σ → Prop}, wp (PM.popS (fun vs => vs.tail.tail.tail) (PM.seqS (PM.pure (SR.norm [0, x, w0, zz, n, up])) fun x =>
-      PM.seqS (if x.getD 0 0 = 0 then PM.call (Fd C Nm.prog (nm [102, 101, 95, 100, 101, 112, 115, 95, 111, 107]) [x.getD 4 0]) (fun w => PM.pure (SR.norm (x.set 0 w))) PM.throw
-          else PM.pure (SR.norm x))
-        fun x => if x.getD 0 0 = 0 then PM.pure (SR.norm x) else PM.upd (fun m => st8 C m (118111600640 + x.getD 4 0) 1) (PM.pure (SR.norm x))))
-      (midQ (fun vs s3 => s3.ffi = s'.ffi ∧ OkStep s'.mem s3.mem ∧ DepS C s3.mem A B env ∧ ∃ z, vs = [z, n, up]) QW) X s2.dec :=
-    fun {x QW} => wp_popS (wp_seqS (wp_pure (walkC (c := 0) rfl rfl (fun h => absurd rfl h) fun vs s3 e a1 a2 a3 => ⟨a1, a2, a3, zz, e⟩)))
-  have two : ∀ {T1 T2 : Expr}, Den C s2.mem A B a T1 → Den C s2.mem A B b T2 → (T1.constsResolve env = true → T2.constsResolve env = true → t.constsResolve env = true) →
-      ∀ {z : W} {Q : SR → St σ → Prop}, (∀ s3 : St σ, s3.ffi = s'.ffi → OkStep s'.mem s3.mem → DepS C s3.mem A B env → Q (.norm [z, n, up]) s3) →
-      wp (PM.ev (fun x => ld8 C x.mem (118111600640 + a)) fun v_2 => if v_2 = 0 then PM.pure (SR.norm [z, n, up]) else
-        PM.ev (fun x => ld8 C x.mem (118111600640 + b)) fun v => if v = 0 then PM.pure (SR.norm [z, n, up]) else
-          PM.upd (fun x_1 => st8 C x_1 (118111600640 + n) 1) (PM.pure (SR.norm [z, n, up]))) Q X s2.dec := fun {T1 T2} h1 h2 ht {z Q} hQ => by
-    obtain ⟨u1, k1, k2⟩ := hS2.byte hD h1
-    obtain ⟨u2, k3, k4⟩ := hS2.byte hD h2
-    refine wp_ev k1 (wp_ite (fun _ => wp_pure (hQ _ f2 st2 hS2)) fun q1 => wp_ev k3 (wp_ite (fun _ => wp_pure (hQ _ f2 st2 hS2)) fun q2 => ?_))
-    obtain ⟨m', m1, m2, m3⟩ := hS2.mark hD hdn (ht (k2 q1) (k4 q2))
-    exact wp_upd m1 (wp_pure (hQ _ f2 (st2.trans m2) m3))
-  have touch : ∀ {x : W} {T : Expr}, Den C s2.mem A B x T → ∃ w, ld64 C s2.mem (x <<< (4 : Nat)) = some w := fun h => by
-    obtain ⟨_, _, _, _, r, -, -⟩ := h.view
-    obtain ⟨w, q, -⟩ := r.word0 hD
-    exact ⟨w, q⟩
-  cases v with
-  | app o1 o2 h1 h2 =>
-    obtain ⟨x1, e1⟩ := touch h1; obtain ⟨x2, e2⟩ := touch h2
-    nrm; refine wp_ev e1 (wp_ev e2 ?_); exact two h1 h2 (fun x y => by rw [Expr.constsResolve, x, y]; rfl) fun s3 a1 a2 a3 => ⟨a1, a2, a3, _, rfl⟩
-  | lam o1 o2 h1 h2 =>
-    obtain ⟨x1, e1⟩ := touch h1; obtain ⟨x2, e2⟩ := touch h2
-    nrm; refine wp_ev e1 (wp_ev e2 ?_); exact two h1 h2 (fun x y => by rw [Expr.constsResolve, x, y]; rfl) fun s3 a1 a2 a3 => ⟨a1, a2, a3, _, rfl⟩
-  | pi o1 o2 h1 h2 =>
-    obtain ⟨x1, e1⟩ := touch h1; obtain ⟨x2, e2⟩ := touch h2
-    nrm; refine wp_ev e1 (wp_ev e2 ?_); exact two h1 h2 (fun x y => by rw [Expr.constsResolve, x, y]; rfl) fun s3 a1 a2 a3 => ⟨a1, a2, a3, _, rfl⟩
-  | @lit _ j x e e' h1 h2 h3 h4 =>
-    subst e
-    have : j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 := by omega
-    rcases this with rfl | rfl | rfl | rfl <;> nrm <;> exact walk
-  | letE o1 o2 o3 h1 h2 h3 =>
-    obtain ⟨u1, k1, q1⟩ := hS2.byte hD h1
-    obtain ⟨u2, k2, q2⟩ := hS2.byte hD h2
-    obtain ⟨u3, k3, q3⟩ := hS2.byte hD h3
-    nrm
-    refine wp_popS (wp_seqS (wp_ev k1 (wp_ite (fun _ => wp_pure ?_) fun z1 => wp_ev k2 (wp_ite (fun _ => wp_pure ?_) fun z2 => wp_ev r.c (wp_ev k3 (wp_pure ?_))))))
-    · exact walkC (c := 0) rfl rfl (fun h => absurd rfl h) fun vs s3 e a1 a2 a3 => ⟨a1, a2, a3, zz, e⟩
-    · exact walkC (c := 0) rfl rfl (fun h => absurd rfl h) fun vs s3 e a1 a2 a3 => ⟨a1, a2, a3, zz, e⟩
-    · exact walkC (c := u3) rfl rfl (fun z3 => by rw [Expr.constsResolve, q1 z1, q2 z2, q3 z3]; rfl) fun vs s3 e a1 a2 a3 => ⟨a1, a2, a3, zz, e⟩
-  | _ => nrm; exact walk
-
 end
 end ConPanqueque.Lift.Front
 #print axioms ConPanqueque.Lift.Front.deps_ok_wp
-#print axioms ConPanqueque.Lift.Front.sweep_wp

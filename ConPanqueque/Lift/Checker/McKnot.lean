@@ -91,7 +91,7 @@ structure McE (C : Ctx) (X : MlS → W → St σ → Prop) (hctx : CtxOK C Nm.pr
   dBl : Blob.DomBl C
   dS : Big.DomS C
   z0 : ∀ (ty : Gh) (m : W → W) (φ : HolFfiState σ) (I : IdMap) (fs : State), T.J ty m φ I fs → (fs.ct 0).kind = 0
-  nd : ∀ (ty : Gh) (m : W → W) (φ : HolFfiState σ) (I : IdMap) (fs : State), T.J ty m φ I fs → ∀ n, n < fs.nodes.size → (I.N n).toNat < 2 ^ 31 + 2 ^ 27
+  nd : ∀ (ty : Gh) (m : W → W) (φ : HolFfiState σ) (I : IdMap) (fs : State), T.J ty m φ I fs → ∀ n, n < fs.nodes.size → (I.N n).toNat < 4026531840
 
 section
 variable {C : Ctx} {ops : AtomOps} {X : MlS → W → St σ → Prop} (L : LvlSvc σ C ops X) (T : RestSvc σ L.A) (Sx : Nat → NM.L2.Steps) (nn : Nat)

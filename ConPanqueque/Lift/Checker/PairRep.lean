@@ -64,7 +64,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
   {hctx : CtxOK C Nm.prog Nm.exns} {hD : DomL C} {hX : ∀ s, X (nm [69, 114, 114]) 11 s} {T : RestSvc σ (lvlSvc hctx hD hX slot S).A}
   {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs : State}
 
-theorem EPre.V28 (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {v : Nat} (hv : VOK fs v) : (I.V v).toNat < 2 ^ 28 := by
+theorem EPre.V28 (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {v : Nat} (hv : VOK fs v) : (I.V v).toNat < 402653184 := by
   obtain ⟨cells, hp, -⟩ := h.far
   obtain ⟨Sv, F, hM⟩ := hp.evm.mach
   exact hM.st.vf.ids.V_hi v hv.1 hv.2

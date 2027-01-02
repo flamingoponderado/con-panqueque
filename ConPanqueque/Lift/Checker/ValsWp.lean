@@ -20,7 +20,7 @@ variable {σ : Type}
 /-- The descriptor of the index, the next id, the first id. -/
 def VT : W := 68719481216
 def VN : W := 68719477768
-def V0 : W := 134217728
+def V0 : W := 268435456
 
 inductive VKey where
   | row (tag a b k : W)
@@ -56,7 +56,7 @@ flags) is not fixed: it is written later. -/
 def RowAt (C : Ctx) (m : W → W) (sp : Nat) (i : W) : VKey → Prop
   | .row t a b k => Plain t a b k ∧ ld64 C m (rowV i) = some (b <<< (32 : Nat) ||| a) ∧
       ld8 C m (rowV i + 20) = some t ∧ (t = 12 → ld32 C m (rowV i + 8) = some k)
-  | .app h as => ∃ p : W, 2 ^ 28 ≤ p.toNat ∧ p.toNat + as.length ≤ sp ∧ ld32 C m (rowV i) = some p ∧ C.dom (rowV i) = true ∧
+  | .app h as => ∃ p : W, 1610612736 ≤ p.toNat ∧ p.toNat + as.length ≤ sp ∧ ld32 C m (rowV i) = some p ∧ C.dom (rowV i) = true ∧
       ld8 C m (rowV i + 20) = some 11 ∧ ld32 C m (rowV i + 8) = some h ∧
       as.length < 2 ^ 16 ∧ (∃ w, ld32 C m (rowV i + 20) = some w ∧
         w >>> (16 : Nat) = BitVec.ofNat 64 as.length) ∧
@@ -68,15 +68,15 @@ structure ValIdx (C : Ctx) (m : W → W) (sp : Nat) (b : W) (bits : Nat) (slots 
     (key : W → VKey) : Prop where
   idx : IdxAt C m VT b bits (encV key) slots
   inv : OA.Inv key (homeV bits) slots
-  ids : ∀ (j : Nat) i, slots[j]? = some (some i) → i ≠ V0 ∧ V0.toNat ≤ i.toNat ∧ i.toNat < 2 ^ 28
+  ids : ∀ (j : Nat) i, slots[j]? = some (some i) → i ≠ V0 ∧ V0.toNat ≤ i.toNat ∧ i.toNat < 402653184
   rows : ∀ (j : Nat) i, slots[j]? = some (some i) → RowAt C m sp i (key i)
 
-theorem sub_V0 {i : W} (h1 : V0.toNat ≤ i.toNat) (h2 : i.toNat < 2 ^ 28) :
+theorem sub_V0 {i : W} (h1 : V0.toNat ≤ i.toNat) (h2 : i.toNat < 402653184) :
     (i - V0).toNat = i.toNat - V0.toNat ∧ (i - V0).toNat < 2 ^ 27 := by
-  have h0 : V0.toNat = 134217728 := rfl
+  have h0 : V0.toNat = 268435456 := rfl
   rw [BitVec.toNat_sub]; omega
 
-theorem shl_shr {i : W} (h : i.toNat < 2 ^ 28) : rowV i >>> (5 : Nat) = i := by
+theorem shl_shr {i : W} (h : i.toNat < 402653184) : rowV i >>> (5 : Nat) = i := by
   apply BitVec.eq_of_toNat_eq
   simp only [rowV, BitVec.toNat_ushiftRight, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq,
     Nat.shiftRight_eq_div_pow]
@@ -95,12 +95,12 @@ theorem halves {a b a' b' : W} (ha : a.toNat < 2 ^ 32) (hb : b.toNat < 2 ^ 32)
   exact ⟨BitVec.eq_of_toNat_eq (by omega), BitVec.eq_of_toNat_eq (by omega)⟩
 
 /-- What a slot tells: the id is read back from the word, and equal keys have equal tags. -/
-theorem encV_xor {key : W → VKey} {i u : W} (h1 : V0.toNat ≤ i.toNat) (h2 : i.toNat < 2 ^ 28)
+theorem encV_xor {key : W → VKey} {i u : W} (h1 : V0.toNat ≤ i.toNat) (h2 : i.toNat < 402653184)
     (hh : (key i).hash &&& M = u &&& M) : (encV key i ^^^ (u &&& M)) + V0 = i := by
   rw [encV, hh, tag_eq, low_and_not (sub_V0 h1 h2).2, BitVec.sub_add_cancel]
 
 theorem encV_ne {key : W → VKey} {i : W} (h0 : i ≠ V0) (h1 : V0.toNat ≤ i.toNat)
-    (h2 : i.toNat < 2 ^ 28) : encV key i ≠ 0 := by
+    (h2 : i.toNat < 402653184) : encV key i ≠ 0 := by
   intro e
   have h3 := sub_V0 h1 h2
   have h4 : i - V0 = 0 := by
@@ -173,7 +173,7 @@ theorem intern_wp {C : Ctx} {s : St σ} {bs : W} {bits : Nat} {slots : List (Opt
       | row t' a' b' k' =>
         rw [hkx] at hr
         obtain ⟨⟨r1, r2, r3, r4, r5, r6⟩, w0, w1, w2⟩ := hr
-        refine wp_ev (a := b' <<< (32 : Nat) ||| a') ((congrArg _ hq0).trans w0)
+        refine wp_ev (a := b' <<< (32 : Nat) ||| a') ((congrArg (ld64 C s.mem) hq0).trans w0)
           (wp_ite (fun e0 => ?_) fun e0 => ?_)
         · obtain ⟨rfl, rfl⟩ := halves r3 r4 p3 p4 e0
           refine wp_ev (a := t') ((congrArg _ (hq 20)).trans w1) (wp_ite (fun e1 => ?_) fun e1 => ?_)
@@ -193,7 +193,7 @@ theorem intern_wp {C : Ctx} {s : St σ} {bs : W} {bits : Nat} {slots : List (Opt
         rw [hkx] at hr
         obtain ⟨p, -, -, -, hd0, w1, -⟩ := hr
         have w0 : ld64 C s.mem (rowV x) = some (s.mem (rowV x)) := by rw [ld64, ite_eq_left hd0]
-        refine wp_ev (a := s.mem (rowV x)) ((congrArg _ hq0).trans w0)
+        refine wp_ev (a := s.mem (rowV x)) ((congrArg (ld64 C s.mem) hq0).trans w0)
           (wp_ite (fun _ => ?_) fun _ => wp_pure ⟨_, rfl, rfl, rfl, hk⟩)
         exact wp_ev (a := 11) ((congrArg _ (hq 20)).trans w1)
           (wp_ite (fun e1 => absurd e1.symm p2) fun _ => wp_pure ⟨_, rfl, rfl, rfl, hk⟩)

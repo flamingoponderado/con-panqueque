@@ -212,7 +212,7 @@ theorem reset_wp {s : St σ} (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s 
 
 include ih hE
 /-- **A binder.** -/
-theorem case_bind {s : St σ} {tg : Nat} {e dl want : W} {Q : SR → St σ → Prop} (htg : tg = 5 ∨ tg = 7) (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s g) (hM : Mst p E t d lw x top sp n v I Y as s.mem g) (hr : ld8 p.C s.mem (nw x <<< (4 : Nat) + 12) = some (nw tg))
+theorem case_bind {s : St σ} {tg : Nat} {e dl want : W} {Q : SR → St σ → Prop} (htg : tg = 5 ∨ tg = 7) (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s g) (hM : Mst p E t d lw x top sp n v I Y as s.mem g) (hr : ld8 p.C s.mem (nw x + 12) = some (nw tg))
     (hQ : ∀ vs s', Run p φ N m0 g0 t E e want vs s' → Q (.cont (nw tg :: vs)) s') :
     wp (run_16 p.C [nw tg, lw, nw x, nw (t + 61440), nw d.hi, nw top, nw sp, nw (t + 16384), nw t, nw t, e, dl, want]) Q X s := by
   have hC := K.hY.dm

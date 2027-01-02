@@ -160,6 +160,10 @@ theorem MW.poke (h : MW C σ mp ep sh m I s) (hwf : s.WF) {i : Nat} {e : MEnt} (
 
 /-! ### The tables -/
 
+/-- A mask that keeps the number of a row, at the scale of a table. -/
+theorem and_scale {n k j : Nat} (hj : j < 2 ^ n) : (2 ^ k * (2 ^ n + j)) &&& (2 ^ k * (2 ^ n - 1)) = 2 ^ k * j := by
+  rw [Nat.mul_comm, Nat.mul_comm _ (2 ^ n - 1), ← Nat.shiftLeft_eq, ← Nat.shiftLeft_eq, ← Nat.shiftLeft_and_distrib, Nat.and_two_pow_sub_one_eq_mod, Nat.add_mod_left, Nat.mod_eq_of_lt hj, Nat.shiftLeft_eq, Nat.mul_comm]
+
 theorem nbA_nat {j : Nat} (h : j < 2 ^ 28) : (nbA j).toNat = 269509197824 + 8 * j := ofA (by omega)
 theorem mtA_nat {j : Nat} (h : j < 2 ^ 18) : (mtA j).toNat = 271656681472 + 8 * j := ofA (by omega)
 theorem vcA_nat {j : Nat} (h : j < 2 ^ 19) : (vcA j).toNat = 271925116928 + 8 * j := ofA (by omega)
@@ -167,6 +171,22 @@ theorem tiA_nat {j : Nat} (h : j < 2 ^ 27) : (tiA j).toNat = 272193552384 + 4 * 
 theorem tpA_nat {j : Nat} (h : j < 2 ^ 27) : (tpA j).toNat = 273267294208 + 4 * j := ofA (by omega)
 theorem otA_nat {j : Nat} (h : j < 4096) : (otA j).toNat = 272730423296 + j := ofA (by omega)
 theorem mrA_nat {j k : Nat} (h : j < 1024) (hk : k < 32) : (mrA j k).toNat = 272730554368 + 32 * j + k := ofA (by omega)
+
+/-- The place of a node in the table of cells. -/
+theorem nbA_node {x : W} {j : Nat} (hj : j < 2 ^ 27) (hx : x = BitVec.ofNat 64 (2 ^ 31 + 16 * j)) : (269509197824 : W) + (x >>> (1 : Nat) &&& 1073741816) = nbA j := by
+  apply BitVec.eq_of_toNat_eq
+  have e : (x >>> (1 : Nat) &&& 1073741816).toNat = 2 ^ 3 * j := by
+    rw [BitVec.toNat_and, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, hx, BitVec.toNat_ofNat, show (2 ^ 31 + 16 * j) % 2 ^ 64 / 2 ^ 1 = 2 ^ 3 * (2 ^ 27 + j) by omega]
+    exact and_scale (n := 27) (k := 3) hj
+  rw [nbA_nat (by omega), BitVec.toNat_add, e, show (269509197824 : W).toNat = 269509197824 from rfl]; omega
+
+/-- The place of a node in the table of the argument lists. -/
+theorem tiA_node {x : W} {j : Nat} (hj : j < 2 ^ 27) (hx : x = BitVec.ofNat 64 (2 ^ 31 + 16 * j)) : (272193552384 : W) + (x >>> (2 : Nat) &&& 536870908) = tiA j := by
+  apply BitVec.eq_of_toNat_eq
+  have e : (x >>> (2 : Nat) &&& 536870908).toNat = 2 ^ 2 * j := by
+    rw [BitVec.toNat_and, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, hx, BitVec.toNat_ofNat, show (2 ^ 31 + 16 * j) % 2 ^ 64 / 2 ^ 2 = 2 ^ 2 * (2 ^ 27 + j) by omega]
+    exact and_scale (n := 27) (k := 2) hj
+  rw [tiA_nat hj, BitVec.toNat_add, e, show (272193552384 : W).toNat = 272193552384 from rfl]; omega
 
 /-- A word whose upper half is the epoch. -/
 theorem ep_or {ep r : W} (h : ep.toNat % 2 ^ 32 = 0) (hr : r.toNat < 2 ^ 32) : (ep ||| r).toNat = ep.toNat + r.toNat := by
@@ -215,7 +235,7 @@ theorem ep_low {ep w : W} (h : ep.toNat % 2 ^ 32 = 0) (hi : InEp ep w) : (w ^^^ 
   rw [h3, BitVec.toNat_ofNat]; omega
 
 /-- **One slot of the table of the closed nodes.** -/
-theorem MW.nbPut (h : MW C σ mp ep sh m I s) (hwf : s.WF) {j n i z : Nat} (hj : j < 2 ^ 28) (hn : n < s.nodes.size) (hN : I.N n = BitVec.ofNat 64 (2 ^ 31 + j)) (hc : ClosedN s n)
+theorem MW.nbPut (h : MW C σ mp ep sh m I s) (hwf : s.WF) {j n i z : Nat} (hj : j < 2 ^ 28) (hn : n < s.nodes.size) (hN : I.N n = BitVec.ofNat 64 (2 ^ 31 + 16 * j)) (hc : ClosedN s n)
     (hi : i < 2 ^ 29) (ho : σ i = some ⟨.cell (clo (absN s.atoms s.nodes n) (s.atoms.inst 0) []), z⟩) (h1 : m' (nbA j) = ep ||| cref i) (hm : ∀ q, q ≠ nbA j → m' q = m q) :
     MW C σ mp ep sh m' I s := by
   have hhi := h.hi

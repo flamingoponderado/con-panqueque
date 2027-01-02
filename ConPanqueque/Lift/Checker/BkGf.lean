@@ -22,7 +22,7 @@ section
 universe w
 variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g0 : State} {s s0 s' : St σ}
 
-theorem Kx.D.tag3 {x : Kx V G g0 s} {N : W} {t : Expr} (h : x.D N t) : ∃ tg : Nat, ld8 C s.mem (N <<< (4 : Nat) + 12) = some (nw tg) ∧ (nw tg = 3 → ∃ n us, t = .const n us) := by
+theorem Kx.D.tag3 {x : Kx V G g0 s} {N : W} {t : Expr} (h : x.D N t) : ∃ tg : Nat, ld8 C s.mem (N + 12) = some (nw tg) ∧ (nw tg = 3 → ∃ n us, t = .const n us) := by
   obtain ⟨tg, a, b, c, r, hk, v⟩ := Den.view h
   refine ⟨tg, r.tg, fun q => ?_⟩
   have e : tg = 3 := nw_inj (a := tg) (b := 3) (by omega) (by decide) q

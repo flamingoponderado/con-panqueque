@@ -89,8 +89,8 @@ theorem BigC.kept {C : Ctx} {m m' : W → W} {N keep : Nat} {off : Nat → Nat} 
 
 /-! ### The words -/
 
-theorem regOwn_num {q : W} (h : Region.RegOwn q) : (68719477760 ≤ q.toNat ∧ q.toNat < 68719477944) ∨ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 33) ∨
-    (312995741696 + 2 ^ 29 ≤ q.toNat ∧ q.toNat < 312995741696 + 2 ^ 30) ∨ (148176371712 ≤ q.toNat ∧ q.toNat < 148178599936) ∨
+theorem regOwn_num {q : W} (h : Region.RegOwn q) : (68719477760 ≤ q.toNat ∧ q.toNat < 68719477944) ∨ (2 ^ 32 ≤ q.toNat ∧ q.toNat < 12884901888) ∨
+    (313532612608 ≤ q.toNat ∧ q.toNat < 314069483520) ∨ (148176371712 ≤ q.toNat ∧ q.toNat < 148178599936) ∨
     (68719481024 ≤ q.toNat ∧ q.toNat < 68719481152) ∨ (68719481216 ≤ q.toNat ∧ q.toNat < 68719481408) ∨ (68719481472 ≤ q.toNat ∧ q.toNat < 68719481984) ∨
     (68719483904 ≤ q.toNat ∧ q.toNat < 68719483968) ∨ (167503724544 ≤ q.toNat ∧ q.toNat < 171798691840) ∨ (181732900864 ≤ q.toNat ∧ q.toNat < 188175351808) ∨
     (196765286400 ≤ q.toNat ∧ q.toNat < 224145702912) ∨ q.toNat = 68719479296 := by

@@ -21,7 +21,7 @@ variable {σ : Type}
 
 /-- The node rows, their mask words and the wide masks. -/
 def AreaN (a : W) : Prop :=
-  (2 ^ 35 ≤ a.toNat ∧ a.toNat < 2 ^ 36) ∨ (2 ^ 33 ≤ a.toNat ∧ a.toNat < 2 ^ 34) ∨
+  (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 32) ∨ (2 ^ 30 ≤ a.toNat ∧ a.toNat < 2 ^ 30 + 2 ^ 29) ∨
     (140660178944 ≤ a.toNat ∧ a.toNat < 142807662592) ∨ (264140488704 ≤ a.toNat ∧ a.toNat < 265214230528)
 /-- The leaf cache. -/
 def AreaL (a : W) : Prop := 148176371712 ≤ a.toNat ∧ a.toNat < 148176371712 + 2 ^ 17
@@ -52,7 +52,7 @@ theorem EvO.trans {C : Ctx} {A : W → Prop} {b : W} {m m' m'' : W → W} (h : E
     EvO C A b m m'' :=
   ⟨fun a ha => (h'.out a ha).trans (h.out a ha), fun a a1 a2 a3 => (h'.keep a a1 a2 a3).trans (h.keep a a1 a2 a3)⟩
 
-theorem AreaS.cases {a : W} (h : AreaS a) : (2 ^ 30 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨
+theorem AreaS.cases {a : W} (h : AreaS a) : (2 ^ 32 ≤ a.toNat ∧ a.toNat < 12884901888) ∨
     (2 ^ 34 ≤ a.toNat ∧ a.toNat < 2 ^ 34 + 2 ^ 31) ∨ a.toNat = 68719477768 ∨ a.toNat = 68719477776 ∨
     a.toNat = 68719477784 ∨ (68719481216 ≤ a.toNat ∧ a.toNat < 68719481416) ∨
     (181732900864 ≤ a.toNat ∧ a.toNat < 190322835456) ∨ (313532612608 ≤ a.toNat ∧ a.toNat < 314069483520) := by
@@ -174,27 +174,24 @@ theorem FarRep.frame {C : Ctx} {m m' : W → W} {I I' : IdMap} {nv nv' : Nat} {c
     (w 8 (by decide) (by decide)).trans hr.jump, (w 12 (by decide) (by decide)).trans hr.len,
     ⟨d, (w 16 (by decide) (by decide)).trans hd⟩, Nat.lt_of_lt_of_le hr.lt hn⟩
 
-/-- The words of a node's row. -/
-theorem node_addr {N : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) :
-    (N <<< (4 : Nat)).toNat = 16 * N.toNat ∧ (N <<< (2 : Nat)).toNat = 4 * N.toNat ∧
-      ∀ o : W, o.toNat < 16 → (N <<< (4 : Nat) + o).toNat = 16 * N.toNat + o.toNat := by
-  have e : (N <<< (4 : Nat)).toNat = 16 * N.toNat := by
-    rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
-  refine ⟨e, by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega, fun o ho => ?_⟩
-  rw [BitVec.toNat_add, e]; omega
+/-- The words of a node's row, and its mask word. -/
+theorem node_addr {N : W} (h2 : N.toNat < 2 ^ 32) :
+    (N >>> (2 : Nat) + 536870912).toNat = N.toNat / 4 + 536870912 ∧ ∀ o : W, o.toNat < 16 → (N + o).toNat = N.toNat + o.toNat := by
+  refine ⟨?_, fun o ho => by rw [BitVec.toNat_add]; omega⟩
+  rw [BitVec.toNat_add, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, show (536870912 : W).toNat = 536870912 from rfl]; omega
 
 theorem NodeRow.frame {C : Ctx} {m m' : W → W} {I I' : IdMap} {nn : Nat} {N : W} {e : NM.L2.NEnt} (h : NodeRow C m I nn N e)
-    (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (hI : I'.N = I.N) (hm : ∀ a, AreaN a → m' a = m a) :
+    (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (h3 : N.toNat % 16 = 0) (hI : I'.N = I.N) (hm : ∀ a, AreaN a → m' a = m a) :
     NodeRow C m' I' nn N e := by
-  obtain ⟨e4, e2, eo⟩ := node_addr h1 h2
-  have b8 : ∀ o : W, o.toNat < 16 → ld8 C m' (N <<< (4 : Nat) + o) = ld8 C m (N <<< (4 : Nat) + o) := fun o ho => by
-    have q := align8_toNat (N <<< (4 : Nat) + o); have := eo o ho
+  obtain ⟨eM, eo⟩ := node_addr h2
+  have b8 : ∀ o : W, o.toNat < 16 → ld8 C m' (N + o) = ld8 C m (N + o) := fun o ho => by
+    have q := align8_toNat (N + o); have := eo o ho
     exact ld8_congr (hm _ (.inl ⟨by omega, by omega⟩))
-  have b32 : ∀ o : W, o.toNat < 16 → o.toNat % 4 = 0 → ld32 C m' (N <<< (4 : Nat) + o) = ld32 C m (N <<< (4 : Nat) + o) := fun o ho o4 => by
-    have q := align8_toNat (N <<< (4 : Nat) + o); have := eo o ho
+  have b32 : ∀ o : W, o.toNat < 16 → o.toNat % 4 = 0 → ld32 C m' (N + o) = ld32 C m (N + o) := fun o ho o4 => by
+    have q := align8_toNat (N + o); have := eo o ho
     exact ld32_congr (by omega) (hm _ (.inl ⟨by omega, by omega⟩))
-  have b0 : ld32 C m' (N <<< (4 : Nat)) = ld32 C m (N <<< (4 : Nat)) := by
-    have := b32 0 (by decide) (by decide); rwa [show N <<< (4 : Nat) + 0 = N <<< (4 : Nat) from BitVec.add_zero _] at this
+  have b0 : ld32 C m' N = ld32 C m N := by
+    have := b32 0 (by decide) (by decide); rwa [show N + 0 = N from BitVec.add_zero _] at this
   have t12 := b8 12 (by decide); have t13 := b8 13 (by decide)
   have b4 := b32 4 (by decide) (by decide); have bb8 := b32 8 (by decide) (by decide)
   refine ⟨?_, ?_, ?_⟩
@@ -205,7 +202,7 @@ theorem NodeRow.frame {C : Ctx} {m m' : W → W} {I I' : IdMap} {nn : Nat} {N : 
   · obtain ⟨M, ⟨w, hw, hM⟩, hk⟩ := h.mask
     refine ⟨M, ⟨w, ?_, ?_⟩, hk⟩
     · rw [← hw]
-      have q := align8_toNat (N <<< (2 : Nat))
+      have q := align8_toNat (N >>> (2 : Nat) + 536870912)
       exact ld32_congr (by omega) (hm _ (.inr (.inl ⟨by omega, by omega⟩)))
     · rcases hM with hM | ⟨a1, a2, a3, a4⟩
       · exact .inl hM
@@ -226,28 +223,28 @@ theorem wmf_ad (w : W) : (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 
 
 theorem NodeRep.frame {C : Ctx} {m m' : W → W} {I I' : IdMap} {nn : Nat} {nodes : Array NM.L2.NEnt} (h : NodeRep C m I nn nodes)
     (hr : ∀ n, n < nn → (I.N n).toNat < 2 ^ 32) (hI : I'.N = I.N) (hm : ∀ a, AreaN a → m' a = m a) : NodeRep C m' I' nn nodes := by
-  refine ⟨h.sz, h.cap, hI ▸ h.lo, fun n e hn => ?_, fun n e hn => ?_, fun n e hn ho => ?_, fun n hl => ?_⟩
+  refine ⟨h.sz, h.cap, hI ▸ h.lo, hI ▸ h.al, fun n e hn => ?_, fun n e hn => ?_, fun n e hn ho => ?_, fun n hl => ?_⟩
   rotate_left 3
   · obtain ⟨w, h1, h2⟩ := h.rng n hl
-    obtain ⟨-, -, eo⟩ := node_addr (h.lo n hl) (hr n hl)
+    obtain ⟨-, eo⟩ := node_addr (hr n hl)
     have e12 := eo 12 (by decide)
-    have q := align8_toNat (I.N n <<< (4 : Nat) + 12)
+    have q := align8_toNat (I.N n + 12)
     have c : (12 : W).toNat = 12 := rfl
-    have l1 := h.lo n hl; have l2 := hr n hl
+    have l1 := h.lo n hl; have l2 := hr n hl; have l3 := h.al n hl
     refine ⟨w, ?_, h2⟩
     rw [hI, ← h1]; exact ld32_congr (by omega) (hm _ (.inl ⟨by omega, by omega⟩))
   all_goals have hl : n < nn := h.sz ▸ (Array.getElem?_eq_some_iff.mp hn).1
-  · rw [hI]; exact (h.row n e hn).frame (h.lo n hl) (hr n hl) hI hm
+  · rw [hI]; exact (h.row n e hn).frame (h.lo n hl) (hr n hl) (h.al n hl) hI hm
   · obtain ⟨w, h1, h2⟩ := h.ovf n e hn
     refine ⟨w, ?_, h2⟩
-    have l1 := h.lo n hl; have l2 := hr n hl
-    have e1 : (I.N n <<< (2 : Nat)).toNat = 4 * (I.N n).toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
-    have q := align8_toNat (I.N n <<< (2 : Nat))
+    have l1 := h.lo n hl; have l2 := hr n hl; have l3 := h.al n hl
+    have e1 := (node_addr l2).1
+    have q := align8_toNat (I.N n >>> (2 : Nat) + 536870912)
     rw [hI, ← h1]; exact ld32_congr (by omega) (hm _ (by unfold AreaN; omega))
   · obtain ⟨w, h1, h2, h3⟩ := h.far n e hn ho
-    have l1 := h.lo n hl; have l2 := hr n hl
-    have e1 : (I.N n <<< (2 : Nat)).toNat = 4 * (I.N n).toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
-    have q := align8_toNat (I.N n <<< (2 : Nat))
+    have l1 := h.lo n hl; have l2 := hr n hl; have l3 := h.al n hl
+    have e1 := (node_addr l2).1
+    have q := align8_toNat (I.N n >>> (2 : Nat) + 536870912)
     obtain ⟨g1, g2⟩ := wmf_ad w
     refine ⟨w, by rw [hI, ← h1]; exact ld32_congr (by omega) (hm _ (by unfold AreaN; omega)), ?_, h3⟩
     generalize (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat) : W) = p at *

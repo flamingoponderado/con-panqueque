@@ -44,16 +44,16 @@ theorem Rd.cut {D : Nat → Option Expr} {A : Atoms} {n t a b c L : Nat} {e : Ex
 
 /-- The words that the two resets write. -/
 def RkA (k : Nat) : Prop := k = 68720001080 ∨ (68720001088 ≤ k ∧ k < 68720001104) ∨ k = 68720001144 ∨ (68720001152 ≤ k ∧ k < 68720001168) ∨ (68720001280 ≤ k ∧ k < 68720001600) ∨
-  (240518168576 ≤ k ∧ k < 240518692864) ∨ (243739394048 ≤ k ∧ k < 244276264960) ∨ (244813135872 ≤ k ∧ k < 245350006784) ∨ (227903799296 ≤ k ∧ k < 237567475712)
+  (240518168576 ≤ k ∧ k < 240518692864) ∨ (240803381248 ≤ k ∧ k < 240803397632) ∨ (243739394048 ≤ k ∧ k < 244276264960) ∨ (244813135872 ≤ k ∧ k < 245350006784) ∨ (227903799296 ≤ k ∧ k < 237567475712)
 
 section
 variable {p : Pm} {m m' : W → W} {g : Gs}
 
 /-- **The terms from `L` on are dropped.** -/
-theorem Inv.cut (hP : Fr p.P) (h : Inv p m g) {L sk' : Nat} (hD : ∀ n e, p.D0 n = some e → n < N1) (hop : g.op = []) (hL : (L = N1 ∧ sk' = N1 + 1 ∧ (m (nw 68720001136)).toNat = 0) ∨ (L = N3 ∧ sk' = g.sk))
-    (o : ∀ k, k < 2 ^ 64 → ¬ RkA k → m' (nw k) = m (nw k)) (nk : m' (nw 68720001144) = nw sk') (nn : m' (nw 68720001080) = nw (N3 + 1)) (hk : Hsh m' 244813135872 N1 sk' 68720001152)
-    (hn : Hsh m' 243739394048 N3 (N3 + 1) 68720001088) (gc : Gch m' (cutD g.D L)) (fa : Facts p.C p.env m' (cutD g.D L) g.A) :
-    Inv p m' { g with D := cutD g.D L, sk := sk', sn := N3 + 1, wk := fun _ => none } := by
+theorem Inv.cut (hP : Fr p.P) (h : Inv p m g) {L sk' : Nat} (hD : ∀ n e, p.D0 n = some e → n < N1) (hop : g.op = []) (hL : (L = N1 ∧ sk' = N1 + 16 ∧ (m (nw 68720001136)).toNat = 0) ∨ (L = N3 ∧ sk' = g.sk))
+    (o : ∀ k, k < 2 ^ 64 → ¬ RkA k → m' (nw k) = m (nw k)) (nk : m' (nw 68720001144) = nw sk') (nn : m' (nw 68720001080) = nw (N3 + 16)) (hk : Hsh m' 244813135872 N1 sk' 68720001152)
+    (hn : Hsh m' 243739394048 N3 (N3 + 16) 68720001088) (gc : Gch m' (cutD g.D L)) (sl : Sld m' (cutD g.D L) g.A) (fa : Facts p.C p.env m' (cutD g.D L) g.A) :
+    Inv p m' { g with D := cutD g.D L, sk := sk', sn := N3 + 16, wk := fun _ => none } := by
   have b1 := h.rows.hB; have b2 := h.rows.hk; have b3 := h.rows.hn
   have rr := h.rows.frame (m' := m') (Atoms.Ext.refl _) fun k h1 h2 => o k (by omega) (by unfold RkA; omega)
   have L1 : N1 ≤ L ∧ L ≤ N3 := by rcases hL with ⟨h, -⟩ | ⟨h, -⟩ <;> omega
@@ -86,10 +86,14 @@ theorem Inv.cut (hP : Fr p.P) (h : Inv p m g) {L sk' : Nat} (hD : ∀ n e, p.D0 
     rcases hL with ⟨-, -, h0⟩ | ⟨e', -⟩
     · rintro k ⟨i, hi, -⟩; omega
     · omega
-  refine ⟨hP _ _ _ h.old fun k hk hn' => o k hk fun c => hn' (by unfold RkA at c; unfold OwnK; omega), fun n e he => by show cutD _ _ _ = _; rw [cutD_lt (Nat.lt_of_lt_of_le (hD n e he) L1.1)]; exact h.perm n e he, ?_, nk, nn, ⟨fun n e he => ?_, fun n h1 h2 h3' => ?_⟩, hk, hn,
+  refine ⟨hP _ _ _ h.old fun k hk hn' => o k hk fun c => hn' (by unfold RkA at c; unfold OwnK; omega), fun n e he => by show cutD _ _ _ = _; rw [cutD_lt (Nat.lt_of_lt_of_le (hD n e he) L1.1)]; exact h.perm n e he, ?_, nk, nn, ⟨fun n e he => ?_, fun n h1 h2 h16 h3' => ?_⟩, hk, hn,
     ⟨⟨by rw [o _ (by decide) (by unfold RkA; decide)]; exact h.walks.num.1, h.walks.num.2⟩, fun _ _ => rfl, fun i hi => ⟨by rw [o _ (by omega) (by unfold RkA; omega)]; exact (h.walks.slot i hi).1, fun φ hφ => nomatch hφ⟩⟩, fa,
-    ⟨⟨by rw [o _ (by decide) (by unfold RkA; decide)]; exact h.opn.len.1, h.opn.len.2⟩, fun i n hi => ?_, fun n T hn' => ?_⟩, h.log.congr hL', gc, h.lch.congr fun k h1 h2 => o k (by omega) (by unfold RkA; omega)⟩
-  · refine ⟨fun n e he => ?_, fun n h1 h2 => ?_, fun n h1 h2 => ?_, fun n h1 h2 => by dsimp only at h2; omega, b1, ?_, ⟨by show 2290089984 < 2290089985; decide, by show 2290089985 ≤ 2298478592; decide⟩, fun n e he => ?_, fun n e he => ?_⟩
+    ⟨⟨by rw [o _ (by decide) (by unfold RkA; decide)]; exact h.opn.len.1, h.opn.len.2⟩, fun i n hi => ?_, fun n T hn' => ?_⟩, h.log.congr hL', gc, h.lch.congr fun k h1 h2 => o k (by omega) (by unfold RkA; omega),
+    ⟨rfl, fun n e he hr => ⟨by
+      have q := h.rows.Rng (cutD_some he).2; unfold Rng at q
+      have c0 : col N0 = 249108105216 := rfl
+      rw [rd_congr (m' := m') (m := m) (by unfold col; omega) (o _ (by unfold col; omega) (by unfold RkA col; omega))]; exact (h.rwm.at_ n e (cutD_some he).2 hr).1, fun φ hφ => nomatch hφ⟩⟩, sl⟩
+  · refine ⟨fun n e he => ?_, fun n h1 h2 h16 => ?_, fun n h1 h2 h16 => ?_, fun n h1 h2 h16 => by dsimp only at h2; omega, b1, ?_, ⟨by show 4160749568 < 4160749584; decide, by show 4160749584 ≤ 4294967296; decide⟩, fun n e he => ?_, ⟨fun n e he => h.rows.al.1 n e (cutD_some he).2, h.rows.al.2.1, ?_, by show 4160749584 % 16 = 0; decide⟩, fun n e he => ?_⟩
     · obtain ⟨c1, c2⟩ := cutD_some he
       rcases low n e c2 c1 with c | ⟨c, c'⟩
       · exact .inl c
@@ -98,18 +102,22 @@ theorem Inv.cut (hP : Fr p.P) (h : Inv p m g) {L sk' : Nat} (hD : ∀ n e, p.D0 
         · rw [e2]; exact .inr (.inl c')
     · show cutD _ _ _ ≠ _ ∨ _
       rw [cutD_lt (by omega)]
-      exact (rr.all1 n h1 h2).imp id fun ⟨a, b, c, t, fl, rg, w, q⟩ => ⟨a, b, c, t, fl, rg, w, q.mono fun j hj e => (cutD_lt (Nat.lt_of_lt_of_le hj L1.1)).trans e⟩
+      exact (rr.all1 n h1 h2 h16).imp id fun ⟨a, b, c, t, fl, rg, w, q⟩ => ⟨a, b, c, t, fl, rg, w, q.mono fun j hj e => (cutD_lt (Nat.lt_of_lt_of_le hj L1.1)).trans e⟩
     · show cutD _ _ _ ≠ _
       rcases hL with ⟨e1, e2, -⟩ | ⟨e1, e2⟩
       · dsimp only at h2; omega
-      · dsimp only at h2; rw [e2] at h2; rw [cutD_lt (by omega)]; exact h.rows.all2 n h1 h2
+      · dsimp only at h2; rw [e2] at h2; rw [cutD_lt (by omega)]; exact h.rows.all2 n h1 h2 h16
     · dsimp only
       rcases hL with ⟨e1, e2, -⟩ | ⟨e1, e2⟩
-      · rw [e2]; exact ⟨Nat.lt_succ_self _, by decide⟩
+      · rw [e2]; exact ⟨by decide, by decide⟩
       · rw [e2]; exact b2
     · obtain ⟨c1, c2⟩ := cutD_some he
       obtain ⟨a, b, c, t, fl, rg, h1, h2, h3⟩ := rr.row n e c2
       exact ⟨a, b, c, t, fl, rg, h1, h2.cut (Nat.le_of_lt c1), h3⟩
+    · dsimp only
+      rcases hL with ⟨e1, e2, -⟩ | ⟨e1, e2⟩
+      · rw [e2]
+      · rw [e2]; exact h.rows.al.2.2.1
     · obtain ⟨c1, c2⟩ := cutD_some he
       exact h.rows.fv n e c2
   · obtain ⟨c1, c2⟩ := cutD_some he
@@ -120,15 +128,15 @@ theorem Inv.cut (hP : Fr p.P) (h : Inv p m g) {L sk' : Nat} (hD : ∀ n e, p.D0 
       rcases hL with ⟨-, -, h0⟩ | ⟨e', -⟩
       · rintro k ⟨i, hi, -⟩; rw [hL' _ (.inl rfl)] at hi; omega
       · omega
-    refine ⟨fun q => keep c2 c1 (fun e => ?_) (cc.ty1 q), fun q q' => keep c2 c1 (fun e => ?_) (cc.ty0 q q'), fun q1 q2 q3 => keep c2 c1 (fun e => ?_) (cc.un q1 q2 q3), fun q1 q2 => keep c2 c1 (fun e => ?_) (cc.co q1 q2), fun q1 q2 => keep c2 c1 (fun e => ?_) (cc.wh q1 q2),
+    refine ⟨fun q0 q => keep c2 c1 (fun e => ?_) (cc.ty1 q0 q), fun q0 q q' => keep c2 c1 (fun e => ?_) (cc.ty0 q0 q q'), fun q1 q2 q3 => keep c2 c1 (fun e => ?_) (cc.un q1 q2 q3), fun q1 q0 q2 => keep c2 c1 (fun e => ?_) (cc.co q1 q0 q2), fun q1 q0 q2 => keep c2 c1 (fun e => ?_) (cc.wh q1 q0 q2),
       cc.lty, cc.lun, cc.lco, cc.lwh⟩
-    · exact Nat.lt_of_not_le fun c => nl e _ (cc.lty (by omega) (.inl c))
-    · exact Nat.lt_of_not_le fun c => nl e _ (cc.lty (by omega) (.inr ⟨c, q'⟩))
+    · exact Nat.lt_of_not_le fun c => nl e _ (cc.lty (by omega) q0 (.inl c))
+    · exact Nat.lt_of_not_le fun c => nl e _ (cc.lty (by omega) q0 (.inr ⟨c, q'⟩))
     · exact Nat.lt_of_not_le fun c => nl e _ (cc.lun (by omega) q1 c)
-    · exact Nat.lt_of_not_le fun c => nl e _ (cc.lco (by omega) c)
-    · exact Nat.lt_of_not_le fun c => nl e _ (cc.lwh (by omega) c)
+    · exact Nat.lt_of_not_le fun c => nl e _ (cc.lco (by omega) q0 c)
+    · exact Nat.lt_of_not_le fun c => nl e _ (cc.lwh (by omega) q0 c)
   · rw [o _ (by unfold col; omega) (by unfold RkA col; omega), o _ (by unfold col; omega) (by unfold RkA col; omega)]
-    exact h.cells.zero n h1 h2 (by have h3 : cutD g.D L n = none := h3'; rwa [cutD_lt (by omega)] at h3)
+    exact h.cells.zero n h1 h2 h16 (by have h3 : cutD g.D L n = none := h3'; rwa [cutD_lt (by omega)] at h3)
   · dsimp only at hi; rw [hop] at hi; exact nomatch hi
   · obtain ⟨c1, c2⟩ := cutD_some hn'
     have := (h.rows.fv _ _ c2).2 rfl
@@ -145,8 +153,8 @@ def Four (C : Ctx) (m : W → W) (P : (W → W) → Prop) : Prop := (∃ f, T64.
 
 /-- **What `sn_reset` leaves.** -/
 structure RsN (C : Ctx) (m m' : W → W) : Prop where
-  nn : m' (nw 68720001080) = nw (N3 + 1)
-  hn : Hsh m' 243739394048 N3 (N3 + 1) 68720001088
+  nn : m' (nw 68720001080) = nw (N3 + 16)
+  hn : Hsh m' 243739394048 N3 (N3 + 16) 68720001088
   tb : Four C m' fun f => ∀ k, f k = 0
   off : ∀ k, k < 2 ^ 64 → ¬ RnA k → m' (nw k) = m (nw k)
 
@@ -163,9 +171,9 @@ theorem sn_reset_raw (hC : Dm C) {s : St σ} (hf : DropOk s.ffi relName) (hs : �
   show wp (Nm.s_sn_reset C).1 _ _ _
   dsimp only [Nm.s_sn_reset]
   refine wp_upd (st64_nw hC (k := 68720001080) _ (by decide) (by decide) (by decide)) ?_
-  generalize hm1 : upd1 s.mem (nw 68720001080) (2290089984 + 1) = m1
+  generalize hm1 : upd1 s.mem (nw 68720001080) (4160749568 + 16) = m1
   have e1 : ∀ k, k < 2 ^ 64 → k ≠ 68720001080 → m1 (nw k) = s.mem (nw k) := fun k h1 h2 => by rw [← hm1]; exact upd1_ne _ _ (nw_ne h1 (by decide) h2)
-  have e0 : m1 (nw 68720001080) = nw (N3 + 1) := by rw [← hm1]; exact upd1_self _ _ _
+  have e0 : m1 (nw 68720001080) = nw (N3 + 16) := by rw [← hm1]; exact upd1_self _ _ _
   refine wp_ev (ld64_nw hC (k := 68720001088) (by decide) (by decide) (by decide)) ?_
   show wp (((Nm.l_sn_clear C (64 - m1 (nw 68720001088))).call _ _).seqS _).retS _ _ _
   rw [e1 _ (by decide) (by decide), b3, show (64 - nw (64 - bits) : W) = nw bits by rw [show (64 : W) = nw 64 from rfl, nw_sub (by omega) (by omega)]; congr 1; omega, sn_clear_eq]
@@ -219,7 +227,7 @@ theorem sn_reset_raw (hC : Dm C) {s : St σ} (hf : DropOk s.ffi relName) (hs : �
     · have := own_tb (d := 68720001344) (p := 228977541120) (cap := 26) (by decide) (by decide) c; rw [nw64 h1] at this; omega
   refine ⟨sf0.trans (g1.trans (i1.trans (j1.trans k1))), ⟨?_, ?_, ⟨⟨_, g2, fun _ => rfl⟩, ⟨_, i2, fun _ => rfl⟩, ⟨_, j2, fun _ => rfl⟩, ⟨_, k2, fun _ => rfl⟩⟩, fun k h1 h2 => ?_⟩⟩
   · rw [out _ (by decide) (by decide), o2 _ (by decide) (by decide)]; exact e0
-  · exact (c2.hsh (nx := N3 + 1) b1 b2).congr (Nat.le_refl _) (by decide) (out _ (by decide) (by decide)) fun k h1 h2 => out k (by simp only [kN] at h1 h2; omega) (by simp only [kN] at h1 h2; omega)
+  · exact (c2.hsh (nx := N3 + 16) b1 b2).congr (Nat.le_refl _) (by decide) (out _ (by decide) (by decide)) fun k h1 h2 => out k (by simp only [kN] at h1 h2; omega) (by simp only [kN] at h1 h2; omega)
   · unfold RnA at h2
     rw [out k h1 (by omega), o2 k h1 (by omega)]; exact e1 k h1 (by omega)
 end
@@ -246,9 +254,13 @@ theorem sn_reset_wp (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) (hf 
   have b := h.rows.hk
   have o : ∀ k, k < 2 ^ 64 → ¬ RkA k → s'.mem (nw k) = s.mem (nw k) := fun k h1 h2 => r.off k h1 fun c => h2 (by unfold RnA at c; unfold RkA; omega)
   refine ⟨sf, r.off _ (by decide) (by unfold RnA; decide), _, h.cut (L := N3) hY.fr hD hop (.inr ⟨rfl, rfl⟩) o (by rw [r.off _ (by decide) (by unfold RnA; decide)]; exact h.nk) r.nn
-    (h.hk.congr (Nat.le_refl _) (by decide) (r.off _ (by decide) (by unfold RnA; decide)) fun k h1 h2 => r.off k (by omega) (by unfold RnA; omega)) r.hn ⟨fun i hi => ?_⟩ (r.tb.facts ?_), hop, rfl⟩
+    (h.hk.congr (Nat.le_refl _) (by decide) (r.off _ (by decide) (by unfold RnA; decide)) fun k h1 h2 => r.off k (by omega) (by unfold RnA; omega)) r.hn ⟨fun i hi => ?_⟩ ⟨fun i hi e j he hj h0 hw => ?_⟩ (r.tb.facts ?_), hop, rfl⟩
   · rw [rd_congr (m' := s'.mem) (m := s.mem) (k := 240518168576 + 4 * i) (by omega) (r.off _ (by omega) (by unfold RnA; omega))]
     exact (h.gch.at_ i hi).imp id fun ⟨e, h1, h2⟩ => ⟨e, by rw [cutD_lt h2]; exact h1, h2⟩
+  · have q := fun k (h1 : 240803381248 ≤ k) (h2 : k < 240803397632) => r.off k (by omega) (by unfold RnA; omega)
+    rw [q _ (by omega) (by omega)] at hw
+    obtain ⟨c1, E, r', c2, c3, c4, c5, c6⟩ := h.sld.at_ i hi e j he hj h0 hw
+    exact ⟨c1, E, r', c2, by rw [cutD_lt (by omega)]; exact c3, by rw [q _ (by omega) (by omega)]; exact c4, c5, by rw [cutD_lt c5]; exact c6⟩
   · obtain ⟨f, h1, h2⟩ := h.facts.scl
     refine ⟨f, T64.Map64.frame (lays hC).1 h1 fun a ha => ?_, fun i e q1 q2 q3 => ?_⟩
     · have := own_tb (d := 68720001280) (p := 227903799296) (cap := 25) (by decide) (by decide) ha
@@ -273,13 +285,13 @@ theorem w32_zero {k j : Nat} (k4 : k % 4 = 0) (hk : k < 2 ^ 64) (hj : j < 2 ^ 64
   · rw [w32_ne _ hk hj c]; exact h
 
 /-- **A cell of a permanent number is emptied.** -/
-theorem Inv.zero (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {k : Nat} (k4 : k % 4 = 0) (k1 : col N0 ≤ k) (k2 : k < col N1) : Inv p (w32 m k 0) g := by
+theorem Inv.zero (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {k : Nat} (k4 : k % 4 = 0) (k1 : col N0 ≤ k) (k2 : k < col N1) (hwk : ∀ x, g.wk x = none) : Inv p (w32 m k 0) g := by
   have c0 : col N0 = 249108105216 := rfl
-  have c1 : col N1 = 251255588864 := rfl
-  obtain ⟨n, o, rfl, ho⟩ : ∃ n o, k = col n + o ∧ (o = 0 ∨ o = 4 ∨ o = 8 ∨ o = 12) := ⟨(k - 214748366848) / 16, k % 16, by unfold col; omega, by omega⟩
+  have c1 : col N1 = 250987153408 := rfl
+  obtain ⟨n, o, rfl, ho, n16⟩ : ∃ n o, k = col n + o ∧ (o = 0 ∨ o = 4 ∨ o = 8 ∨ o = 12) ∧ n % 16 = 0 := ⟨k - k % 16 - 246960621568, k % 16, by unfold col; omega, by omega, by omega⟩
   cases hn : g.D n with
   | some e =>
-    exact (h.putG hP hC hn (o := o) (w := 0) ⟨ho, by decide, fun _ c => absurd c (by decide), fun _ c => absurd rfl c, fun _ _ _ c => absurd rfl c, fun _ _ c => absurd rfl c⟩ (fun _ c _ => by rcases c with c | ⟨-, c, -⟩ <;> exact absurd c (by decide)) fun _ _ _ c => absurd rfl c).1
+    exact (h.putG hP hC hn (o := o) (w := 0) ⟨ho, by decide, fun _ c => absurd c (by decide), fun _ c => absurd rfl c, fun _ _ _ c => absurd rfl c, fun _ _ c => absurd rfl c⟩ (fun _ c _ => by rcases c with c | ⟨-, c, -⟩ <;> exact absurd c (by decide)) (fun _ _ _ c => absurd rfl c) (.inr (.inr ⟨hwk, rfl⟩))).1
   | none =>
     have hb : N0 ≤ n ∧ n < N1 := by unfold col at k1 k2 c0 c1; omega
     have off : ∀ j, j < 2 ^ 64 → ¬ (col n ≤ j ∧ j < col n + 16) → w32 m (col n + o) 0 (nw j) = m (nw j) := fun j h1 h2 => w32_ne _ (by omega) h1 (by unfold col at *; omega)
@@ -293,18 +305,22 @@ theorem Inv.zero (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) {k : Nat} (k4 : k %
       exact rd_congr (by unfold col; omega) (off _ (by unfold col; omega) (by unfold col; omega))
     refine ⟨hP _ _ _ h.old fun k hk hn' => off k hk fun c => hn' (by unfold OwnK; omega), h.perm, h.rows.frame (Atoms.Ext.refl _) fun k h1 h2 => off k (by omega) (by omega),
       by rw [off _ (by decide) (by omega)]; exact h.nk, by rw [off _ (by decide) (by omega)]; exact h.nn,
-      ⟨fun i x hi => (h.cells.at_ i x hi).congr (fun k hk => hk.congr h.log hL) (oc i x 0 hi (.inl rfl)) (oc i x 4 hi (by omega)) (oc i x 8 hi (by omega)) (oc i x 12 hi (by omega)), fun i h1 h2 h3 =>
-        ⟨z _ (by unfold col; omega) (h.cells.zero i h1 h2 h3).1, z _ (by unfold col; omega) (h.cells.zero i h1 h2 h3).2⟩⟩,
+      ⟨fun i x hi => (h.cells.at_ i x hi).congr (fun k hk => hk.congr h.log hL) (oc i x 0 hi (.inl rfl)) (oc i x 4 hi (by omega)) (oc i x 8 hi (by omega)) (oc i x 12 hi (by omega)), fun i h1 h2 h16 h3 =>
+        ⟨z _ (by unfold col; omega) (h.cells.zero i h1 h2 h16 h3).1, z _ (by unfold col; omega) (h.cells.zero i h1 h2 h16 h3).2⟩⟩,
       h.hk.congr (Nat.le_refl _) (by decide) (off _ (by decide) (by omega)) fun j h1 h2 => off j (by omega) (by omega),
       h.hn.congr (Nat.le_refl _) (by decide) (off _ (by decide) (by omega)) fun j h1 h2 => off j (by omega) (by omega),
       h.walks.congr (off _ (by decide) (by omega)) fun j h1 h2 => off j (by omega) (by omega),
       h.facts.congr hC fun k hk => by unfold TbW at hk; exact off k (by omega) (by omega),
       ⟨by rw [off _ (by decide) (by omega)]; exact h.opn.len, fun i k hi => ?_, fun k T hk => ?_⟩,
-      h.log.congr hL, h.gch.congr fun k h1 h2 => off k (by omega) (by omega), h.lch.congr fun k h1 h2 => off k (by omega) (by omega)⟩
+      h.log.congr hL, h.gch.congr fun k h1 h2 => off k (by omega) (by omega), h.lch.congr fun k h1 h2 => off k (by omega) (by omega),
+      ⟨h.rwm.z, fun i x hi hr => ?_⟩, h.sld.congr fun k h1 h2 => off k (by omega) (by omega)⟩
     · have hi' : i < g.op.length := (List.getElem?_eq_some_iff.mp hi).1
       have := h.opn.len.2
       rw [rd_congr (m' := m') (m := m) (by omega) (off _ (by omega) (by omega))]; exact h.opn.at_ i k hi
     · rw [oc k _ 4 hk (by omega)]; exact h.opn.say k T hk
+    · have e0 := oc i x 0 hi (.inl rfl)
+      rw [Nat.add_zero] at e0
+      rw [e0, oc i x 8 hi (by omega), oc i x 12 hi (by omega)]; exact h.rwm.at_ i x hi hr
 
 /-- **The log is emptied**, when the cells in it are. -/
 theorem Inv.log0 (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) (hz : ∀ k, k < 2 ^ 64 → k % 4 = 0 → Lg m k → rd m k = 0) : Inv p (upd1 m (nw 68720001136) 0) g := by
@@ -312,50 +328,61 @@ theorem Inv.log0 (hP : Fr p.P) (hC : Dm p.C) (h : Inv p m g) (hz : ∀ k, k < 2 
   have slf : upd1 m (nw 68720001136) 0 (nw 68720001136) = 0 := upd1_self _ _ _
   generalize upd1 m (nw 68720001136) 0 = m' at *
   have c0 : col N0 = 249108105216 := rfl
-  have cE : col NE = 251524024320 := rfl
+  have cE : col NE = 251255588864 := rfl
   have oc : ∀ i x q, g.D i = some x → q = 0 ∨ q = 4 ∨ q = 8 ∨ q = 12 → rd m' (col i + q) = rd m (col i + q) := fun i x q hi hq => by
     have := h.rows.Rng hi; unfold Rng at this
     exact rd_congr (by unfold col; omega) (off _ (by unfold col; omega) (by unfold col; omega))
   refine ⟨hP _ _ _ h.old fun k hk hn' => off k hk fun c => hn' (by unfold OwnK; omega), h.perm, h.rows.frame (Atoms.Ext.refl _) fun k h1 h2 => off k (by omega) (by omega),
-    by rw [off _ (by decide) (by decide)]; exact h.nk, by rw [off _ (by decide) (by decide)]; exact h.nn, ⟨fun i x hi => ?_, fun i h1 h2 h3 => ?_⟩,
+    by rw [off _ (by decide) (by decide)]; exact h.nk, by rw [off _ (by decide) (by decide)]; exact h.nn, ⟨fun i x hi => ?_, fun i h1 h2 h16 h3 => ?_⟩,
     h.hk.congr (Nat.le_refl _) (by decide) (off _ (by decide) (by decide)) fun j h1 h2 => off j (by omega) (by omega),
     h.hn.congr (Nat.le_refl _) (by decide) (off _ (by decide) (by decide)) fun j h1 h2 => off j (by omega) (by omega),
     h.walks.congr (off _ (by decide) (by decide)) fun j h1 h2 => off j (by omega) (by omega),
     h.facts.congr hC fun k hk => by unfold TbW at hk; exact off k (by omega) (by omega),
     ⟨by rw [off _ (by decide) (by decide)]; exact h.opn.len, fun i k hi => ?_, fun k T hk => ?_⟩,
-    ⟨by rw [slf]; decide, fun i hi => by rw [slf] at hi; exact absurd hi (Nat.not_lt_zero _)⟩, h.gch.congr fun k h1 h2 => off k (by omega) (by omega), h.lch.congr fun k h1 h2 => off k (by omega) (by omega)⟩
+    ⟨by rw [slf]; decide, fun i hi => by rw [slf] at hi; exact absurd hi (Nat.not_lt_zero _)⟩, h.gch.congr fun k h1 h2 => off k (by omega) (by omega), h.lch.congr fun k h1 h2 => off k (by omega) (by omega),
+    ⟨h.rwm.z, fun i x hi hr => ?_⟩, h.sld.congr fun k h1 h2 => off k (by omega) (by omega)⟩
   · have q := h.cells.at_ i x hi
     have hr := h.rows.Rng hi; unfold Rng at hr
     have e0 := oc i x 0 hi (.inl rfl); have e4 := oc i x 4 hi (by omega); have e8 := oc i x 8 hi (by omega); have e12 := oc i x 12 hi (by omega)
     rw [Nat.add_zero] at e0
     have hz' : ∀ q, q = 0 ∨ q = 4 ∨ q = 8 ∨ q = 12 → Lg m (col i + q) → rd m (col i + q) = 0 := fun q hq => hz _ (by unfold col; omega) (by unfold col; omega)
     refine ⟨by rw [e0]; exact q.ty1, by rw [e0]; exact q.ty0, by rw [e4]; exact q.un, by rw [e8]; exact q.co, by rw [e12]; exact q.wh, ?_, ?_, ?_, ?_⟩
-    · rw [e0]; intro h1 h2; have := hz' 0 (.inl rfl) (q.lty h1 h2); rw [Nat.add_zero] at this; omega
+    · rw [e0]; intro h1 h0 h2; have := hz' 0 (.inl rfl) (q.lty h1 h0 h2); rw [Nat.add_zero] at this; omega
     · rw [e4]; intro h1 h2 h3; have := hz' 4 (by omega) (q.lun h1 h2 h3); omega
-    · rw [e8]; intro h1 h2; have := hz' 8 (by omega) (q.lco h1 h2); omega
-    · rw [e12]; intro h1 h2; have := hz' 12 (by omega) (q.lwh h1 h2); omega
+    · rw [e8]; intro h1 h0 h2; have := hz' 8 (by omega) (q.lco h1 h0 h2); omega
+    · rw [e12]; intro h1 h0 h2; have := hz' 12 (by omega) (q.lwh h1 h0 h2); omega
   · rw [off _ (by unfold col; omega) (by unfold col; omega), off _ (by unfold col; omega) (by unfold col; omega)]
-    exact h.cells.zero i h1 h2 h3
+    exact h.cells.zero i h1 h2 h16 h3
   · have hi' : i < g.op.length := (List.getElem?_eq_some_iff.mp hi).1
     have := h.opn.len.2
     rw [rd_congr (m' := m') (m := m) (by omega) (off _ (by omega) (by omega))]; exact h.opn.at_ i k hi
   · rw [oc k _ 4 hk (by omega)]; exact h.opn.say k T hk
+  · have e0 := oc i x 0 hi (.inl rfl)
+    rw [Nat.add_zero] at e0
+    rw [e0, oc i x 8 hi (by omega), oc i x 12 hi (by omega)]; exact h.rwm.at_ i x hi hr
+
+/-- The walks' numbers may lose their meaning. -/
+theorem Inv.forget (h : Inv p m g) : Inv p m { g with wk := fun _ => none } :=
+  { h with
+    walks := ⟨h.walks.num, fun _ _ => rfl, fun i hi => ⟨(h.walks.slot i hi).1, fun _ q => nomatch q⟩⟩
+    rwm := ⟨rfl, fun n e he hr => ⟨(h.rwm.at_ n e he hr).1, fun _ q => nomatch q⟩⟩ }
 end
 
 /-- **What the second part of `sk_reset` leaves.** -/
 structure RsK (C : Ctx) (m m' : W → W) : Prop where
-  nk : m' (nw 68720001144) = nw (N1 + 1)
-  nn : m' (nw 68720001080) = nw (N3 + 1)
-  hk : Hsh m' 244813135872 N1 (N1 + 1) 68720001152
-  hn : Hsh m' 243739394048 N3 (N3 + 1) 68720001088
+  nk : m' (nw 68720001144) = nw (N1 + 16)
+  nn : m' (nw 68720001080) = nw (N3 + 16)
+  hk : Hsh m' 244813135872 N1 (N1 + 16) 68720001152
+  hn : Hsh m' 243739394048 N3 (N3 + 16) 68720001088
   gc : ∀ i, i < 16384 → rd m' (240518168576 + 4 * i) = 0
+  sl : ∀ i, i < 1024 → m' (nw (240803381248 + 16 * i)) = 0
   scl : ∃ f, T64.Map64 C m' tSCL.d tSCL.p tSCL.cap f ∧ ∀ k, f k = 0
   tb : Four C m' fun f => ∀ k, f k = 0
   off : ∀ k, k < 2 ^ 64 → ¬ RkA k → m' (nw k) = m (nw k)
 
 /-- The second part, from `st G_SKN` on. -/
 noncomputable def skR2 {σ : Type} (C : Ctx) (x : List W) : PM σ SR :=
-  PM.upd (fun x => st64 C x 68720001144 (2281701376 + 1))
+  PM.upd (fun x => st64 C x 68720001144 (4026531840 + 16))
     ((PM.popS (fun vs => vs.tail.tail)
           (PM.while (fun x1 x2 => some (if x1.getD 1 0 < x1.getD 0 0 then 1 else 0))
             (fun x =>
@@ -369,8 +396,12 @@ noncomputable def skR2 {σ : Type} (C : Ctx) (x : List W) : PM σ SR :=
       PM.ev (fun s => ld64 C s.mem 68720001152) fun v =>
         ((Nm.l_sk_clear C (64 - v)).call (fun x_1 => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
           ((Nm.l_tab_clear C 68720001280 12 4).call (fun x_1 => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
-            ((Nm.l_sn_reset C).call (fun x_1 => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
-              PM.pure (SR.retv 0))
+            (PM.popS (fun vs => vs.tail.tail)
+              (PM.while (fun x1 x2 => some (if x1.getD 1 0 < x1.getD 0 0 then 1 else 0))
+                (fun x => PM.upd (fun x_1 => st64 C x_1 (x.getD 1 0) 0) (PM.pure (SR.norm (x.set 1 (x.getD 1 0 + 16)))))
+                ((240803381248 + (16 : W) <<< (10 : Nat)) :: 240803381248 :: x))).seqS fun x =>
+              ((Nm.l_sn_reset C).call (fun x_1 => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
+                PM.pure (SR.retv 0))
 
 /-- The first part: the cells in the log are emptied. -/
 noncomputable def skR1 {σ : Type} (C : Ctx) (v : W) : PM σ SR :=
@@ -395,9 +426,9 @@ theorem skR2_wp (hC : Dm C) {s : St σ} (hf : DropOk s.ffi relName) (hs : ∃ bi
   obtain ⟨bitn, c1, c2, c3⟩ := hn
   unfold skR2
   refine wp_upd (st64_nw hC (k := 68720001144) _ (by decide) (by decide) (by decide)) ?_
-  generalize hm1 : upd1 s.mem (nw 68720001144) (2281701376 + 1) = m1
+  generalize hm1 : upd1 s.mem (nw 68720001144) (4026531840 + 16) = m1
   have e1 : ∀ k, k < 2 ^ 64 → k ≠ 68720001144 → m1 (nw k) = s.mem (nw k) := fun k h1 h2 => by rw [← hm1]; exact upd1_ne _ _ (nw_ne h1 (by decide) h2)
-  have e0 : m1 (nw 68720001144) = nw (N1 + 1) := by rw [← hm1]; exact upd1_self _ _ _
+  have e0 : m1 (nw 68720001144) = nw (N1 + 16) := by rw [← hm1]; exact upd1_self _ _ _
   refine wp_seqS (wp_popS ?_)
   refine wp_while (fun vs s' => ∃ i, i ≤ 2048 ∧ vs = [nw (240518168576 + 32 * 2048), nw (240518168576 + 32 * i)] ∧ s'.ffi = s.ffi ∧ (∀ k, k % 8 = 0 → 240518168576 ≤ k → k < 240518168576 + 32 * i → s'.mem (nw k) = 0) ∧
     ∀ k, k < 2 ^ 64 → ¬ (240518168576 ≤ k ∧ k < 240518692864) → s'.mem (nw k) = m1 (nw k)) ?_ ⟨0, Nat.zero_le _, rfl, rfl, fun k _ _ _ => by omega, fun _ _ _ => rfl⟩
@@ -457,38 +488,70 @@ theorem skR2_wp (hC : Dm C) {s : St σ} (hf : DropOk s.ffi relName) (hs : ∃ bi
     · have := own_tb (d := 68720001408) (p := 231125024768) (cap := 26) (by decide) (by decide) ha; omega
     · have := own_tb (d := 68720001472) (p := 233272508416) (cap := 26) (by decide) (by decide) ha; omega
     · have := own_tb (d := 68720001536) (p := 235419992064) (cap := 26) (by decide) (by decide) ha; omega
-  refine wp_seqS (wp_call ((sn_reset_raw hC (s := s4.dec) (f3'.same g1) ⟨bitn, c1, c2, by
-    show s4.mem _ = _
-    rw [o4 _ (by decide) (by decide), o3 _ (by decide) (by decide), o2 _ (by decide) (by decide) (by decide)]; exact c3⟩ ht4).imp ?_ fun _ _ _ x => wp_throw x))
+  refine wp_seqS (wp_popS ?_)
+  show wp (PM.while _ _ [nw (240803381248 + 16 * 1024), nw (240803381248 + 16 * 0)]) _ _ _
+  refine wp_while (fun vs s' => ∃ i, i ≤ 1024 ∧ vs = [nw (240803381248 + 16 * 1024), nw (240803381248 + 16 * i)] ∧ s'.ffi = s4.ffi ∧ (∀ j, j < i → s'.mem (nw (240803381248 + 16 * j)) = 0) ∧
+    ∀ k, k < 2 ^ 64 → ¬ (240803381248 ≤ k ∧ k < 240803397632) → s'.mem (nw k) = s4.mem (nw k)) ?_ ⟨0, Nat.zero_le _, rfl, rfl, fun _ h => absurd h (Nat.not_lt_zero _), fun _ _ _ => rfl⟩
+  rintro _ s6 ⟨i, hi, rfl, f6, z6, o6⟩
+  refine ⟨if nw (240803381248 + 16 * i) < nw (240803381248 + 16 * 1024) then 1 else 0, rfl, fun q => ?_, fun q => ?_⟩
+  rotate_left
+  · have q : nw (240803381248 + 16 * i) < nw (240803381248 + 16 * 1024) := Classical.byContradiction fun c => q (ite_eq_right c)
+    rw [nw_lt (by omega) (by omega)] at q
+    show wp (PM.upd (fun x_1 => st64 C x_1 (nw (240803381248 + 16 * i)) 0) (PM.pure (SR.norm [nw (240803381248 + 16 * 1024), nw (240803381248 + 16 * i) + 16]))) _ _ _
+    rw [show (16 : W) = nw 16 from rfl, nw_add]
+    refine wp_upd (st64_nw hC _ (by omega) (by omega) (by omega)) (wp_pure ⟨i + 1, by omega, by rw [show 240803381248 + 16 * i + 16 = 240803381248 + 16 * (i + 1) by omega], f6, fun j hj => ?_, fun k k1 k2 => ?_⟩)
+    · show upd1 s6.mem _ _ _ = 0
+      rw [upd_nw _ _ (by omega) (by omega)]
+      split
+      · rfl
+      exact z6 j (by omega)
+    · show upd1 s6.mem _ _ _ = _
+      rw [upd_nw _ _ (by omega) (by omega), ite_eq_right (by omega)]
+      exact o6 k k1 k2
+  have q : ¬ nw (240803381248 + 16 * i) < nw (240803381248 + 16 * 1024) := fun c => absurd q (by rw [ite_eq_left c]; decide)
+  rw [nw_lt (by omega) (by omega)] at q
+  obtain rfl : i = 1024 := by omega
+  have g1 : SameF s3.ffi s6.ffi := by rw [f6]; exact g1
+  have ht6 : Four C s6.mem fun _ => True := by
+    obtain ⟨⟨f1, t1, -⟩, ⟨f2, t2, -⟩, ⟨f3, t3, -⟩, ⟨f4, t4, -⟩⟩ := ht4
+    have q : ∀ a : W, (68720001344 ≤ a.toNat ∧ a.toNat < 68720001600) ∨ (228977541120 ≤ a.toNat ∧ a.toNat < 237567475712) → s6.mem a = s4.mem a := fun a ha => by rw [← nw_self a]; exact o6 _ a.isLt (by omega)
+    refine ⟨⟨f1, T64.Map64.frame l2 t1 fun a ha => q a ?_, trivial⟩, ⟨f2, T64.Map64.frame l3 t2 fun a ha => q a ?_, trivial⟩, ⟨f3, T64.Map64.frame l4 t3 fun a ha => q a ?_, trivial⟩, ⟨f4, T64.Map64.frame l5 t4 fun a ha => q a ?_, trivial⟩⟩
+    · have := own_tb (d := 68720001344) (p := 228977541120) (cap := 26) (by decide) (by decide) ha; omega
+    · have := own_tb (d := 68720001408) (p := 231125024768) (cap := 26) (by decide) (by decide) ha; omega
+    · have := own_tb (d := 68720001472) (p := 233272508416) (cap := 26) (by decide) (by decide) ha; omega
+    · have := own_tb (d := 68720001536) (p := 235419992064) (cap := 26) (by decide) (by decide) ha; omega
+  refine wp_seqS (wp_call ((sn_reset_raw hC (s := s6.dec) (f3'.same g1) ⟨bitn, c1, c2, by
+    show s6.mem _ = _
+    rw [o6 _ (by decide) (by decide), o4 _ (by decide) (by decide), o3 _ (by decide) (by decide), o2 _ (by decide) (by decide) (by decide)]; exact c3⟩ ht6).imp ?_ fun _ _ _ x => wp_throw x))
   rintro _ s5 ⟨i1, r⟩
   refine wp_pure (wp_pure ⟨rfl, sf0.trans (sf3.trans (g1.trans i1)), ?_⟩)
-  have o5 : ∀ k, k < 2 ^ 64 → ¬ RnA k → s5.mem (nw k) = s4.mem (nw k) := r.off
-  have hk3 := k3.hsh (nx := N1 + 1) b1 b2
-  refine ⟨?_, r.nn, ?_, r.hn, fun i hi => ?_, ⟨_, T64.Map64.frame l1 g2 fun a ha => ?_, fun _ => rfl⟩, r.tb, fun k h1 h2 => ?_⟩
-  · rw [o5 _ (by decide) (by unfold RnA; decide), o4 _ (by decide) (by decide), o3 _ (by decide) (by decide), ho _ (by decide) (by decide)]; exact e0
+  have o5 : ∀ k, k < 2 ^ 64 → ¬ RnA k → s5.mem (nw k) = s6.mem (nw k) := r.off
+  have hk3 := k3.hsh (nx := N1 + 16) b1 b2
+  refine ⟨?_, r.nn, ?_, r.hn, fun i hi => ?_, fun i hi => (o5 _ (by omega) (by unfold RnA; omega)).trans (z6 i hi), ⟨_, T64.Map64.frame l1 g2 fun a ha => ?_, fun _ => rfl⟩, r.tb, fun k h1 h2 => ?_⟩
+  · rw [o5 _ (by decide) (by unfold RnA; decide), o6 _ (by decide) (by decide), o4 _ (by decide) (by decide), o3 _ (by decide) (by decide), ho _ (by decide) (by decide)]; exact e0
   · refine hk3.congr (Nat.le_refl _) (by decide) ?_ fun k h1 h2 => ?_
     · show s5.mem (nw 68720001152) = _
-      rw [o5 _ (by decide) (by unfold RnA; decide), o4 _ (by decide) (by decide)]; rfl
+      rw [o5 _ (by decide) (by unfold RnA; decide), o6 _ (by decide) (by decide), o4 _ (by decide) (by decide)]; rfl
     · simp only [kK] at h1 h2
-      rw [o5 _ (by omega) (by unfold RnA; omega), o4 _ (by omega) (by omega)]
+      rw [o5 _ (by omega) (by unfold RnA; omega), o6 _ (by omega) (by omega), o4 _ (by omega) (by omega)]
   · refine rd_zero ?_ (by omega)
-    rw [o5 _ (by omega) (by unfold RnA; omega), o4 _ (by omega) (by omega), o3 _ (by omega) (by omega)]
+    rw [o5 _ (by omega) (by unfold RnA; omega), o6 _ (by omega) (by omega), o4 _ (by omega) (by omega), o3 _ (by omega) (by omega)]
     exact hz _ (by omega) (by omega) (by omega)
   · have := own_tb (d := 68720001280) (p := 227903799296) (cap := 25) (by decide) (by decide) ha
-    rw [← nw_self a]; exact o5 _ a.isLt (by unfold RnA; omega)
+    rw [← nw_self a]; exact (o5 _ a.isLt (by unfold RnA; omega)).trans (o6 _ a.isLt (by omega))
   · unfold RkA at h2
-    rw [o5 k h1 (by unfold RnA; omega), o4 k h1 (by omega), o3 k h1 (by omega)]; exact o2 k h1 (by omega) (by omega)
+    rw [o5 k h1 (by unfold RnA; omega), o6 k h1 (by omega), o4 k h1 (by omega), o3 k h1 (by omega)]; exact o2 k h1 (by omega) (by omega)
 end
 
 section
 variable {σ : Type} {p : Pm} {X : MlS → W → St σ → Prop}
 
 /-- The first part keeps the invariant, and the log is empty after it. -/
-theorem skR1_wp (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) :
+theorem skR1_wp (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) (hwk : ∀ x, g.wk x = none) :
     wp (skR1 p.C (s.mem (nw 68720001136))) (fun r s' => r = .norm [] ∧ s'.ffi = s.ffi ∧ Inv p s'.mem g ∧ s'.mem (nw 68720001136) = 0 ∧ s'.mem (nw 68719477760) = s.mem (nw 68719477760)) X s := by
   have hC := hY.dm
   have c0 : col N0 = 249108105216 := rfl
-  have c1 : col N1 = 251255588864 := rfl
+  have c1 : col N1 = 250987153408 := rfl
   have hl := h.log.len
   have ev : s.mem (nw 68720001136) = nw (s.mem (nw 68720001136)).toNat := (nw_self _).symm
   generalize hn : (s.mem (nw 68720001136)).toNat = n at hl ev
@@ -507,7 +570,7 @@ theorem skR1_wp (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) :
     rw [nw_lt (by omega) (by omega)] at q
     obtain ⟨k, k1, k2, k3, k4⟩ := hat i (by omega)
     show wp (PM.ev (fun x_1 => ld64 p.C x_1.mem (nw (246960619520 + 8 * i))) fun v => PM.upd (fun x => st32 p.C x v 0) (PM.pure (SR.norm [nw (246960619520 + 8 * n), nw (246960619520 + 8 * i) + 8]))) _ _ _
-    refine wp_ev (a := nw k) ?_ (wp_upd (st32_nw hC (k := k) 0 k2 (by omega) (by omega)) (wp_pure ⟨i + 1, by omega, by rw [show (8 : W) = nw 8 from rfl, nw_add]; rfl, f2, h2.zero hY.fr hC k2 k3 k4, fun j h1 h3 => ?_, fun j l h1 h3 h4 h5 => ?_⟩))
+    refine wp_ev (a := nw k) ?_ (wp_upd (st32_nw hC (k := k) 0 k2 (by omega) (by omega)) (wp_pure ⟨i + 1, by omega, by rw [show (8 : W) = nw 8 from rfl, nw_add]; rfl, f2, h2.zero hY.fr hC k2 k3 k4 hwk, fun j h1 h3 => ?_, fun j l h1 h3 h4 h5 => ?_⟩))
     · refine (ld64_nw hC (k := 246960619520 + 8 * i) (by omega) (by omega) (by omega)).trans (congrArg some ?_)
       exact (ho _ (by omega) (by omega)).trans k1
     · exact (w32_ne _ (by omega) h1 (by omega)).trans (ho j h1 h3)
@@ -533,13 +596,13 @@ theorem sk_reset_wp (hY : Hyp p X) {s : St σ} {g : Gs} (h : Inv p s.mem g) (hf 
     wp (Nm.l_sk_reset p.C) (fun _ s' => SameF s.ffi s'.ffi ∧ s'.mem (nw 68719477760) = s.mem (nw 68719477760) ∧ ∃ g', Inv p s'.mem g' ∧ g'.op = [] ∧ g'.A = g.A) X s := by
   have hC := hY.dm
   rw [sk_reset_eq]
-  refine wp_ev (ld64_nw hC (k := 68720001136) (by decide) (by decide) (by decide)) (wp_retS (wp_seqS ((skR1_wp hY h).imp ?_ fun _ _ _ x => x)))
+  refine wp_ev (ld64_nw hC (k := 68720001136) (by decide) (by decide) (by decide)) (wp_retS (wp_seqS ((skR1_wp hY h.forget fun _ => rfl).imp ?_ fun _ _ _ x => x)))
   rintro _ s2 ⟨rfl, f2, h2, hl, ht⟩
   obtain ⟨b1, x1, x2, x3, -⟩ := h2.hk.ex
   obtain ⟨b2, y1, y2, y3, -⟩ := h2.hn.ex
   refine (skR2_wp hC (by rw [f2]; exact hf) ⟨b1, x1, x2, x3⟩ ⟨b2, y1, y2, y3⟩ (h2.facts.scl.imp fun _ q => q.1) h2.facts.four).imp ?_ fun _ _ _ x => x
   rintro _ s3 ⟨rfl, sf, r⟩
-  refine ⟨by rw [← f2]; exact sf, (r.off _ (by decide) (by unfold RkA; decide)).trans ht, _, h2.cut (L := N1) hY.fr hD hop (.inl ⟨rfl, rfl, by rw [hl]; rfl⟩) r.off r.nk r.nn r.hk r.hn ⟨fun i hi => .inl (r.gc i hi)⟩ (r.tb.facts ?_), hop, rfl⟩
+  refine ⟨by rw [← f2]; exact sf, (r.off _ (by decide) (by unfold RkA; decide)).trans ht, _, h2.cut (L := N1) hY.fr hD hop (.inl ⟨rfl, rfl, by rw [hl]; rfl⟩) r.off r.nk r.nn r.hk r.hn ⟨fun i hi => .inl (r.gc i hi)⟩ ⟨fun i hi e j he hj h0 hw => absurd ((r.sl i hi).symm.trans hw) fun c => h0 (by have := (nw_iff (a := 0) (by decide) (by omega)).1 c; omega)⟩ (r.tb.facts ?_), hop, rfl⟩
   obtain ⟨f, q1, q2⟩ := r.scl
   exact ⟨f, q1, fun _ _ _ _ c => absurd (q2 _) c⟩
 end

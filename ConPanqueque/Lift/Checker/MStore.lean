@@ -194,7 +194,7 @@ theorem EntsM.mono {ws : List W} {Vs : List NM.Val} (h : EntsM σ I s ws Vs) (hs
 
 /-- **A reference denotes one value.** -/
 theorem RefM.det {V V' : NM.Val} {nf nn : Nat} (hI : IdOK I s.vals.size nf nn) (h : RefM σ I s r V) (h' : RefM σ I s r V') : V = V' := by
-  have lo : ∀ v, VOK s v → 2 ^ 27 < (I.V v).toNat ∧ (I.V v).toNat < 2 ^ 28 := fun v hv => by
+  have lo : ∀ v, VOK s v → 2 ^ 28 < (I.V v).toNat ∧ (I.V v).toNat < 402653184 := fun v hv => by
     have := hI.V_lo v hv.1 hv.2; exact ⟨by have := hv.1; omega, hI.V_hi v hv.1 hv.2⟩
   cases h with
   | lit h1 h2 =>

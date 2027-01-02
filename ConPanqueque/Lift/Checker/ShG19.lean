@@ -51,7 +51,7 @@ theorem lvl_push {s : St σ} (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s 
 include ih hE
 /-- **A definition.** -/
 theorem case_defn {s : St σ} {c : Nat} {us : List Level} {cv : ConstantVal} {val : Expr} {hint : ReducibilityHint} {a0 a2 e dl want : W} {Q : SR → St σ → Prop} (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s g)
-    (hM : Mst p E t d 0 x top sp n v NM.Inst.id (.const (g.A.name c) us) as s.mem g) (c27 : c < 2 ^ 27) (hc : p.env.find? (g.A.name c) = some (.defnInfo cv val hint)) (ec : ld32 p.C s.mem (nw x <<< (4 : Nat)) = some (nw c))
+    (hM : Mst p E t d 0 x top sp n v NM.Inst.id (.const (g.A.name c) us) as s.mem g) (c27 : c < 2 ^ 27) (hc : p.env.find? (g.A.name c) = some (.defnInfo cv val hint)) (ec : ld32 p.C s.mem (nw x) = some (nw c))
     (hQ : ∀ b0 b1 b2 vs s', Run p φ N m0 g0 t E e want vs s' → Q (.cont (b0 :: b1 :: b2 :: vs)) s') (hB : ∀ b0 b1 b2 vs s', Run p φ N m0 g0 t E e want vs s' → Q (.brk (b0 :: b1 :: b2 :: vs)) s') :
     wp (run_31 p.C [a0, nw c, a2, 0, nw x, nw (t + 61440), nw d.hi, nw top, nw sp, nw (t + 16384), nw t, nw t, e, dl, want]) Q X s := by
   have hC := K.hY.dm
@@ -84,11 +84,11 @@ theorem case_defn {s : St σ} {c : Nat} {us : List Level} {cv : ConstantVal} {va
     have go : ∀ dl, wp (run_27 p.C [a0, nw c, a2, 0, nw x, nw (t + 61440), nw d.hi, nw top, nw sp, nw (t + 16384), nw t, nw t, e, dl, want]) Q X s2 := by
       intro dl
       have hr := (h2.inv.rows.Rng hM.dx).ad; have hr' := h2.inv.rows.Rng hM.dx; unfold Rng at hr'
-      have cn : ∀ j, col j = 214748366848 + 16 * j := fun _ => rfl
-      have a4 : (214748366848 : W) + nw x <<< (4 : Nat) + 4 = nw (col x + 4) := by rw [nw_shl (by omega), show (214748366848 : W) = nw 214748366848 from rfl, show (4 : W) = nw 4 from rfl, nw_add, nw_add, cn]
-      have a8 : (214748366848 : W) + nw x <<< (4 : Nat) + 8 = nw (col x + 8) := by rw [nw_shl (by omega), show (214748366848 : W) = nw 214748366848 from rfl, show (8 : W) = nw 8 from rfl, nw_add, nw_add, cn]
-      have r4 : ∀ m, ld32 p.C m (214748366848 + nw x <<< (4 : Nat) + 4) = some (nw (rd m (col x + 4))) := fun m => by rw [a4]; exact ld32_rd hC (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega)
-      have r8 : ∀ m, ld32 p.C m (214748366848 + nw x <<< (4 : Nat) + 8) = some (nw (rd m (col x + 8))) := fun m => by rw [a8]; exact ld32_rd hC (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega)
+      have cn : ∀ j, col j = 246960621568 + j := fun _ => rfl
+      have a4 : (246960621568 : W) + nw x + 4 = nw (col x + 4) := by rw [show (246960621568 : W) = nw 246960621568 from rfl, show (4 : W) = nw 4 from rfl, nw_add, nw_add, cn]
+      have a8 : (246960621568 : W) + nw x + 8 = nw (col x + 8) := by rw [show (246960621568 : W) = nw 246960621568 from rfl, show (8 : W) = nw 8 from rfl, nw_add, nw_add, cn]
+      have r4 : ∀ m, ld32 p.C m (246960621568 + nw x + 4) = some (nw (rd m (col x + 4))) := fun m => by rw [a4]; exact ld32_rd hC (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega)
+      have r8 : ∀ m, ld32 p.C m (246960621568 + nw x + 8) = some (nw (rd m (col x + 8))) := fun m => by rw [a8]; exact ld32_rd hC (by rw [cn]; omega) (by rw [cn]; omega) (by rw [cn]; omega)
       -- the value as a term
       have cvl : ∀ {s3 : St σ} {g3 : Gs}, At p (Rn m0 g0 (t + 65536) d s3.mem g3) φ N s3 g3 → Mst p E t d 0 x top sp n v NM.Inst.id (.const (g.A.name c) us) as s3.mem g3 →
           wp (run_26 p.C [a0, nw c, a2, 0, nw x, nw (t + 61440), nw d.hi, nw top, nw sp, nw (t + 16384), nw t, nw t, e, dl, want]) Q X s3 := by

@@ -283,7 +283,7 @@ theorem EPre.tyw (hV : EnvN (lvlSvc hctx hD hX slot S)) {ty ty' : Gh} {b : W} {s
     · exact .inl q
   have o : ∀ a, (AreaC a ∨ AreaN a ∨ AreaFC a ∨ AreaL a ∨ AreaK a ∨ AreaT a ∨ a = GSS ∨ a = GEP) → s'.mem a = s.mem a := fun a ha => by
     refine hm a (fun q => ?_) fun q => q.sep.1 (.inr ha)
-    have q : (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) ∨ (68719479328 ≤ a.toNat ∧ a.toNat < 68719479360) := q
+    have q : (2 ^ 32 ≤ a.toNat ∧ a.toNat < 12884901888) ∨ (313532612608 ≤ a.toNat ∧ a.toNat < 314069483520) ∨ (68719479328 ≤ a.toNat ∧ a.toNat < 68719479360) := q
     unfold AreaC AreaN AreaFC AreaL AreaK AreaT SSBn at ha
     rcases ha with p | p | p | p | p | p | p | p <;> first | omega | (rw [p] at q; omega)
   have hL : ∀ a, AtA a → s'.mem a = s.mem a := fun a ha => hm a
@@ -302,7 +302,7 @@ theorem EPre.tyw (hV : EnvN (lvlSvc hctx hD hX slot S)) {ty ty' : Gh} {b : W} {s
     have e0 : GFC.toNat = 68719477792 := rfl
     have e3 : nFAR.d.toNat = 68719481856 := rfl
     have e4 : nFAR.p.toNat = 220924477440 := rfl
-    have c : (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ q.toNat ∧ q.toNat < 312995741696 + 2 ^ 30) ∨ (68719479328 ≤ q.toNat ∧ q.toNat < 68719479360) := c
+    have c : (2 ^ 32 ≤ q.toNat ∧ q.toNat < 12884901888) ∨ (313532612608 ≤ q.toNat ∧ q.toNat < 314069483520) ∨ (68719479328 ≤ q.toNat ∧ q.toNat < 68719479360) := c
     rcases hq with hq | hq
     · rw [hq] at c; omega
     · unfold T64.Own at hq; omega

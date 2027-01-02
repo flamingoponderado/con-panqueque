@@ -117,7 +117,7 @@ theorem ensure_pi_wp (hctx : CtxOK C Nm.prog Nm.exns) {N : Nat} (hWn : WnAt L T 
 
 /-- The overflow bit, as the program reads it. -/
 theorem ovf_rd (hnod : NodeRep C s.mem I nn fs.nodes) {n : Nat} (hn : n < nn) :
-    ∃ w, ld32 C s.mem (I.N n <<< (2 : Nat)) = some w ∧ (w >>> (30 : Nat) = 3 ↔ ovfN fs n = true) := by
+    ∃ w, ld32 C s.mem (I.N n >>> (2 : Nat) + 536870912) = some w ∧ (w >>> (30 : Nat) = 3 ↔ ovfN fs n = true) := by
   obtain ⟨e, he⟩ : ∃ e, fs.nodes[n]? = some e := ⟨_, Array.getElem?_eq_getElem (by rw [hnod.sz]; exact hn)⟩
   obtain ⟨w, h1, h2, -⟩ := hnod.ovf n e he
   exact ⟨w, h1, by unfold ovfN; rw [he]; exact h2⟩
@@ -128,12 +128,12 @@ theorem tpeel_wp {Q : SR → St σ → Prop} {N pn k m n : Nat} {w x4 x5 : W} (h
     (hQ : ∀ (s' : St σ) (c j : Nat), s'.mem = s.mem → s'.ffi = s.ffi → s'.clock ≤ N → c < nn → telGo fs m pn = (c, j) → j ≤ m →
       Q (.norm [I.N c, nw j, w, nw k, x4, x5, nw n]) s') :
     wp (PM.while (fun _ _ => some 1)
-      (fun x => PM.ev (fun s => ld8 C s.mem (x.getD 0 0 <<< (4 : Nat) + 12)) fun v =>
+      (fun x => PM.ev (fun s => ld8 C s.mem (x.getD 0 0 + 12)) fun v =>
         (if v ≠ 6 then PM.pure (SR.brk x) else PM.pure (SR.norm x)).seqS fun x =>
           (if x.getD 6 0 ≤ x.getD 3 0 + x.getD 1 0 then PM.pure (SR.brk x) else PM.pure (SR.norm x)).seqS fun x =>
-            PM.ev (fun s => ld32 C s.mem (x.getD 0 0 <<< (4 : Nat) + 4)) fun v => PM.ev (fun s => ld32 C s.mem (v <<< (2 : Nat))) fun v =>
+            PM.ev (fun s => ld32 C s.mem (x.getD 0 0 + 4)) fun v => PM.ev (fun s => ld32 C s.mem (v >>> (2 : Nat) + 536870912)) fun v =>
               (if v >>> (30 : Nat) = 3 then PM.pure (SR.brk x) else PM.pure (SR.norm x)).seqS fun x =>
-                PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 <<< (4 : Nat) + 4)) fun v => PM.pure (SR.norm ((x.set 0 v).set 1 (x.getD 1 0 + 1))))
+                PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 + 4)) fun v => PM.pure (SR.norm ((x.set 0 v).set 1 (x.getD 1 0 + 1))))
       [I.N pn, 0, w, nw k, x4, x5, nw n]) Q X s := by
   refine wp_while (fun vs s' => ∃ (c j l : Nat), vs = [I.N c, nw j, w, nw k, x4, x5, nw n] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi ∧
     s'.clock ≤ N ∧ c < nn ∧ j + l = m ∧ telGo fs m pn = ((telGo fs l c).1, (telGo fs l c).2 + j)) ?_
@@ -146,7 +146,7 @@ theorem tpeel_wp {Q : SR → St σ → Prop} {N pn k m n : Nat} {w x4 x5 : W} (h
   obtain ⟨e, hn'⟩ : ∃ e, fs.nodes[c]? = some e := ⟨_, Array.getElem?_eq_getElem (by rw [hnod.sz]; exact e4)⟩
   have hrow := (hnod.row c e hn').row
   have hnr : nodeRow fs c = some e.row := by unfold nodeRow; rw [hn']; rfl
-  have tg : ∃ t, ld8 C s.mem (I.N c <<< (4 : Nat) + 12) = some t ∧ (t = 6 ↔ ∃ ty b', e.row = .pi ty b') := by
+  have tg : ∃ t, ld8 C s.mem (I.N c + 12) = some t ∧ (t = 6 ↔ ∃ ty b', e.row = .pi ty b') := by
     cases hr : e.row with
     | pi ty b' => rw [hr] at hrow; exact ⟨6, hrow.1, fun _ => ⟨_, _, rfl⟩, fun _ => rfl⟩
     | lit k x =>

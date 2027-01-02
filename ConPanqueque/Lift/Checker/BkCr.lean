@@ -35,7 +35,7 @@ theorem Kx.Ls.fun {x : Kx V G g0 s} {w : W} {u v : List Level} (h : x.Ls w u) (h
   exact h2.symm.trans h5
 
 /-- The index of a bound variable. -/
-theorem Kx.vBvar (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a, ld8 C s.mem (N <<< (4 : Nat) + 12) = some tg ∧ ld32 C s.mem (N <<< (4 : Nat)) = some a ∧ (tg = 1 → ∃ i, t = .bvar i ∧ a = nw i ∧ i < 2 ^ 32) := by
+theorem Kx.vBvar (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a, ld8 C s.mem (N + 12) = some tg ∧ ld32 C s.mem N = some a ∧ (tg = 1 → ∃ i, t = .bvar i ∧ a = nw i ∧ i < 2 ^ 32) := by
   obtain ⟨k, a, b, c, r, hk, v⟩ := Den.view h
   refine ⟨_, a, r.tg, r.a, fun e => ?_⟩
   have e : k = 1 := nw_inj (a := k) (b := 1) (by omega) (by decide) e

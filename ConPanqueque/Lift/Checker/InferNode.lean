@@ -152,7 +152,7 @@ theorem infer0_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV :
   unfold Fd; rw [Nm.F_infer hctx]
   show wp (Nm.l_infer C (I.N n) (I.F f) 0) _ _ _
   dsimp only [Nm.l_infer, Nm.s_infer]
-  have main : ∀ t : W, ld8 C s.mem (I.N n <<< (4 : Nat) + 12) = some t → ((∃ a x hd, e.row = .app a x hd ∧ t = 4) ∨ (∃ a x, e.row = .lam a x ∧ t = 5) ∨ (∃ a x, e.row = .pi a x ∧ t = 6) ∨
+  have main : ∀ t : W, ld8 C s.mem (I.N n + 12) = some t → ((∃ a x hd, e.row = .app a x hd ∧ t = 4) ∨ (∃ a x, e.row = .lam a x ∧ t = 5) ∨ (∃ a x, e.row = .pi a x ∧ t = 6) ∨
       (∃ a x hd, e.row = .letE a x hd ∧ t = 7) ∨ ∃ a x c, e.row = .proj a x c ∧ t = 12) → wp (Nm.s_infer C (I.N n) (I.F f) 0).1 (fun x s' => ERes (lvlSvc hctx hD hX slot S) (Tf ch) nn ty b s.mem s.ffi I fs
       (fun r fs' I' => Runs (fun k => inferIONode2 (lvlOps slot) (leaf2 (lvlOps slot) lvlLo) k.1 (Io k) (nodeStepIO2 (lvlOps slot) lvlLo k.1 (fun v => whnf2 (lvlOps slot) (Sx k.1) k.2 v) (In k)
         (ioProj2 (lvlOps slot) (lvlInst slot) k.1 (guard2 (lvlOps slot) (lvlInst slot) cmp k.1 (fun v => whnf2 (lvlOps slot) (Sx k.1) k.2 v) (Io k)) (fun v => whnf2 (lvlOps slot) (Sx k.1) k.2 v) (In k))) n f)
@@ -162,7 +162,7 @@ theorem infer0_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV :
       rcases hrow with ⟨_, _, _, _, q⟩ | ⟨_, _, _, q⟩ | ⟨_, _, _, q⟩ | ⟨_, _, _, _, q⟩ | ⟨_, _, _, _, q⟩ <;> simp [q]
     dsimp only [Nm.s_infer]
     refine wp_ev (a := t) (by exact ht) (wp_retS (wp_seqS (wp_ite (fun q => absurd (show t ≤ 3 from q) (by rcases ht' with rfl | rfl | rfl | rfl | rfl <;> decide)) fun _ => wp_pure ?_)))
-    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n <<< (4 : Nat), I.N n, I.F f, 0]) (wp_ite (fun q => wp_ite (fun q' => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
+    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n, I.N n, I.F f, 0]) (wp_ite (fun q => wp_ite (fun q' => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
     · have q : 8 ≤ t := q
       have q' : t ≠ 12 := q'
       rcases ht' with rfl | rfl | rfl | rfl | rfl <;> first | exact absurd q (by decide) | exact absurd rfl q'
@@ -172,7 +172,7 @@ theorem infer0_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV :
     have hgl : g < fs1.frames.size := (Array.getElem?_eq_some_iff.mp hg).1
     have eN : I.N = I1.N := st1.ext.N.symm
     have he1 : fs1.nodes[n]? = some e := by rw [st1.nodes]; exact he
-    refine wp_popS (wp_seqI (fun vs s' => ((∃ a x, e.row = .pi a x ∧ t = 6) ∨ ∃ a x c, e.row = .proj a x c ∧ t = 12) ∧ vs = [0, tyKey I1 n g, I1.F g, t, I.N n <<< (4 : Nat), I.N n, I.F f, 0] ∧ s'.clock ≤ N ∧
+    refine wp_popS (wp_seqI (fun vs s' => ((∃ a x, e.row = .pi a x ∧ t = 6) ∨ ∃ a x c, e.row = .proj a x c ∧ t = 12) ∧ vs = [0, tyKey I1 n g, I1.F g, t, I.N n, I.N n, I.F f, 0] ∧ s'.clock ≤ N ∧
       s'.mem = s1.mem ∧ s'.ffi = s1.ffi ∧ NM.assoc (.node n g) fs1.c.t.tyio = none) (wp_ite (fun _ => wp_ite (fun _ => wp_throw (hX' _ _)) fun q5 => ?_) fun q => absurd rfl q) ?_)
     · have q5 : t ≠ 5 := q5
       have ekey : I1.F g <<< (32 : Nat) ||| I.N n = tyKey I1 n g := by rw [eN]; rfl
@@ -191,21 +191,21 @@ theorem infer0_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV :
         refine wp_popS (wp_callC (N := N) hc2 (fun hc => hIo _ _ _ _ _ v hc st2.pre.dec hv) ?_)
         rintro x s3 hc3 ⟨r, fs3, I3, ty3, ⟨e3, hr, rfl⟩, st3⟩
         exact wp_pure (hQ _ _ ⟨r, fs3, I3, ty3, ⟨runs_in_val hrw e1 e2 e3, hr, rfl⟩, (st1.trans st2).trans st3⟩)
-      refine wp_seqI (fun vs s' => ((∃ a x, e.row = .pi a x ∧ t = 6) ∨ ∃ a x c, e.row = .proj a x c ∧ t = 12) ∧ vs = [0, tyKey I1 n g, I1.F g, t, I.N n <<< (4 : Nat), I.N n, I.F f, 0] ∧ s1 = s') ?_ ?_
+      refine wp_seqI (fun vs s' => ((∃ a x, e.row = .pi a x ∧ t = 6) ∨ ∃ a x c, e.row = .proj a x c ∧ t = 12) ∧ vs = [0, tyKey I1 n g, I1.F g, t, I.N n, I.N n, I.F f, 0] ∧ s1 = s') ?_ ?_
       · rcases hrow with ⟨a, x, hd, q, rfl⟩ | ⟨a, x, q, rfl⟩ | ⟨a, x, q, rfl⟩ | ⟨a, x, hd, q, rfl⟩ | ⟨a, x, c, q, rfl⟩
         · refine wp_ite (fun q => absurd q (by show ¬ ((if (4 : W) = 4 then (1 : W) else 0) ||| if (4 : W) = 7 then 1 else 0) = 0; decide)) fun _ => val (.inl ⟨a, x, hd, by rw [heD, q]⟩) _ fun _ _ q => q
         · exact absurd rfl q5
         · refine wp_ite (fun _ => wp_pure ⟨.inl ⟨a, x, q, rfl⟩, ?_, rfl⟩) fun q => absurd (by show ((if (6 : W) = 4 then (1 : W) else 0) ||| if (6 : W) = 7 then 1 else 0) = 0; decide) q
-          show [0, I1.F g <<< (32 : Nat) ||| I.N n, I1.F g, 6, I.N n <<< (4 : Nat), I.N n, I.F f, 0] = _; rw [ekey]
+          show [0, I1.F g <<< (32 : Nat) ||| I.N n, I1.F g, 6, I.N n, I.N n, I.F f, 0] = _; rw [ekey]
         · refine wp_ite (fun q => absurd q (by show ¬ ((if (7 : W) = 4 then (1 : W) else 0) ||| if (7 : W) = 7 then 1 else 0) = 0; decide)) fun _ => val (.inr ⟨a, x, hd, by rw [heD, q]⟩) _ fun _ _ q => q
         · refine wp_ite (fun _ => wp_pure ⟨.inr ⟨a, x, c, q, rfl⟩, ?_, rfl⟩) fun q => absurd (by show ((if (12 : W) = 4 then (1 : W) else 0) ||| if (12 : W) = 7 then 1 else 0) = 0; decide) q
-          show [0, I1.F g <<< (32 : Nat) ||| I.N n, I1.F g, 12, I.N n <<< (4 : Nat), I.N n, I.F f, 0] = _; rw [ekey]
+          show [0, I1.F g <<< (32 : Nat) ||| I.N n, I1.F g, 12, I.N n, I.N n, I.F f, 0] = _; rw [ekey]
       rintro _ _ ⟨hrow2, rfl, rfl⟩
       have hK : KNode fs1 n := by
         rcases hrow2 with ⟨a, x, q, -⟩ | ⟨a, x, c, q, -⟩
         · exact ⟨e, he1, .inl ⟨a, x, q⟩⟩
         · exact ⟨e, he1, .inr ⟨a, x, c, q⟩⟩
-      refine wp_seqI (fun vs s' => vs = [optW I1.V (NM.assoc (.node n g) fs1.c.t.tyio), tyKey I1 n g, I1.F g, t, I.N n <<< (4 : Nat), I.N n, I.F f, 0] ∧ s'.clock ≤ N ∧ s'.mem = s1.mem ∧ s'.ffi = s1.ffi)
+      refine wp_seqI (fun vs s' => vs = [optW I1.V (NM.assoc (.node n g) fs1.c.t.tyio), tyKey I1 n g, I1.F g, t, I.N n, I.N n, I.F f, 0] ∧ s'.clock ≤ N ∧ s'.mem = s1.mem ∧ s'.ffi = s1.ffi)
         (wp_callC (N := N) hc1 (fun _ => tyi_get_wp hTy st1.pre.dec hK hgl) ?_) ?_
       · rintro _ s2 hc2 ⟨rfl, m1, m2⟩
         exact wp_pure ⟨rfl, hc2, m1, m2⟩
@@ -229,7 +229,7 @@ theorem infer0_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV :
       rcases hrow2 with ⟨a, x, q, -⟩ | ⟨a, x, c, q, -⟩
       · exact .inl ⟨a, x, by rw [heD, q]⟩
       · exact .inr ⟨a, x, c, by rw [heD, q]⟩
-    refine wp_seqI (fun vs s' => ∃ r fs3 I3 ty3, vs = [I3.V r, tyKey I1 n g, I1.F g, t, I.N n <<< (4 : Nat), I.N n, I.F f, 0] ∧ s'.clock ≤ N ∧ VOK fs3 r ∧ EStep (lvlSvc hctx hD hX slot S) (Tf ch) nn ty1 b s2.mem s2.ffi I1 fs1 ty3 s' I3 fs3 ∧
+    refine wp_seqI (fun vs s' => ∃ r fs3 I3 ty3, vs = [I3.V r, tyKey I1 n g, I1.F g, t, I.N n, I.N n, I.F f, 0] ∧ s'.clock ≤ N ∧ VOK fs3 r ∧ EStep (lvlSvc hctx hD hX slot S) (Tf ch) nn ty1 b s2.mem s2.ffi I1 fs1 ty3 s' I3 fs3 ∧
       Runs (fun k => (nodeStepIO2 (lvlOps slot) lvlLo k.1 (fun v => whnf2 (lvlOps slot) (Sx k.1) k.2 v) (In k)
         (ioProj2 (lvlOps slot) (lvlInst slot) k.1 (guard2 (lvlOps slot) (lvlInst slot) cmp k.1 (fun v => whnf2 (lvlOps slot) (Sx k.1) k.2 v) (Io k)) (fun v => whnf2 (lvlOps slot) (Sx k.1) k.2 v) (In k))) n g) fs1 r fs3) ?_ ?_
     · have h2 := st2.pre
@@ -287,7 +287,7 @@ theorem infer0_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV :
         obtain ⟨-, r1, r2, r3, r5, r6, r7⟩ := hr1
         refine wp_ite (fun q => absurd (show (12 : W) = 4 from q) (by decide)) fun _ => wp_ite (fun q => absurd (show (12 : W) = 5 from q) (by decide)) fun _ =>
           wp_ite (fun q => absurd (show (12 : W) = 6 from q) (by decide)) fun _ => wp_ite (fun q => absurd (show (12 : W) = 7 from q) (by decide)) fun _ => ?_
-        have rx : ld32 C s2.mem (I.N n <<< (4 : Nat) + 4) = some (I1.N x) := r2
+        have rx : ld32 C s2.mem (I.N n + 4) = some (I1.N x) := r2
         refine wp_ev (a := I1.N x) (by exact rx) (wp_popS ?_)
         refine wp_callC (N := N) hc2 (fun hc => hIn _ _ _ _ _ x g fr1 hc h2.dec r7 hg) ?_
         rintro _ s3 hc3 ⟨tp, fs3, I3, ty3, ⟨a3, htp, rfl⟩, st3⟩
@@ -311,7 +311,7 @@ theorem infer0_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV :
         rintro _ s5 hc5 ⟨r, fs5, I5, ty5, ⟨a5, k6, hr, rfl⟩, st5⟩
         exact wp_pure ⟨r, fs5, I5, ty5, rfl, hc5, hr, st4'.trans st5, runs_st_proj heD1 a3 a4 k6 a5⟩
     rintro _ s3 ⟨r, fs3, I3, ty3, rfl, hc3, hr, st3, run⟩
-    refine wp_seqI (fun vs s' => ∃ ty4, vs = [I3.V r, tyKey I1 n g, I1.F g, t, I.N n <<< (4 : Nat), I.N n, I.F f, 0] ∧ EStep (lvlSvc hctx hD hX slot S) (Tf ch) nn ty3 b s3.mem s3.ffi I3 fs3 ty4 s' I3 (setT (addTy (.node n g) r) fs3)) ?_ ?_
+    refine wp_seqI (fun vs s' => ∃ ty4, vs = [I3.V r, tyKey I1 n g, I1.F g, t, I.N n, I.N n, I.F f, 0] ∧ EStep (lvlSvc hctx hD hX slot S) (Tf ch) nn ty3 b s3.mem s3.ffi I3 fs3 ty4 s' I3 (setT (addTy (.node n g) r) fs3)) ?_ ?_
     · refine wp_ite (fun _ => ?_) fun q => absurd rfl q
       have ek : tyKey I1 n g = tyKey I3 n g := by unfold tyKey; rw [st3.ext.F g hgl, st3.ext.N]
       have hK3 : KNode fs3 n := by obtain ⟨e, x1, x2⟩ := hK; exact ⟨e, by rw [st3.nodes]; exact x1, x2⟩

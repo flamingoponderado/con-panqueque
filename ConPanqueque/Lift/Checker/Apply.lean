@@ -111,9 +111,9 @@ theorem peel_wp {R : List W} {Q : SR → St σ → Prop} {N bn m : Nat} (hN : s.
     (hQ : ∀ (s' : St σ) (b2 j : Nat), s'.mem = s.mem → s'.ffi = s.ffi → s'.clock ≤ N → b2 < nn → 1 ≤ j → j ≤ m + 1 → peelLams2 fs m bn = (j - 1, b2) →
       Q (.norm (BitVec.ofNat 64 (m + 1) :: I.N b2 :: BitVec.ofNat 64 j :: R)) s') :
     wp (PM.while (fun x1 _ => some (if x1.getD 2 0 < x1.getD 0 0 then 1 else 0))
-      (fun x => PM.ev (fun s => ld8 C s.mem (x.getD 1 0 <<< (4 : Nat) + 12)) fun v =>
+      (fun x => PM.ev (fun s => ld8 C s.mem (x.getD 1 0 + 12)) fun v =>
         (if v ≠ 5 then PM.pure (SR.brk x) else PM.pure (SR.norm x)).seqS fun x =>
-          PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 1 0 <<< (4 : Nat) + 4)) fun v => PM.pure (SR.norm ((x.set 1 v).set 2 (x.getD 2 0 + 1))))
+          PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 1 0 + 4)) fun v => PM.pure (SR.norm ((x.set 1 v).set 2 (x.getD 2 0 + 1))))
       (BitVec.ofNat 64 (m + 1) :: I.N bn :: 1 :: R)) Q X s := by
   refine wp_while (fun vs s' => ∃ (b2 j k : Nat), vs = BitVec.ofNat 64 (m + 1) :: I.N b2 :: BitVec.ofNat 64 j :: R ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi ∧
     s'.clock ≤ N ∧ b2 < nn ∧ 1 ≤ j ∧ j + k = m + 1 ∧ peelLams2 fs m bn = ((peelLams2 fs k b2).1 + (j - 1), (peelLams2 fs k b2).2)) ?_
@@ -140,7 +140,7 @@ theorem peel_wp {R : List W} {Q : SR → St σ → Prop} {N bn m : Nat} (hN : s.
       cases hr : e.row with
       | lam ty b' => exact absurd hr (hne ty b')
       | _ => simp only [Nat.zero_add]
-    have tg : ∃ t, ld8 C s.mem (I.N b2 <<< (4 : Nat) + 12) = some t ∧ (t = 5 ↔ ∃ ty b', e.row = .lam ty b') := by
+    have tg : ∃ t, ld8 C s.mem (I.N b2 + 12) = some t ∧ (t = 5 ↔ ∃ ty b', e.row = .lam ty b') := by
       cases hr : e.row with
       | lam ty b' => rw [hr] at hrow; exact ⟨5, hrow.1, fun _ => ⟨_, _, rfl⟩, fun _ => rfl⟩
       | lit k x =>

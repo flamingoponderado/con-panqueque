@@ -66,8 +66,8 @@ theorem bj_bind {env : Env} {k i : Nat} {T T' C C' : Expr} (h1 : Opens i T C) (h
 section
 variable {σ α : Type} {p : Pm} {R : (W → W) → Gs → Prop} {φ : HolFfiState σ} {N : Nat} {X : MlS → W → St σ → Prop} {op vs : List Nat} {t : Nat} {m0 mc : W → W} {g0 gc : Gs}
 
-theorem Inv.rdBn (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n k : Nat} {E : Expr} (he : g.D n = some E) (hk : k = 5 ∨ k = 6) (ht : ld8 p.C m (nw n <<< (4 : Nat) + 12) = some (nw k)) :
-    ∃ T C a b, E = bn k T C ∧ ld32 p.C m (nw n <<< (4 : Nat)) = some (nw a) ∧ ld32 p.C m (nw n <<< (4 : Nat) + 4) = some (nw b) ∧ g.D a = some T ∧ g.D b = some C := by
+theorem Inv.rdBn (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n k : Nat} {E : Expr} (he : g.D n = some E) (hk : k = 5 ∨ k = 6) (ht : ld8 p.C m (nw n + 12) = some (nw k)) :
+    ∃ T C a b, E = bn k T C ∧ ld32 p.C m (nw n) = some (nw a) ∧ ld32 p.C m (nw n + 4) = some (nw b) ∧ g.D a = some T ∧ g.D b = some C := by
   obtain ⟨tg, a, b, c, r, t1, a1, b1, -, r1, r2, r3, -⟩ := h.dec hC he
   obtain rfl := (tgt t1 (by omega)).1 (Option.some.inj (r1.symm.trans ht))
   rcases hk with rfl | rfl
@@ -75,7 +75,7 @@ theorem Inv.rdBn (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n k : Nat
   · cases r with | pi h1 h2 => exact ⟨_, _, a, b, rfl, r2, r3, h1, h2⟩
 
 theorem Inv.rdBn' (hC : Dm p.C) {m : W → W} {g : Gs} (h : Inv p m g) {n k : Nat} {T C : Expr} (he : g.D n = some (bn k T C)) :
-    ∃ a b, ld32 p.C m (nw n <<< (4 : Nat)) = some (nw a) ∧ ld32 p.C m (nw n <<< (4 : Nat) + 4) = some (nw b) ∧ g.D a = some T ∧ g.D b = some C := by
+    ∃ a b, ld32 p.C m (nw n) = some (nw a) ∧ ld32 p.C m (nw n + 4) = some (nw b) ∧ g.D a = some T ∧ g.D b = some C := by
   obtain ⟨tg, a, b, c, r, t1, a1, b1, -, r1, r2, r3, -⟩ := h.dec hC he
   generalize hE : bn k T C = E at r
   unfold bn at hE
@@ -224,7 +224,7 @@ theorem step_eqb (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R
   refine wp_ev x3 (cA h2 (sc_inst_wp K.ctx K.hY K.hS hG'.cl.cla K.hφ h2.dec x5 (ar' _ _ h2.dec.r) bT1.2.1 bT1.1) fun s3 g3 w h3 u3 d1 => ?_)
   -- the domains are equal: the variable
   have opn : ∀ {s4 : St σ} {g4 : Gs} {Q : SR → St σ → Prop}, (∀ z l s', (∃ n a' b', l = [2, nw n, nw t, nw a', nw b', nw k] ∧ n ≤ 200 ∧ EqI p φ N s.mem g op t k A B n a' b' s') → Q (.norm (z :: l)) s') → At p (Nst s.mem g (t + 1024) vs mc gc) φ N s4 g4 → Up g' g4 → g4.D w = some (ins v n T1 0) → Der p.env (.cv (ins v n T1 0) (ins v n T2 0)) →
-      wp ((Nm.l_sc_open p.C (nw w)).call (fun z => PM.upd (fun x_1 => st32 p.C x_1 (nw t + nw n <<< (2 : Nat)) z) (PM.ev (fun x_1 => ld32 p.C x_1.mem (nw a' <<< (4 : Nat) + 4)) fun v => PM.ev (fun x_1 => ld32 p.C x_1.mem (nw b' <<< (4 : Nat) + 4)) fun v_2 =>
+      wp ((Nm.l_sc_open p.C (nw w)).call (fun z => PM.upd (fun x_1 => st32 p.C x_1 (nw t + nw n <<< (2 : Nat)) z) (PM.ev (fun x_1 => ld32 p.C x_1.mem (nw a' + 4)) fun v => PM.ev (fun x_1 => ld32 p.C x_1.mem (nw b' + 4)) fun v_2 =>
         PM.pure (SR.norm [nw w, 2, nw n + 1, nw t, v, v_2, nw k]))) PM.throw) Q X s4 := fun {s4 g4 Q} hQ h4 u4 dw dc => by
     refine open_wp K.hY K.hS K.hφ h4 dw fun u s5 g5 h5 u5 du uf uw => ?_
     rw [op0] at uf

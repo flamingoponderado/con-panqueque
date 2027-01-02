@@ -17,23 +17,22 @@ theorem NdH.congr {sl : Nat → W} {key key' : Nat → W × W} {cnt hn : Nat} (h
   ⟨fun j => (h.val j).imp id fun ⟨n, a, b, c⟩ => ⟨n, a, b, by rw [e n b]; exact c⟩, h.inj, fun n a b => by rw [e n b]; exact h.all n a b, h.top, h.cap, h.hn0, h.hle, fun n n' a b c d q => h.uq n n' a b c d (by rw [← e n b, ← e n' d]; exact q)⟩
 
 /-- The number of nodes at which the table grows. -/
-def limF (hn : Nat) : Nat := if hn = 2 ^ 28 then 2 ^ 27 else min (hn - hn / 8) (2 ^ 27)
+def limF (hn : Nat) : Nat := if hn = 2 ^ 28 then 117440512 else min (hn - hn / 8) 117440512
 
 /-- **The table with its cells.** -/
 structure NdS (C : Ctx) (m : W → W) (sl : Nat → W) (cnt hn : Nat) : Prop extends NdT C m sl cnt hn where
-  ch : ∀ n, 0 < n → n < cnt → kch (keyOf m n) = 0 ∨ (2 ^ 31 ≤ kch (keyOf m n) ∧ kch (keyOf m n) < 2 ^ 31 + n)
+  ch : ∀ n, 0 < n → n < cnt → kch (keyOf m n) = 0 ∨ (2 ^ 31 ≤ kch (keyOf m n) ∧ kch (keyOf m n) < 2 ^ 31 + 16 * n ∧ kch (keyOf m n) % 16 = 0)
   pos : 0 < cnt
   h20 : 2 ^ 20 ≤ hn
-  lim : m 68719478144 = nw (2 ^ 31 + limF hn)
+  lim : m 68719478144 = nw (2 ^ 31 + 16 * limF hn)
   le : cnt ≤ limF hn
-  nd : m 68719476744 = nw (2 ^ 31 + cnt)
+  nd : m 68719476744 = nw (2 ^ 31 + 16 * cnt)
 
 /-- The area of the table. -/
 def InT (a : W) : Prop := 106300440576 ≤ a.toNat ∧ a.toNat < 106300440576 + 2 ^ 31
 
 theorem keyOf_congr {m m' : W → W} (h : ∀ a : W, a.toNat < 2 ^ 36 → m' a = m a) {n : Nat} (hn : n < 2 ^ 27) : keyOf m' n = keyOf m n := by
   have e := nid_nat hn
-  have a := (node_ad (N := nid n) (by omega)).1
   have b := w1A_toNat (N := nid n) (by omega)
   unfold keyOf; rw [h _ (by omega), h _ (by omega)]
 
@@ -106,7 +105,7 @@ theorem slA_next {j : Nat} (h : j + 1 < 2 ^ 29) : slA j + 4 = slA (j + 1) :=
 
 /-- **Up to the first empty slot.** -/
 theorem skip_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {sl : Nat → W} {key : Nat → W × W} {cnt hn : Nat} (hH : NdH sl key cnt hn) (h1 : 0 < cnt) (h28 : hn ≤ 2 ^ 28)
-    (rd : ∀ j, j < 2 ^ 29 → ld32 C s.mem (slA j) = some (sl j)) {k : W × W} (hk : kch k < 2 ^ 31 + cnt) {i : Nat} (hi : ∀ i', i' < i → sl (path k hn i') ≠ 0)
+    (rd : ∀ j, j < 2 ^ 29 → ld32 C s.mem (slA j) = some (sl j)) {k : W × W} (hk : kch k < 2 ^ 31 + 16 * cnt) {i : Nat} (hi : ∀ i', i' < i → sl (path k hn i') ≠ 0)
     (hs : (∀ j, i ≤ j → path k hn (j + 1) = path k hn j + 1) ∨ sl (path k hn i) = 0) {t : W} {R : List W} {Q : SR → St σ → Prop}
     (hQ : ∀ j s', (∀ i', i' < j → sl (path k hn i') ≠ 0) → sl (path k hn j) = 0 → Still s s' → Q (SR.norm (t :: slA (path k hn j) :: R)) s') :
     wp (PM.while (fun x1 x2 => ld32 C x2.mem (x1.getD 1 0)) (fun x => PM.pure (SR.norm (x.set 1 (x.getD 1 0 + 4)))) (t :: slA (path k hn i) :: R)) Q X s := by
@@ -173,21 +172,18 @@ theorem slot_st {C : Ctx} (hA : DomAll C) {m : W → W} {sl : Nat → W} (rd : �
   · rw [ite_eq_right c, e3 _ (sl_mod i hi) fun h => c (slA_inj hi hj h)]; exact rd i hi
 
 /-- What a stored node looks like in the program. -/
-theorem enc_eq {x : Nat} (hx : x < 2 ^ 27) (k : W × W) : (nid x &&& 134217727) ||| htg k <<< (27 : Nat) = enc x k := by
-  unfold enc; congr 1
-  refine BitVec.eq_of_toNat_eq ?_
-  rw [BitVec.toNat_and, nid_nat hx, show (134217727 : W).toNat = 2 ^ 27 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, nw_toNat (by omega)]; omega
+theorem enc_eq (x : Nat) (k : W × W) : nid x + htg k = enc x k := rfl
 
 theorem enc_lt {x : Nat} (hx : x < 2 ^ 27) (k : W × W) : (enc x k).toNat < 2 ^ 32 := by
   have := enc_nat hx k; have := htg_lt k; omega
 
-theorem loc_slot {k : W × W} {w : W} (hw : w.toNat = kch k) (h0 : 2 ^ 31 ≤ kch k) (h1 : kch k < 2 ^ 31 + 2 ^ 27) :
-    106300440576 + ((w - 2147483648) <<< (1 : Nat)) <<< (2 : Nat) = slA (loc k) := by
+theorem loc_slot {k : W × W} {w : W} (hw : w.toNat = kch k) (h0 : 2 ^ 31 ≤ kch k) (h1 : kch k < 4026531840) (h2 : kch k % 16 = 0) :
+    106300440576 + (w - 2147483648) >>> (1 : Nat) = slA (loc k) := by
   have a : (w - 2147483648).toNat = kch k - 2 ^ 31 := by
     rw [BitVec.toNat_sub, hw, show (2147483648 : W).toNat = 2 ^ 31 from rfl]; omega
   unfold slA loc
-  refine congrArg (fun y : W => 106300440576 + y <<< (2 : Nat)) (BitVec.eq_of_toNat_eq ?_)
-  rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, a, nw_toNat (by omega)]; omega
+  refine congrArg (fun y : W => 106300440576 + y) (BitVec.eq_of_toNat_eq ?_)
+  rw [BitVec.toNat_ushiftRight, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, a, nw_toNat (by omega)]; omega
 
 theorem slA_end {l : Nat} (h : l + 16 < 2 ^ 29) : slA l + 64 = slA (l + 16) :=
   BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_add, slA_nat (by omega), slA_nat h, show (64 : W).toNat = 64 from rfl]; omega)
@@ -201,7 +197,7 @@ theorem limF_le {hn : Nat} (h28 : hn ≤ 2 ^ 28) : limF hn ≤ hn := by
   · rw [ite_eq_left c, c]; decide
   · rw [ite_eq_right c]; omega
 
-theorem limF_grow {hn cnt : Nat} (h20 : 2 ^ 20 ≤ hn) (h28 : hn ≤ 2 ^ 28) (hc : cnt ≤ limF hn) (h27 : cnt < 2 ^ 27) (hl : limF hn ≤ cnt) :
+theorem limF_grow {hn cnt : Nat} (h20 : 2 ^ 20 ≤ hn) (h28 : hn ≤ 2 ^ 28) (hc : cnt ≤ limF hn) (h27 : cnt < 117440512) (hl : limF hn ≤ cnt) :
     cnt < limF (min (hn + hn / 2) (2 ^ 28)) ∧ hn ≤ min (hn + hn / 2) (2 ^ 28) := by
   unfold limF at *
   by_cases a : hn = 2 ^ 28

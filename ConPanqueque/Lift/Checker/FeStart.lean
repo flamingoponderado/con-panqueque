@@ -13,7 +13,7 @@ open ConLeche
 variable {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop}
 
 /-- The cells that `fe_init` writes first. -/
-def feCs : List (W × W) := [(68719476744, 2147483648 + 1), (68719476784, 1), (68719483144, 1), (68719483152, 1), (68719483208, 1), (68719483232, 1), (68719483408, 127775277056), (68719483416, 118111600640), (68719483616, 69793218560), (114890375168, 1)]
+def feCs : List (W × W) := [(68719476744, 2147483648 + 16), (68719476784, 1), (68719483144, 1), (68719483152, 1), (68719483208, 1), (68719483232, 1), (68719483408, 127775277056), (68719483416, 118111600640), (68719483616, 69793218560), (114890375168, 1)]
 
 /-- What `fe_init` writes. -/
 def FeW (q : W) : Prop := WnW q ∨ WtW q ∨ (∃ x ∈ feCs, q = x.1) ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719482176) ∨ (68719482880 ≤ q.toNat ∧ q.toNat < 68719483136) ∨ (136366260224 ≤ q.toNat ∧ q.toNat < 136366260480) ∨
@@ -25,7 +25,7 @@ structure FeI (C : Ctx) (m0 : W → W) (φ : HolFfiState σ) (s : St σ) : Prop 
   w0 : s.mem 68719483488 = 0
   cell : ∀ i r, WL[i]? = some r → s.mem r.cell = nw (i + 1)
   wat : ∀ i, 1 ≤ i → i < 86 → s.mem (nmr i + 8) >>> (48 : Nat) = nw i
-  nd : s.mem 68719476744 = 2147483649
+  nd : s.mem 68719476744 = 2147483664
   nnm : s.mem 68719483144 = 1
   nlv : s.mem 68719483152 = 1
   nps : s.mem 68719483208 = 1
@@ -38,7 +38,7 @@ structure FeI (C : Ctx) (m0 : W → W) (φ : HolFfiState σ) (s : St σ) : Prop 
   l1 : (m0 68719476736).toNat < 17112756224
   l2 : (m0 68719478784).toNat < 50327552
   fin : s.mem 68719483480 = 69793218560 + m0 68719476736
-  hn : ∃ hn, 2 ^ 20 ≤ hn ∧ hn ≤ 2 ^ 28 ∧ s.mem 68719478024 = nw hn ∧ s.mem 68719478144 = nw (2 ^ 31 + Nd.limF hn)
+  hn : ∃ hn, 2 ^ 20 ≤ hn ∧ hn ≤ 2 ^ 28 ∧ s.mem 68719478024 = nw hn ∧ s.mem 68719478144 = nw (2 ^ 31 + 16 * Nd.limF hn)
   tabs : ∀ t ∈ [nXFT, nRWT, nBLOB, nPSET], Fresh' C s.mem t
   virgin : Virgin s.mem 181732900864
   cls : ClsT C s.mem
@@ -47,15 +47,15 @@ structure FeI (C : Ctx) (m0 : W → W) (φ : HolFfiState σ) (s : St σ) : Prop 
 
 /-- The size of the table of the nodes and its limit. -/
 theorem hn_wp {h : W} {vs : List W} {s : St σ} (hA : DomAll C) {k : List W → PM σ SR} {Q : SR → St σ → Prop}
-    (hK : ∀ hn, 2 ^ 20 ≤ hn → hn ≤ 2 ^ 28 → wp (k vs) Q X (⟨upd1 (upd1 s.mem 68719478024 (nw hn)) 68719478144 (nw (2 ^ 31 + Nd.limF hn)), s.clock, s.ffi⟩ : St σ)) :
+    (hK : ∀ hn, 2 ^ 20 ≤ hn → hn ≤ 2 ^ 28 → wp (k vs) Q X (⟨upd1 (upd1 s.mem 68719478024 (nw hn)) 68719478144 (nw (2 ^ 31 + 16 * Nd.limF hn)), s.clock, s.ffi⟩ : St σ)) :
     wp ((PM.popS List.tail
       ((if h < 1048576 then PM.pure (SR.norm (1048576 :: vs)) else PM.pure (SR.norm (h :: vs))).seqS fun x =>
         (if 268435456 < x.getD 0 0 then PM.pure (SR.norm (x.set 0 268435456)) else PM.pure (SR.norm x)).seqS fun x =>
           PM.upd (fun x_1 => st64 C x_1 68719478024 (x.getD 0 0))
             (PM.popS List.tail
-              ((if 2281701376 < 2147483648 + (x.getD 0 0 - x.getD 0 0 >>> (3 : Nat)) then PM.pure (SR.norm (2281701376 :: x))
-                else PM.pure (SR.norm ((2147483648 + (x.getD 0 0 - x.getD 0 0 >>> (3 : Nat))) :: x))).seqS fun x =>
-                (if x.getD 1 0 = 268435456 then PM.pure (SR.norm (x.set 0 2281701376)) else PM.pure (SR.norm x)).seqS fun x =>
+              ((if 4026531840 < 2147483648 + (x.getD 0 0 - x.getD 0 0 >>> (3 : Nat)) <<< (4 : Nat) then PM.pure (SR.norm (4026531840 :: x))
+                else PM.pure (SR.norm ((2147483648 + (x.getD 0 0 - x.getD 0 0 >>> (3 : Nat)) <<< (4 : Nat)) :: x))).seqS fun x =>
+                (if x.getD 1 0 = 268435456 then PM.pure (SR.norm (x.set 0 4026531840)) else PM.pure (SR.norm x)).seqS fun x =>
                   PM.upd (fun x_1 => st64 C x_1 68719478144 (x.getD 0 0)) (PM.pure (SR.norm x)))))).seqS k) Q X s := by
   refine wp_seqS (wp_popS (wp_seqI (fun ws s' => ∃ a, 2 ^ 20 ≤ a ∧ a < 2 ^ 64 ∧ ws = nw a :: vs ∧ s' = s) ?_ ?_))
   · refine wp_ite (fun g => wp_pure ⟨2 ^ 20, by decide, by decide, rfl, rfl⟩) fun g => wp_pure ⟨h.toNat, ?_, h.isLt, ?_, rfl⟩
@@ -70,22 +70,22 @@ theorem hn_wp {h : W} {vs : List W} {s : St σ} (hA : DomAll C) {k : List W → 
   rintro _ s2 ⟨a, a1, a2, rfl, rfl⟩
   have ea := nw64 (k := a) (by omega)
   have e3 : (nw a >>> (3 : Nat)).toNat = a / 8 := by rw [BitVec.toNat_ushiftRight, ea, Nat.shiftRight_eq_div_pow]
-  have es : (2147483648 + (nw a - nw a >>> (3 : Nat)) : W).toNat = 2 ^ 31 + (a - a / 8) := by
-    rw [BitVec.toNat_add, BitVec.toNat_sub, e3, ea, show (2147483648 : W).toNat = 2 ^ 31 from rfl]; omega
-  refine wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_popS (wp_seqI (fun ws s' => ws = [nw (2 ^ 31 + min (a - a / 8) (2 ^ 27)), nw a] ++ vs ∧ s' = ⟨upd1 s2.mem 68719478024 (nw a), s2.clock, s2.ffi⟩) ?_ ?_))
+  have es : (2147483648 + (nw a - nw a >>> (3 : Nat)) <<< (4 : Nat) : W).toNat = 2 ^ 31 + 16 * (a - a / 8) := by
+    rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_sub, e3, ea, show (2147483648 : W).toNat = 2 ^ 31 from rfl]; omega
+  refine wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_popS (wp_seqI (fun ws s' => ws = [nw (2 ^ 31 + 16 * min (a - a / 8) 117440512), nw a] ++ vs ∧ s' = ⟨upd1 s2.mem 68719478024 (nw a), s2.clock, s2.ffi⟩) ?_ ?_))
   · refine wp_ite (fun g => ?_) fun g => ?_
-    · have g : (2281701376 : W).toNat < (2147483648 + (nw a - nw a >>> (3 : Nat)) : W).toNat := g
-      rw [es, show (2281701376 : W).toNat = 2 ^ 31 + 2 ^ 27 from rfl] at g
+    · have g : (4026531840 : W).toNat < (2147483648 + (nw a - nw a >>> (3 : Nat)) <<< (4 : Nat) : W).toNat := g
+      rw [es, show (4026531840 : W).toNat = 4026531840 from rfl] at g
       refine wp_pure ⟨?_, rfl⟩
       rw [Nat.min_eq_right (by omega)]; rfl
-    · have g : ¬ (2281701376 : W).toNat < (2147483648 + (nw a - nw a >>> (3 : Nat)) : W).toNat := g
-      rw [es, show (2281701376 : W).toNat = 2 ^ 31 + 2 ^ 27 from rfl] at g
+    · have g : ¬ (4026531840 : W).toNat < (2147483648 + (nw a - nw a >>> (3 : Nat)) <<< (4 : Nat) : W).toNat := g
+      rw [es, show (4026531840 : W).toNat = 4026531840 from rfl] at g
       refine wp_pure ⟨?_, rfl⟩
       rw [Nat.min_eq_left (by omega)]
-      show (2147483648 + (nw a - nw a >>> (3 : Nat)) : W) :: nw a :: vs = _ :: nw a :: vs
-      rw [show (2147483648 + (nw a - nw a >>> (3 : Nat)) : W) = nw (2 ^ 31 + (a - a / 8)) from BitVec.eq_of_toNat_eq (by rw [es, nw64 (by omega)])]
+      show (2147483648 + (nw a - nw a >>> (3 : Nat)) <<< (4 : Nat) : W) :: nw a :: vs = _ :: nw a :: vs
+      rw [show (2147483648 + (nw a - nw a >>> (3 : Nat)) <<< (4 : Nat) : W) = nw (2 ^ 31 + 16 * (a - a / 8)) from BitVec.eq_of_toNat_eq (by rw [es, nw64 (by omega)])]
   rintro _ _ ⟨rfl, rfl⟩
-  have key : ∀ L : W, L = nw (2 ^ 31 + Nd.limF a) → wp (PM.upd (fun x_1 => st64 C x_1 68719478144 L) (PM.pure (SR.norm (L :: nw a :: vs)))) (popQ List.tail (popQ List.tail (seqQ k Q X))) X (⟨upd1 s2.mem 68719478024 (nw a), s2.clock, s2.ffi⟩ : St σ) := fun L hL => by
+  have key : ∀ L : W, L = nw (2 ^ 31 + 16 * Nd.limF a) → wp (PM.upd (fun x_1 => st64 C x_1 68719478144 L) (PM.pure (SR.norm (L :: nw a :: vs)))) (popQ List.tail (popQ List.tail (seqQ k Q X))) X (⟨upd1 s2.mem 68719478024 (nw a), s2.clock, s2.ffi⟩ : St σ) := fun L hL => by
     subst hL
     exact wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_pure (hK a a1 a2))
   refine wp_seqS (wp_ite (fun g => ?_) fun g => ?_)
@@ -155,10 +155,10 @@ theorem fe_init_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s :
   refine wp_ev (a := s.mem 68719476736) (by show ld64 C (upd1 m3 _ _) 68719476736 = _; rw [ld64, ite_eq_left (D _ (by decide) (by decide) (by decide)), upd1_ne _ _ (by decide), in3]) ?_
   refine hn_wp hA fun hn n1 n2 => ?_
   -- the memory before the tables
-  obtain ⟨m5, hm5⟩ : ∃ m5, m5 = upd1 (upd1 (upd1 m3 68719483480 (69793218560 + s.mem 68719476736)) 68719478024 (nw hn)) 68719478144 (nw (2 ^ 31 + Nd.limF hn)) := ⟨_, rfl⟩
-  show wp _ _ _ (⟨upd1 (upd1 (upd1 m3 68719483480 (69793218560 + s.mem 68719476736)) 68719478024 (nw hn)) 68719478144 (nw (2 ^ 31 + Nd.limF hn)), k2, s.ffi⟩ : St σ)
+  obtain ⟨m5, hm5⟩ : ∃ m5, m5 = upd1 (upd1 (upd1 m3 68719483480 (69793218560 + s.mem 68719476736)) 68719478024 (nw hn)) 68719478144 (nw (2 ^ 31 + 16 * Nd.limF hn)) := ⟨_, rfl⟩
+  show wp _ _ _ (⟨upd1 (upd1 (upd1 m3 68719483480 (69793218560 + s.mem 68719476736)) 68719478024 (nw hn)) 68719478144 (nw (2 ^ 31 + 16 * Nd.limF hn)), k2, s.ffi⟩ : St σ)
   rw [← hm5]
-  have v1 : m5 68719478144 = nw (2 ^ 31 + Nd.limF hn) := by rw [hm5]; exact upd1_self _ _ _
+  have v1 : m5 68719478144 = nw (2 ^ 31 + 16 * Nd.limF hn) := by rw [hm5]; exact upd1_self _ _ _
   have v2 : m5 68719478024 = nw hn := by rw [hm5]; exact (upd1_ne _ _ (by decide)).trans (upd1_self _ _ _)
   have v3 : m5 68719483480 = 69793218560 + s.mem 68719476736 := by rw [hm5]; exact (upd1_ne _ _ (by decide)).trans ((upd1_ne _ _ (by decide)).trans (upd1_self _ _ _))
   have o5 : ∀ q : W, q ≠ 68719483480 → q ≠ 68719478024 → q ≠ 68719478144 → m5 q = m3 q := fun q q1 q2 q3 => by rw [hm5]; exact (upd1_ne _ _ q3).trans ((upd1_ne _ _ q2).trans (upd1_ne _ _ q1))
@@ -214,7 +214,7 @@ theorem fe_init_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s :
       ¬ (68719482112 ≤ q.toNat ∧ q.toNat < 68719482176) → ¬ (68719482880 ≤ q.toNat ∧ q.toNat < 68719483136) → q.toNat ≠ 68719476784 → q.toNat ≠ 68719483416 → q.toNat ≠ 68719478824 → q.toNat ≠ 68719483488 → q.toNat ≠ 68719476832 → s9.mem q = m5 q :=
     fun q q0 q1 q2 q3 q4 q5 q6 q7 q8 q9 q10 => (m9 q (fun c => by have := c.num; omega) q8 (by unfold WtW; omega) (by omega)).trans (o6 q q10 q4 q5)
   refine wp_pure (hK _ ⟨h9.tab, h9.w0, h9.cell, h9.wat, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun z => ?_, fun z => ?_, l1, l2, ?_, ⟨hn, n1, n2, ?_, ?_⟩, fun t ht => ?_, ?_, fun b hb => ?_, fun q hq => ?_, f8.trans h9.ffi⟩)
-  · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (cs (68719476744, 2147483648 + 1) (by decide))
+  · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (cs (68719476744, 2147483648 + 16) (by decide))
   · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (cs (68719483144, 1) (by decide))
   · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (cs (68719483152, 1) (by decide))
   · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (cs (68719483208, 1) (by decide))

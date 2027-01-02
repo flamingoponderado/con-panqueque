@@ -76,7 +76,7 @@ theorem TxtA.line {m : W → W} {p : W} {l ln : List UInt8} {r : LineRec} (h : T
 /-- The words that the loop reads and an expression line leaves. -/
 def RdW (q : W) : Prop := (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) ∨ q.toNat = 68719476784 ∨ q.toNat = 68719483416 ∨ T8.Own aN pN 28 q ∨ (115964116992 ≤ q.toNat ∧ q.toNat < 119185342464) ∨ (136366260224 ≤ q.toNat ∧ q.toNat < 136366260480)
 
-theorem LnF.rd {B : Nat} {m m' : W → W} (h : LnF B m m') (h1 : 2 ^ 31 ≤ B) (h2 : B ≤ 2 ^ 31 + 2 ^ 27) {q : W} (hq : RdW q) : m' q = m q := by
+theorem LnF.rd {B : Nat} {m m' : W → W} (h : LnF B m m') (h1 : 2 ^ 31 ≤ B) (h2 : B ≤ 4026531840) {q : W} (hq : RdW q) : m' q = m q := by
   have e1 : (68719478024 : W).toNat = 68719478024 := rfl
   have e2 : (68719478144 : W).toNat = 68719478144 := rfl
   have hq' : (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) ∨ q.toNat = 68719476784 ∨ q.toNat = 68719483416 ∨ (68719482880 ≤ q.toNat ∧ q.toNat < 68719482944) ∨ (172603998208 ≤ q.toNat ∧ q.toNat < 176898965504) ∨

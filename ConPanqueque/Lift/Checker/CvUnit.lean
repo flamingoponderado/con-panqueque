@@ -222,8 +222,8 @@ end
 
 /-- One step under a leading `∀`. -/
 noncomputable def ulPeel (C : Ctx) (x : List W) : PM σ SR :=
-  PM.ev (fun s => ld8 C s.mem (x.getD 1 0 <<< (4 : Nat) + 12)) fun v => if v ≠ 6 then PM.pure (SR.retv 0) else
-    PM.ev (fun s => ld32 C s.mem (x.getD 1 0 <<< (4 : Nat) + 4)) fun v => PM.pure (SR.norm ((x.set 1 v).set 0 (x.getD 0 0 + 1)))
+  PM.ev (fun s => ld8 C s.mem (x.getD 1 0 + 12)) fun v => if v ≠ 6 then PM.pure (SR.retv 0) else
+    PM.ev (fun s => ld32 C s.mem (x.getD 1 0 + 4)) fun v => PM.pure (SR.norm ((x.set 1 v).set 0 (x.getD 0 0 + 1)))
 
 /-- One field. -/
 noncomputable def ulField (C : Ctx) (x : List W) : PM σ SR :=
@@ -474,7 +474,7 @@ theorem ulEnd_wp (H : UlCtx hctx hD hX slot S T c nn Sx Wh InP cmp Lp Rl N) {f :
   have hat : ArgsAt C s1.mem (wv <<< (2 : Nat)) (as.map I.V) := a2.congr fun a a1 a2 a3 => gsame a a1 (by rw [List.length_map] at a3; omega)
   have l1 : (as.map I.V).length = as.length := List.length_map _
   have a1' : ld32 C s1.mem (I.V w <<< (5 : Nat)) = some wv := by
-    have hv' : (I.V w).toNat < 2 ^ 28 := by
+    have hv' : (I.V w).toNat < 402653184 := by
       obtain ⟨cells, hp, -⟩ := h.far
       obtain ⟨S, F, hMa⟩ := hp.evm.mach
       have := hMa.st.vf.ids.V_hi w hw.1 hw.2; omega

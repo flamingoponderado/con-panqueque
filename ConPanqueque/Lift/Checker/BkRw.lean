@@ -74,7 +74,7 @@ theorem Blt.prmRd (h : Blt V Z (And2 R (RwM T key ok prm Ψ)) Q0 P L s') (hp : P
   obtain ⟨a1, a2, -⟩ := hp p hm
   rw [← h1 p hm]; exact ld64_dom (G.hA _ a1 (by unfold BvW at a2; omega) (by unfold BvW at a2; omega))
 
-theorem Blt.lo {N : W} {t : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) ∈ L) : 2 ^ 31 ≤ N.toNat ∧ N.toNat ≤ 2281701376 := by
+theorem Blt.lo {N : W} {t : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) ∈ L) : 2 ^ 31 ≤ N.toNat ∧ N.toNat ≤ 4026531840 := by
   obtain ⟨_, _, _, _, _, _, _, r, q, -⟩ := h.view hN
   exact ⟨r.lo, by have := r.bd; omega⟩
 

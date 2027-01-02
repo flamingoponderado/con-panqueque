@@ -119,7 +119,7 @@ structure PiRd (C : Ctx) (s : St σ) (I : IdMap) (nn : Nat) (fs : NM.L2.State) (
   kids : piKids fs w = some (pd, pb, f)
   tag : ld8 C s.mem (I.V w <<< (5 : Nat) + 20) = some 9
   wf : ld32 C s.mem (I.V w <<< (5 : Nat) + 4) = some (I.F f)
-  wd : ∃ N, ld32 C s.mem (I.V w <<< (5 : Nat)) = some N ∧ ld32 C s.mem (N <<< (4 : Nat)) = some (I.N pd) ∧ ld32 C s.mem (N <<< (4 : Nat) + 4) = some (I.N pb)
+  wd : ∃ N, ld32 C s.mem (I.V w <<< (5 : Nat)) = some N ∧ ld32 C s.mem N = some (I.N pd) ∧ ld32 C s.mem (N + 4) = some (I.N pb)
   dlt : pd < nn
   blt : pb < nn
   fr : ∃ fr, fs.frames[f]? = some fr

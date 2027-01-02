@@ -21,10 +21,10 @@ variable {σ : Type}
 /-- A telescope that cannot go on is evaluated. -/
 noncomputable def apS1 (C : Ctx) (x : List W) : PM σ SR :=
   if x.getD 4 0 = 0 then PM.pure (SR.norm x)
-  else PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 5 0 + 8)) fun v_6 => PM.ev (fun s => ld8 C s.mem (v_6 <<< (4 : Nat) + 12)) fun v_7 =>
+  else PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 5 0 + 8)) fun v_6 => PM.ev (fun s => ld8 C s.mem (v_6 + 12)) fun v_7 =>
     PM.popS (fun vs => vs.tail.tail)
       ((if v_7 ≠ 6 then PM.pure (SR.norm (1 :: v_6 :: x))
-        else PM.ev (fun s => ld32 C s.mem (v_6 <<< (4 : Nat) + 4)) fun v_8 => PM.ev (fun s => ld32 C s.mem (v_8 <<< (2 : Nat))) fun v_9 =>
+        else PM.ev (fun s => ld32 C s.mem (v_6 + 4)) fun v_8 => PM.ev (fun s => ld32 C s.mem (v_8 >>> (2 : Nat) + 536870912)) fun v_9 =>
           (if v_9 >>> (30 : Nat) = 3 then PM.pure (SR.norm (1 :: v_6 :: x)) else PM.pure (SR.norm (0 :: v_6 :: x))).seqS fun x =>
             PM.ev (fun s => ld32 C s.mem (x.getD 7 0)) fun y => if 16 ≤ y then PM.pure (SR.norm (x.set 0 1)) else PM.pure (SR.norm x)).seqS fun x =>
         if x.getD 0 0 = 0 then PM.pure (SR.norm x)
@@ -55,10 +55,10 @@ noncomputable def apS2 (C : Ctx) (x : List W) : PM σ SR :=
       ((if v ≠ 9 then (Fd C Nm.prog (nm [119, 104, 110, 102]) [x.getD 7 0]).call (fun w => PM.pure (SR.norm (w :: x))) PM.throw else PM.pure (SR.norm (x.getD 7 0 :: x))).seqS fun x =>
         PM.ev (fun s => ld8 C s.mem (x.getD 0 0 <<< (5 : Nat) + 20)) fun y =>
           if y = 9 then
-            PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 <<< (5 : Nat))) fun v => PM.ev (fun s => ld32 C s.mem (v <<< (2 : Nat))) fun v_6 =>
+            PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 <<< (5 : Nat))) fun v => PM.ev (fun s => ld32 C s.mem (v >>> (2 : Nat) + 536870912)) fun v_6 =>
               PM.popS (fun vs => vs.tail.tail)
                 ((if v_6 >>> (30 : Nat) = 3 then PM.pure (SR.norm (0 :: v :: x))
-                  else PM.ev (fun s => ld32 C s.mem (v <<< (4 : Nat) + 4)) fun y => PM.ev (fun s => ld32 C s.mem (y <<< (2 : Nat))) fun y =>
+                  else PM.ev (fun s => ld32 C s.mem (v + 4)) fun y => PM.ev (fun s => ld32 C s.mem (y >>> (2 : Nat) + 536870912)) fun y =>
                     if y >>> (30 : Nat) = 3 then PM.pure (SR.norm (0 :: v :: x)) else PM.pure (SR.norm (1 :: v :: x))).seqS fun x =>
                   if x.getD 0 0 = 0 then apPi C x else apOpen C x)
           else PM.pure (SR.norm (x.set 7 0)))
@@ -69,11 +69,11 @@ noncomputable def apS3 (C : Ctx) (x : List W) : PM σ SR :=
   if x.getD 4 0 = 0 then PM.pure (SR.norm x)
   else PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 5 0 + 8)) fun v => PM.popS List.tail
     ((if x.getD 1 0 ≠ x.getD 0 0 then
-        PM.ev (fun s => ld32 C s.mem (v <<< (4 : Nat))) fun y => PM.ev (fun s => ld32 C s.mem (x.getD 5 0 + 16)) fun y_1 => PM.ev (fun s => ld32 C s.mem (x.getD 5 0)) fun y_2 =>
+        PM.ev (fun s => ld32 C s.mem (v)) fun y => PM.ev (fun s => ld32 C s.mem (x.getD 5 0 + 16)) fun y_1 => PM.ev (fun s => ld32 C s.mem (x.getD 5 0)) fun y_2 =>
           (Fd C Nm.prog (nm [101, 118, 97, 108, 95, 110]) [y, y_1, x.getD 5 0 + 24, y_2]).call (fun w => PM.popS List.tail
             ((Fd C Nm.prog (nm [99, 118]) [x.getD 1 0, x.getD 0 0, w]).call (fun w_1 => if w_1 = 0 then PM.pure (SR.brk (w :: v :: x.set 2 0)) else PM.pure (SR.norm (w :: v :: x))) PM.throw)) PM.throw
       else PM.pure (SR.norm (v :: x))).seqS fun x =>
-    PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 <<< (4 : Nat) + 4)) fun v => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 6 0)) fun v_6 => PM.ev (fun s => ld32 C s.mem (v <<< (2 : Nat))) fun v_7 =>
+    PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 + 4)) fun v => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 6 0)) fun v_6 => PM.ev (fun s => ld32 C s.mem (v >>> (2 : Nat) + 536870912)) fun v_7 =>
       PM.popS (fun vs => vs.tail.tail)
         ((if v_7 &&& 1 = 0 then PM.upd (fun x_1 => st32 C x_1 (x.getD 6 0 + 24 + v_6 <<< (2 : Nat)) 0) (PM.pure (SR.norm (v_6 :: v :: x)))
           else PM.upd (fun x_1 => st32 C x_1 (x.getD 6 0 + 24 + v_6 <<< (2 : Nat)) (x.getD 2 0)) (PM.pure (SR.norm (v_6 :: v :: x)))).seqS fun x =>
@@ -487,7 +487,7 @@ theorem apS3_wp (H : ApCtx hctx hD hX slot S T nn Sx Cv Wh N) (hB : ApB b) {CK :
   obtain ⟨frp, hfrp⟩ := hT.fr
   -- the rows of the telescope's node, in any later state
   have node : ∀ {ty' : Gh} {s' : St σ} {I' : IdMap} {fs' : State}, EPre (lvlSvc hctx hD hX slot S) T nn ty' (b + 88) s' I' fs' → fs1.Le fs' → I'.N = I1.N →
-      ld32 C s'.mem (I1.N pn <<< (4 : Nat)) = some (I'.N pd) ∧ ld32 C s'.mem (I1.N pn <<< (4 : Nat) + 4) = some (I'.N pb) ∧ pd < nn ∧ pb < nn := by
+      ld32 C s'.mem (I1.N pn) = some (I'.N pd) ∧ ld32 C s'.mem (I1.N pn + 4) = some (I'.N pb) ∧ pd < nn ∧ pb < nn := by
     intro ty' s' I' fs' hp hle e
     obtain ⟨r, tg, n1, n2, -⟩ := hp.ntag hT.nlt
     cases (nodeRow_le hle hnp).symm.trans n1

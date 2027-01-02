@@ -94,13 +94,13 @@ theorem MPre.same (h : MPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) (kb : W
 
 /-- The node's word is behind `2 ^ 31`, by less than `2 ^ 27`. -/
 theorem McE.node (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {a : Nat} (ha : a < fs.nodes.size) :
-    ∃ j, j < 2 ^ 27 ∧ I.N a = BitVec.ofNat 64 (2 ^ 31 + j) ∧ (269509197824 : W) + (I.N a &&& 268435455) <<< (3 : Nat) = nbA j := by
+    ∃ j, j < 2 ^ 27 ∧ I.N a = BitVec.ofNat 64 (2 ^ 31 + 16 * j) ∧ (269509197824 : W) + (I.N a >>> (1 : Nat) &&& 1073741816) = nbA j := by
   have h1 := H.nd _ _ _ _ _ h.tab a ha
   have h2 : 2 ^ 31 ≤ (I.N a).toNat := by obtain ⟨cells, hp, -⟩ := h.far; exact hp.evm.nod.lo a (by rw [← hp.evm.nod.sz]; exact ha)
-  refine ⟨(I.N a).toNat - 2 ^ 31, by omega, BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat]; omega), BitVec.eq_of_toNat_eq ?_⟩
-  rw [nbA_nat (by omega), BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_and, show (268435455 : W).toNat = 2 ^ 28 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
-    show (269509197824 : W).toNat = 269509197824 from rfl]
-  omega
+  have h3 : (I.N a).toNat % 16 = 0 := by obtain ⟨cells, hp, -⟩ := h.far; exact hp.evm.nod.al a (by rw [← hp.evm.nod.sz]; exact ha)
+  have hj : ((I.N a).toNat - 2 ^ 31) / 16 < 2 ^ 27 := by omega
+  have hx : I.N a = BitVec.ofNat 64 (2 ^ 31 + 16 * (((I.N a).toNat - 2 ^ 31) / 16)) := BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat]; omega)
+  exact ⟨_, hj, hx, nbA_node hj hx⟩
 
 /-- **The two words of a new cell are written.** -/
 theorem MW.cell {σm : MSt} {mp : Nat} {ep sh : W} {m m' : W → W} (hdom : ∀ a : W, a.toNat % 8 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 335007449088 → C.dom a = true)
@@ -114,7 +114,7 @@ theorem MW.cell {σm : MSt} {mp : Nat} {ep sh : W} {m m' : W → W} (hdom : ∀ 
   exact hdom _ (by omega) (by omega) (by omega)
 
 /-- What `m_ref` asks about the kind of the node. -/
-theorem NRow.tags {m : W → W} {N : W} {r : NRec} (h : NRow C m I nn N r) : ∃ t, ld8 C m (N <<< (4 : Nat) + 12) = some t ∧ (t = 1 → ∃ i, r = .bvar i) ∧ (t = 8 → ∃ x, r = .lit 2 x) ∧
+theorem NRow.tags {m : W → W} {N : W} {r : NRec} (h : NRow C m I nn N r) : ∃ t, ld8 C m (N + 12) = some t ∧ (t = 1 → ∃ i, r = .bvar i) ∧ (t = 8 → ∃ x, r = .lit 2 x) ∧
     (t = 3 → ∃ c ls, r = .const c ls) := by
   cases r <;> simp only [NRow] at h
   case bvar i => exact ⟨1, h.1, fun _ => ⟨_, rfl⟩, fun q => absurd q (by decide), fun q => absurd q (by decide)⟩
@@ -221,7 +221,7 @@ theorem m_ref_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : MIni (lvlSvc hc
     have hc : ClosedN fs a := ⟨w4.mp q2, w3 q⟩
     have hV : clo (absN fs.atoms fs.nodes a) (fs.atoms.inst 0) [] = clo (absN fs.atoms fs.nodes a) (fs.atoms.inst ii) l := NM.clo_closed hc.1 hc.2 _ _ _ _
     obtain ⟨u, u1, u2⟩ := hW.dyn.nb j (by omega)
-    refine wp_ev (a := u) (by show ld64 C s.mem ((269509197824 : W) + (I.N a &&& 268435455) <<< (3 : Nat)) = _; rw [hnb]; exact u1) (wp_ev (by exact hW.epc) (wp_ite (fun q3 => ?_) fun q3 => ?_))
+    refine wp_ev (a := u) (by show ld64 C s.mem ((269509197824 : W) + (I.N a >>> (1 : Nat) &&& 1073741816)) = _; rw [hnb]; exact u1) (wp_ev (by exact hW.epc) (wp_ite (fun q3 => ?_) fun q3 => ?_))
     · -- the table has it
       have hin := ep_test.mp q3
       obtain ⟨n, i, z, n1, n2, -, n4, n5, n6⟩ := u2 hin

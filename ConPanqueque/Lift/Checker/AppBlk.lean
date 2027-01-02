@@ -69,7 +69,7 @@ theorem argsAt_snoc {m m' : W → W} {p w : W} {l : List W} (h : ArgsAt C m p l)
     rw [hw]; exact hj
 
 /-- The tag of a node, with the tests on it. -/
-theorem EPre.ntag (h : EPre L T nn ty b s I fs) {n : Nat} (hn : n < nn) : ∃ r t, nodeRow fs n = some r ∧ NRow C s.mem I nn (I.N n) r ∧ ld8 C s.mem (I.N n <<< (4 : Nat) + 12) = some t ∧
+theorem EPre.ntag (h : EPre L T nn ty b s I fs) {n : Nat} (hn : n < nn) : ∃ r t, nodeRow fs n = some r ∧ NRow C s.mem I nn (I.N n) r ∧ ld8 C s.mem (I.N n + 12) = some t ∧
     (t = 4 ↔ ∃ f x hd, r = .app f x hd) ∧ (t = 1 ↔ ∃ i, r = .bvar i) ∧ (t = 6 ↔ ∃ d b, r = .pi d b) := by
   have hsz : fs.nodes.size = nn := by obtain ⟨cells, hp, -⟩ := h.far; exact hp.evm.nod.sz
   obtain ⟨e, he⟩ : ∃ e, fs.nodes[n]? = some e := ⟨_, Array.getElem?_eq_getElem (by rw [hsz]; exact hn)⟩
@@ -122,11 +122,11 @@ structure BlkOK (b : W) (cnt : Nat) : Prop where
 theorem args_loop_wp (hV : EnvN L) (hXe : ∀ w s, X (nm [69, 114, 114]) w s) (h : EPre L T nn ty b s I fs) {n : Nat} (hn : n < nn) (hap : ∃ f x hd, nodeRow fs n = some (.app f x hd)) {R : List W} {Q : SR → St σ → Prop}
     (hQ : ∀ (s1 : St σ) (h' : Nat) (D : List Nat), appSpine fs (n + 1) n = (h', D) → s1.clock ≤ s.clock → EMid L T nn ty b b s.mem s.ffi I fs ty s1 I fs → BlkOK b D.length → h' < nn → (∀ x ∈ D, x < nn) →
       (∃ r, nodeRow fs h' = some r ∧ ¬ ∃ f x hd, r = .app f x hd) → ArgsAt C s1.mem (b + 104) (D.reverse.map I.N) → Q (.norm (I.N h' :: nw D.length :: b :: R)) s1) :
-    wp (PM.while (fun x1 x2 => (ld8 C x2.mem (x1.getD 0 0 <<< (4 : Nat) + 12)).bind fun x => some (if x = 4 then 1 else 0))
+    wp (PM.while (fun x1 x2 => (ld8 C x2.mem (x1.getD 0 0 + 12)).bind fun x => some (if x = 4 then 1 else 0))
       (fun x => if 148176367616 < x.getD 2 0 + 104 + x.getD 1 0 <<< (2 : Nat) then PM.throw (nm [69, 114, 114]) 11
-        else PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 <<< (4 : Nat) + 4)) fun v =>
+        else PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 + 4)) fun v =>
           PM.upd (fun x_1 => st32 C x_1 (x.getD 2 0 + 104 + x.getD 1 0 <<< (2 : Nat)) v)
-            (PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 <<< (4 : Nat))) fun v => PM.pure (SR.norm ((x.set 1 (x.getD 1 0 + 1)).set 0 v))))
+            (PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0)) fun v => PM.pure (SR.norm ((x.set 1 (x.getD 1 0 + 1)).set 0 v))))
       (I.N n :: 0 :: b :: R)) Q X s := by
   have t1 := h.top.lo; have t2 := h.top.hi; have t3 := h.top.al
   have osb : SSBn = 143881404416 := rfl
@@ -138,7 +138,7 @@ theorem args_loop_wp (hV : EnvN L) (hXe : ∀ w s, X (nm [69, 114, 114]) w s) (h
   rintro _ s1 ⟨h', k, D, rfl, hc, st, hk, hh, hD, hsp, hB, hZ, hA⟩
   obtain ⟨k, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
   obtain ⟨r, t, hr, hrow, ht, ha, -, -⟩ := st.pre.ntag hh
-  refine ⟨if t = 4 then 1 else 0, by show (ld8 C s1.mem (I.N h' <<< (4 : Nat) + 12)).bind _ = _; rw [ht]; rfl, fun q => ?_, fun q => ?_⟩
+  refine ⟨if t = 4 then 1 else 0, by show (ld8 C s1.mem (I.N h' + 12)).bind _ = _; rw [ht]; rfl, fun q => ?_, fun q => ?_⟩
   · have hna : ¬ ∃ f x hd, r = .app f x hd := fun c => by rw [ite_eq_left (ha.mpr c)] at q; exact absurd q (by decide)
     rw [appSpine_end hr hna, List.nil_append] at hsp
     have hB' : BlkOK b D.length := by
@@ -165,7 +165,7 @@ theorem args_loop_wp (hV : EnvN L) (hXe : ∀ w s, X (nm [69, 114, 114]) w s) (h
       obtain ⟨cells, hp, -⟩ := h.far; obtain ⟨S, F, hM⟩ := hp.evm.mach; exact hM.st.vf.ids.N_lt x n5
     obtain ⟨m1, r1, r2, r3, r4⟩ := st.wr hV (p := slot4 (b + 104) D.length) (w := I.N x) (by omega) (by omega) t1 (by omega) hN32
     refine wp_upd (m := m1) (by show st32 C s1.mem (b + 104 + nw D.length <<< (2 : Nat)) (I.N x) = _; rw [ea]; exact r1) ?_
-    have n1' : ld32 C m1 (I.N h' <<< (4 : Nat)) = some (I.N f) := by
+    have n1' : ld32 C m1 (I.N h') = some (I.N f) := by
       obtain ⟨r', _, hr', hrow', -⟩ := r2.pre.ntag hh
       rw [hr] at hr'; obtain rfl := Option.some.inj hr'
       exact hrow'.2.1

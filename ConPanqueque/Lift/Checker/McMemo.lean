@@ -53,7 +53,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
   {hD : DomL C} {hX : ∀ s, X (nm [69, 114, 114]) 11 s} {T : RestSvc σ (lvlSvc hctx hD hX slot S).A} {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs : State}
   {Sx : Nat → NM.L2.Steps} {N v0 : Nat}
 
-theorem NRow.tag6 {m : W → W} {N : W} {r : NRec} (h : NRow C m I nn N r) : ∃ t, ld8 C m (N <<< (4 : Nat) + 12) = some t ∧ (t = 6 → ∃ x y, r = .pi x y) := by
+theorem NRow.tag6 {m : W → W} {N : W} {r : NRec} (h : NRow C m I nn N r) : ∃ t, ld8 C m (N + 12) = some t ∧ (t = 6 → ∃ x y, r = .pi x y) := by
   cases r with
   | pi x y => exact ⟨_, h.1, fun _ => ⟨x, y, rfl⟩⟩
   | lit k x => exact ⟨_, h.1, fun q => absurd (congrArg BitVec.toNat q) (by rw [nw_toNat (by have := h.2.2.1; omega), show (6 : W).toNat = 6 from rfl]; have := h.2.1; omega)⟩
@@ -128,8 +128,8 @@ theorem memo_copy (hdom : ∀ a : W, a.toNat % 8 = 0 → 2 ^ 30 ≤ a.toNat → 
     · exact (g4 q fun c => hq ⟨c.1, by omega⟩).trans (hs q hq)
 
 /-- A node that may be a `∀`. -/
-theorem pi_rd (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {t : Nat} (ht : t < fs.nodes.size) : ∃ tg, ld8 C s.mem (I.N t <<< (4 : Nat) + 12) = some tg ∧
-    (tg = 6 → ∃ x y, ld32 C s.mem (I.N t <<< (4 : Nat)) = some (I.N x) ∧ ld32 C s.mem (I.N t <<< (4 : Nat) + 4) = some (I.N y) ∧ x < fs.nodes.size ∧ y < fs.nodes.size ∧
+theorem pi_rd (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {t : Nat} (ht : t < fs.nodes.size) : ∃ tg, ld8 C s.mem (I.N t + 12) = some tg ∧
+    (tg = 6 → ∃ x y, ld32 C s.mem (I.N t) = some (I.N x) ∧ ld32 C s.mem (I.N t + 4) = some (I.N y) ∧ x < fs.nodes.size ∧ y < fs.nodes.size ∧
       absN fs.atoms fs.nodes t = .forallE (absN fs.atoms fs.nodes x) (absN fs.atoms fs.nodes y)) := by
   obtain ⟨r, hrow, hab, -, -, -⟩ := h.nodeR ht
   obtain ⟨tg, h1, h2⟩ := hrow.tag6
@@ -139,8 +139,8 @@ theorem pi_rd (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {t : Nat} (
   exact ⟨x, y, a1, a2, by rw [h.nsz.1]; exact a3, by rw [h.nsz.1]; exact a4, hab⟩
 
 /-- A node that may be the constant `Nat`. -/
-theorem const_rd (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {t : Nat} (ht : t < fs.nodes.size) : ∃ tg, ld8 C s.mem (I.N t <<< (4 : Nat) + 12) = some tg ∧
-    (tg = 3 → ∃ c ls, ld32 C s.mem (I.N t <<< (4 : Nat)) = some (nw c) ∧ ld32 C s.mem (I.N t <<< (4 : Nat) + 4) = some (nw ls) ∧ (nw c = nw fs.cfg.natTy → nw ls = 0 → absN fs.atoms fs.nodes t = .const ConLeche.natName [])) := by
+theorem const_rd (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {t : Nat} (ht : t < fs.nodes.size) : ∃ tg, ld8 C s.mem (I.N t + 12) = some tg ∧
+    (tg = 3 → ∃ c ls, ld32 C s.mem (I.N t) = some (nw c) ∧ ld32 C s.mem (I.N t + 4) = some (nw ls) ∧ (nw c = nw fs.cfg.natTy → nw ls = 0 → absN fs.atoms fs.nodes t = .const ConLeche.natName [])) := by
   obtain ⟨r, hrow, hab, -, -, -⟩ := h.nodeR ht
   obtain ⟨tg, h1, -, -, h2⟩ := hrow.tags
   refine ⟨tg, h1, fun q => ?_⟩
@@ -405,8 +405,8 @@ theorem memo_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hctx 
     generalize hVe : Ds'[j] = V at hxV hV hreaV
     have hset : ∀ V', Ds'.set j V' = Ds'.take j ++ V' :: Ds'.drop (j + 1) := fun V' => by rw [List.set_eq_take_append_cons_drop, ite_eq_left hjD]
     have hself : Ds'.set j V = Ds' := by rw [← hVe]; exact List.set_getElem_self hjD
-    have rdT : tyw ≠ 0 → ∀ {ty' : Gh} {s' : St σ} {I' : IdMap} {fs' : State}, MStep (lvlSvc hctx hD hX slot S) T Sx nn v0 kb ty s0.mem s0.ffi I fs ty' b s' I' fs' → ∃ tg, ld8 C s'.mem (tyw <<< (4 : Nat) + 12) = some tg ∧
-        (tg = 6 → ∃ x y, ld32 C s'.mem (tyw <<< (4 : Nat)) = some (I'.N x) ∧ ld32 C s'.mem (tyw <<< (4 : Nat) + 4) = some (I'.N y) ∧ x < fs.nodes.size ∧ y < fs.nodes.size ∧ I'.N = I.N ∧
+    have rdT : tyw ≠ 0 → ∀ {ty' : Gh} {s' : St σ} {I' : IdMap} {fs' : State}, MStep (lvlSvc hctx hD hX slot S) T Sx nn v0 kb ty s0.mem s0.ffi I fs ty' b s' I' fs' → ∃ tg, ld8 C s'.mem (tyw + 12) = some tg ∧
+        (tg = 6 → ∃ x y, ld32 C s'.mem (tyw) = some (I'.N x) ∧ ld32 C s'.mem (tyw + 4) = some (I'.N y) ∧ x < fs.nodes.size ∧ y < fs.nodes.size ∧ I'.N = I.N ∧
           TyAt fs (fs.atoms.name c) (fs.ct c).nlps j (.forallE (absN fs.atoms fs.nodes x) (absN fs.atoms fs.nodes y))) := fun h0 {ty' s' I' fs'} hm => by
       obtain ⟨t, ht, rfl, hTy⟩ := hT.resolve_left h0
       have en : I'.N = I.N := hm.ext.N

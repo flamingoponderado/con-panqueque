@@ -132,15 +132,15 @@ end
 /-! ## Rows -/
 
 scoped notation "N0" => (2147483648 : Nat)
-scoped notation "N1" => (2281701376 : Nat)
-scoped notation "N3" => (2290089984 : Nat)
+scoped notation "N1" => (4026531840 : Nat)
+scoped notation "N3" => (4160749568 : Nat)
 /-- No number is as large. -/
-scoped notation "NE" => (2298478592 : Nat)
+scoped notation "NE" => (4294967296 : Nat)
 
-/-- **The row of the number `n`**: 16 bytes at `16 n`. -/
+/-- **The row of the number `n`**: the 16 bytes at `n`. -/
 structure Rw (m : W → W) (n a b c t fl rg : Nat) : Prop where
-  w1 : (m (nw (16 * n))).toNat = a + 2 ^ 32 * b
-  w2 : (m (nw (16 * n + 8))).toNat = c + 2 ^ 32 * t + 2 ^ 40 * fl + 2 ^ 48 * rg
+  w1 : (m (nw n)).toNat = a + 2 ^ 32 * b
+  w2 : (m (nw (n + 8))).toNat = c + 2 ^ 32 * t + 2 ^ 40 * fl + 2 ^ 48 * rg
   a : a < 2 ^ 32
   b : b < 2 ^ 32
   c : c < 2 ^ 32
@@ -151,44 +151,41 @@ structure Rw (m : W → W) (n a b c t fl rg : Nat) : Prop where
 section
 variable {C : Ctx} {m m' : W → W} {n a b c t fl rg : Nat}
 
-theorem sh4 (hn : n < 2 ^ 32) : nw n <<< (4 : Nat) = nw (16 * n) := nw_shl (by omega)
-theorem sh4' (hn : n < 2 ^ 32) (k : Nat) : nw n <<< (4 : Nat) + nw k = nw (16 * n + k) := by rw [sh4 hn, nw_add]
-
-theorem Rw.congr (h : Rw m n a b c t fl rg) (e1 : m' (nw (16 * n)) = m (nw (16 * n))) (e2 : m' (nw (16 * n + 8)) = m (nw (16 * n + 8))) : Rw m' n a b c t fl rg :=
+theorem Rw.congr (h : Rw m n a b c t fl rg) (e1 : m' (nw n) = m (nw n)) (e2 : m' (nw (n + 8)) = m (nw (n + 8))) : Rw m' n a b c t fl rg :=
   ⟨by rw [e1]; exact h.w1, by rw [e2]; exact h.w2, h.a, h.b, h.c, h.t, h.fl, h.rg⟩
 
 /-- A number in one of the ranges. -/
-def Rng (n : Nat) : Prop := N0 ≤ n ∧ n < NE
+def Rng (n : Nat) : Prop := N0 ≤ n ∧ n < NE ∧ n % 16 = 0
 
-theorem Rng.ad {n : Nat} (h : Rng n) : n < 2 ^ 32 ∧ 2 ^ 30 ≤ 16 * n ∧ 16 * n + 16 < 335007449088 := by
-  obtain ⟨h1, h2⟩ := h; omega
+theorem Rng.ad {n : Nat} (h : Rng n) : n < 2 ^ 32 ∧ 2 ^ 30 ≤ n ∧ n + 16 < 335007449088 ∧ n % 16 = 0 := by
+  obtain ⟨h1, h2, h3⟩ := h; omega
 
-theorem Rw.rd1 (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld64 C m (nw n <<< (4 : Nat)) = some (nw (a + 2 ^ 32 * b)) := by
-  have q := hn.ad; rw [sh4 q.1, ld64_nw hD (by omega) q.2.1 (by omega)]; exact congrArg some (nw_eq h.w1)
-theorem Rw.rd2 (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld64 C m (nw n <<< (4 : Nat) + 8) = some (nw (c + 2 ^ 32 * t + 2 ^ 40 * fl + 2 ^ 48 * rg)) := by
-  have q := hn.ad; rw [show (8 : W) = nw 8 from rfl, sh4' q.1, ld64_nw hD (by omega) (by omega) (by omega)]; exact congrArg some (nw_eq h.w2)
-theorem Rw.rdA (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld32 C m (nw n <<< (4 : Nat)) = some (nw a) := by
+theorem Rw.rd1 (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld64 C m (nw n) = some (nw (a + 2 ^ 32 * b)) := by
+  have q := hn.ad; rw [ld64_nw hD (by omega) q.2.1 (by omega)]; exact congrArg some (nw_eq h.w1)
+theorem Rw.rd2 (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld64 C m (nw n + 8) = some (nw (c + 2 ^ 32 * t + 2 ^ 40 * fl + 2 ^ 48 * rg)) := by
+  have q := hn.ad; rw [show (8 : W) = nw 8 from rfl, nw_add, ld64_nw hD (by omega) (by omega) (by omega)]; exact congrArg some (nw_eq h.w2)
+theorem Rw.rdA (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld32 C m (nw n) = some (nw a) := by
   have q := hn.ad; have := h.a
-  rw [sh4 q.1, ld32_nw hD (by omega) q.2.1 (by omega), ite_eq_left (by omega)]; exact congrArg some (nw_eq (by rw [lo_nat, h.w1]; omega))
-theorem Rw.rdB (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld32 C m (nw n <<< (4 : Nat) + 4) = some (nw b) := by
+  rw [ld32_nw hD (by omega) q.2.1 (by omega), ite_eq_left (by omega)]; exact congrArg some (nw_eq (by rw [lo_nat, h.w1]; omega))
+theorem Rw.rdB (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld32 C m (nw n + 4) = some (nw b) := by
   have q := hn.ad; have := h.a
-  rw [show (4 : W) = nw 4 from rfl, sh4' q.1, ld32_nw hD (by omega) (by omega) (by omega), ite_eq_right (by omega), Nat.add_sub_cancel]; exact congrArg some (nw_eq (by rw [hi_nat, h.w1]; omega))
-theorem Rw.rdC (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld32 C m (nw n <<< (4 : Nat) + 8) = some (nw c) := by
+  rw [show (4 : W) = nw 4 from rfl, nw_add, ld32_nw hD (by omega) (by omega) (by omega), ite_eq_right (by omega), Nat.add_sub_cancel]; exact congrArg some (nw_eq (by rw [hi_nat, h.w1]; omega))
+theorem Rw.rdC (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld32 C m (nw n + 8) = some (nw c) := by
   have q := hn.ad; have := h.c
-  rw [show (8 : W) = nw 8 from rfl, sh4' q.1, ld32_nw hD (by omega) (by omega) (by omega), ite_eq_left (by omega)]; exact congrArg some (nw_eq (by rw [lo_nat, h.w2]; omega))
-theorem Rw.rdT (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld8 C m (nw n <<< (4 : Nat) + 12) = some (nw t) := by
+  rw [show (8 : W) = nw 8 from rfl, nw_add, ld32_nw hD (by omega) (by omega) (by omega), ite_eq_left (by omega)]; exact congrArg some (nw_eq (by rw [lo_nat, h.w2]; omega))
+theorem Rw.rdT (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld8 C m (nw n + 12) = some (nw t) := by
   have q := hn.ad; have := h.c; have := h.t
-  rw [show (12 : W) = nw 12 from rfl, sh4' q.1, ld8_nw hD (by omega) (by omega), show (16 * n + 12) % 8 = 4 by omega, show 16 * n + 12 - 4 = 16 * n + 8 by omega, h.w2]
+  rw [show (12 : W) = nw 12 from rfl, nw_add, ld8_nw hD (by omega) (by omega), show (n + 12) % 8 = 4 by omega, show n + 12 - 4 = n + 8 by omega, h.w2]
   refine congrArg (fun x => some (nw x)) ?_; omega
-theorem Rw.rdF (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld8 C m (nw n <<< (4 : Nat) + 13) = some (nw fl) := by
+theorem Rw.rdF (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ld8 C m (nw n + 13) = some (nw fl) := by
   have q := hn.ad; have := h.c; have := h.t; have := h.fl
-  rw [show (13 : W) = nw 13 from rfl, sh4' q.1, ld8_nw hD (by omega) (by omega), show (16 * n + 13) % 8 = 5 by omega, show 16 * n + 13 - 5 = 16 * n + 8 by omega, h.w2]
+  rw [show (13 : W) = nw 13 from rfl, nw_add, ld8_nw hD (by omega) (by omega), show (n + 13) % 8 = 5 by omega, show n + 13 - 5 = n + 8 by omega, h.w2]
   refine congrArg (fun x => some (nw x)) ?_; omega
-theorem Rw.rdG (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ∃ v, ld32 C m (nw n <<< (4 : Nat) + 12) = some v ∧ v >>> (16 : Nat) = nw rg := by
+theorem Rw.rdG (h : Rw m n a b c t fl rg) (hD : Dm C) (hn : Rng n) : ∃ v, ld32 C m (nw n + 12) = some v ∧ v >>> (16 : Nat) = nw rg := by
   have q := hn.ad; have := h.c; have := h.t; have := h.fl; have := h.rg
-  refine ⟨_, by rw [show (12 : W) = nw 12 from rfl, sh4' q.1, ld32_nw hD (by omega) (by omega) (by omega), ite_eq_right (by omega)], ?_⟩
+  refine ⟨_, by rw [show (12 : W) = nw 12 from rfl, nw_add, ld32_nw hD (by omega) (by omega) (by omega), ite_eq_right (by omega)], ?_⟩
   refine nw_eq ?_
-  rw [show 16 * n + 12 - 4 = 16 * n + 8 by omega, BitVec.toNat_ushiftRight, hi_nat, h.w2, Nat.shiftRight_eq_div_pow]; omega
+  rw [show n + 12 - 4 = n + 8 by omega, BitVec.toNat_ushiftRight, hi_nat, h.w2, Nat.shiftRight_eq_div_pow]; omega
 end
 
 /-! ## What a row says -/
@@ -263,13 +260,15 @@ theorem Rd.nnrd {D : Nat → Option Expr} {A : Atoms} {n t a b c : Nat} {e : Exp
 structure Rows (m : W → W) (D : Nat → Option Expr) (A : Atoms) (B sk sn : Nat) : Prop where
   rng : ∀ n e, D n = some e → (N0 < n ∧ n < B) ∨ (N1 < n ∧ n < sk) ∨ (N3 < n ∧ n < sn)
   /-- a permanent row is a term, or it is not read -/
-  all1 : ∀ n, N0 < n → n < B → D n ≠ none ∨ ∃ a b c t fl rg, Rw m n a b c t fl rg ∧ Nrd D t a b c
-  all2 : ∀ n, N1 < n → n < sk → D n ≠ none
-  all3 : ∀ n, N3 < n → n < sn → D n ≠ none
+  all1 : ∀ n, N0 < n → n < B → n % 16 = 0 → D n ≠ none ∨ ∃ a b c t fl rg, Rw m n a b c t fl rg ∧ Nrd D t a b c
+  all2 : ∀ n, N1 < n → n < sk → n % 16 = 0 → D n ≠ none
+  all3 : ∀ n, N3 < n → n < sn → n % 16 = 0 → D n ≠ none
   hB : N0 < B ∧ B ≤ N1
   hk : N1 < sk ∧ sk ≤ N3
   hn : N3 < sn ∧ sn ≤ NE
   row : ∀ n e, D n = some e → ∃ a b c t fl rg, Rw m n a b c t fl rg ∧ Rd D A n t a b c e ∧ rg = NM.rng e ∧ (n < N1 → (fl % 2 = 0 ↔ e.hasLevelParam = false)) ∧ (N1 ≤ n → fl = 0)
+  /-- a number is the address of its row; the next ones are -/
+  al : (∀ n e, D n = some e → n % 16 = 0) ∧ B % 16 = 0 ∧ sk % 16 = 0 ∧ sn % 16 = 0
   /-- a term of the last range has a free variable, one of the others has none -/
   fv : ∀ n e, D n = some e → (N3 < n ↔ e.hasFvar = true)
 
@@ -277,7 +276,7 @@ namespace Rows
 variable {m m' : W → W} {D D' : Nat → Option Expr} {A A' : Atoms} {B sk sn : Nat}
 
 theorem Rng (h : Rows m D A B sk sn) {n : Nat} {e : Expr} (hn : D n = some e) : Sh.Rng n := by
-  have h1 := h.hB; have h2 := h.hk; have h3 := h.hn; unfold Sh.Rng
+  have h1 := h.hB; have h2 := h.hk; have h3 := h.hn; have h4 := h.al.1 n e hn; unfold Sh.Rng
   rcases h.rng n e hn with q | q | q <;> omega
 
 theorem lt32 (h : Rows m D A B sk sn) {n : Nat} {e : Expr} (hn : D n = some e) : n < 2 ^ 32 := (h.Rng hn).ad.1
@@ -287,11 +286,11 @@ theorem ne0 (h : Rows m D A B sk sn) {n : Nat} {e : Expr} (hn : D n = some e) : 
   rcases h.rng n e hn with q | q | q <;> omega
 
 /-- The rows do not see other memory. -/
-theorem frame (h : Rows m D A B sk sn) (hA : A.Ext A') (e : ∀ k, 16 * N0 ≤ k → k < 16 * NE → m' (nw k) = m (nw k)) : Rows m' D A' B sk sn :=
-  ⟨h.rng, fun n h1 h2 => (h.all1 n h1 h2).imp id fun ⟨a, b, c, t, fl, rg, w, q⟩ => ⟨a, b, c, t, fl, rg, w.congr (e _ (by omega) (by have := h.hB; omega)) (e _ (by omega) (by have := h.hB; omega)), q⟩, h.all2, h.all3, h.hB, h.hk, h.hn, fun n x hn => by
+theorem frame (h : Rows m D A B sk sn) (hA : A.Ext A') (e : ∀ k, N0 ≤ k → k < NE → m' (nw k) = m (nw k)) : Rows m' D A' B sk sn :=
+  ⟨h.rng, fun n h1 h2 h3 => (h.all1 n h1 h2 h3).imp id fun ⟨a, b, c, t, fl, rg, w, q⟩ => ⟨a, b, c, t, fl, rg, w.congr (e _ (by omega) (by have := h.hB; omega)) (e _ (by omega) (by have := h.hB; omega)), q⟩, h.all2, h.all3, h.hB, h.hk, h.hn, fun n x hn => by
       obtain ⟨a, b, c, t, fl, rg, h1, h2, h3⟩ := h.row n x hn
       have r := h.Rng hn; unfold Sh.Rng at r
-      exact ⟨a, b, c, t, fl, rg, h1.congr (e _ (by omega) (by omega)) (e _ (by omega) (by omega)), h2.mono hA (Le.refl D), h3⟩, h.fv⟩
+      exact ⟨a, b, c, t, fl, rg, h1.congr (e _ (by omega) (by omega)) (e _ (by omega) (by omega)), h2.mono hA (Le.refl D), h3⟩, h.al, h.fv⟩
 
 /-- **The variables of a term**: each is a number with itself as its term, not above the term's own. -/
 theorem leaf (h : Rows m D A B sk sn) : ∀ (n : Nat) (e : Expr), D n = some e → ∀ l ∈ e.fvarLeaves, l.1 ≤ n ∧ D l.1 = some (.fvar l.1 l.2) := by

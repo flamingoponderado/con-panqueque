@@ -29,7 +29,7 @@ theorem nwInj {a b : Nat} (h1 : a < 2 ^ 64) (h2 : b < 2 ^ 64) (h : nw a = nw b) 
 /-! ### Node views by tag -/
 
 /-- **An application node.** -/
-theorem Kx.vApp (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a b, ld8 C s.mem (N <<< (4 : Nat) + 12) = some tg ∧ ld32 C s.mem (N <<< (4 : Nat)) = some a ∧ ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧
+theorem Kx.vApp (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a b, ld8 C s.mem (N + 12) = some tg ∧ ld32 C s.mem N = some a ∧ ld32 C s.mem (N + 4) = some b ∧
     ((tg = 4 ∧ ∃ f y, t = .app f y ∧ x.D a f ∧ x.D b y ∧ a.toNat < N.toNat) ∨ (tg ≠ 4 ∧ (∀ f y, t ≠ .app f y))) := by
   obtain ⟨tg, a, b, c0, r, htg, v⟩ := Den.view h
   refine ⟨_, a, b, r.tg, r.a, r.b, ?_⟩
@@ -41,7 +41,7 @@ theorem Kx.vApp (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a b,
   | bvar | sort | const | lam | pi | letE | proj | fvar => exact .inr ⟨by decide, fun _ _ e => nomatch e⟩
 
 /-- **A product node.** -/
-theorem Kx.vPi (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a b, ld8 C s.mem (N <<< (4 : Nat) + 12) = some tg ∧ ld32 C s.mem (N <<< (4 : Nat)) = some a ∧ ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧
+theorem Kx.vPi (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a b, ld8 C s.mem (N + 12) = some tg ∧ ld32 C s.mem N = some a ∧ ld32 C s.mem (N + 4) = some b ∧
     ((tg = 6 ∧ ∃ d y, t = .forallE d y ∧ x.D a d ∧ x.D b y ∧ b.toNat < N.toNat) ∨ (tg ≠ 6 ∧ (∀ d y, t ≠ .forallE d y))) := by
   obtain ⟨tg, a, b, c0, r, htg, v⟩ := Den.view h
   refine ⟨_, a, b, r.tg, r.a, r.b, ?_⟩
@@ -53,7 +53,7 @@ theorem Kx.vPi (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a b, 
   | bvar | sort | const | lam | app | letE | proj | fvar => exact .inr ⟨by decide, fun _ _ e => nomatch e⟩
 
 /-- **An abstraction node.** -/
-theorem Kx.vLam (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a b, ld8 C s.mem (N <<< (4 : Nat) + 12) = some tg ∧ ld32 C s.mem (N <<< (4 : Nat)) = some a ∧ ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧
+theorem Kx.vLam (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : ∃ tg a b, ld8 C s.mem (N + 12) = some tg ∧ ld32 C s.mem N = some a ∧ ld32 C s.mem (N + 4) = some b ∧
     ((tg = 5 ∧ ∃ d y, t = .lam d y ∧ x.D a d ∧ x.D b y ∧ b.toNat < N.toNat) ∨ (tg ≠ 5 ∧ (∀ d y, t ≠ .lam d y))) := by
   obtain ⟨tg, a, b, c0, r, htg, v⟩ := Den.view h
   refine ⟨_, a, b, r.tg, r.a, r.b, ?_⟩
@@ -123,7 +123,7 @@ theorem Kx.fn (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : wp (Nm.l_xo_f
   rintro vs s1 ⟨h1, N', T, rfl, hT, e⟩
   obtain ⟨tg, a, b, l1, l2, l3, hv⟩ := x.vApp hT
   refine ⟨if tg = 4 then 1 else 0, ?_, fun z => ?_, fun z => ?_⟩
-  · show (ld8 C s1.mem (N' <<< (4 : Nat) + 12)).bind _ = _
+  · show (ld8 C s1.mem (N' + 12)).bind _ = _
     rw [h1.1, l1]; rfl
   · rcases hv with ⟨rfl, -⟩ | ⟨-, hv⟩
     · exact absurd z (by decide)
@@ -140,7 +140,7 @@ theorem Kx.nargs (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : wp (Nm.l_x
   rintro vs s1 ⟨h1, n, N', T, rfl, hT, e⟩
   obtain ⟨tg, a, b, l1, l2, l3, hv⟩ := x.vApp hT
   refine ⟨if tg = 4 then 1 else 0, ?_, fun z => ?_, fun z => ?_⟩
-  · show (ld8 C s1.mem (N' <<< (4 : Nat) + 12)).bind _ = _
+  · show (ld8 C s1.mem (N' + 12)).bind _ = _
     rw [h1.1, l1]; rfl
   · rcases hv with ⟨rfl, -⟩ | ⟨-, hv⟩
     · exact absurd z (by decide)
@@ -160,7 +160,7 @@ theorem Kx.piCount (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : wp (Nm.l
   rintro vs s1 ⟨h1, n, N', T, rfl, hT, e⟩
   obtain ⟨tg, a, b, l1, l2, l3, hv⟩ := x.vPi hT
   refine ⟨if tg = 6 then 1 else 0, ?_, fun z => ?_, fun z => ?_⟩
-  · show (ld8 C s1.mem (N' <<< (4 : Nat) + 12)).bind _ = _
+  · show (ld8 C s1.mem (N' + 12)).bind _ = _
     rw [h1.1, l1]; rfl
   · rcases hv with ⟨rfl, -⟩ | ⟨-, hv⟩
     · exact absurd z (by decide)
@@ -180,7 +180,7 @@ theorem Kx.piResult (x : Kx V G g0 s) {N : W} {t : Expr} (h : x.D N t) : wp (Nm.
   rintro vs s1 ⟨h1, N', T, rfl, hT, e⟩
   obtain ⟨tg, a, b, l1, l2, l3, hv⟩ := x.vPi hT
   refine ⟨if tg = 6 then 1 else 0, ?_, fun z => ?_, fun z => ?_⟩
-  · show (ld8 C s1.mem (N' <<< (4 : Nat) + 12)).bind _ = _
+  · show (ld8 C s1.mem (N' + 12)).bind _ = _
     rw [h1.1, l1]; rfl
   · rcases hv with ⟨rfl, -⟩ | ⟨-, hv⟩
     · exact absurd z (by decide)
@@ -297,7 +297,7 @@ theorem Kx.args (x : Kx V G g0 s) {N p : W} {t : Expr} (h : x.D N t) (hp : x.Buf
 /-- **How a node opens under a binder** of the kind `tag`. -/
 structure Bdr (tag : W) (str : Nat → Expr → Option (List Expr × Expr)) : Prop where
   nil : ∀ e, str 0 e = some ([], e)
-  node : ∀ {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g0 : State} {s : St σ} (x : Kx V G g0 s) {N : W} {t : Expr}, x.D N t → ∃ tg a b, ld8 C s.mem (N <<< (4 : Nat) + 12) = some tg ∧ ld32 C s.mem (N <<< (4 : Nat)) = some a ∧ ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧
+  node : ∀ {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g0 : State} {s : St σ} (x : Kx V G g0 s) {N : W} {t : Expr}, x.D N t → ∃ tg a b, ld8 C s.mem (N + 12) = some tg ∧ ld32 C s.mem N = some a ∧ ld32 C s.mem (N + 4) = some b ∧
     ((tg = tag ∧ ∃ d y, x.D a d ∧ x.D b y ∧ ∀ k, str (k + 1) t = (str k y).map fun (bs, e) => (d :: bs, e)) ∨ (tg ≠ tag ∧ ∀ k, str (k + 1) t = none))
 
 theorem bdrPi : Bdr.{w} (σ := σ) (C := C) (X := X) 6 Expr.stripPis := by

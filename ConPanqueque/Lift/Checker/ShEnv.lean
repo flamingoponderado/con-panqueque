@@ -169,7 +169,7 @@ theorem sc_en_wp (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ 
   have fin : (l = 0 → NM.rng Y ≠ 0) → Ens p R φ N d g (inl I v n Y 0) (nw x ||| (nw t - 143881404416) >>> (3 : Nat) <<< (32 : Nat) ||| (if lw ≠ 0 then 1 else 0 : W) <<< (63 : Nat)) s := fun h0 => by
     rw [e0, clo_or x32 f2.1 l2 hF.al (by omega)]
     exact ⟨g, hA, Up.refl _, .inr ⟨x, t, l, n, v, I, Y, rfl, hx, hF, hL, hr, h0, rfl⟩⟩
-  show wp (PM.ev (fun s => ld32 p.C s.mem (nw x <<< (4 : Nat) + 12)) _) _ _ _
+  show wp (PM.ev (fun s => ld32 p.C s.mem (nw x + 12)) _) _ _ _
   simp only [Fd_sc_lv1 hctx]
   refine wp_ev w1 (wp_retS (wp_seqS (wp_ite (fun c => ?_) fun c => ?_)))
   · have r0 : NM.rng Y = 0 := by rw [w2.r] at c; exact (nw_iff (b := 0) (by have := NM.rng_le Y; omega) (by decide)).1 c

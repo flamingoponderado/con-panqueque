@@ -98,8 +98,6 @@ fun pg_charcode(c) {
 // the closed term proof is a proof of the closed statement stmt.  Returns 0 if one of them is not a
 // closed term of the environment without level parameters; a proof of something else declines.
 fun pg_check(stmt, proof) {
-  // (no fe_ok_sweep: the nodes of later records may have been read already, and the constant that is being
-  // checked is not there yet)
   var r = pk_term_syn(stmt, 0, 0);
   if r { return 0; }
   r = pk_term_syn(proof, 0, 0);

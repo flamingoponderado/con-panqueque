@@ -405,7 +405,7 @@ fun rk_run(r) {
   if p >=+ RKL { if p <+ (ld64 RK_LREL) { throw Err E_INTERNAL; } }
   st RK_RUN, r + 1;
   st FE_CUR, p;
-  st FE_INREC, 1; st FE_RSLOT, 7;
+  st FE_INREC, 1;
   var p1 = RK_P1READ;
   if (fl & 255) == RK_INDB { p1 = RK_P1IND; }
   if p1 {

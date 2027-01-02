@@ -83,7 +83,7 @@ theorem Fct.mono {env : Env} {D D' : Nat → Option Expr} {e : Expr} {j : Expr �
   let ⟨R, h1, h2⟩ := h; ⟨R, hD _ _ h1, h2⟩
 
 /-- Where the 16 bytes of the number `n` are. -/
-def col (n : Nat) : Nat := 214748366848 + 16 * n
+def col (n : Nat) : Nat := 246960621568 + n
 
 def isVar : Expr → Bool | .fvar .. => true | _ => false
 def isApp : Expr → Bool | .app .. => true | _ => false
@@ -93,27 +93,27 @@ def Lg (m : W → W) (k : Nat) : Prop := ∃ i, i < (m (nw 68720001136)).toNat �
 
 /-- **What is kept at the term `e` with the number `n`.**  First word: its type, found with checks (from `N0` on) or without (less `N0`);
 then, of an application, the head normal form after one unfolding.  Second word: the head normal form (of a constant: its value); that
-with unfolding.  The cells of a variable hold its place among the open ones and a counter; the second word of a term with loose variables its size. -/
+with unfolding.  The cells of a variable hold its place among the open ones and a counter; those of a term with loose variables its size and the last result of a walk (`Rwm`). -/
 structure Cell (env : Env) (m : W → W) (D : Nat → Option Expr) (n : Nat) (e : Expr) : Prop where
-  ty1 : N0 ≤ rd m (col n) → Fct env D e (.ty true e ·) (rd m (col n))
-  ty0 : rd m (col n) ≠ 0 → rd m (col n) < N0 → Fct env D e (.ty false e ·) (rd m (col n) + N0)
+  ty1 : NM.rng e = 0 → N0 ≤ rd m (col n) → Fct env D e (.ty true e ·) (rd m (col n))
+  ty0 : NM.rng e = 0 → rd m (col n) ≠ 0 → rd m (col n) < N0 → Fct env D e (.ty false e ·) (rd m (col n) + N0)
   un : isApp e = true → NM.rng e = 0 → rd m (col n + 4) ≠ 0 → Fct env D e (.rd e ·) (rd m (col n + 4))
-  co : isVar e = false → rd m (col n + 8) ≠ 0 → Fct env D e (.rd e ·) (rd m (col n + 8))
-  wh : isVar e = false → rd m (col n + 12) ≠ 0 → Fct env D e (.rd e ·) (rd m (col n + 12))
-  lty : n < N1 → N1 ≤ rd m (col n) ∨ N1 ≤ rd m (col n) + N0 ∧ rd m (col n) < N0 → Lg m (col n)
+  co : isVar e = false → NM.rng e = 0 → rd m (col n + 8) ≠ 0 → Fct env D e (.rd e ·) (rd m (col n + 8))
+  wh : isVar e = false → NM.rng e = 0 → rd m (col n + 12) ≠ 0 → Fct env D e (.rd e ·) (rd m (col n + 12))
+  lty : n < N1 → NM.rng e = 0 → N1 ≤ rd m (col n) ∨ N1 ≤ rd m (col n) + N0 ∧ rd m (col n) < N0 → Lg m (col n)
   lun : n < N1 → isApp e = true → N1 ≤ rd m (col n + 4) → Lg m (col n + 4)
-  lco : n < N1 → N1 ≤ rd m (col n + 8) → Lg m (col n + 8)
-  lwh : n < N1 → N1 ≤ rd m (col n + 12) → Lg m (col n + 12)
+  lco : n < N1 → NM.rng e = 0 → N1 ≤ rd m (col n + 8) → Lg m (col n + 8)
+  lwh : n < N1 → NM.rng e = 0 → N1 ≤ rd m (col n + 12) → Lg m (col n + 12)
 
 /-- The cells of all terms; those of the permanent numbers that are still to come are 0. -/
 structure Cells (env : Env) (m : W → W) (D : Nat → Option Expr) (B : Nat) : Prop where
   at_ : ∀ n e, D n = some e → Cell env m D n e
-  zero : ∀ n, N0 < n → n < N1 → D n = none → m (nw (col n)) = 0 ∧ m (nw (col n + 8)) = 0
+  zero : ∀ n, N0 < n → n < N1 → n % 16 = 0 → D n = none → m (nw (col n)) = 0 ∧ m (nw (col n + 8)) = 0
 
 /-- **A hash table of numbers** between `lo` and `nx`, at `T`; `sh` is the cell with its shift. -/
 structure Hsh (m : W → W) (T lo nx sh : Nat) : Prop where
   ex : ∃ bits, 3 ≤ bits ∧ bits ≤ 27 ∧ m (nw sh) = nw (64 - bits) ∧
-    ∀ j, j < 2 ^ bits → rd m (T + 4 * j) = 0 ∨ lo < rd m (T + 4 * j) ∧ rd m (T + 4 * j) < nx
+    ∀ j, j < 2 ^ bits → rd m (T + 4 * j) = 0 ∨ lo < rd m (T + 4 * j) ∧ rd m (T + 4 * j) < nx ∧ rd m (T + 4 * j) % 16 = 0
 
 /-- What the results of a walk are: of the term `E` under `k` binders the term `R`. -/
 abbrev Mng := Expr → Nat → Expr → Prop
@@ -125,6 +125,11 @@ structure Walks (m : W → W) (D : Nat → Option Expr) (wk : Nat → Option Mng
   slot : ∀ i, i < 8192 → (m (nw (242665652224 + 16 * i + 8))).toNat / 2 ^ 32 ≤ gn ∧
     ∀ φ, wk ((m (nw (242665652224 + 16 * i + 8))).toNat / 2 ^ 32) = some φ → ∀ e k, e < 2 ^ 32 → k < 2 ^ 32 → m (nw (242665652224 + 16 * i)) = nw (e + 2 ^ 32 * k) →
       ∃ E R, D e = some E ∧ D ((m (nw (242665652224 + 16 * i + 8))).toNat % 2 ^ 32) = some R ∧ φ E k R
+
+/-- **What the walks keep at a term with loose variables**: the last result, the binders above it, the number of the walk. -/
+structure Rwm (m : W → W) (D : Nat → Option Expr) (wk : Nat → Option Mng) (gn : Nat) : Prop where
+  z : wk 0 = none
+  at_ : ∀ n E, D n = some E → 0 < NM.rng E → rd m (col n + 12) ≤ gn ∧ ∀ φ, wk (rd m (col n + 12)) = some φ → ∃ R, D (rd m (col n)) = some R ∧ φ E (rd m (col n + 8)) R
 
 /-- The level substitution with the number `i`. -/
 def instE (A : Atoms) (i : Nat) (e : Expr) : Expr := e.instantiateLevelParams (A.inst i).ps (A.inst i).us
@@ -182,6 +187,11 @@ structure Lch (m : W → W) (A : Atoms) : Prop where
   at_ : ∀ i, i < 4096 → ∀ l j, l < 2 ^ 32 → j < 2 ^ 32 → l ≠ 0 → m (nw (240786604032 + 16 * i)) = nw (l + 2 ^ 32 * j) →
     l < A.nls ∧ j < A.nin ∧ ∃ r, m (nw (240786604032 + 16 * i + 8)) = nw r ∧ r < A.nls ∧ A.lvls r = (A.lvls l).map fun x => x.subst (A.inst j).ps (A.inst j).us
 
+/-- **The last terms whose levels were instantiated.** -/
+structure Sld (m : W → W) (D : Nat → Option Expr) (A : Atoms) : Prop where
+  at_ : ∀ i, i < 1024 → ∀ e j, e < 2 ^ 32 → j < 2 ^ 32 → e ≠ 0 → m (nw (240803381248 + 16 * i)) = nw (e + 2 ^ 32 * j) →
+    j < A.nin ∧ ∃ E r, e < N1 ∧ D e = some E ∧ m (nw (240803381248 + 16 * i + 8)) = nw r ∧ r < N3 ∧ D r = some (instE A j E)
+
 /-! ## The whole -/
 
 /-- What the proof keeps beside the memory. -/
@@ -197,7 +207,7 @@ structure Gs where
 /-- The words of the core: its cells; the top of the scratch stack; the scratch stack; the tables of facts; the last terms and lists; the memo, the hash tables, the open variables,
 the log, the terms' cells; the rows of the terms made on the way. -/
 def OwnK (k : Nat) : Prop := (68720001024 ≤ k ∧ k < 68720001600) ∨ k = 68719477760 ∨ (143881404416 ≤ k ∧ k < 148176371712) ∨ (227903799296 ≤ k ∧ k < 237567475712) ∨
-  (240518168576 ≤ k ∧ k < 240786669568) ∨ (242665652224 ≤ k ∧ k < 251524024320) ∨ (36507222016 ≤ k ∧ k < 36775657472)
+  (240518168576 ≤ k ∧ k < 240786669568) ∨ (240803381248 ≤ k ∧ k < 240803397632) ∨ (242665652224 ≤ k ∧ k < 251524024320) ∨ (4026531840 ≤ k ∧ k < 4294967296)
 
 /-- What is fixed while a declaration is checked: the old program's invariant, the environment, the permanent terms and their next number. -/
 structure Pm where
@@ -223,6 +233,8 @@ structure Inv (p : Pm) (m : W → W) (g : Gs) : Prop where
   log : Log m
   gch : Gch m g.D
   lch : Lch m g.A
+  rwm : Rwm m g.D g.wk g.gn
+  sld : Sld m g.D g.A
 
 /-- Everything else may change in the core's own words. -/
 def Fr (P : (W → W) → Atoms → Prop) : Prop := ∀ m m' A, P m A → (∀ k, k < 2 ^ 64 → ¬ OwnK k → m' (nw k) = m (nw k)) → P m' A
@@ -252,18 +264,18 @@ theorem Cell.congr {n : Nat} {e : Expr} (h : Cell env m D n e) (hg : ∀ k, Lg m
   · rw [e1]; exact h.un
   · rw [e2]; exact h.co
   · rw [e3]; exact h.wh
-  · rw [e0]; exact fun a b => hg _ (h.lty a b)
+  · rw [e0]; exact fun a b c => hg _ (h.lty a b c)
   · rw [e1]; exact fun a b c => hg _ (h.lun a b c)
-  · rw [e2]; exact fun a b => hg _ (h.lco a b)
-  · rw [e3]; exact fun a b => hg _ (h.lwh a b)
+  · rw [e2]; exact fun a b c => hg _ (h.lco a b c)
+  · rw [e3]; exact fun a b c => hg _ (h.lwh a b c)
 
 theorem Cell.mono {D' : Nat → Option Expr} {n : Nat} {e : Expr} (h : Cell env m D n e) (hD : Le D D') : Cell env m D' n e :=
   { h with
-    ty1 := fun a => (h.ty1 a).mono hD
-    ty0 := fun a b => (h.ty0 a b).mono hD
+    ty1 := fun a b => (h.ty1 a b).mono hD
+    ty0 := fun a b c => (h.ty0 a b c).mono hD
     un := fun a b c => (h.un a b c).mono hD
-    co := fun a b => (h.co a b).mono hD
-    wh := fun a b => (h.wh a b).mono hD }
+    co := fun a b c => (h.co a b c).mono hD
+    wh := fun a b c => (h.wh a b c).mono hD }
 
 theorem rd_col (e : ∀ j, col N0 ≤ j → j < col NE → m' (nw j) = m (nw j)) {n : Nat} (hn : Rng n) {o : Nat} (ho : o = 0 ∨ o = 4 ∨ o = 8 ∨ o = 12) : rd m' (col n + o) = rd m (col n + o) := by
   unfold Rng at hn; unfold col at *
@@ -271,18 +283,18 @@ theorem rd_col (e : ∀ j, col N0 ≤ j → j < col NE → m' (nw j) = m (nw j))
 
 theorem Cells.congr {sk sn : Nat} (h : Cells env m D B) (hR : Rows m D A B sk sn) (hL : Log m) (e1 : ∀ j, j = 68720001136 ∨ (246960619520 ≤ j ∧ j < 247497490432) → m' (nw j) = m (nw j))
     (e : ∀ j, col N0 ≤ j → j < col NE → m' (nw j) = m (nw j)) : Cells env m' D B := by
-  refine ⟨fun n x hn => ?_, fun n h1 h2 h3 => ?_⟩
+  refine ⟨fun n x hn => ?_, fun n h1 h2 h3 h4 => ?_⟩
   · have hr := hR.Rng hn
     exact (h.at_ n x hn).congr (fun k hk => hk.congr hL e1) (rd_col e hr (o := 0) (.inl rfl)) (rd_col e hr (.inr (.inl rfl))) (rd_col e hr (.inr (.inr (.inl rfl)))) (rd_col e hr (.inr (.inr (.inr rfl))))
   · have hB := hR.hB
-    rw [e _ (by unfold col; omega) (by unfold col; omega), e _ (by unfold col; omega) (by unfold col; omega)]; exact h.zero n h1 h2 h3
+    rw [e _ (by unfold col; omega) (by unfold col; omega), e _ (by unfold col; omega) (by unfold col; omega)]; exact h.zero n h1 h2 h3 h4
 
 theorem Hsh.congr {T lo nx nx' sh : Nat} (h : Hsh m T lo nx sh) (hx : nx ≤ nx') (hT : T % 8 = 0) (e1 : m' (nw sh) = m (nw sh)) (e : ∀ j, T ≤ j → j < T + 536870912 → m' (nw j) = m (nw j)) : Hsh m' T lo nx' sh := by
   obtain ⟨bits, b1, b2, b3, b4⟩ := h.ex
   refine ⟨bits, b1, b2, by rw [e1]; exact b3, fun j hj => ?_⟩
   have hp : 2 ^ bits ≤ 2 ^ 27 := Nat.pow_le_pow_right (by decide) b2
   rw [rd_congr (m' := m') (m := m) (k := T + 4 * j) (by omega) (e _ (by omega) (by omega))]
-  exact (b4 j hj).imp id fun ⟨c1, c2⟩ => ⟨c1, by omega⟩
+  exact (b4 j hj).imp id fun ⟨c1, c2⟩ => ⟨c1, by omega, c2.2⟩
 
 theorem Gch.congr (h : Gch m D) (e : ∀ j, 240518168576 ≤ j → j < 240518692864 → m' (nw j) = m (nw j)) : Gch m' D := ⟨fun i hi => by
   rw [rd_congr (m' := m') (m := m) (k := 240518168576 + 4 * i) (by omega) (e _ (by omega) (by omega))]; exact h.at_ i hi⟩
@@ -300,6 +312,28 @@ theorem Walks.congr {wk : Nat → Option Mng} {gn : Nat} (h : Walks m D wk gn) (
     Walks m' D wk gn := by
   refine ⟨by rw [e1]; exact h.num, h.new, fun i hi => ?_⟩
   rw [e (242665652224 + 16 * i) (by omega) (by omega), e (242665652224 + 16 * i + 8) (by omega) (by omega)]; exact h.slot i hi
+
+theorem Rwm.congr {wk : Nat → Option Mng} {gn sk sn : Nat} (h : Rwm m D wk gn) (hR : Rows m D A B sk sn) (e : ∀ j, col N0 ≤ j → j < col NE → m' (nw j) = m (nw j)) : Rwm m' D wk gn := ⟨h.z, fun n E hn hr => by
+  have r := hR.Rng hn
+  have e0 := rd_col e r (o := 0) (.inl rfl)
+  rw [Nat.add_zero] at e0
+  rw [e0, rd_col e r (.inr (.inr (.inl rfl))), rd_col e r (.inr (.inr (.inr rfl)))]; exact h.at_ n E hn hr⟩
+
+/-- More terms: those that are new have empty cells. -/
+theorem Rwm.mono {D' : Nat → Option Expr} {wk : Nat → Option Mng} {gn : Nat} (h : Rwm m D wk gn) (hD : Le D D') (hz : ∀ n E, D' n = some E → D n = none → rd m (col n + 12) = 0) : Rwm m D' wk gn := ⟨h.z, fun n E hn hr => by
+  cases c : D n with
+  | none => rw [hz n E hn c, h.z]; exact ⟨Nat.zero_le _, fun _ q => nomatch q⟩
+  | some E' =>
+    obtain rfl : E' = E := Option.some.inj ((hD _ _ c).symm.trans hn)
+    exact ⟨(h.at_ n E' c hr).1, fun φ q => let ⟨R, r1, r2⟩ := (h.at_ n E' c hr).2 φ q; ⟨R, hD _ _ r1, r2⟩⟩⟩
+
+theorem Sld.congr (h : Sld m D A) (e : ∀ j, 240803381248 ≤ j → j < 240803397632 → m' (nw j) = m (nw j)) : Sld m' D A := ⟨fun i hi => by
+  rw [e (240803381248 + 16 * i) (by omega) (by omega), e (240803381248 + 16 * i + 8) (by omega) (by omega)]; exact h.at_ i hi⟩
+
+theorem Sld.mono {D' : Nat → Option Expr} {A' : Atoms} (h : Sld m D A) (hD : Le D D') (hA : A.Ext A') : Sld m D' A' := ⟨fun i hi e j h1 h2 h3 h4 => by
+  obtain ⟨q1, E, r, q2, q3, q4, q5, q6⟩ := h.at_ i hi e j h1 h2 h3 h4
+  refine ⟨Nat.lt_of_lt_of_le q1 hA.nin, E, r, q2, hD _ _ q3, q4, q5, ?_⟩
+  unfold instE; rw [hA.inst j q1]; exact hD _ _ q6⟩
 
 theorem Opn.congr {op : List Nat} {sk sn : Nat} (h : Opn m D op) (hR : Rows m D A B sk sn) (e1 : m' (nw 68720001120) = m (nw 68720001120)) (e2 : ∀ j, 245886877696 ≤ j → j < 245953986560 → m' (nw j) = m (nw j))
     (e : ∀ j, col N0 ≤ j → j < col NE → m' (nw j) = m (nw j)) : Opn m' D op := by

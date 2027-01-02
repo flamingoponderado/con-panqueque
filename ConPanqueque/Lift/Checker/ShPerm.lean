@@ -49,10 +49,10 @@ theorem permD_none {k : Nat} {e : Expr} (h1 : N0 < k ∧ k < B) (h2 : Den C m A 
 
 /-- Every word pair is a row of numbers. -/
 theorem Rw.all (m : W → W) (n : Nat) : ∃ a b c t fl rg, Rw m n a b c t fl rg := by
-  have h1 := (m (nw (16 * n))).isLt; have h2 := (m (nw (16 * n + 8))).isLt
-  generalize (m (nw (16 * n))).toNat = x at h1
-  refine ⟨(m (nw (16 * n))).toNat % 2 ^ 32, (m (nw (16 * n))).toNat / 2 ^ 32, (m (nw (16 * n + 8))).toNat % 2 ^ 32, (m (nw (16 * n + 8))).toNat / 2 ^ 32 % 2 ^ 8, (m (nw (16 * n + 8))).toNat / 2 ^ 40 % 2 ^ 8,
-    (m (nw (16 * n + 8))).toNat / 2 ^ 48, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> have := (m (nw (16 * n))).isLt <;> omega
+  have h1 := (m (nw n)).isLt; have h2 := (m (nw (n + 8))).isLt
+  generalize (m (nw n)).toNat = x at h1
+  refine ⟨(m (nw n)).toNat % 2 ^ 32, (m (nw n)).toNat / 2 ^ 32, (m (nw (n + 8))).toNat % 2 ^ 32, (m (nw (n + 8))).toNat / 2 ^ 32 % 2 ^ 8, (m (nw (n + 8))).toNat / 2 ^ 40 % 2 ^ 8,
+    (m (nw (n + 8))).toNat / 2 ^ 48, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> have := (m (nw n)).isLt <;> omega
 
 theorem fn_closed : ∀ {e : Expr}, e.hasFvar = false → e.getAppFn.hasFvar = false := by
   intro e
@@ -61,7 +61,7 @@ theorem fn_closed : ∀ {e : Expr}, e.hasFvar = false → e.getAppFn.hasFvar = f
   | _ => exact fun h => h
 
 /-- No term has the number of the empty node. -/
-theorem den_lo (hz : ld8 C m ((2147483648 : W) <<< (4 : Nat) + 12) = some 0) {N : W} {t : Expr} (h : Den C m A B N t) : N0 < N.toNat ∧ N.toNat < B := by
+theorem den_lo (hz : ld8 C m ((2147483648 : W) + 12) = some 0) {N : W} {t : Expr} (h : Den C m A B N t) : N0 < N.toNat ∧ N.toNat < B := by
   obtain ⟨k, _, _, _, r, k13, v⟩ := h.view
   refine ⟨Nat.lt_of_le_of_ne r.lo fun e => ?_, r.bd⟩
   obtain rfl : N = 2147483648 := BitVec.eq_of_toNat_eq e.symm
@@ -73,15 +73,19 @@ theorem dm_of (hA : DomAll C) : Dm C := fun k h1 h2 h3 => hA _ (by rw [nw64 (by 
 
 /-- **The rows of the permanent terms.** -/
 theorem perm_of (hA : DomAll C) {I : IdMap} {nn : Nat} {nodes : Array NEnt} {env : Env} {ps : Nat → List W} {np : Nat} (hN : NodeRep C m I nn nodes) (hO : NodesOK A nodes) (hhi : ∀ n, n < nn → (I.N n).toNat < B)
-    (hmo : ∀ i j, i < j → j < nn → (I.N i).toNat < (I.N j).toNat) (hB : N0 < B ∧ B ≤ N1) (hall : NdAll C m A B env ps np) (hden : DenC C m A B)
-    (hsur : ∀ N t, Den C m A B N t → t.hasFvar = false → ∃ n, n < nn ∧ I.N n = N) (hz : ld8 C m ((2147483648 : W) <<< (4 : Nat) + 12) = some 0)
+    (hmo : ∀ i j, i < j → j < nn → (I.N i).toNat < (I.N j).toNat) (hB : N0 < B ∧ B ≤ N1) (hB16 : B % 16 = 0) (hall : NdAll C m A B env ps np) (hden : DenC C m A B)
+    (hsur : ∀ N t, Den C m A B N t → t.hasFvar = false → ∃ n, n < nn ∧ I.N n = N) (hz : ld8 C m ((2147483648 : W) + 12) = some 0)
     (hL : LitK A) (hnat : ∀ x, A.litR 2 x → A.lit 2 x = .natVal x) : Perm m (permD C m A B) A B := by
   have hC := dm_of hA
   have toD : ∀ {w : W} {E : Expr}, Den C m A B w E → E.hasFvar = false → permD C m A B w.toNat = some E := fun h1 h2 => permD_iff.2 ⟨den_lo hz h1, by rw [nw_self]; exact h1, h2⟩
-  refine ⟨fun n e h => (permD_iff.1 h).1, hB, fun n h1 h2 => ?_, fun n e h => ?_, fun n e h => (permD_iff.1 h).2.2⟩
+  have al1 : ∀ n e, permD C m A B n = some e → n % 16 = 0 := fun n e h => by
+    obtain ⟨h1, h2, -⟩ := permD_iff.1 h
+    obtain ⟨k, _, _, _, r, -, -⟩ := h2.view
+    have := r.al; rwa [nw64 (by omega)] at this
+  refine ⟨fun n e h => (permD_iff.1 h).1, hB, ⟨al1, hB16⟩, fun n h1 h2 h16 => ?_, fun n e h => ?_, fun n e h => (permD_iff.1 h).2.2⟩
   · by_cases c : permD C m A B n = none
     · right
-      obtain ⟨t, ht⟩ := hden (nw n) (by rw [nw64 (by omega)]; exact h1) (by rw [nw64 (by omega)]; exact h2)
+      obtain ⟨t, ht⟩ := hden (nw n) (by rw [nw64 (by omega)]; exact h1) (by rw [nw64 (by omega)]; exact h2) (by rw [nw64 (by omega)]; exact h16)
       have hf := permD_none ⟨h1, h2⟩ ht c
       have hr : Rng n := by unfold Rng; omega
       obtain ⟨a, b, c', tg, fl, rg, w⟩ := Rw.all m n
@@ -118,7 +122,8 @@ theorem perm_of (hA : DomAll C) {I : IdMap} {nn : Nat} {nodes : Array NEnt} {env
       | fvar => exact .inl rfl
       | _ => simp [Expr.hasFvar] at hf
     · exact .inl c
-  · obtain ⟨⟨h1, h2⟩, ht, hf⟩ := permD_iff.1 h
+  · have h16 := al1 n e h
+    obtain ⟨⟨h1, h2⟩, ht, hf⟩ := permD_iff.1 h
     have hr : Rng n := by unfold Rng; omega
     obtain ⟨a, b, c', tg, fl, rg, w⟩ := Rw.all m n
     have hi := hall _ _ ht

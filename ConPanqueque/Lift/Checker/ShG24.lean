@@ -11,6 +11,11 @@ open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact ConPanque
 open ConPanqueque.Lift.Memo ConPanqueque.Lift.Stores ConPanqueque.Lift.Vals
 open ConLeche ConLeche.Sem ConLeche.SetModel ConLeche.Model ConLeche.Model.Rules NM.L2 NM.Sh
 
+theorem tag57 {t : Nat} (ht : t < 64) : (1 : W) <<< BitVec.toNat (nw t) &&& 160 = 0 ↔ t ≠ 5 ∧ t ≠ 7 := by
+  rw [nw64 (by omega)]
+  have m : ∀ i : Fin 64, (1 : W) <<< i.val &&& 160 = 0 ↔ i.val ≠ 5 ∧ i.val ≠ 7 := by decide
+  exact m ⟨t, ht⟩
+
 section
 variable {σ α : Type} {p : Pm} {φ : HolFfiState σ} {N : Nat} {X : MlS → W → St σ → Prop} {m0 mc : W → W} {g0 gc : Gs} {T t : Nat} {d : Den} {E : Expr} {lw : W} {x top sp n : Nat} {v : Nat → Expr} {I : NM.Inst} {Y : Expr} {as : List Expr} {g : Gs}
 variable (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (ht : ssp m0 = t) (tk : 143881404416 ≤ t ∧ t % 8 = 0 ∧ t + 65536 ≤ 148176367616) (hE : Sb g0.op E)
@@ -33,14 +38,14 @@ theorem case_const0 {s : St σ} {k : Name} {us : List Level} {e dl want : W} (hA
     obtain ⟨cv, mI, rP, isK, rules, hc⟩ := kind_rec ((nw_iff (b := 6) (by omega) (by decide)).1 (Classical.not_not.1 q))
     exact case_rec K ih ht tk hE hA hM c27 hc (fun _ _ _ _ _ h => h) (fun _ _ _ _ _ h => h) fun _ _ _ _ _ h => h
 
-/-- **One round.** -/
-theorem round {s : St σ} {e dl want : W} (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s g) (hM : Mst p E t d lw x top sp n v I Y as s.mem g) :
+/-- **One round**, where no application stands. -/
+theorem round0 {s : St σ} {e dl want : W} (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s g) (hM : Mst p E t d lw x top sp n v I Y as s.mem g) (hn : ∀ F A, Y ≠ .app F A) :
     wp (run_68 p.C [lw, nw x, nw (t + 61440), nw d.hi, nw top, nw sp, nw (t + 16384), nw t, nw t, e, dl, want]) (RQ p φ N m0 g0 t E e want) X s := by
   have hC := K.hY.dm
   have run0 : Run p φ N m0 g0 t E e want [lw, nw x, nw (t + 61440), nw d.hi, nw top, nw sp, nw (t + 16384), nw t, nw t, e, dl, want] s := ⟨_, d, lw, x, top, sp, _, n, v, _, _, as, rfl, hA, hM⟩
   obtain ⟨tg, a1, a2, a3, rr, t1, -, -, -, r1, -⟩ := hA.inv.dec hC hM.dx
   by_cases h4 : tg = 4
-  · subst h4; cases rr; exact case_app K ht tk hA hM
+  · subst h4; cases rr; exact absurd rfl (hn _ _)
   by_cases h1 : tg = 1
   · subst h1; cases rr; exact case_bvar K ht tk hA hM
   by_cases h12 : tg = 12
@@ -50,16 +55,16 @@ theorem round {s : St σ} {e dl want : W} (hA : At p (Rn m0 g0 (t + 65536) d s.m
   delta run_67
   refine wp_seqS (wp_neg (ne (k := 1) (by decide) h1) (wp_pure ?_))
   delta run_66
-  refine wp_seqS ?_
   by_cases h5 : tg = 5
   · subst h5
-    refine wp_neg (show ¬ ((if nw 5 = 5 then (1 : W) else 0) ||| if nw 5 = 7 then 1 else 0) = 0 by decide) (wp_seqS (wp_pos rfl (wp_ite (fun _ => wp_pure run0) fun _ => wp_pure ?_)))
+    refine wp_pos (show BitVec.toNat (nw 5) < 64 by decide) (wp_seqS (wp_neg (show ¬ (1 : W) <<< BitVec.toNat (nw 5) &&& 160 = 0 by decide) (wp_seqS (wp_pos rfl (wp_ite (fun _ => wp_pure run0) fun _ => wp_pure ?_)))))
     exact case_bind K ih ht tk hE (.inl rfl) hA hM r1 fun _ _ h => h
   by_cases h7 : tg = 7
   · subst h7
-    refine wp_neg (show ¬ ((if nw 7 = 5 then (1 : W) else 0) ||| if nw 7 = 7 then 1 else 0) = 0 by decide) (wp_seqS (wp_neg (show ¬ nw 7 = 5 by decide) (wp_pure ?_)))
+    refine wp_pos (show BitVec.toNat (nw 7) < 64 by decide) (wp_seqS (wp_neg (show ¬ (1 : W) <<< BitVec.toNat (nw 7) &&& 160 = 0 by decide) (wp_seqS (wp_neg (show ¬ nw 7 = 5 by decide) (wp_pure ?_)))))
     exact case_bind K ih ht tk hE (.inr rfl) hA hM r1 fun _ _ h => h
-  refine wp_pos (by show ((if nw tg = nw 5 then (1 : W) else 0) ||| if nw tg = nw 7 then 1 else 0) = 0; rw [ite_eq_right (ne (by decide) h5), ite_eq_right (ne (by decide) h7)]; decide) (wp_pure ?_)
+  have t16 : tg < 64 := by cases rr <;> decide
+  refine wp_pos (show BitVec.toNat (nw tg) < 64 by rw [nw64 (by omega)]; exact t16) (wp_seqS (wp_pos (show (1 : W) <<< BitVec.toNat (nw tg) &&& 160 = 0 from (tag57 t16).2 ⟨h5, h7⟩) (wp_pure ?_)))
   delta run_65
   refine wp_seqS (wp_neg (ne (k := 12) (by decide) h12) (wp_pure ?_))
   delta run_64
@@ -79,6 +84,14 @@ theorem round {s : St σ} {e dl want : W} (hA : At p (Rn m0 g0 (t + 65536) d s.m
     have hM' := hM.repl (x' := r) (F := lf (g.A.inst i) (.const k us)) hr rfl (fun _ h => by simp [lf, Expr.instantiateLevelParams, Expr.fvarLeaves] at h) .rdRefl
     delta run_21
     exact wp_pure (case_const0 K ih ht tk hE h2 hM')
+
+/-- **One round.** -/
+theorem round {s : St σ} {e dl want : W} (hA : At p (Rn m0 g0 (t + 65536) d s.mem g) φ N s g) (hM : Mst p E t d lw x top sp n v I Y as s.mem g) :
+    wp (run_68 p.C [lw, nw x, nw (t + 61440), nw d.hi, nw top, nw sp, nw (t + 16384), nw t, nw t, e, dl, want]) (RQ p φ N m0 g0 t E e want) X s := by
+  by_cases h : ∃ F A, Y = .app F A
+  · obtain ⟨F, A, rfl⟩ := h
+    exact case_app K ht tk hA hM fun hA hM hn => round0 K ih ht tk hE hA hM hn
+  · exact round0 K ih ht tk hE hA hM fun F A c => h ⟨F, A, c⟩
 
 /-- **The loop.** -/
 theorem run_lp {C' : List W → St σ → Option W} (hC' : ∀ a b, C' a b = some 1) {s : St σ} {vs : List W} {e want : W} {Q : SR → St σ → Prop} (h : Run p φ N m0 g0 t E e want vs s) (hQ : ∀ vs s', Run p φ N m0 g0 t E e want vs s' → Q (.norm vs) s') :

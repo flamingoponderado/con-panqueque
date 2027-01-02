@@ -84,7 +84,7 @@ set_option maxHeartbeats 2000000 in
 theorem Kx.Phw.cmpDn {x : Kx V G g0 s} (h : x.Phw pl B ns F cv p cap es b) (hq : QlK s.mem) (Y : Gy G) {L : List W} {i k n : Nat} {code doms p0 : W} (hi : ∀ j : W, (j :: L).getD i 0 = doms) (hk : ∀ j : W, (j :: L).getD k 0 = p0) (hn : n < 2 ^ 32)
     {ds tv : List Expr} (hd : x.Ts doms ds) (hdl : ds.length = n) (ht : x.Ts p0 tv) (htl : tv.length = n) (hv : ∀ t ∈ tv, ∃ i T, t = .fvar i T) :
     wp (PM.while (fun x1 _ => some (x1.getD 0 0)) (fun x : List W => PM.ev (fun s => ld32 C s.mem (x.getD i 0 + (x.set 0 (x.getD 0 0 - 1)).getD 0 0 <<< (2 : Nat))) fun y => PM.ev (fun s => ld32 C s.mem (x.getD k 0 + (x.set 0 (x.getD 0 0 - 1)).getD 0 0 <<< (2 : Nat))) fun y_1 =>
-        PM.ev (fun s => ld32 C s.mem (y_1 <<< (4 : Nat) + 4)) fun y_2 => (Fd C Nm.prog (nm [113, 95, 101, 113]) [y, y_2]).call (fun w => if w = 0 then PM.throw (nm [69, 114, 114]) code else PM.pure (SR.norm (x.set 0 (x.getD 0 0 - 1)))) PM.throw) (nw n :: L))
+        PM.ev (fun s => ld32 C s.mem (y_1 + 4)) fun y_2 => (Fd C Nm.prog (nm [113, 95, 101, 113]) [y, y_2]).call (fun w => if w = 0 then PM.throw (nm [69, 114, 114]) code else PM.pure (SR.norm (x.set 0 (x.getD 0 0 - 1)))) PM.throw) (nw n :: L))
       (fun r s' => r = .norm (0 :: L) ∧ ∃ y : Kx V G g0 s', x.Le x.top QsW y ∧ y.Phw pl B ns F cv p cap es b ∧ QlK s'.mem ∧ ∀ m, y.P m → x.P m ∧ CmpD G.env m.M es ds tv 0) X s := by
   refine wp_while (fun vs s2 => ∃ (y : Kx V G g0 s2) (j : Nat), vs = nw j :: L ∧ j ≤ n ∧ x.Le x.top QsW y ∧ y.Phw pl B ns F cv p cap es b ∧ QlK s2.mem ∧ ∀ m, y.P m → x.P m ∧ CmpD G.env m.M es ds tv j) ?_
     ⟨x, n, rfl, Nat.le_refl _, .refl _, h, hq, fun m hm => ⟨hm, fun j h1 _ h3 => by omega⟩⟩

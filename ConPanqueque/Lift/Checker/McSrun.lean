@@ -126,7 +126,7 @@ theorem srEnter_wp (K : RC) {r tr n e : W} {s1 : St σ} (h : RI tr 1 n e s1) {Q 
         exact wp_ev (a := I'.N nd) (by rw [← MA4 hi] at v2; exact v2) (wp_ev (a := y) (by rw [← MA8 hi] at v3; exact v3) (wp_pure (hQ.cont ⟨_, b', I', fs', ws, Ds, 0, _, hS4, rfl, .node ⟨nd, ii, l, v5, rfl, v7, rfl⟩⟩)))
     · exact wp_ev (a := 2) (by exact v1) (wp_popS (wp_seqS (wp_ite (fun q => absurd q (by decide)) fun _ => wp_pure (wp_ite (fun _ => wp_pure (hn h0)) fun q => (q (by simp only [List.getD_cons_zero]; decide)).elim))))
   · -- a value
-    have hc : n.toNat < 2 ^ 28 := hc
+    have hc : n.toNat < 402653184 := hc
     obtain ⟨v, hv, rfl, rfl⟩ : ∃ v, VOK fs' v ∧ n = I'.V v ∧ V = absV fs' v := by
       cases hr with
       | lit h1 h2 => omega

@@ -551,7 +551,7 @@ fun infer_proj(sn, i, tp, subj) {
 
 // the type of node n under env; full also checks every subterm
 fun infer(n, env, full) {
-  var q = n << 4;
+  var q = n;
   var t = ld8 (q + 12);
   //#CC st (GLOB + 0x103800) + (((full << 4) | t) << 3), (ld64 ((GLOB + 0x103800) + (((full << 4) | t) << 3))) + 1;
   if t <=+ N_CONST {

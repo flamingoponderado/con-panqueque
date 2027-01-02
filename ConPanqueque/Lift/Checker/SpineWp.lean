@@ -19,7 +19,7 @@ variable {σ : Type}
 noncomputable def mkNew (C : Ctx) (x : List W) : PM σ SR :=
   PM.ev (fun x_1 => ld64 C (St.mem x_1) (List.getD x 7 0 + (68719477768 - 68719476736)))
     fun v =>
-    if 268435456 - 1 ≤ v then PM.throw (nm [69, 114, 114]) 11
+    if 402653184 - 1 ≤ v then PM.throw (nm [69, 114, 114]) 11
     else
       PM.ev (fun s => ld64 C (St.mem s) (List.getD x 7 0 + (68719477776 - 68719476736)))
         fun v_2 =>
@@ -83,7 +83,7 @@ noncomputable def mkNew (C : Ctx) (x : List W) : PM σ SR :=
                         PM.pure
                           (SR.norm (List.set x 5 (List.getD x 5 0 + List.getD x 0 0)))))
                     fun x =>
-                    if 2 * 1073741824 - 4096 ≤ List.getD x 3 0 then
+                    if 7 * 1073741824 - 4096 ≤ List.getD x 3 0 then
                       PM.throw (nm [69, 114, 114]) 11
                     else
                       PM.upd
@@ -116,7 +116,7 @@ noncomputable def mkNew (C : Ctx) (x : List W) : PM σ SR :=
                                         (fun x_1 =>
                                           st32 C x_1
                                             (List.getD x 12 0 +
-                                                (312995741696 - 68719476736) +
+                                                (312458870784 - 68719476736) +
                                               List.getD x 4 0 <<< 2)
                                             0)
                                         (PM.upd
@@ -129,7 +129,7 @@ noncomputable def mkNew (C : Ctx) (x : List W) : PM σ SR :=
                                             (fun x_1 =>
                                               st32 C x_1 (List.getD x 5 0)
                                                 (List.getD x 6 0 |||
-                                                  List.getD x 4 0 - 134217728))
+                                                  List.getD x 4 0 - 268435456))
                                             (PM.ev
                                               (fun s =>
                                                 ld64 C (St.mem s)
@@ -255,7 +255,7 @@ theorem mask_iff {w : W} (hw : w.toNat < 2 ^ 32) {n : W} (hn : n.toNat < 2 ^ 16)
   exact ⟨BitVec.eq_of_toNat_eq (by omega), BitVec.eq_of_toNat_eq (by omega)⟩
 
 /-- The tag word of a row, from its tag byte. -/
-theorem tagw {C : Ctx} {m : W → W} {i t : W} (hi : i.toNat < 2 ^ 28)
+theorem tagw {C : Ctx} {m : W → W} {i t : W} (hi : i.toNat < 402653184)
     (h : ld8 C m (rowV i + 20) = some t) :
     ∃ w, ld32 C m (rowV i + 20) = some w ∧ w.toNat < 2 ^ 32 ∧ w &&& 255 = t := by
   have r0 := rowV_toNat hi
@@ -281,13 +281,13 @@ def spineOf (key : W → VKey) (f : W) : W × List W :=
   | .row .. => (f, [])
   | .app h as => (h, as)
 
-theorem pool_toNat {p : W} (h : p.toNat ≤ 2 ^ 29) : (p <<< (2 : Nat)).toNat = 4 * p.toNat := by
+theorem pool_toNat {p : W} (h : p.toNat ≤ 1879048192) : (p <<< (2 : Nat)).toNat = 4 * p.toNat := by
   simp only [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
 
 /-- **The lookup of `mk_app`**: the id of the spine if there is one, or `mkNew` at the free slot. -/
 theorem mk_app_wp {C : Ctx} {s : St σ} {bs : W} {bits : Nat} {slots : List (Option W)}
     {key : W → VKey} {f more : W} {xs : List W} {sp : Nat} (h : ValIdx C s.mem sp bs bits slots key)
-    (hsp : sp ≤ 2 ^ 29) (hf : RowAt C s.mem sp f (key f)) (hx : ArgsAt C s.mem more xs)
+    (hsp : sp ≤ 1879048192) (hf : RowAt C s.mem sp f (key f)) (hx : ArgsAt C s.mem more xs)
     (hne : xs ≠ []) {Q : W → St σ → Prop} {X : MlS → W → St σ → Prop}
     (hX : ∀ s, X (nm [69, 114, 114]) 11 s)
     (hit : ∀ i c, ((spineOf key f).2 ++ xs).length ≤ 65535 →
@@ -299,7 +299,7 @@ theorem mk_app_wp {C : Ctx} {s : St σ} {bs : W} {bits : Nat} {slots : List (Opt
         (.app (spineOf key f).1 ((spineOf key f).2 ++ xs)) slots.length 0 = some (j, none) →
       ArgsAt C s.mem off (spineOf key f).2 →
       off.toNat + 4 * (spineOf key f).2.length ≤ 4 * sp →
-      ((spineOf key f).2 ≠ [] → 2 ^ 30 ≤ off.toNat) →
+      ((spineOf key f).2 ≠ [] → 6442450944 ≤ off.toNat) →
       wp (mkNew C [slot4 bs j, happ (spineOf key f).1 ((spineOf key f).2 ++ xs) &&& M,
         happ (spineOf key f).1 ((spineOf key f).2 ++ xs),
         BitVec.ofNat 64 ((spineOf key f).2 ++ xs).length, BitVec.ofNat 64 (spineOf key f).2.length,
@@ -324,7 +324,7 @@ theorem mk_app_wp {C : Ctx} {s : St σ} {bs : W} {bits : Nat} {slots : List (Opt
   refine wp_ev ht (wp_retS (wp_seqM (fun vs s' => ∃ off,
     vs = [BitVec.ofNat 64 as.length, off, hd, 68719476736, f, more, BitVec.ofNat 64 xs.length] ∧
     s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ ArgsAt C s.mem off as ∧ as.length < 2 ^ 16 ∧
-    off.toNat + 4 * as.length ≤ 4 * sp ∧ (as ≠ [] → 2 ^ 30 ≤ off.toNat)) ?_ ?_))
+    off.toNat + 4 * as.length ≤ 4 * sp ∧ (as ≠ [] → 6442450944 ≤ off.toNat)) ?_ ?_))
   · cases hk : key f with
     | row t' a b k =>
       simp only [spineOf, hk] at hsv

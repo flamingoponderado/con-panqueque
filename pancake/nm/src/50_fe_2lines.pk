@@ -43,19 +43,19 @@ fun fe_bind_wide(n, t, b, rb) {
 }
 fun fe_fin_pun(q, n, pa, pb) {
   var r = fe_pun_slow(pa, pb);
-  st32 FE_NPS0 + (n << 2), r;
+  st32 FE_NPS0 + (n >>> 2), r;
   return fe_line(q);
 }
 fun fe_app_w(q, n, f, a) {
   fe_app_wide(n, f, a);
   var r = fe_pun(FE_PS(f), FE_PS(a));
-  st32 FE_NPS0 + (n << 2), r;
+  st32 FE_NPS0 + (n >>> 2), r;
   return fe_line(q);
 }
 fun fe_bind_w(q, n, t, b) {
   fe_bind_wide(n, t, b, NRNG(n));
   var r = fe_pun(FE_PS(t), FE_PS(b));
-  st32 FE_NPS0 + (n << 2), r;
+  st32 FE_NPS0 + (n >>> 2), r;
   return fe_line(q);
 }
 // the node table is at its limit: room is made (or E_CAP) and the line's constructor starts again
@@ -67,41 +67,41 @@ fun fe_app(q, f, a, i) {
   var k0 = f | (a << 32);
   var s = k0 * GOLD;
   s = (s ^ (s >>> 29) ^ (N_APP << 32)) * MIX2;
-  var tg = (s >>> 27) & 31;
+  var tg = (s >>> 27) & 15;
   var h2 = s >>> 32;
   // the sixteen slots at the newer child first (fe/0defs.pkt), then from the hash's home slot
-  { var m = f; if a >+ m { m = a; } m = m - N0; s = NHCB + ((m << 1) << 2); };
+  { var m = f; if a >+ m { m = a; } m = m - N0; s = NHCB + (m >>> 1); };
   var e = s + 64;
   while 1 {
     var x = ld32 s;
     if x == 0 { break; }
-    if (x >>> 27) == tg {
-      var id = (x & 0x07FFFFFF) | N0;
-      if (ld64 (id << 4)) == k0 { if (ld8 ((id << 4) + 12)) == N_APP { return fe_hit(q, id, i); } }
+    if (x & 15) == tg {
+      var id = x - tg;
+      if (ld64 id) == k0 { if (ld8 (id + 12)) == N_APP { return fe_hit(q, id, i); } }
     }
     s = s + 4;
     if s == e { s = NHCB + (((h2 * (ld64 FE_NHN)) >>> 32) << 2); e = 0; }
   }
   var n = ld64 G_NDN;
   if n >=+ (ld64 FE_NHLIM) { return fe_app_room(q, f, a, i); }
-  st32 s, (n & 0x07FFFFFF) | (tg << 27); st G_NDN, n + 1;
+  st32 s, n + tg; st G_NDN, n + 16;
   st32 FE_XI + (i << 2), n;
   { var h = ld64 FE_NIE;
     if i == h { st FE_NIE, i + 1; }
     else { if i >+ h { st FE_SKEW, (ld64 FE_SKEW) + h - i; st FE_NIE, i + 1; }
       else { st FE_SKEW, (ld64 FE_SKEW) + 1; } } };
-  st (n << 4), k0;
-  { var wf = ld64 ((f << 4) + 8); var wa = ld64 ((a << 4) + 8);
+  st n, k0;
+  { var wf = ld64 (f + 8); var wa = ld64 (a + 8);
     var w1 = ((wf | wa) & (NF_LP << 40)) | (wf & wa & (NF_OK << 40)) | (N_APP << 32);
     if (wf >>> 48) >+ (wa >>> 48) { w1 = w1 | ((wf >>> 48) << 48); } else { w1 = w1 | ((wa >>> 48) << 48); }
     if ((wf >>> 32) & 255) == N_APP { w1 = w1 | (wf & 0xFFFFFFFF); } else { w1 = w1 | f; }
-    st (n << 4) + 8, w1; };
+    st n + 8, w1; };
   { var mw = (NMW(f)) | (NMW(a));
     if mw >+ NMWTOP { return fe_app_w(q, n, f, a); }
-    st32 (n << 2), mw; };
+    st32 (n >>> 2) + NMB, mw; };
   var pf = FE_PS(f); var pa = FE_PS(a);
   if pf != pa { if pa { if pf { return fe_fin_pun(q, n, pf, pa); } pf = pa; } }
-  st32 FE_NPS0 + (n << 2), pf;
+  st32 FE_NPS0 + (n >>> 2), pf;
   return fe_line(q);
 }
 
@@ -110,42 +110,42 @@ fun fe_bind(q, tag, t, b, i) {
   var k0 = t | (b << 32);
   var s = k0 * GOLD;
   s = (s ^ (s >>> 29) ^ (tag << 32)) * MIX2;
-  var tg = (s >>> 27) & 31;
+  var tg = (s >>> 27) & 15;
   var h2 = s >>> 32;
   // the sixteen slots at the newer child first (fe/0defs.pkt), then from the hash's home slot
-  { var m = t; if b >+ m { m = b; } m = m - N0; s = NHCB + ((m << 1) << 2); };
+  { var m = t; if b >+ m { m = b; } m = m - N0; s = NHCB + (m >>> 1); };
   var e = s + 64;
   while 1 {
     var x = ld32 s;
     if x == 0 { break; }
-    if (x >>> 27) == tg {
-      var id = (x & 0x07FFFFFF) | N0;
-      if (ld64 (id << 4)) == k0 { if ((ld64 ((id << 4) + 8)) & 0xFFFFFFFFFF) == (tag << 32) { return fe_hit(q, id, i); } }
+    if (x & 15) == tg {
+      var id = x - tg;
+      if (ld64 id) == k0 { if ((ld64 (id + 8)) & 0xFFFFFFFFFF) == (tag << 32) { return fe_hit(q, id, i); } }
     }
     s = s + 4;
     if s == e { s = NHCB + (((h2 * (ld64 FE_NHN)) >>> 32) << 2); e = 0; }
   }
   var n = ld64 G_NDN;
   if n >=+ (ld64 FE_NHLIM) { return fe_bind_room(q, tag, t, b, i); }
-  st32 s, (n & 0x07FFFFFF) | (tg << 27); st G_NDN, n + 1;
+  st32 s, n + tg; st G_NDN, n + 16;
   st32 FE_XI + (i << 2), n;
   { var h = ld64 FE_NIE;
     if i == h { st FE_NIE, i + 1; }
     else { if i >+ h { st FE_SKEW, (ld64 FE_SKEW) + h - i; st FE_NIE, i + 1; }
       else { st FE_SKEW, (ld64 FE_SKEW) + 1; } } };
-  st (n << 4), k0;
-  { var wt = ld64 ((t << 4) + 8); var wb = ld64 ((b << 4) + 8);
+  st n, k0;
+  { var wt = ld64 (t + 8); var wb = ld64 (b + 8);
     var w1 = ((wt | wb) & (NF_LP << 40)) | (wt & wb & (NF_OK << 40)) | (tag << 32);
     var rb = wb >>> 48;
     if rb { if rb != 65535 { rb = rb - 1; } }
     if (wt >>> 48) >+ rb { rb = wt >>> 48; }
-    st (n << 4) + 8, w1 | (rb << 48);
+    st n + 8, w1 | (rb << 48);
     var mb = NMW(b); var mt = NMW(t);
     if (mb | mt) >+ NMWTOP { return fe_bind_w(q, n, t, b); }
-    st32 (n << 2), (mb >>> 1) | mt; };
+    st32 (n >>> 2) + NMB, (mb >>> 1) | mt; };
   var pt = FE_PS(t); var pb = FE_PS(b);
   if pt != pb { if pb { if pt { return fe_fin_pun(q, n, pt, pb); } pt = pb; } }
-  st32 FE_NPS0 + (n << 2), pt;
+  st32 FE_NPS0 + (n >>> 2), pt;
   return fe_line(q);
 }
 
@@ -165,7 +165,7 @@ fun fe_misc(q, i, tag, a, b, c) {
         if tag == N_STR { k = 2; }
         ok = fe_lits(k);
       } }
-      if ok { st8 (n << 4) + 13, (NFLAGS(n)) | NF_OK; }
+      if ok { st8 n + 13, (NFLAGS(n)) | NF_OK; }
     }
   }
   st32 FE_XI + (i << 2), n;
@@ -761,36 +761,36 @@ fun fe_letn(q, i, t, v, b) {
   var k1 = b | (N_LET << 32);
   var s = k0 * GOLD;
   s = (s ^ (s >>> 29) ^ k1) * MIX2;
-  var tg = (s >>> 27) & 31;
+  var tg = (s >>> 27) & 15;
   var h2 = s >>> 32;
-  { var m = t; if v >+ m { m = v; } if b >+ m { m = b; } m = m - N0; s = NHCB + ((m << 1) << 2); };
+  { var m = t; if v >+ m { m = v; } if b >+ m { m = b; } m = m - N0; s = NHCB + (m >>> 1); };
   var e = s + 64;
   while 1 {
     var x = ld32 s;
     if x == 0 { break; }
-    if (x >>> 27) == tg {
-      var id = (x & 0x07FFFFFF) | N0;
-      if (ld64 (id << 4)) == k0 { if ((ld64 ((id << 4) + 8)) & 0xFFFFFFFFFF) == k1 { return fe_hit(q, id, i); } }
+    if (x & 15) == tg {
+      var id = x - tg;
+      if (ld64 id) == k0 { if ((ld64 (id + 8)) & 0xFFFFFFFFFF) == k1 { return fe_hit(q, id, i); } }
     }
     s = s + 4;
     if s == e { s = NHCB + (((h2 * (ld64 FE_NHN)) >>> 32) << 2); e = 0; }
   }
   var n = ld64 G_NDN;
   if n >=+ (ld64 FE_NHLIM) { return fe_misc(q, i, N_LET, t, v, b); }
-  st32 s, (n & 0x07FFFFFF) | (tg << 27); st G_NDN, n + 1;
+  st32 s, n + tg; st G_NDN, n + 16;
   st32 FE_XI + (i << 2), n;
   { var h = ld64 FE_NIE;
     if i == h { st FE_NIE, i + 1; }
     else { if i >+ h { st FE_SKEW, (ld64 FE_SKEW) + h - i; st FE_NIE, i + 1; }
       else { st FE_SKEW, (ld64 FE_SKEW) + 1; } } };
-  st (n << 4), k0;
-  { var wt = ld64 ((t << 4) + 8); var wv = ld64 ((v << 4) + 8); var wb = ld64 ((b << 4) + 8);
+  st n, k0;
+  { var wt = ld64 (t + 8); var wv = ld64 (v + 8); var wb = ld64 (b + 8);
     var w1 = ((wt | wv | wb) & (NF_LP << 40)) | (wt & wv & wb & (NF_OK << 40)) | k1;
     var r = wb >>> 48;
     if r { if r != 65535 { r = r - 1; } }
     if (wt >>> 48) >+ r { r = wt >>> 48; }
     if (wv >>> 48) >+ r { r = wv >>> 48; }
-    st (n << 4) + 8, w1 | (r << 48);
+    st n + 8, w1 | (r << 48);
     var mt = NMW(t); var mv = NMW(v); var m = NMW(b);
     if (mt | mv | m) >+ NMWTOP {
       var fr = NOFAR; var w = m;
@@ -806,10 +806,10 @@ fun fe_letn(q, i, t, v, b) {
       if mt >+ NMWTOP { if (mt >>> 30) == 3 { var x = NMWF(mt); if x <+ fr { fr = x; } } mt = NMWM(mt); }
       if mv >+ NMWTOP { if (mv >>> 30) == 3 { var x = NMWF(mv); if x <+ fr { fr = x; } } mv = NMWM(mv); }
       nd_setmask(n, m | mt | mv, fr, b, t, v);
-    } else { st32 (n << 2), (m >>> 1) | mt | mv; } };
+    } else { st32 (n >>> 2) + NMB, (m >>> 1) | mt | mv; } };
   var p = fe_pun(FE_PS(t), FE_PS(v));
   p = fe_pun(p, FE_PS(b));
-  st32 FE_NPS0 + (n << 2), p;
+  st32 FE_NPS0 + (n >>> 2), p;
   return fe_line(q);
 }
 fun fe_let(p, q, i) {

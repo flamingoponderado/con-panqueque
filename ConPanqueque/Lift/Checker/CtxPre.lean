@@ -17,7 +17,7 @@ open NM.L2 (State NRec AtomOps VOK nodeRow fresh2 vdOf)
 variable {σ : Type}
 
 theorem NRow.lamOf {C : Ctx} {m : W → W} {I : IdMap} {nn : Nat} {N : W} {r : NRec} (h : NRow C m I nn N r)
-    (ht : ld8 C m (N <<< (4 : Nat) + 12) = some 5) : ∃ d b, r = .lam d b := by
+    (ht : ld8 C m (N + 12) = some 5) : ∃ d b, r = .lam d b := by
   cases r with
   | lam d b => exact ⟨d, b, rfl⟩
   | lit k x =>
@@ -33,8 +33,8 @@ variable {C : Ctx} {ops : AtomOps} {X : MlS → W → St σ → Prop} {L : LvlSv
   {nn : Nat} {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs fs1 : State}
 
 /-- The tag of a node, with the test for a λ. -/
-theorem EPre.lamTag (h : EPre L T nn ty b s I fs) {n : Nat} (hn : n < nn) : ∃ t, ld8 C s.mem (I.N n <<< (4 : Nat) + 12) = some t ∧
-    (t = 5 → ∃ d e, nodeRow fs n = some (.lam d e) ∧ ld32 C s.mem (I.N n <<< (4 : Nat)) = some (I.N d) ∧ ld32 C s.mem (I.N n <<< (4 : Nat) + 4) = some (I.N e) ∧ d < nn ∧ e < nn) := by
+theorem EPre.lamTag (h : EPre L T nn ty b s I fs) {n : Nat} (hn : n < nn) : ∃ t, ld8 C s.mem (I.N n + 12) = some t ∧
+    (t = 5 → ∃ d e, nodeRow fs n = some (.lam d e) ∧ ld32 C s.mem (I.N n) = some (I.N d) ∧ ld32 C s.mem (I.N n + 4) = some (I.N e) ∧ d < nn ∧ e < nn) := by
   obtain ⟨r, t, h1, h2, h3, -⟩ := h.ntag hn
   refine ⟨t, h3, fun e => ?_⟩
   subst e

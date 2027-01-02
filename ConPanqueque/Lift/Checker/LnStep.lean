@@ -47,49 +47,50 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {A : Atoms} {env : Env} {c
 /-- **What an inline constructor reads of a part.** -/
 structure Part (C : Ctx) (m : W → W) (A : Atoms) (env : Env) (ps : Nat → List W) (n : Nat) (N : W) (t : Expr) (kt : Nat) (fl M Fr : W) (i : Nat) (c : W) : Prop where
   lo : 2 ^ 31 ≤ N.toNat
+  al : N.toNat % 16 = 0
   k13 : kt ≤ 13
-  wd : ld64 C m (N <<< (4 : Nat) + 8) = some (m (w1A N))
+  wd : ld64 C m (N + 8) = some (m (w1A N))
   wo : WdOf (m (w1A N)) kt (NM.rng t) fl c
   c32 : c.toNat < 2 ^ 32
-  tg : ld8 C m (N <<< (4 : Nat) + 12) = some (nw kt)
-  hd : ld32 C m (N <<< (4 : Nat) + 8) = some c
+  tg : ld8 C m (N + 12) = some (nw kt)
+  hd : ld32 C m (N + 8) = some c
   msk : MW C m N M Fr
   il : i < n
-  id : ld32 C m (110595407872 + N <<< (2 : Nat)) = some (nw i)
+  id : ld32 C m (118648471552 + N >>> (2 : Nat)) = some (nw i)
   val : NVal A env (ps i) t fl (NM.rng t) M Fr
 
 theorem NdE.part (hA : DomAll C) {m : W → W} {B : Nat} (h : NdE C m A env B ps n P) {N : W} {t : Expr} (hd : Den C m A B N t) : ∃ kt fl M Fr i c, Part C m A env ps n N t kt fl M Fr i c := by
   obtain ⟨⟨fl, f1, f2⟩, ⟨w, w1, w2⟩, ⟨M, Fr, m1, m2⟩, ⟨i, i1, i2, i3⟩⟩ := h.all N t hd
   obtain ⟨k, _, _, c, r, hk, -⟩ := hd.view
   obtain ⟨g1, g2⟩ := wd_of hA r f1 w1 w2
-  have := (node_ad (N := N) r.hi).2 8 (by decide)
+  have := r.al; have := (node_ad (N := N) r.hi) 8 (by decide)
   rw [show (8 : W).toNat = 8 from rfl] at this
-  exact ⟨k, fl, M, Fr, i, c, r.lo, hk, g1, g2, ld32_lt (by omega) r.c, r.tg, r.c, m1, i1, i2, ⟨f2, rfl, m2, i3⟩⟩
+  exact ⟨k, fl, M, Fr, i, c, r.lo, r.al, hk, g1, g2, ld32_lt (by omega) r.c, r.tg, r.c, m1, i1, i2, ⟨f2, rfl, m2, i3⟩⟩
 
 /-- The slot is not that of a counter. -/
 theorem mid_writes (hA : DomAll C) {m : W → W} (h : NdS C m sl cnt hn) (c27 : cnt < 2 ^ 27) {i ix : Nat} (hi : i < 2 ^ 30) {ky : W × W} (hj : path ky hn ix < 2 ^ 29) (a b : W) :
-    ∃ m1 m3, st32 C m (slA (path ky hn ix)) (enc cnt ky) = some m1 ∧ st32 C (upd1 m1 68719476744 (nw (2 ^ 31 + cnt + 1))) (xiA i) (nw (2 ^ 31 + cnt)) = some m3 ∧
-      ∀ m5, Xn m3 m5 i → ∃ mA, mA = upd1 m5 (nw (2 ^ 31 + cnt) <<< (4 : Nat)) (a ||| b <<< (32 : Nat)) ∧
-      (∀ q, ¬ InT q → q.toNat ≠ 68719476744 → ¬ Prs q → ¬ (16 * (2 ^ 31 + cnt) ≤ q.toNat ∧ q.toNat < 16 * (2 ^ 31 + cnt) + 16) → mA q = m q) ∧
-      ∀ (k : Nat) (c' fl : W) (r : Nat), Mid C m (upd1 mA (w1A (nw (2 ^ 31 + cnt))) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat))) sl cnt hn ky ix i k a b c' fl r := by
-  have hNB : (nw (2 ^ 31 + cnt)).toNat = 2 ^ 31 + cnt := nw_toNat (by omega)
-  generalize hN : nw (2 ^ 31 + cnt) = N at *
-  have aN := (node_ad (N := N) (by omega)).1; have aw := w1A_toNat (N := N) (by omega)
+    ∃ m1 m3, st32 C m (slA (path ky hn ix)) (enc cnt ky) = some m1 ∧ st32 C (upd1 m1 68719476744 (nw (2 ^ 31 + 16 * cnt + 16))) (xiA i) (nw (2 ^ 31 + 16 * cnt)) = some m3 ∧
+      ∀ m5, Xn m3 m5 i → ∃ mA, mA = upd1 m5 (nw (2 ^ 31 + 16 * cnt)) (a ||| b <<< (32 : Nat)) ∧
+      (∀ q, ¬ InT q → q.toNat ≠ 68719476744 → ¬ Prs q → ¬ (2 ^ 31 + 16 * cnt ≤ q.toNat ∧ q.toNat < 2 ^ 31 + 16 * cnt + 16) → mA q = m q) ∧
+      ∀ (k : Nat) (c' fl : W) (r : Nat), Mid C m (upd1 mA (w1A (nw (2 ^ 31 + 16 * cnt))) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat))) sl cnt hn ky ix i k a b c' fl r := by
+  have hNB : (nw (2 ^ 31 + 16 * cnt)).toNat = 2 ^ 31 + 16 * cnt := nw_toNat (by omega)
+  generalize hN : nw (2 ^ 31 + 16 * cnt) = N at *
+  have aw := w1A_toNat (N := N) (by omega)
   have e44 : (68719476744 : W).toNat = 68719476744 := rfl
   have e36 : (68719483136 : W).toNat = 68719483136 := rfl
   have e84 : (68719483184 : W).toNat = 68719483184 := rfl
   obtain ⟨m1, u1, u2, u3⟩ := slot_st (C := C) hA h.rd hj (enc_lt c27 ky)
   have xn := xiA_nat hi; have xa := align8_toNat (xiA i)
-  obtain ⟨m3, v1, v2, v3, v4⟩ := st32_frame (C := C) (m := upd1 m1 68719476744 (nw (2 ^ 31 + cnt + 1))) (a := xiA i) N (by omega) (hA _ (by omega) (by omega) (by omega))
+  obtain ⟨m3, v1, v2, v3, v4⟩ := st32_frame (C := C) (m := upd1 m1 68719476744 (nw (2 ^ 31 + 16 * cnt + 16))) (a := xiA i) N (by omega) (hA _ (by omega) (by omega) (by omega))
   refine ⟨m1, m3, u1, v1, fun m5 hm => ⟨_, rfl, ?_, fun k c' fl r => ?_⟩⟩
   · intro q q1 q2 q3 q4
     unfold Prs at q3
     rw [upd1_ne _ _ (ne_of_toNat (by omega)), hm.out _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)), v4 _ (ne_of_toNat (by omega)), upd1_ne _ _ (ne_of_toNat (by omega)), u3 _ q1]
-  · have g3 : ∀ q : W, q ≠ w1A N → q ≠ N <<< (4 : Nat) → q ≠ 68719483136 → q ≠ 68719483184 →
-        upd1 (upd1 m5 (N <<< (4 : Nat)) (a ||| b <<< (32 : Nat))) (w1A N) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat)) q = m3 q := fun q q1 q2 q3 q4 => by
+  · have g3 : ∀ q : W, q ≠ w1A N → q ≠ N → q ≠ 68719483136 → q ≠ 68719483184 →
+        upd1 (upd1 m5 N (a ||| b <<< (32 : Nat))) (w1A N) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat)) q = m3 q := fun q q1 q2 q3 q4 => by
       rw [upd1_ne _ _ q1, upd1_ne _ _ q2, hm.out _ q3 q4]
-    have g : ∀ q : W, q ≠ w1A N → q ≠ N <<< (4 : Nat) → q ≠ 68719483136 → q ≠ 68719483184 → q ≠ align8 (xiA i) → q ≠ 68719476744 → ¬ InT q →
-        upd1 (upd1 m5 (N <<< (4 : Nat)) (a ||| b <<< (32 : Nat))) (w1A N) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat)) q = m q := fun q q1 q2 q3 q3' q4 q5 q6 => by
+    have g : ∀ q : W, q ≠ w1A N → q ≠ N → q ≠ 68719483136 → q ≠ 68719483184 → q ≠ align8 (xiA i) → q ≠ 68719476744 → ¬ InT q →
+        upd1 (upd1 m5 N (a ||| b <<< (32 : Nat))) (w1A N) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat)) q = m q := fun q q1 q2 q3 q3' q4 q5 q6 => by
       rw [g3 q q1 q2 q3 q3', v4 _ q4, upd1_ne _ _ q5, u3 _ q6]
     refine ⟨fun q q1 q2 q3 q4 => ?_, fun j hj' => ?_, ?_, ?_, ?_, ⟨fun j hj' => ?_, fun M hM hM2 => ?_, fun q q1 q2 q3 q3' q4 q5 => ?_⟩⟩
     · unfold Prs at q3
@@ -150,7 +151,7 @@ theorem xnext_pop (hA : DomAll C) {i : Nat} (hi : i < 2 ^ 30) {vs : List W} {f :
   wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_popS (xnext_in hA hi h))
 
 /-- The word of a mask: narrow, or with a number. -/
-theorem MW.two (hA : DomAll C) {m : W → W} {N M F : W} (h : MW C m N M F) (hw : WmN m) : ∃ w, ld32 C m (N <<< (2 : Nat)) = some w ∧
+theorem MW.two (hA : DomAll C) {m : W → W} {N M F : W} (h : MW C m N M F) (hw : WmN m) : ∃ w, ld32 C m (N >>> (2 : Nat) + 536870912) = some w ∧
     ((M.toNat < 2 ^ 31 ∧ w = M) ∨ (2 ^ 31 ≤ w.toNat ∧ w.toNat < 2 ^ 32 ∧ 2147483647 < w ∧ ld64 C m (140660178944 + (w >>> (1 : Nat) &&& 536870911) <<< (3 : Nat)) = some M ∧
       2 ^ 31 ≤ M.toNat ∧ ∃ k, k < (m 68719476840).toNat ∧ w = wide k M ∧ m (wA k) = M)) := by
   obtain ⟨-, -, w, h1, h2⟩ := h
@@ -175,7 +176,7 @@ theorem fcut_min {M1 M2 F1 F2 F : W} (h1 : M1.toNat < 2 ^ 63 → F1 = 4294967295
 
 set_option maxHeartbeats 1600000 in
 /-- **`fe_app_wide`.** -/
-theorem app_wide_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {N f a Mf Ma Ff Fa : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (hw : WmN s.mem) (hf : MW C s.mem f Mf Ff) (ha : MW C s.mem a Ma Fa) :
+theorem app_wide_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {N f a Mf Ma Ff Fa : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (h16 : N.toNat % 16 = 0) (hw : WmN s.mem) (hf : MW C s.mem f Mf Ff) (ha : MW C s.mem a Ma Fa) :
     wp (Nm.l_fe_app_wide C N f a) (fun _ s' => ∃ Fr, Fcut (Mf ||| Ma) Fr (min Ff.toNat Fa.toNat) ∧ MRes C N (Mf ||| Ma) Fr s s') X s := by
   obtain ⟨wf, f1, f2⟩ := hf.two hA hw
   obtain ⟨wa, a1, a2⟩ := ha.two hA hw
@@ -217,13 +218,13 @@ theorem app_wide_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s 
   rintro vs s5 ⟨x, Fr, rfl, eF, m5, g5⟩
   nrm
   have cF := fcut_min hf.1 ha.1 eF
-  refine wp_call ((nd_setmask_wp (s := s5.dec) hA hX ⟨cF.2, by have := hf.2.1; omega⟩ h1 h2 (by show WmN s5.mem; rw [m5]; exact hw) (.inr ⟨Mf, Ff, by show MW C s5.mem _ _ _; rw [m5]; exact hf⟩) (.inr ⟨Ma, Fa, by show MW C s5.mem _ _ _; rw [m5]; exact ha⟩) (.inl rfl)).imp ?_ fun _ _ _ x => wp_throw x)
+  refine wp_call ((nd_setmask_wp (s := s5.dec) hA hX ⟨cF.2, by have := hf.2.1; omega⟩ h1 h2 h16 (by show WmN s5.mem; rw [m5]; exact hw) (.inr ⟨Mf, Ff, by show MW C s5.mem _ _ _; rw [m5]; exact hf⟩) (.inr ⟨Ma, Fa, by show MW C s5.mem _ _ _; rw [m5]; exact ha⟩) (.inl rfl)).imp ?_ fun _ _ _ x => wp_throw x)
   intro _ s6 r
   refine wp_pure ?_
   show ∃ Fr, _ ∧ MRes C N _ Fr s s6
   have m4' : s5.dec.mem = s.mem := m5
   have g4' : s5.dec.ffi = s.ffi := g5
-  exact ⟨Fr, cF, r.ffi.trans g4', r.mw, fun N' M' F' n1 n2 n3 hh => r.old N' M' F' n1 n2 n3 (by rw [m4']; exact hh), by have := r.fr; rw [m4'] at this; exact this, r.n⟩
+  exact ⟨Fr, cF, r.ffi.trans g4', r.mw, fun N' M' F' n1 n2 na n3 hh => r.old N' M' F' n1 n2 na n3 (by rw [m4']; exact hh), by have := r.fr; rw [m4'] at this; exact this, r.n⟩
 end
 end ConPanqueque.Lift.Nd
 #print axioms ConPanqueque.Lift.Nd.mid_writes

@@ -281,7 +281,7 @@ theorem ind_row {Q : W → St σ → Prop} (h : Iv3 R env g s) (hw : Rw3 R s.mem
   have L1 : (bleOf (nmF C s.mem R.f st.name) st.expr tys (ordR (nmF C s.mem R.f st.name) ⟨cts, rcs, tys, blkEs cts rcs tys, nrl, nrl, pc, pc⟩ hv.bnd) rcs npd).tys.length = tys.length := List.length_map _
   have L2 : (bleOf (nmF C s.mem R.f st.name) st.expr tys (ordR (nmF C s.mem R.f st.name) ⟨cts, rcs, tys, blkEs cts rcs tys, nrl, nrl, pc, pc⟩ hv.bnd) rcs npd).cts.length = cts.length := (List.length_map _).trans ((List.length_pmap ..).trans (ordK_len hv))
   have L3 : (bleOf (nmF C s.mem R.f st.name) st.expr tys (ordR (nmF C s.mem R.f st.name) ⟨cts, rcs, tys, blkEs cts rcs tys, nrl, nrl, pc, pc⟩ hv.bnd) rcs npd).rcs.length = rcs.length := List.length_map _
-  have nodes : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → x.mem q = t.mem q := fun q q1 q2 => (hN.out q (by unfold NaZ; omega) fun c => by rw [c] at q2; exact absurd q2 (by decide)).symm
+  have nodes : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 2 ^ 32 → x.mem q = t.mem q := fun q q1 q2 => (hN.out q (by unfold NaZ; omega) fun c => by rw [c] at q2; exact absurd q2 (by decide)).symm
   have src0 := blk_src (f := R.f) (nnm := R.nnm) (m := x.mem) (A := z.Q.fs.atoms) (B := z.Q.B) hv hi rfl (fun _ _ => rfl) ⟨hnm' , fun i w q => den_mem nodes (N'.ex i w q)⟩
   have hfv : ∀ r ∈ rcs.map (rcEn (nmF C s.mem R.f st.name) st.expr), r.ty.hasFvar = false := fun r hr => by
     obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hr

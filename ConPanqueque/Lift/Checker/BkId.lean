@@ -16,11 +16,11 @@ open NM.L2 (State Atoms)
 variable {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop}
 
 /-- Equal rows are one node. -/
-theorem row_id (hD : DomAll C) {m : W → W} {sl : Nat → W} {cnt hn : Nat} (hT : NdT C m sl cnt hn) (hB : cnt ≤ 2 ^ 27) (z : ld8 C m ((2147483648 : W) <<< (4 : Nat) + 12) = some 0)
-    {N M a b c c' : W} {k : Nat} (h1 : 1 ≤ k) (hk : k ≤ 13) (r : Row C m (2 ^ 31 + cnt) N k a b c) (r' : Row C m (2 ^ 31 + cnt) M k a b c') (hc : k ≠ 4 → c = c') : N = M := by
-  have hz : ∀ {N a b c : W}, Row C m (2 ^ 31 + cnt) N k a b c → ∃ i, 0 < i ∧ i < cnt ∧ N = nid i := fun {N a b c} r => by
-    have l := r.lo; have u := r.bd
-    refine ⟨N.toNat - 2 ^ 31, ?_, by omega, ?_⟩
+theorem row_id (hD : DomAll C) {m : W → W} {sl : Nat → W} {cnt hn : Nat} (hT : NdT C m sl cnt hn) (hB : cnt ≤ 117440512) (z : ld8 C m ((2147483648 : W) + 12) = some 0)
+    {N M a b c c' : W} {k : Nat} (h1 : 1 ≤ k) (hk : k ≤ 13) (r : Row C m (2 ^ 31 + 16 * cnt) N k a b c) (r' : Row C m (2 ^ 31 + 16 * cnt) M k a b c') (hc : k ≠ 4 → c = c') : N = M := by
+  have hz : ∀ {N a b c : W}, Row C m (2 ^ 31 + 16 * cnt) N k a b c → ∃ i, 0 < i ∧ i < cnt ∧ N = nid i := fun {N a b c} r => by
+    have l := r.lo; have u := r.bd; have al := r.al
+    refine ⟨(N.toNat - 2 ^ 31) / 16, ?_, by omega, ?_⟩
     · refine Nat.pos_of_ne_zero fun e => ?_
       have : N = 2147483648 := BitVec.eq_of_toNat_eq (by rw [show (2147483648 : W).toNat = 2 ^ 31 from rfl]; omega)
       subst this
@@ -35,20 +35,20 @@ theorem row_id (hD : DomAll C) {m : W → W} {sl : Nat → W} {cnt hn : Nat} (hT
     · rw [hc q])
   rw [e]
 
-theorem Den.same (hD : DomAll C) {m : W → W} {A : Atoms} {sl : Nat → W} {cnt hn : Nat} (hT : NdT C m sl cnt hn) (hB : cnt ≤ 2 ^ 27) (z : ld8 C m ((2147483648 : W) <<< (4 : Nat) + 12) = some 0) (hA : A.Inj) (hC : RowC C m (2 ^ 31 + cnt)) :
-    ∀ (n : Nat) {N M : W} {t t' : Expr}, N.toNat = n → Den C m A (2 ^ 31 + cnt) N t → Den C m A (2 ^ 31 + cnt) M t' → t = t' → N = M := by
+theorem Den.same (hD : DomAll C) {m : W → W} {A : Atoms} {sl : Nat → W} {cnt hn : Nat} (hT : NdT C m sl cnt hn) (hB : cnt ≤ 117440512) (z : ld8 C m ((2147483648 : W) + 12) = some 0) (hA : A.Inj) (hC : RowC C m (2 ^ 31 + 16 * cnt)) :
+    ∀ (n : Nat) {N M : W} {t t' : Expr}, N.toNat = n → Den C m A (2 ^ 31 + 16 * cnt) N t → Den C m A (2 ^ 31 + 16 * cnt) M t' → t = t' → N = M := by
   intro n
   induction n using Nat.strongRecOn with
   | _ n ih =>
     intro N M t t' hn h h' ht
     obtain ⟨k, a, b, c, r, hk, v⟩ := h.view
     obtain ⟨k', a', b', c', r', hk', v'⟩ := h'.view
-    have lo : ∀ {N a b c : W} {k : Nat}, 1 ≤ k → k ≤ 13 → Row C m (2 ^ 31 + cnt) N k a b c → Canon k b c := fun {N a b c k} h1 hk r => hC N k a b c (by
+    have lo : ∀ {N a b c : W} {k : Nat}, 1 ≤ k → k ≤ 13 → Row C m (2 ^ 31 + 16 * cnt) N k a b c → Canon k b c := fun {N a b c k} h1 hk r => hC N k a b c (by
       refine Nat.lt_of_le_of_ne r.lo fun e => ?_
       have : N = 2147483648 := BitVec.eq_of_toNat_eq e.symm
       subst this
       have := nw_inj32 (by omega) (by omega) (Option.some.inj (r.tg.symm.trans z) : nw k = nw 0); omega) hk r
-    have id' := fun {c c' : W} {k : Nat} (h1 : 1 ≤ k) (hk : k ≤ 13) (r : Row C m (2 ^ 31 + cnt) N k a b c) (r' : Row C m (2 ^ 31 + cnt) M k a b c') (hc : k ≠ 4 → c = c') => row_id hD hT hB z h1 hk r r' hc
+    have id' := fun {c c' : W} {k : Nat} (h1 : 1 ≤ k) (hk : k ≤ 13) (r : Row C m (2 ^ 31 + 16 * cnt) N k a b c) (r' : Row C m (2 ^ 31 + 16 * cnt) M k a b c') (hc : k ≠ 4 → c = c') => row_id hD hT hB z h1 hk r r' hc
     subst hn
     cases v <;> cases v' <;> first | (simp only [reduceCtorEq] at ht; done) | skip
     case bvar.bvar e h _ e' h' =>

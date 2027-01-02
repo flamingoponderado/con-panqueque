@@ -162,7 +162,7 @@ def SuccRd (L : LvlSvc σ C ops X) (T : RestSvc σ L.A) (nn : Nat) : Prop :=
 theorem is_nat_succ_wp (hMj : MjRd L T nn) (hSu : SuccRd L T nn) (h : EPre L T nn ty b s I fs) {v : Nat} (hv : VOK fs v) :
     wp (Nm.l_is_nat_succ_app C (I.V v)) (fun x s' => s' = s ∧ (x = 0 ↔ isNatSucc2 fs v = false)) X s := by
   obtain ⟨r, t, hr, ht, -, -, k11, -⟩ := h.tag hv
-  have hi : (I.V v).toNat < 2 ^ 28 := by
+  have hi : (I.V v).toNat < 402653184 := by
     obtain ⟨cells, hp, -⟩ := h.far
     obtain ⟨S, F, hM⟩ := hp.evm.mach
     have := hM.st.vf.lt v hv.1 hv.2; have := hM.st.val.n1; omega

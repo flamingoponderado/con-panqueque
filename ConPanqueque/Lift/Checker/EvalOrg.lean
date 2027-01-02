@@ -17,7 +17,7 @@ variable {σ : Type}
 
 /-- The value store does not read the origin column. -/
 theorem _root_.ConPanqueque.Lift.Vals.ValRep.aux {C : Ctx} {m m' : W → W} {S : ValSt} (h : ValRep C m S)
-    (hm : ∀ a : W, ¬ (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 32) → m' a = m a) : ValRep C m' S := by
+    (hm : ∀ a : W, ¬ (2 ^ 32 ≤ a.toNat ∧ a.toNat < 6442450944) → m' a = m a) : ValRep C m' S := by
   have eVT : VT.toNat = 68719481216 := rfl
   have n0 := h.n0; have n1 := h.n1; have sp1 := h.sp1
   have hl1 := h.lb.hi; have hl2 := h.lnb.hi
@@ -63,7 +63,7 @@ theorem Mach.orgPut {m m' : W → W} {S : ValSt} {F : FrSt} (h : Mach C m I S F 
     (hv : v < fs.vals.size) (hf : f < fs.frames.size) (hw : m' (auxV (I.V v)) = pair (I.F f) (I.N n))
     (ho : ∀ a, a ≠ auxV (I.V v) → m' a = m a) : Mach C m' I S F cells nn (orgAdd f n v fs) ty := by
   obtain ⟨a1, a2, a3, a4⟩ := h.st.aux h0 hv
-  have o : ∀ a : W, ¬ (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 32) → m' a = m a := fun a ha => ho a (ne_of_toNat (by omega))
+  have o : ∀ a : W, ¬ (2 ^ 32 ≤ a.toNat ∧ a.toNat < 6442450944) → m' a = m a := fun a ha => ho a (ne_of_toNat (by omega))
   have oF : ∀ a, AreaF F a → m' a = m a := fun a ha => o a fun q => h.st.sep a (.inl (by omega)) ha
   have oM : ∀ a, AreaM a → m' a = m a := fun a ha => o a fun q => by unfold AreaM at ha; omega
   exact {

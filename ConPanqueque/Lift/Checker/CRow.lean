@@ -5,7 +5,7 @@ import ConPanqueque.Lift.Checker.FeKeep
 /-!
 # the row of a constant is handed out and written
 
-**`c_row_new_wp`**: `c_row` gives a constant a row of its own.  **`fe_pk_wp`**: `fe_pk` writes one word.  **`row_puts`**: the stores of `fe_inst` into the row.
+**`c_row_new_wp`**: `c_row` gives a constant a row of its own.  **`row_puts`**: the stores of `fe_inst` into the row.
 -/
 
 namespace ConPanqueque.Lift.Stores
@@ -114,28 +114,6 @@ theorem c_row_new_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hA : DomAll C
   · rintro vs s1 ⟨f1, j, rfl, hj⟩
     exact wp_pure ⟨f1, j, rfl, hj⟩
 
-theorem fe_pk_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hA : DomAll C) {s : St σ} (c : W) :
-    wp (Nm.l_fe_pk C c) (fun _ s' => s'.ffi = s.ffi ∧ ∀ q, q ≠ 68719477984 → s'.mem q = s.mem q) X s := by
-  have gl : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719480000 → ld64 C s.mem a = some (s.mem a) := fun a a1 a2 a3 => ld64_dom (hA a a1 (by omega) (by omega))
-  unfold Nm.l_fe_pk
-  show wp (Nm.s_fe_pk C _).1 _ _ _
-  dsimp only [Nm.s_fe_pk]
-  have M : ∀ {m : PM σ SR} {k : List W → PM σ SR} {v : W}, (∀ (Q : SR → St σ → Prop), (∀ x, Q (.norm [x, v, c]) s) → wp m Q X s) → (∀ x, wp (k [x, v, c]) (fun r s' => ∃ w, r = .retv w ∧ s'.ffi = s.ffi ∧ ∀ q, q ≠ 68719477984 → s'.mem q = s.mem q) X s) →
-      wp (m.seqS k) (fun r s' => ∃ w, r = .retv w ∧ s'.ffi = s.ffi ∧ ∀ q, q ≠ 68719477984 → s'.mem q = s.mem q) X s := fun h1 h2 =>
-    wp_seqI (fun vs s' => s' = s ∧ ∃ x, vs = [x, _, c]) (h1 _ fun x => ⟨rfl, x, rfl⟩) (by rintro vs s1 ⟨rfl, x, rfl⟩; exact h2 x)
-  refine wp_ev (gl _ (by decide) (by decide) (by decide)) (wp_ev (gl _ (by decide) (by decide) (by decide)) (wp_ev (gl _ (by decide) (by decide) (by decide)) (wp_retS ?_)))
-  refine wp.imp (Q := fun r s' => ∃ w, r = .retv w ∧ s'.ffi = s.ffi ∧ ∀ q, q ≠ 68719477984 → s'.mem q = s.mem q) ?_ (fun r s' ⟨w, e, h⟩ => by subst e; exact h) fun _ _ _ x => x
-  refine M (fun Q h => wp_ite (fun _ => wp_ite (fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun x => ?_
-  simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
-  refine wp_ev (gl _ (by decide) (by decide) (by decide)) (M (fun Q h => wp_ite (fun _ => wp_ite (fun _ => wp_ite (fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun x => ?_)
-  simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
-  refine wp_ev (gl _ (by decide) (by decide) (by decide)) (M (fun Q h => wp_ite (fun _ => wp_ite (fun _ => wp_ite (fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun x => ?_)
-  simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
-  refine wp_ev (gl _ (by decide) (by decide) (by decide)) (M (fun Q h => wp_ite (fun _ => wp_ite (fun _ => wp_ite (fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun x => ?_)
-  simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
-  refine wp_ev (gl _ (by decide) (by decide) (by decide)) (M (fun Q h => wp_ite (fun _ => wp_ite (fun _ => wp_ite (fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun _ => wp_pure (h _)) fun x => ?_)
-  exact wp_upd (st64_dom (hA _ (by decide) (by decide) (by decide))) (wp_pure ⟨0, rfl, rfl, fun q hq => upd1_ne _ _ hq⟩)
-
 /-- **The words of the row of an installed constant.** -/
 structure RowF (C : Ctx) (m : W → W) (r : W) (kd fl ty vl ls np ar rs : W) : Prop where
   kd : ld8 C m (r) = some kd
@@ -194,5 +172,4 @@ theorem row_puts {C : Ctx} (hA : DomAll C) (m : W → W) {i : Nat} (hi : i < 2 ^
       o4 q (ne _ (by omega) (by omega)), o3 q (ne _ (by omega) (by omega)), o2 q (ne _ (by omega) (by omega)), o1 q (ne _ (by omega) (by omega))]
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.c_row_new_wp
-#print axioms ConPanqueque.Lift.Stores.fe_pk_wp
 #print axioms ConPanqueque.Lift.Stores.row_puts

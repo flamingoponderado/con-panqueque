@@ -32,10 +32,10 @@ def FlOf (env : Env) (t : Expr) (w : W) : Prop := ∃ o, w = flw t.hasLevelParam
 
 /-- **What is stored about the node `N` of the term `t`.** -/
 structure NInf (C : Ctx) (m : W → W) (A : Atoms) (env : Env) (ps : Nat → List W) (n : Nat) (N : W) (t : Expr) : Prop where
-  fl : ∃ w, ld8 C m (N <<< (4 : Nat) + 13) = some w ∧ FlOf env t w
-  rng : ∃ w, ld32 C m (N <<< (4 : Nat) + 12) = some w ∧ w >>> (16 : Nat) = nw (NM.rng t)
+  fl : ∃ w, ld8 C m (N + 13) = some w ∧ FlOf env t w
+  rng : ∃ w, ld32 C m (N + 12) = some w ∧ w >>> (16 : Nat) = nw (NM.rng t)
   mask : ∃ M F, MW C m N M F ∧ Cm M F (NM.nmaskF t)
-  par : ∃ i, i < n ∧ ld32 C m (110595407872 + N <<< (2 : Nat)) = some (nw i) ∧ t.allLevelParamsDefined (nms A (ps i)) = true
+  par : ∃ i, i < n ∧ ld32 C m (118648471552 + N >>> (2 : Nat)) = some (nw i) ∧ t.allLevelParamsDefined (nms A (ps i)) = true
 
 /-- All nodes. -/
 def NdAll (C : Ctx) (m : W → W) (A : Atoms) (B : Nat) (env : Env) (ps : Nat → List W) (n : Nat) : Prop := ∀ N t, Den C m A B N t → NInf C m A env ps n N t
@@ -89,7 +89,7 @@ theorem NdAll.par {P : Nat} (h : NdAll C m A B env ps n) (hP : PsC C m ps n P) :
 theorem NdAll.ok (hA : DomAll C) (h : NdAll C m A B env ps n) : ∀ N t, Den C m A B N t → m (w1A N) &&& okB ≠ 0 → t.constsResolve env = true := fun N t hd hq => by
   obtain ⟨w, h1, o, h2, h3⟩ := (h N t hd).fl
   obtain ⟨_, _, _, _, r, -⟩ := hd.view
-  obtain ⟨-, a1, -⟩ := row_rd (C := C) m r.hi (dom_w1 hA r.lo r.hi).1
+  obtain ⟨-, a1, -⟩ := row_rd (C := C) m r.hi r.al (dom_w1 hA r.lo r.hi r.al).1
   have e := Option.some.inj (h1.symm.trans a1)
   refine h3 ?_
   have q : ¬ (m (w1A N)).toNat / 2 ^ 41 % 2 = 0 := fun c => hq ((and_okB _).2 c)

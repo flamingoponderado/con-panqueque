@@ -33,12 +33,12 @@ theorem piSort_len : ∀ {t : Expr} {n : Nat}, t.piSortTeleLen? = some n → n =
 /-- The loop of both functions. -/
 theorem piLoop_wp {w : W} {t : Expr} (h : Den C x.mem A B w t) {k : List W → PM σ SR} {Q : SR → St σ → Prop}
     (hk : ∀ w' t' (y : St σ) kd a b c, Sme x y → Row C y.mem B w' kd a b c → kd ≤ 13 → kd ≠ 6 → View A (Den C y.mem A B) w' a b c kd t' → (∀ n, t.piSortTeleLen? = some n → t'.piSortTeleLen? = some 0) → wp (k [nw (indPiTeleLen t), w']) Q X y) :
-    wp ((PM.while (fun x1 x2 => (ld8 C x2.mem (x1.getD 1 0 <<< (4 : Nat) + 12)).bind fun x => some (if x = 6 then 1 else 0))
-      (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 1 0 <<< (4 : Nat) + 4)) fun v => PM.pure (SR.norm ((x.set 0 (x.getD 0 0 + 1)).set 1 v))) [0, w]).seqS k) Q X x := by
+    wp ((PM.while (fun x1 x2 => (ld8 C x2.mem (x1.getD 1 0 + 12)).bind fun x => some (if x = 6 then 1 else 0))
+      (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 1 0 + 4)) fun v => PM.pure (SR.norm ((x.set 0 (x.getD 0 0 + 1)).set 1 v))) [0, w]).seqS k) Q X x := by
   refine wp_seqS (wp_while (fun vs y => ∃ j w' t', vs = [nw j, w'] ∧ Sme x y ∧ Den C y.mem A B w' t' ∧ j + indPiTeleLen t' = indPiTeleLen t ∧ (∀ n, t.piSortTeleLen? = some n → ∃ n', t'.piSortTeleLen? = some n')) ?_ ⟨0, w, t, rfl, .rfl' _, h, Nat.zero_add _, fun n e => ⟨n, e⟩⟩)
   rintro _ y ⟨j, w', t', rfl, sm, d, e, hs⟩
   obtain ⟨kd, a, b, c, r, k13, v⟩ := d.view
-  refine ⟨if nw kd = 6 then 1 else 0, by show (ld8 C y.mem (w' <<< (4 : Nat) + 12)).bind _ = _; rw [r.tg]; rfl, fun z => ?_, fun z => ?_⟩
+  refine ⟨if nw kd = 6 then 1 else 0, by show (ld8 C y.mem (w' + 12)).bind _ = _; rw [r.tg]; rfl, fun z => ?_, fun z => ?_⟩
   · have n6 : kd ≠ 6 := fun c => by rw [c] at z; exact absurd z (by decide)
     have z0 : indPiTeleLen t' = 0 := by cases v <;> first | rfl | exact absurd rfl n6
     have := hk w' t' y kd a b c sm r k13 n6 v fun n en => by
@@ -200,7 +200,7 @@ structure NmK (C : Ctx) (m : W → W) (nn : Nat) (K : Nat → Nat × Cmpt) (AN :
 variable {F : W → Prop} {s : St σ} {f : Nat → Name} {nm : Nat → Frontend.M Name} {ex : Nat → Frontend.M Expr}
 
 /-- **The called functions compute what the checks use.** -/
-theorem vdK_of (hA : DomAll C) (hX : ∀ s, X (ConPanqueque.Lift.nm [69, 114, 114]) 14 s) (N : NmK C s.mem nn K AN e f nm) (hF : ∀ q, F q → ¬ NmOwn q ∧ ¬ (2 ^ 35 ≤ q.toNat ∧ q.toNat < 2 ^ 36)) :
+theorem vdK_of (hA : DomAll C) (hX : ∀ s, X (ConPanqueque.Lift.nm [69, 114, 114]) 14 s) (N : NmK C s.mem nn K AN e f nm) (hF : ∀ q, F q → ¬ NmOwn q ∧ ¬ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 32)) :
     VdK C X F s (ExD C s.mem A B ex) (fun i => indPiTeleLen (ge ex i)) (fun i => (ge ex i).piSortTeleLen?) (recOf C s.mem nn K) := by
   have den : ∀ {i : Nat} {w : W} {x : St σ}, ExD C s.mem A B ex i w → FF F s x → Den C x.mem A B w (ge ex i) := fun ⟨t, d, e⟩ h => by
     unfold ge; rw [e]

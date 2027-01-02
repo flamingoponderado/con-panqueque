@@ -87,7 +87,7 @@ theorem FsR.run {env env' : Env} {M : Name → List Nat → V} {q : QCtx} {T : N
   obtain ⟨ty, v, a1, a2, a3, a4⟩ := NM.Blk.sortTest (s := s0) (fv := ts[j]) (idx := is) hi t1 fun a b => (t2 a b).imp id fun q => List.contains_iff_mem.2 q
   exact ⟨ts[j], ty, v, List.getElem?_eq_getElem hj, by rw [e]; exact a1, a2, a3, a4⟩
 
-theorem Kx.D.fvi {x : Kx V G g0 s} {N : W} {i : Nat} {T : Expr} (h : x.D N (.fvar i T)) : ld32 C s.mem (N <<< (4 : Nat)) = some (nw i) ∧ i < 2 ^ 32 := by
+theorem Kx.D.fvi {x : Kx V G g0 s} {N : W} {i : Nat} {T : Expr} (h : x.D N (.fvar i T)) : ld32 C s.mem N = some (nw i) ∧ i < 2 ^ 32 := by
   obtain ⟨_, a, b, c, r, -, v⟩ := Den.view h
   cases v with
   | fvar e g1 o1 h1 => exact ⟨e ▸ r.a, g1⟩

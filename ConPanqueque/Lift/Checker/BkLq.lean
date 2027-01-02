@@ -33,7 +33,7 @@ theorem Kx.leqSt (x : Kx V G g0 s) (hs : LeqSt C x.Q.fs.atoms s.mem s.ffi s') : 
   unfold TbW T64.Own tI2 at hq; dsimp only at hq; omega
 
 /-- A node with the tag of an application, a binder or a `let`. -/
-theorem Kx.kdOf (x : Kx V G g0 s) {N : W} {t : Expr} {k : Nat} (hd : x.D N t) (h : ld8 C s.mem (N <<< (4 : Nat) + 12) = some (nw k)) (hk : k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7) : tgE t = k ∧ ∃ F Y o, kdE t = some (F, Y, o) := by
+theorem Kx.kdOf (x : Kx V G g0 s) {N : W} {t : Expr} {k : Nat} (hd : x.D N t) (h : ld8 C s.mem (N + 12) = some (nw k)) (hk : k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7) : tgE t = k ∧ ∃ F Y o, kdE t = some (F, Y, o) := by
   obtain ⟨k', a, b, c, r, hk', v⟩ := Den.view hd
   obtain rfl : k' = k := nw_inj (by omega) (by omega) (Option.some.inj (r.tg.symm.trans h))
   cases v with
@@ -41,11 +41,11 @@ theorem Kx.kdOf (x : Kx V G g0 s) {N : W} {t : Expr} {k : Nat} (hd : x.D N t) (h
   | bvar | sort | const | lit | proj | fvar => omega
 
 /-- The note of a comparison. -/
-def LqN : Nt2 := fun D K v => ∃ (a b : W) (t u : Expr), K = a ||| (b - 2147483648) <<< (32 : Nat) ∧ a.toNat < 2 ^ 32 ∧ (b - 2147483648 : W).toNat < 2 ^ 28 ∧ D a t ∧ D b u ∧ (v = 1 ∨ v = 2 ∧ t.lvlEq u = true)
+def LqN : Nt2 := fun D K v => ∃ (a b : W) (t u : Expr), K = a ||| (b - 2147483648) <<< (32 : Nat) ∧ a.toNat < 2 ^ 32 ∧ (b - 2147483648 : W).toNat < 2 ^ 31 ∧ D a t ∧ D b u ∧ (v = 1 ∨ v = 2 ∧ t.lvlEq u = true)
 
 theorem LqN.mono : LqN.Mono := fun _ _ h _ _ ⟨a, b, t, u, h1, h2, h3, h4, h5, h6⟩ => ⟨a, b, t, u, h1, h2, h3, h _ _ h4, h _ _ h5, h6⟩
 
-theorem lqK {a c : W} (h : a.toNat < 2 ^ 32) (h' : c.toNat < 2 ^ 28) : (a ||| c <<< (32 : Nat) : W).toNat = 2 ^ 32 * c.toNat + a.toNat := by
+theorem lqK {a c : W} (h : a.toNat < 2 ^ 32) (h' : c.toNat < 2 ^ 31) : (a ||| c <<< (32 : Nat) : W).toNat = 2 ^ 32 * c.toNat + a.toNat := by
   have e1 : (c <<< (32 : Nat)).toNat = 2 ^ 32 * c.toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
   rw [BitVec.toNat_or, e1, Nat.or_comm, ← Nat.two_pow_add_eq_or_of_lt h]
 
@@ -84,7 +84,7 @@ theorem lvleqGo_wp : ∀ (n : Nat) {s : St σ} (x : Kx V G g0 s) {a b : W} {t u 
         (∀ s2 (y : Kx V G g0 s2), (∀ k, x.Le k NoW y) → y.top = x.top → y.Mm LqN → wp (κ [tg, a, b] 0)
           (fun r s3 => ∃ m, r = .norm [m, 0, a ||| (b - 2147483648) <<< (32 : Nat), tg, a, b] ∧ LqA t u m ∧ ∃ z : Kx V G g0 s3, (∀ k, x.Le k NoW z) ∧ z.top = x.top ∧ z.Mm LqN) X s2) →
         ∀ {A B : PM σ W}, wp (if tg = 2 then A else if tg = 3 then B else if tg < 4 then PM.pure 0 else ((if 8 ≤ tg then if tg ≠ 12 then PM.pure (SR.retv 0) else PM.pure (SR.norm [tg, a, b]) else PM.pure (SR.norm [tg, a, b])).seqS fun x =>
-          if x.getD 0 0 = 13 then PM.pure (SR.retv 0) else if 268435456 ≤ x.getD 2 0 - 2147483648 then PM.throw (nm [69, 114, 114]) 11 else
+          if x.getD 0 0 = 13 then PM.pure (SR.retv 0) else if 2147483648 ≤ x.getD 2 0 - 2147483648 then PM.throw (nm [69, 114, 114]) 11 else
           PM.popS List.tail ((Nm.l_tab_get C 68719482624 (x.getD 1 0 ||| (x.getD 2 0 - 2147483648) <<< (32 : Nat))).call (fun w => if w = 0 then PM.popS (fun vs => vs.tail.tail) ((κ x w).seqS fun x =>
             ((Nm.l_tab_put C 68719482624 (x.getD 2 0) (x.getD 0 0 + 1)).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x => PM.pure (SR.retv (x.getD 0 0))) else PM.pure (SR.retv (w - 1))) PM.throw)).retS)
           (x.LqP t u) X s := fun {tg κ} t2 t3 t1 t12 t13 hk A B => by
@@ -93,7 +93,7 @@ theorem lvleqGo_wp : ∀ (n : Nat) {s : St σ} (x : Kx V G g0 s) {a b : W} {t u 
       · refine wp_ite (fun q => wp_ite (fun q' => absurd (t12 q) q') fun _ => wp_pure ⟨rfl, rfl⟩) fun _ => wp_pure ⟨rfl, rfl⟩
       rintro _ s' ⟨rfl, rfl⟩
       refine wp_ite (fun q => absurd q t13) fun _ => wp_ite (fun _ => wp_throw (G.hE _ _)) fun hb => wp_popS ?_
-      have hb : (b - 2147483648 : W).toNat < 2 ^ 28 := Nat.lt_of_not_le fun q => hb (BitVec.le_def.2 q)
+      have hb : (b - 2147483648 : W).toNat < 2 ^ 31 := Nat.lt_of_not_le fun q => hb (BitVec.le_def.2 q)
       have lo : 2 ^ 31 ≤ a.toNat := by obtain ⟨_, _, _, _, r, -⟩ := Den.view hd; exact r.lo
       have K0 : (a ||| (b - 2147483648) <<< (32 : Nat) : W) ≠ 0 := fun e => by have := congrArg BitVec.toNat e; rw [lqK hN hb, show (0 : W).toNat = 0 from rfl] at this; omega
       refine x.callR ((hM.move LqN.mono (y := x.dec) x.le_dec fun _ _ => rfl).get K0) fun w s2 y y1 y2 y3 hw => ?_

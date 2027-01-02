@@ -64,25 +64,34 @@ fun pk_term_syn(vl, lpp, nlp) {
 // constant is stored: con-leche judges them in the pre-insertion environment `env` with the
 // constant replaced by its value, and its tests on `env2` look only at the new constant's own
 // name, level parameters and type, which are passed along.
+fun pk_first(c, ty, vl, ek, lpp, nlp) {
+  if CKIND(c) { return 0; }
+  var r = pn_nodup(lpp, nlp); if r == 0 { return 0; }
+  r = fe_loose(ty); if r { return 0; }
+  r = fe_loose(vl); if r { return 0; }
+  if ((NFLAGS(ty)) | (NFLAGS(vl))) & NF_FV { return 0; }
+  r = fe_within(ty, lpp, nlp); if r == 0 { return 0; }
+  r = fe_within(vl, lpp, nlp); if r == 0 { return 0; }
+  return nm_first(ty, vl, ek);
+}
+// a record that another process checks: its constant is installed
+fun pk_other(c, ty, vl, kind, lpp, nlp, rank, flags) {
+  var ck = kind; var cv = 0;
+  if kind == K_OPAQUE { ck = K_AX; }
+  if kind == K_DEFN { cv = vl; }
+  fe_inst(c, ck, flags, ty, cv, lpp, nlp);
+  var co = c_row(c); st co + 56, rank;
+  return 0;
+}
 fun pk_value(c, ty, vl, kind, lpp, nlp, rank, flags) {
-  // the pool: another process checks this record (50_fe_0defs.pk); its constant is installed
-  if (ld64 RK_OTHER) != 0 { if (FE_WATCH(c)) == 0 {
-    var ck = kind; var cv = 0;
-    if kind == K_OPAQUE { ck = K_AX; }
-    if kind == K_DEFN { cv = vl; }
-    fe_inst(c, ck, flags, ty, cv, lpp, nlp);
-    var co = c_row(c); st co + 56, rank;
-    // (the resolve flags of its nodes are not set here: the next sweep starts behind them, and
-    // fe_deps_ok walks what it meets unflagged)
-    { var up = ty; if vl >+ up { up = vl; } if up >=+ (ld64 FE_OKSW) { st FE_OKSW, up + 1; } };
-    return 0;
-  } }
+  // the pool: another process checks this record (50_fe_0defs.pk)
+  if (ld64 RK_OTHER) != 0 { if (FE_WATCH(c)) == 0 { pk_other(c, ty, vl, kind, lpp, nlp, rank, flags); return 0; } }
   var gate = pk_names(c, kind);
-  // (the resolve flags of the record's nodes in one pass: fe/3rec.pkt fe_ok_sweep)
-  if vl >+ ty { fe_ok_sweep(vl); } else { fe_ok_sweep(ty); }
+  var ek0 = kind; if kind == K_OPAQUE { ek0 = K_AX; }
+  var ek = ek0;
+  var first = pk_first(c, ty, vl, ek0, lpp, nlp);
+  if first == 0 {
   pk_const_syn(c, ty, lpp, nlp);
-  var ek = kind;
-  if kind == K_OPAQUE { ek = K_AX; }
   var pend = pk_term_syn(vl, lpp, nlp);
   if pend {
     // the type's judgement precedes the value's tests
@@ -90,7 +99,8 @@ fun pk_value(c, ty, vl, kind, lpp, nlp, rank, flags) {
     if kind == K_THM { var z = lv_eq(u, 0); if z == 0 { throw Err E_NOT_PROP; } }
     throw Err pend;
   }
-  nm_check(E_MISMATCH, ty, vl, ek);
+  nm_check0(E_MISMATCH, ty, vl, ek);
+  }
   if gate {
     st G_PG_IN, 1;
     if gate == 5 { pg_reduce(c, ty, vl, lpp, nlp); } else { pg_defn_gates(gate, c, ty, vl, nlp); }

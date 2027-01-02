@@ -37,29 +37,31 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
   {hD : DomL C} {hX : ∀ s, X (nm [69, 114, 114]) 11 s} {T : RestSvc σ (lvlSvc hctx hD hX slot S).A} {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs : State}
   {Sx : Nat → NM.L2.Steps} {N v0 : Nat}
 
-theorem NRow.agree {m m' : W → W} {n : W} {r : NRec} (h : NRow C m I nn n r) (hn : n.toNat < 2 ^ 32) (hm : ∀ q : W, q.toNat < 2 ^ 36 → m' q = m q) : NRow C m' I nn n r := by
-  have a0 : (n <<< (4 : Nat)).toNat = 16 * n.toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
-  have ak : ∀ k : W, k.toNat < 16 → (n <<< (4 : Nat) + k).toNat = 16 * n.toNat + k.toNat := fun k hk => by rw [BitVec.toNat_add, a0]; omega
-  have e0 : ld32 C m' (n <<< (4 : Nat)) = ld32 C m (n <<< (4 : Nat)) := Memo.ld32_congr (by omega) (hm _ (by have := Memo.align8_toNat (n <<< (4 : Nat)); omega))
-  have e4 : ld32 C m' (n <<< (4 : Nat) + 4) = ld32 C m (n <<< (4 : Nat) + 4) := by
+theorem EPre.al16 (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {n : Nat} (hn : n < nn) : (I.N n).toNat % 16 = 0 := by
+  obtain ⟨cells, hp, -⟩ := h.far; exact hp.evm.nod.al n hn
+
+theorem NRow.agree {m m' : W → W} {n : W} {r : NRec} (h : NRow C m I nn n r) (hn : n.toNat < 2 ^ 32) (h16 : n.toNat % 16 = 0) (hm : ∀ q : W, q.toNat < 2 ^ 36 → m' q = m q) : NRow C m' I nn n r := by
+  have ak : ∀ k : W, k.toNat < 16 → (n + k).toNat = n.toNat + k.toNat := fun k hk => by rw [BitVec.toNat_add]; omega
+  have e0 : ld32 C m' (n) = ld32 C m (n) := Memo.ld32_congr (by omega) (hm _ (by have := Memo.align8_toNat (n); omega))
+  have e4 : ld32 C m' (n + 4) = ld32 C m (n + 4) := by
     have := ak 4 (by decide); have f : (4 : W).toNat = 4 := rfl
-    exact Memo.ld32_congr (by omega) (hm _ (by have := Memo.align8_toNat (n <<< (4 : Nat) + 4); omega))
-  have e8 : ld32 C m' (n <<< (4 : Nat) + 8) = ld32 C m (n <<< (4 : Nat) + 8) := by
+    exact Memo.ld32_congr (by omega) (hm _ (by have := Memo.align8_toNat (n + 4); omega))
+  have e8 : ld32 C m' (n + 8) = ld32 C m (n + 8) := by
     have := ak 8 (by decide); have f : (8 : W).toNat = 8 := rfl
-    exact Memo.ld32_congr (by omega) (hm _ (by have := Memo.align8_toNat (n <<< (4 : Nat) + 8); omega))
-  have e12 : ld8 C m' (n <<< (4 : Nat) + 12) = ld8 C m (n <<< (4 : Nat) + 12) := by
+    exact Memo.ld32_congr (by omega) (hm _ (by have := Memo.align8_toNat (n + 8); omega))
+  have e12 : ld8 C m' (n + 12) = ld8 C m (n + 12) := by
     have := ak 12 (by decide); have f : (12 : W).toNat = 12 := rfl
-    exact ld8_congr (hm _ (by have := Memo.align8_toNat (n <<< (4 : Nat) + 12); omega))
+    exact ld8_congr (hm _ (by have := Memo.align8_toNat (n + 12); omega))
   cases r <;> simp only [NRow] at h ⊢ <;> simp only [e0, e4, e8, e12] <;> exact h
 
 /-- **The words of a node**, with its kind as the tests see it. -/
 theorem node_kind (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {a : Nat} (ha : a < fs.nodes.size) {m : W → W} (hm : ∀ q : W, q.toNat < 2 ^ 37 → m q = s.mem q) :
-    ∃ t r, ld8 C m (I.N a <<< (4 : Nat) + 12) = some t ∧ RowIs fs.nodes a r ∧ NRow C m I nn (I.N a) r ∧ (∀ m ∈ r.kids, m < a) ∧ absN fs.atoms fs.nodes a = absNRow fs.atoms (absN fs.atoms fs.nodes) r ∧
+    ∃ t r, ld8 C m (I.N a + 12) = some t ∧ RowIs fs.nodes a r ∧ NRow C m I nn (I.N a) r ∧ (∀ m ∈ r.kids, m < a) ∧ absN fs.atoms fs.nodes a = absNRow fs.atoms (absN fs.atoms fs.nodes) r ∧
       (t = 4 ↔ ∃ f x hd, r = .app f x hd) ∧ (t = 1 ↔ ∃ i, r = .bvar i) ∧ (t = 5 ↔ ∃ ty b, r = .lam ty b) := by
   obtain ⟨r, h1, h2, h3, h4⟩ : ∃ r, NRow C m I nn (I.N a) r ∧ absN fs.atoms fs.nodes a = absNRow fs.atoms (absN fs.atoms fs.nodes) r ∧ (∀ m ∈ r.kids, m < a) ∧ RowIs fs.nodes a r := by
     obtain ⟨r, h1, h2, h3, -, h4⟩ := h.nodeR ha
-    exact ⟨r, h1.agree (h.N32 (by rw [← h.nsz.1]; exact ha)) fun q hq => hm q (by omega), h2, h3, h4⟩
-  have key : ∃ t, ld8 C m (I.N a <<< (4 : Nat) + 12) = some t ∧ (t = 4 ↔ ∃ f x hd, r = .app f x hd) ∧ (t = 1 ↔ ∃ i, r = .bvar i) ∧ (t = 5 ↔ ∃ ty b, r = .lam ty b) := by
+    exact ⟨r, h1.agree (h.N32 (by rw [← h.nsz.1]; exact ha)) (h.al16 (by rw [← h.nsz.1]; exact ha)) fun q hq => hm q (by omega), h2, h3, h4⟩
+  have key : ∃ t, ld8 C m (I.N a + 12) = some t ∧ (t = 4 ↔ ∃ f x hd, r = .app f x hd) ∧ (t = 1 ↔ ∃ i, r = .bvar i) ∧ (t = 5 ↔ ∃ ty b, r = .lam ty b) := by
     cases r <;> simp only [NRow] at h1
     case lit k x =>
       have e : (nw (k + 6)).toNat = k + 6 := nw_toNat (by omega)
@@ -100,7 +102,7 @@ theorem branch_wp {s0 : St σ} (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s0
       ⟨rfl, rfl, body, [], rfl, .nil _, hbs⟩
     rintro ys s1 ⟨e1, e2, h1, as, rfl, hS, hh⟩
     obtain ⟨t, r, t1, hri, hrw, hkd, -, t4, -⟩ := node_kind h hh hm0
-    refine ⟨if t = 4 then 1 else 0, by show (ld8 C s1.mem (I.N h1 <<< (4 : Nat) + 12)).bind _ = _; rw [e1, t1]; rfl, fun _ => ⟨e1, e2, h1, as, rfl, hS, hh⟩, fun q => ?_⟩
+    refine ⟨if t = 4 then 1 else 0, by show (ld8 C s1.mem (I.N h1 + 12)).bind _ = _; rw [e1, t1]; rfl, fun _ => ⟨e1, e2, h1, as, rfl, hS, hh⟩, fun q => ?_⟩
     have q : t = 4 := Classical.byContradiction fun c => q (ite_eq_right c)
     obtain ⟨f, x, hd, rfl⟩ := t4.mp q
     obtain ⟨-, w1, -⟩ := hrw
@@ -125,7 +127,7 @@ theorem branch_wp {s0 : St σ} (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s0
     rw [List.drop_eq_getElem_cons hi] at q; exact q.uncons
   obtain ⟨nr, hnr⟩ : ∃ nr, as.length = nr + nf := ⟨as.length - nf, by omega⟩
   -- a step to the function part
-  have step : ∀ {b1 i : Nat}, b1 < fs.nodes.size → Spn fs.nodes b1 h1 (as.drop i) → (hi : i < as.length) → ∃ f, ld32 C s.mem (I.N b1 <<< (4 : Nat)) = some (I.N f) ∧ ld32 C s.mem (I.N b1 <<< (4 : Nat) + 4) = some (I.N as[i]) ∧
+  have step : ∀ {b1 i : Nat}, b1 < fs.nodes.size → Spn fs.nodes b1 h1 (as.drop i) → (hi : i < as.length) → ∃ f, ld32 C s.mem (I.N b1) = some (I.N f) ∧ ld32 C s.mem (I.N b1 + 4) = some (I.N as[i]) ∧
       as[i] < fs.nodes.size ∧ f < fs.nodes.size ∧ Spn fs.nodes f h1 (as.drop (i + 1)) := fun {b1 i} hb1 q hi => by
     obtain ⟨f, hh', g1, g2⟩ := hdrop q hi
     obtain ⟨t, r, -, hri, hrw, hkd, -⟩ := node_kind h hb1 hm0

@@ -140,7 +140,7 @@ theorem pa_value_wp (hA : DomAll C) (hI : ∀ s, X (nm [69, 114, 114]) 1 s) {D :
   have hn64 : (nw n).toNat = n := nw64 (by omega)
   refine wp_ev (a := nw n) ((congrArg (ld32 C s.mem) (ad _ 8)).trans b2) (wp_ite (fun _ => wp_throw (hI _)) fun c3 => ?_)
   have n440 : n < 440 := by rw [BitVec.le_def, hn64, show (440 : W).toNat = 440 from rfl] at c3; omega
-  obtain ⟨c0, hr, hc⟩ : ∃ c0 : Nat, (∃ tag, ld8 C s.mem (vl <<< (4 : Nat) + 12) = some (nw tag) ∧ tag ≤ 13 ∧ (tag = 3 → c0 < 2 ^ 27 ∧ ld32 C s.mem (vl <<< (4 : Nat)) = some (nw c0))) ∧ True := by
+  obtain ⟨c0, hr, hc⟩ : ∃ c0 : Nat, (∃ tag, ld8 C s.mem (vl + 12) = some (nw tag) ∧ tag ≤ 13 ∧ (tag = 3 → c0 < 2 ^ 27 ∧ ld32 C s.mem (vl) = some (nw c0))) ∧ True := by
     cases d2 with
     | const r h1 _ _ => exact ⟨_, ⟨3, r.tg, by decide, fun _ => ⟨h1, r.a⟩⟩, trivial⟩
     | bvar r => exact ⟨0, ⟨_, r.tg, by decide, fun x => absurd x (by decide)⟩, trivial⟩

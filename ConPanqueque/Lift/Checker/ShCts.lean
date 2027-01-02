@@ -40,7 +40,7 @@ structure Old (C : Ctx) (S : SPar) (Lp : Nat → Nat) (Rl : Nat → W) (nn : Nat
   wm : WmN m0
 
 /-- The words read here are none of those that change. -/
-theorem nwm {q : W} (h : (94489280512 ≤ q.toNat ∧ q.toNat < 105226698752) ∨ (68719476784 ≤ q.toNat ∧ q.toNat < 68719477760) ∨ (8589934592 ≤ q.toNat ∧ q.toNat < 9126805504) ∨ (34359738368 ≤ q.toNat ∧ q.toNat < 36507222016)) : ¬ Wm q := fun c => by
+theorem nwm {q : W} (h : (94489280512 ≤ q.toNat ∧ q.toNat < 105226698752) ∨ (68719476784 ≤ q.toNat ∧ q.toNat < 68719477760) ∨ (1073741824 ≤ q.toNat ∧ q.toNat < 1543503872) ∨ (2147483648 ≤ q.toNat ∧ q.toNat < 4026531840)) : ¬ Wm q := fun c => by
   rcases c with c | c | c | c
   · have := c.num; omega
   · have := c.num
@@ -296,8 +296,8 @@ theorem lvls_ln {A : Atoms} {l : Nat} (hr : Reps C m A) (h : l < A.nls) : ld32 C
   rw [el]; exact ⟨hrow.w4, by omega⟩
 
 /-- The rows of the permanent terms are as they were. -/
-theorem Old.rowS (i : Inv (pq C S m0 A0 env B D0) m g) {n : Nat} (h : n < N1) (h0 : N0 < n) : m (nw (16 * n)) = m0 (nw (16 * n)) ∧ m (nw (16 * n + 8)) = m0 (nw (16 * n + 8)) := by
-  have n1 : N1 = 2281701376 := rfl
+theorem Old.rowS (i : Inv (pq C S m0 A0 env B D0) m g) {n : Nat} (h : n < N1) (h0 : N0 < n) (h16 : n % 16 = 0) : m (nw n) = m0 (nw n) ∧ m (nw (n + 8)) = m0 (nw (n + 8)) := by
+  have n1 : N1 = 4026531840 := rfl
   have n0 : N0 = 2147483648 := rfl
   exact ⟨i.old.same _ (nwm (.inr (.inr (.inr (by rw [nw64 (by omega)]; omega))))), i.old.same _ (nwm (.inr (.inr (.inr (by rw [nw64 (by omega)]; omega)))))⟩
 
@@ -322,11 +322,11 @@ theorem Old.perm0 (h : Old C S Lp Rl nn I ns ct cfg φ0 m0 A0 env B D0) (i : Inv
       obtain ⟨e', he⟩ := Option.ne_none_iff_exists'.1 hh
       have := i.perm _ _ he
       rw [hd] at this; rw [he, this]
-    rcases h.perm.all n hb.1 hb.2 with q | ⟨a, b, c, t, fl, rg, w, q⟩
+    rcases h.perm.all n hb.1 hb.2 (i.rows.al.1 n e hd) with q | ⟨a, b, c, t, fl, rg, w, q⟩
     · exact q
     exfalso
     obtain ⟨a', b', c', t', fl', rg', w', r, -⟩ := i.rows.row n e hd
-    obtain ⟨s1, s2⟩ := Old.rowS i hn hb.1
+    obtain ⟨s1, s2⟩ := Old.rowS i hn hb.1 (i.rows.al.1 n e hd)
     obtain ⟨rfl, rfl, rfl, rfl⟩ := rw_uniq (w.congr s1 s2) w'
     have no : ∀ {k : Nat} {E : Expr}, g.D k = some E → k < n → D0 k ≠ none := fun h1 h2 h3 => by
       rw [ih _ h2 _ (by omega) h1] at h3; exact nomatch h3
@@ -355,13 +355,14 @@ theorem Old.perm0 (h : Old C S Lp Rl nn I ns ct cfg φ0 m0 A0 env B D0) (i : Inv
     | _ => omega
 
 /-- **The first bit of a mask.** -/
-theorem Old.m1 (h : Old C S Lp Rl nn I ns ct cfg φ0 m0 A0 env B D0) (i : Inv (pq C S m0 A0 env B D0) m g) {n : Nat} {t : Expr} (hn : n < N1) (hd : g.D n = some t) : ∃ w, ld32 C m (nw n <<< (2 : Nat)) = some w ∧ (w &&& 1 = 0 → t.hasLooseBVarB 0 = false) := by
+theorem Old.m1 (h : Old C S Lp Rl nn I ns ct cfg φ0 m0 A0 env B D0) (i : Inv (pq C S m0 A0 env B D0) m g) {n : Nat} {t : Expr} (hn : n < N1) (hd : g.D n = some t) : ∃ w, ld32 C m (nw n >>> (2 : Nat) + 536870912) = some w ∧ (w &&& 1 = 0 → t.hasLooseBVarB 0 = false) := by
   have d0 := h.perm0 i n t hn hd
   have hb := h.perm.rng n t d0
   obtain ⟨M, F, ⟨-, -, w, w1, w2⟩, hM⟩ := h.mask n t d0
-  have n1 : N1 = 2281701376 := rfl
+  have n1 : N1 = 4026531840 := rfl
   have n0 : N0 = 2147483648 := rfl
-  have ea : (nw n <<< (2 : Nat) : W).toNat = 4 * n := by rw [BitVec.toNat_shiftLeft, nw64 (by omega), Nat.shiftLeft_eq]; omega
+  have h16 := (h.perm.al.1 n t d0)
+  have ea : (nw n >>> (2 : Nat) + 536870912 : W).toNat = n / 4 + 536870912 := by rw [(node_addr (by rw [nw64 (by omega)]; omega)).1, nw64 (by omega)]
   refine ⟨w, (Memo.ld32_congr (by omega) (i.old.same _ (nwm (.inr (.inr (.inl (by rw [align8_toNat]; omega))))))).trans w1, fun h0 => ?_⟩
   have key : (Nd.ow M).keep 0 = false → t.hasLooseBVarB 0 = false := fun h => by
     rw [Expr.hasLooseBVarB_eq]
@@ -448,10 +449,13 @@ theorem cts (h : Old C S Lp Rl nn I ns ct cfg φ0 m0 A0 env B D0) : Cts σ (pq C
     have f := Old.cell i (by decide) h.cf.fls.1
     obtain ⟨w, w1, w2, -⟩ := h.ctRow i t.2
     obtain ⟨v, v1, v2, -⟩ := h.ctRow i f.2
-    have ok : ∀ w, Nx (pq C S m0 A0 env B D0) s g (fun _ _ => True) w s := fun w => nx_same i rfl trivial
+    have sm : ∀ {c : Nat} {n : Name}, A0.name c = n → nw (ct c).kind ≠ 0 → (env.find? n).isSome = true := fun {c n} e q => by
+      obtain ⟨ci, e'⟩ := kind_none (o := env.find? (A0.name c)) fun c0 => q (by rw [h.ok.kind c, c0]; rfl)
+      rw [← e, e']; rfl
+    have ok : Nx (pq C S m0 A0 env B D0) s g (fun _ w => w ≠ 0 → (env.find? boolTrueName).isSome = true ∧ (env.find? boolFalseName).isSome = true) 0 s := nx_same i rfl fun c => absurd rfl c
     dsimp only [Nm.l_nat_bool_ok, Nm.s_nat_bool_ok]
-    refine wp_ev t.1 (wp_ite (fun _ => wp_pure (ok _)) fun _ => wp_ev w1 (wp_ev w2 (wp_ite (fun _ => wp_pure (ok _)) fun _ => ?_)))
-    exact wp_ev f.1 (wp_ite (fun _ => wp_pure (ok _)) fun _ => wp_ev v1 (wp_ev v2 (wp_ite (fun _ => wp_pure (ok _)) fun _ => wp_pure (ok _))))
+    refine wp_ev t.1 (wp_ite (fun _ => wp_pure ok) fun _ => wp_ev w1 (wp_ev w2 (wp_ite (fun _ => wp_pure ok) fun q1 => ?_)))
+    exact wp_ev f.1 (wp_ite (fun _ => wp_pure ok) fun _ => wp_ev v1 (wp_ev v2 (wp_ite (fun _ => wp_pure ok) fun q2 => wp_pure (nx_same i rfl fun _ => ⟨sm h.cf.tru.2.1 q1, sm h.cf.fls.2.1 q2⟩))))
   st := fun X s g hY i hφ => by
     obtain ⟨c, c1, c2⟩ := h.lcell i (p := 68719477400) (N := stringName) (by simp [litCells]) (by decide) (by decide)
     obtain ⟨d, d1, d2⟩ := h.lcell i (p := 68719477408) (N := stringOfByteArrayName) (by simp [litCells]) (by decide) (by decide)
@@ -474,7 +478,7 @@ theorem cts (h : Old C S Lp Rl nn I ns ct cfg φ0 m0 A0 env B D0) : Cts σ (pq C
     have rn : (149253259296 : W).toNat = 149253259296 := rfl
     have a1 : ∀ q : W, LvA q → s'.mem q = s.mem q := fun q hq => h5 q fun c => by have := hq.num; rw [c, rn] at this; omega
     have a2 : ∀ q : W, LeqOwn q → s'.mem q = s.mem q := fun q hq => h5 q fun c => by have := hq.num; rw [c, rn] at this; omega
-    have a3 : ∀ k, OwnK k ∨ (34359738368 ≤ k ∧ k < 36507222016) → s'.mem (nw k) = s.mem (nw k) := fun k hk => h5 _ fun c => by
+    have a3 : ∀ k, OwnK k ∨ (2147483648 ≤ k ∧ k < 4026531840) → s'.mem (nw k) = s.mem (nw k) := fun k hk => h5 _ fun c => by
       have := congrArg BitVec.toNat c
       rw [nw64 (by unfold OwnK at hk; omega), rn] at this; unfold OwnK at hk; omega
     have L : Lvs C S m0 A0 s'.mem g.A := ⟨i.old.ext, ⟨i.old.rep.1.frame h.hA.domL a1, fun p ps q => (i.old.rep.2.1 p ps q).frame i.old.rep.1.n26 (.refl _) fun q hq => a1 q (.inr (.inl hq.ls)),

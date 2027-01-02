@@ -43,14 +43,14 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {R : RdC σ C X} {S : Sm} 
   {NE NL : Nat} {et : IdTable Expr} {lt : IdTable Level} {Q : W → St σ → Prop}
 
 /-- What a new list of names and other words leave of the terms. -/
-theorem den_more {A A' : Atoms} {m m' : W → W} (hx : A.Ext A') (mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → m' q = m q) : ∀ w e, Den C m A B w e → Den C m' A' B w e := fun _ _ hd =>
+theorem den_more {A A' : Atoms} {m m' : W → W} (hx : A.Ext A') (mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 2 ^ 32 → m' q = m q) : ∀ w e, Den C m A B w e → Den C m' A' B w e := fun _ _ hd =>
   (Nd.den_mem mn hd).keep hx (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩
 
 /-- **Between two texts, other words change.** -/
 theorem Bs.frame (h : Bs R S s slot B P nn ty I fs NE NL et lt) (hφ : SameF s.ffi s'.ffi) (o : ∀ q, ¬ StW q → s'.mem q = s.mem q)
     (o2 : ∀ q : W, (108447924224 ≤ q.toNat ∧ q.toNat < 114890375168) ∨ q.toNat = 68719483136 ∨ q.toNat = 68719483152 → s'.mem q = s.mem q) :
     Bs R S s' slot B { P with fe := s'.mem } nn ty I fs NE NL et lt := by
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => o q fun x => by unfold StW RkW at x; omega
+  have mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 2 ^ 32 → s'.mem q = s.mem q := fun q q1 q2 => o q fun x => by unfold StW RkW at x; omega
   have k1 : (68719483136 : W).toNat = 68719483136 := rfl
   have k3 : (68719483152 : W).toNat = 68719483152 := rfl
   obtain ⟨A, e, hM⟩ := h.tab

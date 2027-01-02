@@ -129,8 +129,8 @@ theorem stuck_wp (H : McE C X hctx hD hX slot S Lp Rl T nn) (h : MPre (lvlSvc hc
   refine ⟨if y >>> (30 : Nat) = 1 then 1 else 0, rfl, fun q => ?_, fun q => ?_⟩
   · have q : ¬ (y >>> (30 : Nat) = 1) := fun c => by simp only [c, ↓reduceIte] at q; exact absurd q (by decide)
     refine wp_ite (fun _ => wp_pure ⟨rfl, rfl⟩) fun q2 => ?_
-    have q2 : ¬ (268435456 : W).toNat ≤ y.toNat := q2
-    rw [show (268435456 : W).toNat = 2 ^ 28 from rfl] at q2
+    have q2 : ¬ (402653184 : W).toNat ≤ y.toNat := q2
+    rw [show (402653184 : W).toNat = 402653184 from rfl] at q2
     cases hy with
     | lit h1 h2 => omega
     | cell hi hx => have := cref_toNat (i := _) (Nat.lt_trans hi (by decide)); rw [← hx] at this; omega

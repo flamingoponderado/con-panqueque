@@ -68,7 +68,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
 
 /-- The reads of a λ. -/
 theorem EPre.lamRd {ops : AtomOps} {L : LvlSvc σ C ops X} {T : RestSvc σ L.A} (h : EPre L T nn ty b s I fs) {n d e : Nat} (hn : n < nn) (hr : nodeRow fs n = some (.lam d e)) :
-    ld32 C s.mem (I.N n <<< (4 : Nat)) = some (I.N d) ∧ ld32 C s.mem (I.N n <<< (4 : Nat) + 4) = some (I.N e) ∧ d < nn ∧ e < nn := by
+    ld32 C s.mem (I.N n) = some (I.N d) ∧ ld32 C s.mem (I.N n + 4) = some (I.N e) ∧ d < nn ∧ e < nn := by
   obtain ⟨r, t, h1, h2, -⟩ := h.ntag hn
   cases hr.symm.trans h1
   exact h2.2

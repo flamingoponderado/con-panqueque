@@ -46,7 +46,7 @@ variable {C : Ctx} {ops : AtomOps} {X : MlS → W → St σ → Prop} {L : LvlSv
 /-- **The arguments of a spine** in the pool. -/
 theorem EPre.args (h : EPre L T nn ty b s I fs) {v hd : Nat} {as : List Nat} (v0 : 0 < v) (hv : fs.vals[v]? = some (.app hd as)) :
     ∃ w w', ld32 C s.mem (I.V v <<< (5 : Nat)) = some w ∧ ld32 C s.mem (I.V v <<< (5 : Nat) + 20) = some w' ∧ w' >>> (16 : Nat) = BitVec.ofNat 64 as.length ∧
-      ArgsAt C s.mem (w <<< (2 : Nat)) (as.map I.V) ∧ 2 ^ 30 ≤ (w <<< (2 : Nat)).toNat ∧ (w <<< (2 : Nat)).toNat + 4 * as.length ≤ 2 ^ 31 := by
+      ArgsAt C s.mem (w <<< (2 : Nat)) (as.map I.V) ∧ 6442450944 ≤ (w <<< (2 : Nat)).toNat ∧ (w <<< (2 : Nat)).toNat + 4 * as.length ≤ 7516192768 := by
   obtain ⟨cells, h1, -⟩ := h.far
   obtain ⟨S, F, hM⟩ := h1.evm.mach
   have hsp1 := hM.st.val.sp1
@@ -97,7 +97,7 @@ theorem argsAt_take {m : W → W} {p : W} {l : List W} (h : ArgsAt C m p l) (i :
   · exact nomatch hj
 
 theorem ERes_unpin_wp {sp : Nat} {pl : W → W} {k : PM σ SR} {P : W → Nat → NM.L2.State → IdMap → Prop} (hs : ty.sp ≤ sp)
-    (hp : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * ty.sp → pl a = ty.pool a)
+    (hp : ∀ a : W, a.toNat % 4 = 0 → 6442450944 ≤ a.toNat → a.toNat < 4 * ty.sp → pl a = ty.pool a)
     (h : wp k (retQ fun x s' => ERes L T nn (ty.pin sp pl) b s.mem s.ffi I fs (P x) s') X s) :
     wp k (retQ fun x s' => ERes L T nn ty b s.mem s.ffi I fs (P x) s') X s :=
   h.imp (fun r s' hr => match r, hr with
@@ -154,7 +154,7 @@ theorem iota_end_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN 
   generalize hs1e : ({ s with mem := upd1 s.mem GSS b' } : St σ) = s1 at hm1
   have em1 : s1.mem = upd1 s.mem GSS b' := by rw [← hs1e]
   have eN1 : s1.clock ≤ N := by rw [← hs1e]; exact hN
-  have gsame : ∀ a : W, a.toNat % 4 = 0 → a.toNat < 2 ^ 31 → ld32 C s1.mem a = ld32 C s.mem a := fun a a1 a2 => by
+  have gsame : ∀ a : W, a.toNat % 4 = 0 → a.toNat < 7516192768 → ld32 C s1.mem a = ld32 C s.mem a := fun a a1 a2 => by
     have q := align8_toNat a
     rw [em1]; exact ld32_congr a1 (upd1_ne _ _ (ne_of_toNat (by omega)))
   have hdom : ∀ j, j < rp + nf → C.dom (align8 (slot4 b j)) = true := fun j hj => by
@@ -181,7 +181,7 @@ theorem iota_end_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN 
   have hm2 := hm1.copied hV hc2' hf2 hb (by omega)
   -- the major's arguments
   obtain ⟨wm, k1, k2⟩ : ∃ wm, ld32 C s2.mem (I.V major <<< (5 : Nat)) = some wm ∧ (margs = [] ∨ (ArgsAt C s2.mem (wm <<< (2 : Nat)) (margs.map I.V) ∧
-      (wm <<< (2 : Nat)).toNat + 4 * margs.length ≤ 2 ^ 31)) := by
+      (wm <<< (2 : Nat)).toNat + 4 * margs.length ≤ 7516192768)) := by
     rcases hma with q | ⟨rfl, c', ls', q⟩
     · obtain ⟨wm, -, y1, -, -, y2, -, y3⟩ := hm2.pre.args hmj.1 q
       exact ⟨wm, y1, .inr ⟨y2, y3⟩⟩

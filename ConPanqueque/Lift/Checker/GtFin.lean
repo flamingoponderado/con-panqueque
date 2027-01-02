@@ -62,10 +62,10 @@ end
 /-- The end of `pk_value`; the locals: the answer of the tests, the engine's kind, the gate, `c`, `ty`, `vl`, the kind, the names and their number, the rank, the flags. -/
 noncomputable def gtTl (C : Ctx) (x : List W) : PM σ SR :=
   PM.popS List.tail
-    ((if x.getD 6 0 = 2 then PM.pure (SR.norm (x.getD 5 0 :: x)) else PM.pure (SR.norm (0 :: x))).seqS fun x =>
-      ((Nm.l_fe_inst C (x.getD 4 0) (x.getD 2 0) (x.getD 11 0) (x.getD 5 0) (x.getD 0 0) (x.getD 8 0) (x.getD 9 0)).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
-        ((Nm.l_c_row C (x.getD 4 0)).call (fun w => PM.upd (fun x_1 => st64 C x_1 (w + 56) (x.getD 10 0)) (PM.pure (SR.norm x))) PM.throw).seqS fun x =>
-          (if x.getD 3 0 = 0 then PM.pure (SR.norm x) else (Nm.l_fe_lits_upd C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun _ => PM.pure (SR.retv 0))
+    ((if x.getD 7 0 = 2 then PM.pure (SR.norm (x.getD 6 0 :: x)) else PM.pure (SR.norm (0 :: x))).seqS fun x =>
+      ((Nm.l_fe_inst C (x.getD 5 0) (x.getD 2 0) (x.getD 12 0) (x.getD 6 0) (x.getD 0 0) (x.getD 9 0) (x.getD 10 0)).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
+        ((Nm.l_c_row C (x.getD 5 0)).call (fun w => PM.upd (fun x_1 => st64 C x_1 (w + 56) (x.getD 11 0)) (PM.pure (SR.norm x))) PM.throw).seqS fun x =>
+          (if x.getD 4 0 = 0 then PM.pure (SR.norm x) else (Nm.l_fe_lits_upd C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun _ => PM.pure (SR.retv 0))
 
 section
 variable {C : Ctx} {X : MlS → W → St σ → Prop}
@@ -81,17 +81,17 @@ theorem gtTl_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : FInv hctx hA hX s
     (hd : ∀ cv value hint, ci = .defnInfo cv value hint → NR fs vn value ∧ rank = hintRank hint ∧ reg = hintReg hint)
     (hQ : ∀ s' S' Lp' fs', SameF s.ffi s'.ffi → (∀ q, ¬ InW q → ¬ LlOwn q → ¬ (68719476792 ≤ q.toNat ∧ q.toNat < 68719476816) → s'.mem q = s.mem q) → FInv hctx hA hX slot cmp B nnm (env.consC ci) S' Lp' Rl nn ty b s' I fs' g l c0 →
       fs'.nodes = fs.nodes → fs'.atoms.name = fs.atoms.name → (∀ p ps, S p ps → S' p ps) → (∀ n, n < nn → absN fs'.atoms fs.nodes n = absN fs.atoms fs.nodes n) → Q (.retv 0) s') :
-    wp (gtTl C [w, ek, gt, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl]) Q X s := by
+    wp (gtTl C [w, ek, ek, gt, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl]) Q X s := by
   have kd4 : 0 < kindOf (some ci) ∧ kindOf (some ci) < 4 := by
     cases ci <;> first | exact (hpl : False).elim | exact ⟨by simp [kindOf], by simp [kindOf]⟩
   obtain ⟨cells8, hp8, -⟩ := h.pre.far
   have hB := h.bN
   have hh8 : ∀ n, n < nn → (I.N n).toNat < 2 ^ 32 := fun n q => by have := h.hi n q; omega
   unfold gtTl
-  refine wp_popS (wp_seqI (fun vs s' => vs = [if kd = 2 then I.N vn else 0, w, ek, gt, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ s' = s)
+  refine wp_popS (wp_seqI (fun vs s' => vs = [if kd = 2 then I.N vn else 0, w, ek, ek, gt, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ s' = s)
     (wp_ite (fun q => wp_pure ⟨by rw [ite_eq_left (show kd = 2 from q)]; rfl, rfl⟩) fun q => wp_pure ⟨by rw [ite_eq_right (show ¬ kd = 2 from q)], rfl⟩) ?_)
   rintro vs s ⟨rfl, rfl⟩
-  refine wp_seqI (fun vs s' => vs = [if kd = 2 then I.N vn else 0, w, ek, gt, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ SameF s.ffi s'.ffi ∧
+  refine wp_seqI (fun vs s' => vs = [if kd = 2 then I.N vn else 0, w, ek, ek, gt, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ SameF s.ffi s'.ffi ∧
       ∃ i pl k n a', InstQ C S fs I s.mem c ek fl (if kd = 2 then I.N vn else 0) tn xs i pl k n a' s'.mem)
     (wp_call ((show wp (Nm.l_fe_inst C (nw c) ek fl (I.N tn) (if kd = 2 then I.N vn else 0) lpp (nw xs.length)) _ _ _ from
       (fe_inst_wp (s := s.dec) hA hA.domL hX (hE 14) hp8.evm.lvl hp8.evm.nod hh8 h.pre.wf h.drop h.room h.cin hcn (by rw [hek, nw_toNat (by omega)]; omega) hfl
@@ -100,7 +100,7 @@ theorem gtTl_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : FInv hctx hA hX s
   have iB := hq.lt
   have r0 := rowA_nat iB
   have r56 : (rowA i + 56).toNat = 94489280512 + 128 * i + 56 := rowA_add iB (k := 56) (by decide)
-  refine wp_seqI (fun vs s' => vs = [if kd = 2 then I.N vn else 0, w, ek, gt, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ s'.ffi = s9.ffi ∧ s'.mem = upd1 s9.mem (rowA i + 56) rk)
+  refine wp_seqI (fun vs s' => vs = [if kd = 2 then I.N vn else 0, w, ek, ek, gt, nw c, I.N tn, I.N vn, kd, lpp, nw xs.length, rk, fl] ∧ s'.ffi = s9.ffi ∧ s'.mem = upd1 s9.mem (rowA i + 56) rk)
     (wp_call ((c_row_wp hctx (s := s9.dec) (c := nw c) hq.own fun e => by have := nw_inj (a := i) (b := 0) (by omega) (by decide) e; have := hq.pos; omega).imp (fun x s' ⟨e1, e2, e3⟩ => ?_) fun _ _ _ x => wp_throw x)) ?_
   · subst e3
     refine wp_upd (m := upd1 s9.mem (rowA i + 56) rk) ?_ (wp_pure ⟨rfl, e2, rfl⟩)

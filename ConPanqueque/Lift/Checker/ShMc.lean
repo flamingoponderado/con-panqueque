@@ -19,22 +19,22 @@ variable {σ : Type}
 
 /-- The new term (`x` is: the walk, the key, the slot, the kind, the term, the binders); `G1`, `G4`, `G5` make a projection, an application, a function or a type of functions. -/
 noncomputable def mcB (C : Ctx) (rc : W → W → PM σ W) (G1 : W → List W → PM σ SR) (G4 G5 : W → W → List W → PM σ SR) (x : List W) : PM σ SR :=
-  if x.getD 3 0 = 12 then PM.ev (fun s => ld32 C s.mem (x.getD 4 0 <<< (4 : Nat) + 4)) fun y => (rc y (x.getD 5 0)).call (fun w => G1 w x) PM.throw
-  else PM.ev (fun s => ld32 C s.mem (x.getD 4 0 <<< (4 : Nat))) fun y => (rc y (x.getD 5 0)).call (fun w =>
-    if x.getD 3 0 = 4 then PM.ev (fun s => ld32 C s.mem (x.getD 4 0 <<< (4 : Nat) + 4)) fun v => PM.popS List.tail ((rc v (x.getD 5 0)).call (fun w1 => G4 w w1 x) PM.throw)
-    else if x.getD 3 0 = 7 then PM.ev (fun s => ld32 C s.mem (x.getD 4 0 <<< (4 : Nat) + 4)) fun v => PM.popS List.tail ((rc v (x.getD 5 0)).call (fun w1 =>
-      PM.ev (fun s => ld32 C s.mem (x.getD 4 0 <<< (4 : Nat) + 8)) fun v => PM.popS List.tail ((rc v (x.getD 5 0 + 1)).call (fun w2 =>
+  if x.getD 3 0 = 12 then PM.ev (fun s => ld32 C s.mem (x.getD 4 0 + 4)) fun y => (rc y (x.getD 5 0)).call (fun w => G1 w x) PM.throw
+  else PM.ev (fun s => ld32 C s.mem (x.getD 4 0)) fun y => (rc y (x.getD 5 0)).call (fun w =>
+    if x.getD 3 0 = 4 then PM.ev (fun s => ld32 C s.mem (x.getD 4 0 + 4)) fun v => PM.popS List.tail ((rc v (x.getD 5 0)).call (fun w1 => G4 w w1 x) PM.throw)
+    else if x.getD 3 0 = 7 then PM.ev (fun s => ld32 C s.mem (x.getD 4 0 + 4)) fun v => PM.popS List.tail ((rc v (x.getD 5 0)).call (fun w1 =>
+      PM.ev (fun s => ld32 C s.mem (x.getD 4 0 + 8)) fun v => PM.popS List.tail ((rc v (x.getD 5 0 + 1)).call (fun w2 =>
         PM.popS List.tail ((Nm.l_sc_mk C 7 w w1 w2).call (fun w3 => PM.pure (SR.norm (w2 :: w1 :: w :: w3 :: x))) PM.throw)) PM.throw)) PM.throw)
-    else PM.ev (fun s => ld32 C s.mem (x.getD 4 0 <<< (4 : Nat) + 4)) fun v => PM.popS List.tail ((rc v (x.getD 5 0 + 1)).call (fun w1 => G5 w w1 x) PM.throw)) PM.throw
+    else PM.ev (fun s => ld32 C s.mem (x.getD 4 0 + 4)) fun v => PM.popS List.tail ((rc v (x.getD 5 0 + 1)).call (fun w1 => G5 w w1 x) PM.throw)) PM.throw
 
 /-- A projection is made. -/
 noncomputable def g1P (C : Ctx) (w : W) (x : List W) : PM σ SR :=
-  PM.ev (fun s => ld32 C s.mem (x.getD 4 0 <<< (4 : Nat))) fun v => PM.ev (fun s => ld32 C s.mem (x.getD 4 0 <<< (4 : Nat) + 8)) fun v2 =>
+  PM.ev (fun s => ld32 C s.mem (x.getD 4 0)) fun v => PM.ev (fun s => ld32 C s.mem (x.getD 4 0 + 8)) fun v2 =>
     PM.popS List.tail ((Nm.l_sc_mk C 12 v w v2).call (fun w1 => PM.pure (SR.norm (w :: w1 :: x))) PM.throw)
 /-- An application is made. -/
 noncomputable def g4P (C : Ctx) (w w1 : W) (x : List W) : PM σ SR := PM.popS List.tail ((Nm.l_sc_mka C w w1).call (fun w2 => PM.pure (SR.norm (w1 :: w :: w2 :: x))) PM.throw)
 /-- A function or a type of functions is made. -/
-noncomputable def g5P (C : Ctx) (w w1 : W) (x : List W) : PM σ SR := PM.popS List.tail ((Nm.l_sc_mk C (x.getD 3 0) w w1 0).call (fun w2 => PM.pure (SR.norm (w1 :: w :: w2 :: x))) PM.throw)
+noncomputable def g5P (C : Ctx) (w w1 : W) (x : List W) : PM σ SR := PM.popS List.tail ((Nm.l_sc_mkb C (x.getD 3 0) w w1).call (fun w2 => PM.pure (SR.norm (w1 :: w :: w2 :: x))) PM.throw)
 
 variable {p : Pm} {R : (W → W) → Gs → Prop} {φ : HolFfiState σ} {N : Nat} {X : MlS → W → St σ → Prop}
 
@@ -75,7 +75,7 @@ theorem Pt.upT {g g' : Gs} {e : Expr} {x : List W} {r : SR} {s : St σ} (h : pop
 
 theorem mcB_wp (hY : Hyp p X) (hS : Svc σ p) (hR : Clo R) (hφ : DropOk φ relName) {f : Expr → Nat → Expr} (hH : Hom f) {Bd : Expr → Nat → Prop} (hD : Dn Bd) {rc : W → W → PM σ W} {G1 : W → List W → PM σ SR} {G4 G5 : W → W → List W → PM σ SR}
     {L : Nat} (hrc : RaOk p R φ N X f Bd L rc) (h1 : G1Ok p R φ N X f G1) (h4 : G4Ok p R φ N X f G4) (h5 : G5Ok p R φ N X f G5) {s : St σ} {g : Gs} (hA : At p R φ N s g) {e k : Nat} {E : Expr} {t : W} (he : g.D e = some E)
-    (ht : ld8 p.C s.mem (nw e <<< (4 : Nat) + 12) = some t) (hE : cmp E = true) (hk : k < 65520) (hb : Bd E k) (hL : e < L) (a y z : W) :
+    (ht : ld8 p.C s.mem (nw e + 12) = some t) (hE : cmp E = true) (hk : k < 65520) (hb : Bd E k) (hL : e < L) (a y z : W) :
     wp (mcB p.C rc G1 G4 G5 [a, y, z, t, nw e, nw k]) (Pt p R φ N g (f E k) [a, y, z, t, nw e, nw k]) X s := by
   have hC := hY.dm
   have hk1 : nw k + 1 = nw (k + 1) := by rw [show (1 : W) = nw 1 from rfl, nw_add]

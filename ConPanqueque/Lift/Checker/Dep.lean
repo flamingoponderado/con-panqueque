@@ -98,25 +98,25 @@ structure FarD (C : Ctx) (m : W → W) (cells : Array FCell) (nv : Nat) (dv : Na
 
 /-- Where the depth words of the rows of `fs` are. -/
 def DepR (I : IdMap) (fs : NM.L2.State) (a : W) : Prop :=
-  (2 ^ 32 ≤ a.toNat ∧ a.toNat < 2 ^ 33 ∧ a.toNat % 32 = 8) ∨ ∃ f, f < fs.frames.size ∧ a = rowF (I.F f)
+  (2 ^ 33 ≤ a.toNat ∧ a.toNat < 12884901888 ∧ a.toNat % 32 = 8) ∨ ∃ f, f < fs.frames.size ∧ a = rowF (I.F f)
 
 /-- Where the depth words of `fs` are. -/
 def DepA (I : IdMap) (fs : NM.L2.State) (a : W) : Prop :=
-  (2 ^ 32 ≤ a.toNat ∧ a.toNat < 2 ^ 33 ∧ a.toNat % 32 = 8) ∨ (∃ f, f < fs.frames.size ∧ a = rowF (I.F f)) ∨ AreaFC a
+  (2 ^ 33 ≤ a.toNat ∧ a.toNat < 12884901888 ∧ a.toNat % 32 = 8) ∨ (∃ f, f < fs.frames.size ∧ a = rowF (I.F f)) ∨ AreaFC a
 
 section
 variable {C : Ctx} {m m' : W → W} {I I' : IdMap} {S : ValSt} {F : FrSt} {cells : Array FCell} {nn : Nat} {fs fs' : NM.L2.State}
   {dv df : Nat → Nat}
 
 theorem Stores.vw_al (hs : Stores C m I S F cells nn fs) {v : Nat} (h0 : 0 < v) (h1 : v < fs.vals.size) :
-    (rowV (I.V v) + 12).toNat = 32 * (I.V v).toNat + 12 ∧ 2 ^ 32 ≤ 32 * (I.V v).toNat ∧ 32 * (I.V v).toNat + 32 ≤ 2 ^ 33 := by
+    (rowV (I.V v) + 12).toNat = 32 * (I.V v).toNat + 12 ∧ 2 ^ 33 ≤ 32 * (I.V v).toNat ∧ 32 * (I.V v).toNat + 32 ≤ 12884901888 := by
   have h2 := hs.vf.ids.V_lo v h0 h1
   have h3 := hs.vf.ids.V_hi v h0 h1
   have r0 := rowV_toNat (i := I.V v) h3
   exact ⟨by rw [← r0]; exact addK _ 12 (by omega), by omega, by omega⟩
 
 theorem Stores.tw_al (hs : Stores C m I S F cells nn fs) {n f : Nat} (h0 : I.T n f ≠ 0) :
-    (rowV (I.T n f) + 12).toNat = 32 * (I.T n f).toNat + 12 ∧ 2 ^ 32 ≤ 32 * (I.T n f).toNat ∧ 32 * (I.T n f).toNat + 32 ≤ 2 ^ 33 := by
+    (rowV (I.T n f) + 12).toNat = 32 * (I.T n f).toNat + 12 ∧ 2 ^ 33 ≤ 32 * (I.T n f).toNat ∧ 32 * (I.T n f).toNat + 32 ≤ 12884901888 := by
   obtain ⟨h2, h3, h4, -⟩ := hs.taux h0
   have r0 := rowV_toNat (i := I.T n f) (by omega)
   exact ⟨by rw [← r0]; exact addK _ 12 (by omega), by omega, by omega⟩
@@ -191,7 +191,7 @@ theorem DepV.push {r : VRec} (h : DepV C m I fs dv df) (hs : Stores C m I S F ce
     (hr : Rng fs.vals.size fs.frames.size nn r) (hl : ∀ l ty, r = .var l ty → l < fs.vals.size)
     (hv : fs'.vals = fs.vals.push r) (hf : fs'.frames = fs.frames)
     (hw : ld32 C m' (rowV (I'.V fs.vals.size) + 12) = some (nw (rowDep dv df r)))
-    (ho : ∀ i : W, 2 ^ 27 < i.toNat → i.toNat < S.n → ld32 C m' (rowV i + 12) = ld32 C m (rowV i + 12))
+    (ho : ∀ i : W, 2 ^ 28 < i.toNat → i.toNat < S.n → ld32 C m' (rowV i + 12) = ld32 C m (rowV i + 12))
     (hF : ∀ f, f < fs.frames.size → m' (rowF (I.F f)) = m (rowF (I.F f))) (hT : I'.T = I.T := by rfl) :
     ∃ dv', (∀ v, v < fs.vals.size → dv' v = dv v) ∧ DepV C m' I' fs' dv' df := by
   let dv' : Nat → Nat := fun v => if v = fs.vals.size then rowDep dv df r else dv v
@@ -394,7 +394,7 @@ theorem mkApp2_push {f : Nat} {more : List Nat} {v : Nat} (h : mkApp2 f more fs 
 /-- **A new λ-type row** has the depth of its frame. -/
 theorem Deps.pushT (h : Deps C m I cells fs) (hs : Stores C m I S F cells nn fs) {n f : Nat} (hf : f < fs.frames.size) {w vd : W}
     (hvd : ld32 C m (rowF (I.F f) + 4) = some vd) (hw : ld32 C m' (rowV w + 12) = some vd)
-    (ho : ∀ i : W, 2 ^ 27 < i.toNat → i.toNat < S.n → ld32 C m' (rowV i + 12) = ld32 C m (rowV i + 12))
+    (ho : ∀ i : W, 2 ^ 28 < i.toNat → i.toNat < S.n → ld32 C m' (rowV i + 12) = ld32 C m (rowV i + 12))
     (hm : ∀ a, (∃ f, f < fs.frames.size ∧ a = rowF (I.F f)) ∨ AreaFC a → m' a = m a) : Deps C m' (I.addT n f w) cells fs := by
   obtain ⟨dv, df, h1, h2⟩ := h
   refine ⟨dv, df, ⟨h1.z, fun v v0 v1 => ?_, fun g hg => ?_, h1.le, h1.row, h1.fr, fun n' f' h0 => ?_⟩, h2.frame fun a ha => hm a (.inr ha)⟩
@@ -421,7 +421,7 @@ theorem Deps.frame_vd (h : Deps C m I cells fs) (hs : Stores C m I S F cells nn 
   obtain ⟨-, -, w3, w4, w5⟩ := hw
   have hc := h2.sz
   have h0 := (Array.getElem?_eq_some_iff.mp hs.vf.v0).1
-  have hsz : fs.vals.size ≤ 2 ^ 28 := by
+  have hsz : fs.vals.size ≤ 2 ^ 27 := by
     by_cases e : fs.vals.size = 1
     · omega
     · have := hs.vf.ids.V_lo (fs.vals.size - 1) (by omega) (by omega); have := hs.vf.ids.V_hi (fs.vals.size - 1) (by omega) (by omega); omega

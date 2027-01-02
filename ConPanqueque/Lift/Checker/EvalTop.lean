@@ -173,7 +173,7 @@ theorem eval_wp {wr : Bool} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N 
       refine wp_ev (a := nw i) (by exact t2) (wp_popS ?_)
       have e2 := nw_toNat t3
       have hm : Miss ops fs n env e := ⟨by simp [hr], by simp [hr], by simp [hr], by simp [hr]⟩
-      refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw i, 1, I.N n <<< (4 : Nat), I.N n, I.F env]) ?_ ?_
+      refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw i, 1, I.N n, I.N n, I.F env]) ?_ ?_
       · refine wp_ite (fun hi => ?_) fun _ => wp_pure ⟨rfl, rfl⟩
         have hi : (nw i).toNat < 63 := hi
         refine wp_ev (a := (fkey I wf).fm) (by exact hfrow.fm) ?_
@@ -188,7 +188,7 @@ theorem eval_wp {wr : Bool} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N 
         first | rw [Fd_eval_c hctx] | rw [Fd_evalw_c hctx]
         exact wp_tail hN rfl rfl (hc hm) fun _ _ q => q
     have hbv : ∀ i, e.row ≠ .bvar i := fun i q => hbv ⟨i, q⟩
-    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n <<< (4 : Nat), I.N n, I.F env]) (wp_ite (fun q => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
+    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n, I.N n, I.F env]) (wp_ite (fun q => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
     · subst q
       exfalso
       cases hr : e.row with
@@ -209,7 +209,7 @@ theorem eval_wp {wr : Bool} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N 
       obtain rfl : (4 : W) = t := Option.some.inj (hrow.1.symm.trans ht)
       refine wp_seqI (fun _ _ => False) (wp_ite (fun _ => ?_) fun q => (q rfl).elim) fun _ _ q => q.elim
       refine wp_ev (a := mw) (by exact hmw) (wp_popS ?_)
-      refine wp_seqI (fun vs s' => s = s' ∧ vs = [I.F env <<< (3 : Nat), mw, 4, I.N n <<< (4 : Nat), I.N n, I.F env]) ?_ ?_
+      refine wp_seqI (fun vs s' => s = s' ∧ vs = [I.F env <<< (3 : Nat), mw, 4, I.N n, I.N n, I.F env]) ?_ ?_
       · refine wp_ite (fun q => ?_) fun _ => wp_pure ⟨rfl, rfl⟩
         have q : mw.toNat ≤ 2147483647 := q
         obtain rfl : M = mw := by
@@ -220,7 +220,7 @@ theorem eval_wp {wr : Bool} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N 
         refine wp_ev (a := fl) (by exact hfl) (wp_popS ?_)
         have hself : (e.lp = true ∨ ld32 C s.mem (I.F env <<< (3 : Nat)) = some 0) → NM.L2.frFor env n fs = .ok (env, fs) :=
           frFor_self hMa hf hn hkeep (by rw [e1]; exact hfrow.fm)
-        refine wp_seqI (fun vs s' => s = s' ∧ ∃ g : W, vs = [g, I.F env <<< (3 : Nat), M, 4, I.N n <<< (4 : Nat), I.N n, I.F env] ∧
+        refine wp_seqI (fun vs s' => s = s' ∧ ∃ g : W, vs = [g, I.F env <<< (3 : Nat), M, 4, I.N n, I.N n, I.F env] ∧
           (g ≠ 0 → NM.L2.frFor env n fs = .ok (env, fs))) ?_ ?_
         · refine wp_ite (fun e2 => ?_) fun e2 => wp_pure ⟨rfl, _, rfl, fun _ => hself (.inl ?_)⟩
           · exact wp_ev (a := nw fr.inst) (by exact n1) (wp_ite (fun e3 => wp_pure ⟨rfl, _, rfl, fun _ => hself (.inr (by rw [← e3]; exact n1))⟩)
@@ -234,7 +234,7 @@ theorem eval_wp {wr : Bool} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N 
         have hg := hg g0
         obtain ⟨-, mn, me, -, k1, k2, k3, -⟩ := h.evm.memoLook (lt_of_get? hf) hl
         refine wp_ev (a := mn) (by exact k1) ?_
-        refine wp_seqI (fun vs s' => s = s' ∧ vs = [g, I.F env <<< (3 : Nat), M, 4, I.N n <<< (4 : Nat), I.N n, I.F env]) ?_ ?_
+        refine wp_seqI (fun vs s' => s = s' ∧ vs = [g, I.F env <<< (3 : Nat), M, 4, I.N n, I.N n, I.F env]) ?_ ?_
         · refine wp_ite (fun q1 => wp_ev (a := me) (by exact k2) (wp_ite (fun _ => wp_pure ⟨rfl, rfl⟩) fun q2 => ?_)) fun _ => wp_pure ⟨rfl, rfl⟩
           obtain ⟨v, v1, v2⟩ := (h.memoVal (k3 q1)).2 q2
           first
@@ -249,7 +249,7 @@ theorem eval_wp {wr : Bool} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N 
         first | rw [Fd_eval_app1 hctx] | rw [Fd_evalw_app1 hctx]
         exact wp_tail hN rfl rfl (hc1 hr) fun _ _ q => q
     have hap : ∀ a x hd, e.row ≠ .app a x hd := fun a x hd q => hap ⟨a, x, hd, q⟩
-    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n <<< (4 : Nat), I.N n, I.F env]) (wp_ite (fun q => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
+    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n, I.N n, I.F env]) (wp_ite (fun q => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
     · subst q
       exfalso
       cases hr : e.row with
@@ -270,13 +270,13 @@ theorem eval_wp {wr : Bool} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N 
       -- the part after the row's second word is read
       have leaf : ∀ (B : W) (Q : SR → St σ → Prop), (∀ c, e.row ≠ .const c 0) →
           (∀ v, NM.L2.lcGet ops fs (instOf fs env e.lp) n = some v → Q (.retv (I.V v)) s) →
-          (Miss ops fs n env e → Q (.norm [t, I.N n <<< (4 : Nat), I.N n, I.F env]) s) →
-          wp (PM.ev (fun s => ld8 C s.mem (I.N n <<< (4 : Nat) + 13)) fun v =>
+          (Miss ops fs n env e → Q (.norm [t, I.N n, I.N n, I.F env]) s) →
+          wp (PM.ev (fun s => ld8 C s.mem (I.N n + 13)) fun v =>
             PM.popS List.tail
-              ((if v &&& 1 = 0 then PM.pure (SR.norm [0, B, t, I.N n <<< (4 : Nat), I.N n, I.F env])
+              ((if v &&& 1 = 0 then PM.pure (SR.norm [0, B, t, I.N n, I.N n, I.F env])
                   else
                     PM.ev (fun x_1 => ld32 C x_1.mem (I.F env <<< (3 : Nat))) fun v =>
-                      PM.pure (SR.norm [v, B, t, I.N n <<< (4 : Nat), I.N n, I.F env])).seqS
+                      PM.pure (SR.norm [v, B, t, I.N n, I.N n, I.F env])).seqS
                 fun x =>
                 PM.ev
                   (fun s =>
@@ -296,7 +296,7 @@ theorem eval_wp {wr : Bool} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N 
             (popQ List.tail Q) X s := by
         intro B Q h0 hQ1 hQ2
         refine wp_ev (a := fl) (by exact hfl) (wp_popS ?_)
-        refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw (instOf fs env e.lp), B, t, I.N n <<< (4 : Nat), I.N n, I.F env]) ?_ ?_
+        refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw (instOf fs env e.lp), B, t, I.N n, I.N n, I.F env]) ?_ ?_
         · cases hlp : e.lp with
           | false =>
             rw [hlp] at hfl' i4
@@ -314,14 +314,14 @@ theorem eval_wp {wr : Bool} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N 
           refine wp_ev (a := I.V v) (by exact v3) (wp_pure (hQ1 v v1))
         · have hm := r2 q
           exact hQ2 ⟨hap, fun c q => absurd q (h0 c), fun _ _ => hm, fun _ _ _ _ => hm⟩
-      refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n <<< (4 : Nat), I.N n, I.F env] ∧ Miss ops fs n env e) ?_ ?_
+      refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n, I.N n, I.F env] ∧ Miss ops fs n env e) ?_ ?_
       · rcases hlf with ⟨l, hr⟩ | ⟨c, ls, hr⟩
         · rw [hr] at hrow
           obtain ⟨q1, -, -, B, q2⟩ := hrow
           obtain rfl : (2 : W) = t := Option.some.inj (q1.symm.trans ht)
           refine wp_ite (fun _ => ?_) fun q => absurd (by decide) q
           refine wp_ev (a := B) (by exact q2) (wp_popS ?_)
-          refine wp_seqI (fun vs s' => s = s' ∧ vs = [B, 2, I.N n <<< (4 : Nat), I.N n, I.F env])
+          refine wp_seqI (fun vs s' => s = s' ∧ vs = [B, 2, I.N n, I.N n, I.F env])
             (wp_ite (fun q => absurd q (by decide)) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
           rintro vs s' ⟨rfl, rfl⟩
           refine leaf B _ (by simp [hr]) (fun v v1 => h.evm.done ⟨Evals.step 0 fun k _ => ?_, rfl⟩) fun hm => ⟨rfl, rfl, hm⟩
@@ -346,7 +346,7 @@ theorem eval_wp {wr : Bool} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N 
               first | rw [Fd_eval_c hctx] | rw [Fd_evalw_c hctx]
               exact wp_tail hN rfl rfl (hc hm) fun _ _ q => q
           · have h0' : nw ls ≠ 0 := fun q => h0 (nw_inj q5 (by decide) q)
-            refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw ls, 3, I.N n <<< (4 : Nat), I.N n, I.F env])
+            refine wp_seqI (fun vs s' => s = s' ∧ vs = [nw ls, 3, I.N n, I.N n, I.F env])
               (wp_ite (fun _ => wp_ite (fun q => absurd q h0') fun _ => wp_pure ⟨rfl, rfl⟩) fun q => (q rfl).elim) ?_
             rintro vs s' ⟨rfl, rfl⟩
             refine leaf (nw ls) _ (fun c' q => by rw [hr] at q; exact h0 (NM.L2.NRec.const.inj q).2)
@@ -359,7 +359,7 @@ theorem eval_wp {wr : Bool} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) {N 
     -- the rest
     have hm : Miss ops fs n env e := ⟨hap, fun c q => absurd (.inr ⟨c, 0, q⟩) hlf, fun l q => absurd (.inl ⟨l, q⟩) hlf,
       fun c ls q _ => absurd (.inr ⟨c, ls, q⟩) hlf⟩
-    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n <<< (4 : Nat), I.N n, I.F env]) (wp_ite (fun q => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
+    refine wp_seqI (fun vs s' => s = s' ∧ vs = [t, I.N n, I.N n, I.F env]) (wp_ite (fun q => ?_) fun _ => wp_pure ⟨rfl, rfl⟩) ?_
     · exfalso
       cases hr : e.row with
       | bvar i => exact hbv i hr

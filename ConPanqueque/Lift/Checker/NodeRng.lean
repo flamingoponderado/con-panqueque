@@ -31,7 +31,7 @@ theorem rwOwn_num {a : W} (h : T64.Own rwD rwP 26 a) : (68719483072 ≤ a.toNat 
   omega
 
 /-- **The stored ranges**: saturated, or a bound. -/
-def RngC (C : Ctx) (m : W → W) (A : Atoms) (B : Nat) : Prop := ∀ N t, Den C m A B N t → ∀ w, ld32 C m (N <<< (4 : Nat) + 12) = some w →
+def RngC (C : Ctx) (m : W → W) (A : Atoms) (B : Nat) : Prop := ∀ N t, Den C m A B N t → ∀ w, ld32 C m (N + 12) = some w →
   w >>> (16 : Nat) = 65535 ∨ t.bvarBound ≤ (w >>> (16 : Nat)).toNat
 
 /-- What `fe_xrng` answers for the node `N`. -/
@@ -42,11 +42,11 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {A : Atoms} {B : Nat} {env
 
 theorem Row.low {m m' : W → W} (h : ∀ q : W, q.toNat < 2 ^ 36 → m' q = m q) {N a b c : W} {k : Nat} (r : Row C m B N k a b c) :
     Row C m' B N k a b c := by
-  have := r.hi
-  obtain ⟨e0, ea⟩ := node_ad r.hi
+  have := r.hi; have h16 := r.al
+  have ea := node_ad r.hi
   have a12 := ea 12 (by decide); have a4 := ea 4 (by decide); have a8 := ea 8 (by decide)
   simp only [show (12 : W).toNat = 12 from rfl, show (4 : W).toNat = 4 from rfl, show (8 : W).toNat = 8 from rfl] at a12 a4 a8
-  refine ⟨r.lo, r.hi, r.bd, (ld8_congr (h _ ?_)).trans r.tg, (ld32_congr (by omega) (h _ ?_)).trans r.a, (ld32_congr (by omega) (h _ ?_)).trans r.b,
+  refine ⟨r.lo, r.hi, r.al, r.bd, (ld8_congr (h _ ?_)).trans r.tg, (ld32_congr (by omega) (h _ ?_)).trans r.a, (ld32_congr (by omega) (h _ ?_)).trans r.b,
     (ld32_congr (by omega) (h _ ?_)).trans r.c⟩ <;> rw [align8_toNat] <;> omega
 
 /-- The state of the walk: the memory is `m0` but for the table, whose entries are right. -/
@@ -157,9 +157,9 @@ theorem xrng_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomAll C) (hX : ∀ s, X 
   obtain ⟨f0, u0, f, hM, hf⟩ := hS
   have lowm : ∀ {s' : St σ}, XrS C A B m0 φ s' → ∀ q : W, q.toNat < 2 ^ 36 → s'.mem q = m0 q := fun h q hq => h.2.1 q fun ho => by have := rwOwn_num ho; omega
   have rs := r.low (lowm hS0)
-  obtain ⟨-, -, -, r12, -⟩ := row_rd (C := C) s.mem r.hi (dom_w1 hD r.lo r.hi).1
-  have r12' : ld32 C m0 (N <<< (4 : Nat) + 12) = some (BitVec.ofNat 64 ((s.mem (w1A N)).toNat / 2 ^ 32)) := by
-    obtain ⟨-, -, -, h, -⟩ := row_rd (C := C) m0 r.hi (dom_w1 hD r.lo r.hi).1
+  obtain ⟨-, -, -, r12, -⟩ := row_rd (C := C) s.mem r.hi r.al (dom_w1 hD r.lo r.hi r.al).1
+  have r12' : ld32 C m0 (N + 12) = some (BitVec.ofNat 64 ((s.mem (w1A N)).toNat / 2 ^ 32)) := by
+    obtain ⟨-, -, -, h, -⟩ := row_rd (C := C) m0 r.hi r.al (dom_w1 hD r.lo r.hi r.al).1
     rw [h, lowm hS0 _ (by rw [w1A_toNat r.hi]; have := r.hi; omega)]
   refine wp_ev r12 (wp_ite (fun q => wp_pure ⟨hS0, ?_⟩) fun q => wp_retS ?_)
   · rcases hR N t hd _ r12' with h | h
@@ -261,7 +261,7 @@ theorem loose_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomAll C) (hX : ∀ s, X
     (hφ : DropOk s.ffi relName) (hR : RngC C s.mem A B) (hM : T64.Map64 C s.mem rwD rwP 26 fun _ => 0) (hd : Den C s.mem A B N t) :
     wp (Nm.l_fe_loose C N) (fun r s' => LoosePost C s s' ∧ (r = 0 → t.bvarBound = 0)) X s := by
   obtain ⟨k, a, b, c, r, -⟩ := hd.view
-  obtain ⟨-, -, -, r12, -⟩ := row_rd (C := C) s.mem r.hi (dom_w1 hD r.lo r.hi).1
+  obtain ⟨-, -, -, r12, -⟩ := row_rd (C := C) s.mem r.hi r.al (dom_w1 hD r.lo r.hi r.al).1
   have hN := r.hi
   dsimp only [Nm.l_fe_loose, Nm.s_fe_loose]
   refine wp_ev r12 (wp_ite (fun q => wp_pure ⟨⟨.refl _, fun _ _ => rfl, hM⟩, fun h => ?_⟩) fun q => ?_)

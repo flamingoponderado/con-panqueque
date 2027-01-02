@@ -28,12 +28,12 @@ theorem nd_room_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} 
     wp (Nm.l_nd_room C) (fun _ s' => SameF s.ffi s'.ffi ∧ Fr s.mem s'.mem ∧ ∃ sl' hn', NdS C s'.mem sl' cnt hn' ∧ cnt < limF hn') X s := by
   have h0 := h.pos; have h28 := h.hn28; have h20 := h.h20; have hcap := h.tab.cap
   dsimp only [Nm.l_nd_room, Nm.s_nd_room]
-  refine wp_ev (a := nw (2 ^ 31 + cnt)) (by rw [← h.nd]; exact glb hA _ _ (by decide) (by decide) (by decide)) (wp_ite (fun _ => wp_throw (hX _)) fun hc => ?_)
-  have h27 : cnt < 2 ^ 27 := by
-    rw [BitVec.le_def, nw_toNat (by omega), show (2281701376 : W).toNat = 2 ^ 31 + 2 ^ 27 from rfl] at hc; omega
-  have en : nw (2 ^ 31 + cnt) = nid cnt := BitVec.eq_of_toNat_eq (by rw [nid_nat h27, nw_toNat (by omega)])
-  have ec : nw (2 ^ 31 + cnt) - 2147483648 = nw cnt := BitVec.eq_of_toNat_eq (by
-    rw [BitVec.toNat_sub, nw_toNat (by omega), nw_toNat (by omega), show (2147483648 : W).toNat = 2 ^ 31 from rfl]; omega)
+  refine wp_ev (a := nw (2 ^ 31 + 16 * cnt)) (by rw [← h.nd]; exact glb hA _ _ (by decide) (by decide) (by decide)) (wp_ite (fun _ => wp_throw (hX _)) fun hc => ?_)
+  have h27 : cnt < 117440512 := by
+    rw [BitVec.le_def, nw_toNat (by omega), show (4026531840 : W).toNat = 4026531840 from rfl] at hc; omega
+  have en : nw (2 ^ 31 + 16 * cnt) = nid cnt := BitVec.eq_of_toNat_eq (by rw [nid_nat (Nat.lt_trans h27 (by decide)), nw_toNat (by omega)])
+  have ec : (nw (2 ^ 31 + 16 * cnt) - 2147483648) >>> (4 : Nat) = nw cnt := BitVec.eq_of_toNat_eq (by
+    rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, BitVec.toNat_sub, nw_toNat (by omega), nw_toNat (by omega), show (2147483648 : W).toNat = 2 ^ 31 from rfl]; omega)
   refine wp_ev (a := nw hn) (by show ld64 C s.mem _ = _; rw [← h.hnc]; exact glb hA _ _ (by decide) (by decide) (by decide)) ?_
   refine wp_retS ?_
   rw [ec]
@@ -92,18 +92,18 @@ theorem nd_room_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} 
   have hlF : limF hn' ≤ hn' := by unfold limF; split <;> omega
   try nrm
   -- the new size
-  refine wp_seqI (fun vs s' => vs = [nw cnt, nw hn', nw (2 ^ 31 + cnt)] ∧ s'.mem = m2 ∧ SameF s.ffi s'.ffi) ?_ ?_
+  refine wp_seqI (fun vs s' => vs = [nw cnt, nw hn', nw (2 ^ 31 + 16 * cnt)] ∧ s'.mem = m2 ∧ SameF s.ffi s'.ffi) ?_ ?_
   · have hsf : SameF s.ffi f2 := SameF.trans ⟨by rw [f1], by rw [f1]⟩ hf2
     have e15 : (nw hn + nw hn >>> (1 : Nat)).toNat = hn + hn / 2 := by
       rw [BitVec.toNat_add, BitVec.toNat_ushiftRight, nw_toNat (by omega), Nat.shiftRight_eq_div_pow]; omega
     refine wp_ite (fun g => wp_pure ⟨?_, rfl, hsf⟩) fun g => wp_pure ⟨?_, rfl, hsf⟩
     · change (268435456 : W) < nw hn + nw hn >>> (1 : Nat) at g
-      show [nw cnt, 268435456, nw (2 ^ 31 + cnt)] = _
+      show [nw cnt, 268435456, nw (2 ^ 31 + 16 * cnt)] = _
       rw [BitVec.lt_def, e15, show (268435456 : W).toNat = 2 ^ 28 from rfl] at g
       have : hn' = 2 ^ 28 := by omega
       rw [this, show nw (2 ^ 28) = 268435456 by decide]
     · change ¬ (268435456 : W) < nw hn + nw hn >>> (1 : Nat) at g
-      show [nw cnt, nw hn + nw hn >>> (1 : Nat), nw (2 ^ 31 + cnt)] = _
+      show [nw cnt, nw hn + nw hn >>> (1 : Nat), nw (2 ^ 31 + 16 * cnt)] = _
       rw [BitVec.lt_def, e15, show (268435456 : W).toNat = 2 ^ 28 from rfl] at g
       have : nw hn + nw hn >>> (1 : Nat) = nw hn' := BitVec.eq_of_toNat_eq (by rw [e15, nw_toNat (by omega)]; omega)
       rw [← this]
@@ -111,35 +111,35 @@ theorem nd_room_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} 
   try nrm
   refine wp_upd (m := upd1 m2 68719478024 (nw hn')) (by show st64 C s2.mem _ _ = _; rw [m2', st64_upd1, ite_eq_left (hA _ (by decide) (by decide) (by decide))]) ?_
   -- the new limit
-  refine wp_seqS (wp_popS (wp_seqI (fun vs s' => (∃ w : W, vs = [w, nw cnt, nw hn', nw (2 ^ 31 + cnt)] ∧ w.toNat = min (2 ^ 31 + (hn' - hn' / 8)) (2 ^ 31 + 2 ^ 27)) ∧ s'.mem = upd1 m2 68719478024 (nw hn') ∧ SameF s.ffi s'.ffi) ?_ ?_))
-  · have e78 : (2147483648 + (nw hn' - nw hn' >>> (3 : Nat))).toNat = 2 ^ 31 + (hn' - hn' / 8) := by
-      rw [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ushiftRight, nw_toNat (by omega), Nat.shiftRight_eq_div_pow, show (2147483648 : W).toNat = 2 ^ 31 from rfl]; omega
+  refine wp_seqS (wp_popS (wp_seqI (fun vs s' => (∃ w : W, vs = [w, nw cnt, nw hn', nw (2 ^ 31 + 16 * cnt)] ∧ w.toNat = min (2 ^ 31 + 16 * (hn' - hn' / 8)) 4026531840) ∧ s'.mem = upd1 m2 68719478024 (nw hn') ∧ SameF s.ffi s'.ffi) ?_ ?_))
+  · have e78 : (2147483648 + (nw hn' - nw hn' >>> (3 : Nat)) <<< (4 : Nat)).toNat = 2 ^ 31 + 16 * (hn' - hn' / 8) := by
+      rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_sub, BitVec.toNat_ushiftRight, nw_toNat (by omega), Nat.shiftRight_eq_div_pow, show (2147483648 : W).toNat = 2 ^ 31 from rfl]; omega
     refine wp_ite (fun g => wp_pure ⟨⟨_, rfl, ?_⟩, rfl, f2'⟩) fun g => wp_pure ⟨⟨_, rfl, ?_⟩, rfl, f2'⟩
-    · rw [BitVec.lt_def, e78, show (2281701376 : W).toNat = 2 ^ 31 + 2 ^ 27 from rfl] at g
-      rw [show (2281701376 : W).toNat = 2 ^ 31 + 2 ^ 27 from rfl]; omega
-    · rw [BitVec.lt_def, e78, show (2281701376 : W).toNat = 2 ^ 31 + 2 ^ 27 from rfl] at g
+    · rw [BitVec.lt_def, e78, show (4026531840 : W).toNat = 4026531840 from rfl] at g
+      rw [show (4026531840 : W).toNat = 4026531840 from rfl]; omega
+    · rw [BitVec.lt_def, e78, show (4026531840 : W).toNat = 4026531840 from rfl] at g
       rw [e78]; omega
   rintro vs s3 ⟨⟨w, rfl, hw⟩, m3, f3⟩
   try nrm
-  refine wp_seqI (fun vs s' => vs = [nw (2 ^ 31 + limF hn'), nw cnt, nw hn', nw (2 ^ 31 + cnt)] ∧ s'.mem = upd1 m2 68719478024 (nw hn') ∧ SameF s.ffi s'.ffi) ?_ ?_
+  refine wp_seqI (fun vs s' => vs = [nw (2 ^ 31 + 16 * limF hn'), nw cnt, nw hn', nw (2 ^ 31 + 16 * cnt)] ∧ s'.mem = upd1 m2 68719478024 (nw hn') ∧ SameF s.ffi s'.ffi) ?_ ?_
   · refine wp_ite (fun g => wp_pure ⟨?_, m3, f3⟩) fun g => wp_pure ⟨?_, m3, f3⟩
     · have g := congrArg BitVec.toNat g
       rw [nw_toNat (by omega), show (268435456 : W).toNat = 2 ^ 28 from rfl] at g
-      have : limF hn' = 2 ^ 27 := by unfold limF; rw [ite_eq_left g]
-      rw [this, show nw (2 ^ 31 + 2 ^ 27) = 2281701376 by decide]
+      have : limF hn' = 117440512 := by unfold limF; rw [ite_eq_left g]
+      rw [this, show nw (2 ^ 31 + 16 * 117440512) = 4026531840 by decide]
     · have g : hn' ≠ 2 ^ 28 := fun e => g (by rw [e]; decide)
-      have : w = nw (2 ^ 31 + limF hn') := BitVec.eq_of_toNat_eq (by
-        have : limF hn' = min (hn' - hn' / 8) (2 ^ 27) := by unfold limF; rw [ite_eq_right g]
+      have : w = nw (2 ^ 31 + 16 * limF hn') := BitVec.eq_of_toNat_eq (by
+        have : limF hn' = min (hn' - hn' / 8) 117440512 := by unfold limF; rw [ite_eq_right g]
         rw [hw, nw_toNat (by omega)]; omega)
       rw [this]
   rintro vs s4 ⟨rfl, m4, f4⟩
   try nrm
-  generalize hm0 : upd1 (upd1 m2 68719478024 (nw hn')) 68719478144 (nw (2 ^ 31 + limF hn')) = m0
+  generalize hm0 : upd1 (upd1 m2 68719478024 (nw hn')) 68719478144 (nw (2 ^ 31 + 16 * limF hn')) = m0
   refine wp_upd (m := m0) (by show st64 C s4.mem _ _ = _; rw [m4, st64_upd1, ite_eq_left (hA _ (by decide) (by decide) (by decide)), hm0]) (wp_pure ?_)
   show wp _ _ _ _
   try nrm
   have c1 : m0 68719478024 = nw hn' := by rw [← hm0, upd1_ne _ _ (by decide), upd1_self]
-  have c2 : m0 68719478144 = nw (2 ^ 31 + limF hn') := by rw [← hm0, upd1_self]
+  have c2 : m0 68719478144 = nw (2 ^ 31 + 16 * limF hn') := by rw [← hm0, upd1_self]
   have c3 : ∀ a, a ≠ 68719478024 → a ≠ 68719478144 → m0 a = m2 a := fun a x y => by rw [← hm0, upd1_ne _ _ y, upd1_ne _ _ x]
   have z0 : ∀ j, j < 2 ^ 29 → ld32 C m0 (slA j) = some 0 := fun j hj => by
     rw [← z2 j hj, ld32_eq C _ (sl_mod j hj), ld32_eq C _ (sl_mod j hj)]
@@ -150,7 +150,7 @@ theorem nd_room_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} 
     rw [hm' a (g0 a (by omega)), c3 a (fun e => by rw [e] at ha; revert ha; decide) (fun e => by rw [e] at ha; revert ha; decide), o2 a (g0 a (by omega))]
   -- every node again
   refine wp_popS (wp_seqS ?_)
-  have en1 : (2147483648 + 1 : W) = nid 1 := by decide
+  have en1 : (2147483648 + 16 : W) = nid 1 := by decide
   rw [en1, en]
   refine wp_while (fun vs s' => ∃ x sl', 0 < x ∧ x ≤ cnt ∧ vs = [nid x, nw cnt, nw hn', nid cnt] ∧ SameF s.ffi s'.ffi ∧ (∀ a, ¬ InT a → s'.mem a = m0 a) ∧
     NdH sl' (keyOf s.mem) x hn' ∧ ∀ j, j < 2 ^ 29 → ld32 C s'.mem (slA j) = some (sl' j)) ?_ ⟨1, _, by decide, h0, rfl, f4, fun _ _ => rfl, NdH.empty (by omega) _, z0⟩
@@ -160,7 +160,7 @@ theorem nd_room_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} 
   · -- done
     have g : ¬ nid x < nid cnt := fun c => by
       simp only [List.getD_cons_zero, List.getD_cons_succ, c, ite_true] at g; exact absurd g (by decide)
-    rw [BitVec.lt_def, nx, nid_nat h27] at g
+    rw [BitVec.lt_def, nx, nid_nat (Nat.lt_trans h27 (by decide))] at g
     obtain rfl : x = cnt := by omega
     show wp _ _ _ _
     have k5 := k0 _ o5
@@ -172,13 +172,13 @@ theorem nd_room_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} 
     · rw [o5 _ (g0 _ (by decide)), c3 _ (by decide) (by decide), o2 _ (g0 _ (by decide)), h.nd]
   have g : nid x < nid cnt := Decidable.byContradiction fun c => by
     simp only [List.getD_cons_zero, List.getD_cons_succ, c, ite_false] at g; exact absurd rfl g
-  rw [BitVec.lt_def, nx, nid_nat h27] at g
+  rw [BitVec.lt_def, nx, nid_nat (Nat.lt_trans h27 (by decide))] at g
   have hx : x < cnt := by omega
-  obtain ⟨d1, d0⟩ := dom_w1 (C := C) hA (N := nid x) (by omega) (by omega)
+  obtain ⟨d1, d0⟩ := dom_w1 (C := C) hA (N := nid x) (by omega) (by omega) (by omega)
   have ek := k0 _ o5 x (by omega)
   have chx := h.ch x x0 hx
   generalize hk : keyOf s.mem x = k at ek chx
-  have e0 : s5.mem (nid x <<< (4 : Nat)) = k.1 := by rw [← ek]; rfl
+  have e0 : s5.mem (nid x) = k.1 := by rw [← ek]; rfl
   generalize hv : s5.mem (w1A (nid x)) = v
   have e1 : k.2 = nrm1 v := by rw [← ek, ← hv]; rfl
   try nrm
@@ -191,20 +191,20 @@ theorem nd_room_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} 
   rintro vs s6 ⟨rfl, m6, f6⟩
   try nrm
   have hs : 106300440576 + (((k.1 * 11400714819323198485 ^^^ (k.1 * 11400714819323198485) >>> (29 : Nat) ^^^ k.2) * 14029467366897019727) >>> (32 : Nat) * nw hn') >>> (32 : Nat) <<< (2 : Nat) = slA (hom k hn') := hom_slot k hn28'
-  have ht : ((k.1 * 11400714819323198485 ^^^ (k.1 * 11400714819323198485) >>> (29 : Nat) ^^^ k.2) * 14029467366897019727) >>> (27 : Nat) &&& 31 = htg k := rfl
+  have ht : ((k.1 * 11400714819323198485 ^^^ (k.1 * 11400714819323198485) >>> (29 : Nat) ^^^ k.2) * 14029467366897019727) >>> (27 : Nat) &&& 15 = htg k := rfl
   rw [hs, ht]
   have lo := and32 k.1; have hi := sh32 k.1
   have ktg' : ktg k = k.2 >>> (32 : Nat) := rfl
   generalize htg' : k.2 >>> (32 : Nat) = tg at ktg'
   -- the newest child
-  refine wp_popS (wp_seqS (wp_popS (wp_seqI (fun vs s' => (∃ w : W, vs = [w, tg, htg k <<< (27 : Nat), slA (hom k hn'), k.2, k.1, nid x, nw cnt, nw hn', nid cnt] ∧ w.toNat = kch k) ∧ Still s5 s') ?_ ?_)))
+  refine wp_popS (wp_seqS (wp_popS (wp_seqI (fun vs s' => (∃ w : W, vs = [w, tg, htg k, slA (hom k hn'), k.2, k.1, nid x, nw cnt, nw hn', nid cnt] ∧ w.toNat = kch k) ∧ Still s5 s') ?_ ?_)))
   · unfold kch; rw [ktg']
     dsimp only
     refine wp_ite (fun g1 => wp_ite (fun g2 => ?_) fun g2 => wp_ite (fun g3 => wp_pure ⟨⟨_, rfl, ?_⟩, m6, f6⟩) fun g3 => wp_pure ⟨⟨_, rfl, ?_⟩, m6, f6⟩) fun g1 => wp_pure ⟨⟨_, rfl, ?_⟩, m6, f6⟩
     · rw [BitVec.le_def] at g1 g2
       have g1 : 4 ≤ tg.toNat := g1
       have g2 : tg.toNat ≤ 7 := g2
-      refine wp_seqI (fun vs s' => (∃ w : W, vs = [w, tg, htg k <<< (27 : Nat), slA (hom k hn'), k.2, k.1, nid x, nw cnt, nw hn', nid cnt] ∧ w.toNat = max (k.1.toNat % 2 ^ 32) (k.1.toNat / 2 ^ 32)) ∧ Still s5 s') ?_ ?_
+      refine wp_seqI (fun vs s' => (∃ w : W, vs = [w, tg, htg k, slA (hom k hn'), k.2, k.1, nid x, nw cnt, nw hn', nid cnt] ∧ w.toNat = max (k.1.toNat % 2 ^ 32) (k.1.toNat / 2 ^ 32)) ∧ Still s5 s') ?_ ?_
       · refine wp_ite (fun g => wp_pure ⟨⟨_, rfl, ?_⟩, m6, f6⟩) fun g => wp_pure ⟨⟨_, rfl, ?_⟩, m6, f6⟩ <;> rw [BitVec.lt_def, lo, hi] at g
         · rw [hi]; omega
         · rw [lo]; omega
@@ -231,22 +231,22 @@ theorem nd_room_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} 
       rw [ite_eq_right (fun e => g1 e.1), ite_eq_right (by omega)]; rfl
   rintro vs s7 ⟨⟨w, rfl, hw⟩, m7, f7⟩
   try nrm
-  have kx : kch k < 2 ^ 31 + x := by omega
+  have kx : kch k < 2 ^ 31 + 16 * x := by omega
   have r7 : ∀ j, j < 2 ^ 29 → ld32 C s7.mem (slA j) = some (sl' j) := by rw [m7]; exact r5
   -- the slot, stored
   have fin : ∀ (i : Nat) (s8 : St σ), (∀ i', i' < i → sl' (path k hn' i') ≠ 0) → ((∀ j, i ≤ j → path k hn' (j + 1) = path k hn' j + 1) ∨ sl' (path k hn' i) = 0) → Still s5 s8 →
-      wp ((PM.while (fun x1 x2 => ld32 C x2.mem (x1.getD 1 0)) (fun x => PM.pure (SR.norm (x.set 1 (x.getD 1 0 + 4)))) [htg k <<< (27 : Nat), slA (path k hn' i), k.2, k.1, nid x, nw cnt, nw hn', nid cnt]).seqS fun x =>
-        PM.upd (fun x_1 => st32 C x_1 (x.getD 1 0) (x.getD 4 0 &&& 134217727 ||| x.getD 0 0)) (PM.pure (SR.norm (x.set 4 (x.getD 4 0 + 1)))))
+      wp ((PM.while (fun x1 x2 => ld32 C x2.mem (x1.getD 1 0)) (fun x => PM.pure (SR.norm (x.set 1 (x.getD 1 0 + 4)))) [htg k, slA (path k hn' i), k.2, k.1, nid x, nw cnt, nw hn', nid cnt]).seqS fun x =>
+        PM.upd (fun x_1 => st32 C x_1 (x.getD 1 0) (x.getD 4 0 + x.getD 0 0)) (PM.pure (SR.norm (x.set 4 (x.getD 4 0 + 16)))))
       (fun r s' => ∃ q, r = SR.norm (q ++ [nid (x + 1), nw cnt, nw hn', nid cnt]) ∧ q.length = 4 ∧ SameF s.ffi s'.ffi ∧ (∀ a, ¬ InT a → s'.mem a = m0 a) ∧ ∃ sl'', NdH sl'' (keyOf s.mem) (x + 1) hn' ∧ ∀ j, j < 2 ^ 29 → ld32 C s'.mem (slA j) = some (sl'' j)) X s8 := fun i s8 i1 i2 ⟨m8, f8⟩ => by
     refine wp_seqS (skip_wp t5 x0 hn28' (by rw [m8]; exact r5) kx i1 i2 fun j s9 j1 j2 ⟨m9, f9⟩ => ?_)
     show wp _ _ _ _
     try nrm
     have hb := t5.bound x0 kx j1
-    rw [enc_eq (by omega)]
+    rw [enc_eq]
     obtain ⟨m', w1, w2, w3⟩ := slot_st hA r5 (j := path k hn' j) (by omega) (enc_lt (x := x) (by omega) k)
     have tp := t5.put x0 kx j1 j2 (by omega) (by omega) fun n n0 n1 e => by have := h.tab.uq n x n0 (by omega) x0 hx (e.trans hk.symm); omega
-    refine wp_upd (m := m') (by show st32 C s9.mem _ _ = _; rw [m9, m8]; exact w1) (wp_pure ⟨[htg k <<< (27 : Nat), slA (path k hn' j), k.2, k.1], ?_, rfl, ?_, fun a ha => (w3 a ha).trans (o5 a ha), _, tp.congr fun n _ => ?_, w2⟩)
-    · have : nid x + 1 = nid (x + 1) := BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_add, nx, nid_nat (by omega), show (1 : W).toNat = 1 from rfl]; omega)
+    refine wp_upd (m := m') (by show st32 C s9.mem _ _ = _; rw [m9, m8]; exact w1) (wp_pure ⟨[htg k, slA (path k hn' j), k.2, k.1], ?_, rfl, ?_, fun a ha => (w3 a ha).trans (o5 a ha), _, tp.congr fun n _ => ?_, w2⟩)
+    · have : nid x + 16 = nid (x + 1) := BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_add, nx, nid_nat (by omega), show (16 : W).toNat = 16 from rfl]; omega)
       rw [← this]; rfl
     · show SameF s.ffi s9.ffi; rw [f9, f8]; exact f5
     · by_cases c : n = x
@@ -264,7 +264,7 @@ theorem nd_room_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} 
   · have k0 : kch k ≠ 0 := fun e => g (BitVec.eq_of_toNat_eq (by rw [hw, e]; rfl))
     have k1 : 2 ^ 31 ≤ kch k := by omega
     have hll : loc k + 16 < 2 ^ 29 := by unfold loc; omega
-    rw [loc_slot hw k1 (by omega), slA_end hll]
+    rw [loc_slot hw k1 (by omega) (by omega), slA_end hll]
     refine wp_popS (eight_wp r7 hll (fun i p s8 i1 i2 i3 i4 => ?_) fun p s8 i2 i4 => ?_)
     · show wp _ _ _ _
       rw [← path_kid (hn := hn') k0 i1]

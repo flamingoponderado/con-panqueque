@@ -22,20 +22,20 @@ open ConLeche (Env)
 variable {σ : Type}
 
 /-- **The nodes of the input**, when words behind them change. -/
-theorem NodeRep.low {C : Ctx} {m m' : W → W} {I : IdMap} {nn : Nat} {nodes : Array NEnt} (h : NodeRep C m I nn nodes) (hi : ∀ n, n < nn → (I.N n).toNat < 2281701376)
+theorem NodeRep.low {C : Ctx} {m m' : W → W} {I : IdMap} {nn : Nat} {nodes : Array NEnt} (h : NodeRep C m I nn nodes) (hi : ∀ n, n < nn → (I.N n).toNat < 4026531840)
     (hs : ∀ q : W, ¬ CoreW q.toNat → m' q = m q) : NodeRep C m' I nn nodes := by
   have lt : ∀ {n e}, nodes[n]? = some e → n < nn := fun {n e} q => by rw [← h.sz]; exact (Array.getElem?_eq_some_iff.mp q).1
-  have mk : ∀ {n}, n < nn → ld32 C m' (I.N n <<< (2 : Nat)) = ld32 C m (I.N n <<< (2 : Nat)) := fun {n} q => by
-    have h1 := h.lo n q; have h2 := hi n q
-    have e : (I.N n <<< (2 : Nat) : W).toNat = 4 * (I.N n).toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
+  have mk : ∀ {n}, n < nn → ld32 C m' (I.N n >>> (2 : Nat) + 536870912) = ld32 C m (I.N n >>> (2 : Nat) + 536870912) := fun {n} q => by
+    have h1 := h.lo n q; have h2 := hi n q; have h16 := h.al n q
+    have e := (node_addr (N := I.N n) (by omega)).1
     exact ld32_congr (by omega) (hs _ fun x => by unfold CoreW at x; rw [align8_toNat] at x; omega)
-  have nd : ∀ {n} {k : W}, n < nn → k.toNat < 16 → m' (align8 (I.N n <<< (4 : Nat) + k)) = m (align8 (I.N n <<< (4 : Nat) + k)) ∧ (I.N n <<< (4 : Nat) + k : W).toNat = 16 * (I.N n).toNat + k.toNat := fun {n k} q hk => by
-    have h1 := h.lo n q; have h2 := hi n q
-    have e : (I.N n <<< (4 : Nat) + k : W).toNat = 16 * (I.N n).toNat + k.toNat := by rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
+  have nd : ∀ {n} {k : W}, n < nn → k.toNat < 16 → m' (align8 (I.N n + k)) = m (align8 (I.N n + k)) ∧ (I.N n + k : W).toNat = (I.N n).toNat + k.toNat := fun {n k} q hk => by
+    have h1 := h.lo n q; have h2 := hi n q; have h16 := h.al n q
+    have e : (I.N n + k : W).toNat = (I.N n).toNat + k.toNat := by rw [BitVec.toNat_add]; omega
     exact ⟨hs _ fun x => by unfold CoreW at x; rw [align8_toNat] at x; omega, e⟩
-  have l4 : ∀ {n} {k : W}, n < nn → k.toNat < 16 → k.toNat % 4 = 0 → ld32 C m' (I.N n <<< (4 : Nat) + k) = ld32 C m (I.N n <<< (4 : Nat) + k) := fun {n k} q hk hk4 => by
-    obtain ⟨a, b⟩ := nd q hk; exact ld32_congr (by omega) a
-  refine ⟨h.sz, h.cap, h.lo, fun n e he => ?_, fun n e he => by rw [mk (lt he)]; exact h.ovf n e he, fun n e he ho => by
+  have l4 : ∀ {n} {k : W}, n < nn → k.toNat < 16 → k.toNat % 4 = 0 → ld32 C m' (I.N n + k) = ld32 C m (I.N n + k) := fun {n k} q hk hk4 => by
+    obtain ⟨a, b⟩ := nd q hk; have h16 := h.al n q; exact ld32_congr (by omega) a
+  refine ⟨h.sz, h.cap, h.lo, h.al, fun n e he => ?_, fun n e he => by rw [mk (lt he)]; exact h.ovf n e he, fun n e he ho => by
     rw [mk (lt he)]
     obtain ⟨w, x1, x2, x3⟩ := h.far n e he ho
     obtain ⟨g1, g2⟩ := wmf_ad w
@@ -47,7 +47,7 @@ theorem NodeRep.low {C : Ctx} {m m' : W → W} {I : IdMap} {nn : Nat} {nodes : A
   have hn := lt he
   have e1 := ld8_congr (C := C) (nd (k := 12) hn (by decide)).1
   have e2 := l4 (k := 8) hn (by decide) (by decide)
-  have e3 : ld32 C m' (I.N n <<< (4 : Nat)) = ld32 C m (I.N n <<< (4 : Nat)) := by
+  have e3 : ld32 C m' (I.N n) = ld32 C m (I.N n) := by
     have := l4 (k := 0) hn (by decide) (by decide); rwa [show ∀ z : W, z + 0 = z from fun z => BitVec.add_zero z] at this
   have e4 := l4 (k := 4) hn (by decide) (by decide)
   have e5 := ld8_congr (C := C) (nd (k := 13) hn (by decide)).1
@@ -72,7 +72,7 @@ theorem recSvc_leq (hA : DomAll C) {l : List (Nat × Nat)} {c : Lsp} : LeqIn C (
 /-- **The core's own words change.** -/
 theorem EPre.coreW (hA : DomAll C) {l : List (Nat × Nat)} {c : Lsp} (h : EPre (lvlSvc hctx hA.domL hX slot S) (recSvc hctx hA hX slot S Lp Rl nn cmp l c) nn ty b s I fs)
     (hφ : SameF s.ffi s'.ffi) (hs : ∀ q : W, ¬ CoreW q.toNat → s'.mem q = s.mem q) (hL : LitI s.mem A env) (hL' : LitI s'.mem A env) (hz : ∀ c, (fs.ct c).kind = 0 → (fs.ct c).tbl = none)
-    (hd : ∀ c, c < 2 ^ 27 → (fs.ct c).kind ≠ 0 → TOk fs.ct (NM.L2.typeLeaf2 fs (fs.ct c).ty)) (hi : ∀ n, n < nn → (I.N n).toNat < 2281701376) :
+    (hd : ∀ c, c < 2 ^ 27 → (fs.ct c).kind ≠ 0 → TOk fs.ct (NM.L2.typeLeaf2 fs (fs.ct c).ty)) (hi : ∀ n, n < nn → (I.N n).toNat < 4026531840) :
     EPre (lvlSvc hctx hA.domL hX slot { S with fe := s'.mem }) (recSvc hctx hA hX slot { S with fe := s'.mem } Lp Rl nn cmp l c) nn ty b s' I fs := by
   obtain ⟨cells, hp, -⟩ := h.far
   have hJ := h.tab
@@ -101,7 +101,7 @@ theorem EPre.coreW (hA : DomAll C) {l : List (Nat × Nat)} {c : Lsp} (h : EPre (
 /-- **After the core on shared terms**, the scratch stack empty. -/
 theorem EPre.tried (hA : DomAll C) {l : List (Nat × Nat)} {c : Lsp} (h : EPre (lvlSvc hctx hA.domL hX slot S) (recSvc hctx hA hX slot S Lp Rl nn cmp l c) nn ty 143881404416 s I fs)
     (hφ : SameF s.ffi s'.ffi) (hv : Sh.Lvs C S s.mem fs.atoms s'.mem A') (hg : s'.mem GSS = 143881404416) (hL : LitI s.mem A env) (hL' : LitI s'.mem A env) (hz : ∀ c, (fs.ct c).kind = 0 → (fs.ct c).tbl = none)
-    (hd : ∀ c, c < 2 ^ 27 → (fs.ct c).kind ≠ 0 → TOk fs.ct (NM.L2.typeLeaf2 fs (fs.ct c).ty)) (hi : ∀ n, n < nn → (I.N n).toNat < 2281701376) :
+    (hd : ∀ c, c < 2 ^ 27 → (fs.ct c).kind ≠ 0 → TOk fs.ct (NM.L2.typeLeaf2 fs (fs.ct c).ty)) (hi : ∀ n, n < nn → (I.N n).toNat < 4026531840) :
     ∃ ty', EPre (lvlSvc hctx hA.domL hX slot { S with fe := s'.mem }) (recSvc hctx hA hX slot { S with fe := s'.mem } Lp Rl nn cmp l c) nn ty' 143881404416 s' I { fs with atoms := A' } := by
   have hV : EnvN (lvlSvc hctx hA.domL hX slot S) := envN_of hA
   have rN : Sh.Rem.toNat = 149253259296 := rfl

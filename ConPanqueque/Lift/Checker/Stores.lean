@@ -23,8 +23,8 @@ variable {σ : Type}
 
 /-- The words that value operations write or read. -/
 def AreaV (S : ValSt) (a : W) : Prop :=
-  (2 ^ 30 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ a = VN ∨ a = SPP ∨
-    (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) ∨ IxOwn S a
+  (2 ^ 32 ≤ a.toNat ∧ a.toNat < 12884901888) ∨ a = VN ∨ a = SPP ∨
+    (313532612608 ≤ a.toNat ∧ a.toNat < 314069483520) ∨ IxOwn S a
 
 /-- The words that frame operations write or read. -/
 def AreaF (F : FrSt) (a : W) : Prop :=
@@ -37,7 +37,7 @@ theorem _root_.ConPanqueque.Lift.Vals.ValRep.frame {C : Ctx} {m m' : W → W} {S
   have hpc : 2 ^ S.bits ≤ 2 ^ S.cap := Nat.pow_le_pow_right (by decide) h.two.le
   have hbf := h.idx.fits; have hba := h.idx.al
   have ix : ∀ a, IxOwn S a → m' a = m a := fun a ha => hm a (.inr (.inr (.inr (.inr ha))))
-  have low : ∀ a : W, 2 ^ 30 ≤ a.toNat → a.toNat < 2 ^ 33 → m' a = m a :=
+  have low : ∀ a : W, 2 ^ 32 ≤ a.toNat → a.toNat < 12884901888 → m' a = m a :=
     fun a a1 a2 => hm a (.inl ⟨a1, a2⟩)
   refine { h with
     two := h.two.frame (fun a a1 a2 _ => ix a (.inl ⟨a1, a2⟩))
@@ -351,8 +351,8 @@ theorem Stores.value {C : Ctx} {m m' : W → W} {I I' : IdMap} {S S' : ValSt} {F
   vf := by rw [hfr]; exact hvf
   ff := by rw [hfr]; exact h.ff.values hsz hF hV
 
-theorem fresh_area {C : Ctx} {m m' : W → W} {S : ValSt} {k : VKey} {w1 w2 : W} (n0 : 2 ^ 27 < S.n)
-    (n1 : S.n < 2 ^ 28) (h : Fresh C m m' S k w1 w2) : ∀ a, ¬ AreaV S a → m' a = m a :=
+theorem fresh_area {C : Ctx} {m m' : W → W} {S : ValSt} {k : VKey} {w1 w2 : W} (n0 : 2 ^ 28 < S.n)
+    (n1 : S.n < 402653184) (h : Fresh C m m' S k w1 w2) : ∀ a, ¬ AreaV S a → m' a = m a :=
   fun a ha => by
     obtain ⟨-, -, -, -, -, -, -, -, h⟩ := h
     simp only [AreaV, not_or] at ha
@@ -363,7 +363,7 @@ theorem fresh_area {C : Ctx} {m m' : W → W} {S : ValSt} {k : VKey} {w1 w2 : W}
     exact h a a5 a2 (ne_of_toNat (by omega)) (by omega) (by omega)
 
 theorem freshA_area {C : Ctx} {m m' : W → W} {S : ValSt} {hd vd : W} {as : List W}
-    (n0 : 2 ^ 27 < S.n) (n1 : S.n < 2 ^ 28) (h : FreshA C m m' S hd as vd) :
+    (n0 : 2 ^ 28 < S.n) (n1 : S.n < 402653184) (h : FreshA C m m' S hd as vd) :
     ∀ a, ¬ AreaV S a → m' a = m a :=
   fun a ha => by
     obtain ⟨-, -, -, -, -, -, -, -, -, -, h⟩ := h
@@ -485,7 +485,7 @@ def _root_.ConPanqueque.Lift.Vals.IdMap.addT (I : IdMap) (n f : Nat) (w : W) : I
 
 /-- **A new λ-type row.** -/
 theorem _root_.ConPanqueque.Lift.Vals.VFlat.pushT {I : IdMap} {S S' : ValSt} {nf nn : Nat} {vals : Array VRec} (h : VFlat I S nf nn vals)
-    (n0 : 2 ^ 27 < S.n) (n1 : S.n + 1 < 2 ^ 28) {n f : Nat} (hn : n < nn) (hf : f < nf) (hN : S'.n = S.n + 1)
+    (n0 : 2 ^ 28 < S.n) (n1 : S.n + 1 < 402653184) {n f : Nat} (hn : n < nn) (hf : f < nf) (hN : S'.n = S.n + 1)
     (hkey : S'.key = updK S.key (BitVec.ofNat 64 S.n) (.row 10 (I.N n) (I.F f) 0)) (hz : I.T n f = 0) :
     VFlat (I.addT n f (BitVec.ofNat 64 S.n)) S' nf nn vals := by
   have hin : (BitVec.ofNat 64 S.n).toNat = S.n := by rw [BitVec.toNat_ofNat]; omega
@@ -519,7 +519,7 @@ theorem _root_.ConPanqueque.Lift.Vals.VFlat.pushT {I : IdMap} {S S' : ValSt} {nf
 /-- Where a λ-type row is. -/
 theorem Stores.taux {C : Ctx} {m : W → W} {I : IdMap} {S : ValSt} {F : FrSt} {cells : Array FCell} {nn : Nat}
     {fs : NM.L2.State} (h : Stores C m I S F cells nn fs) {n f : Nat} (h0 : I.T n f ≠ 0) :
-    2 ^ 27 < (I.T n f).toNat ∧ (I.T n f).toNat < S.n ∧ S.n < 2 ^ 28 ∧ f < fs.frames.size := by
+    2 ^ 28 < (I.T n f).toNat ∧ (I.T n f).toNat < S.n ∧ S.n < 402653184 ∧ f < fs.frames.size := by
   obtain ⟨⟨t1, t2⟩, t3, -⟩ := h.vf.tys n f h0
   exact ⟨t1, t2, h.val.n1, t3.2⟩
 

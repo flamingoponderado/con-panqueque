@@ -64,7 +64,7 @@ theorem FInv.xo' (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs 
     FInv hctx hA hX slot cmp B nnm env { S with fe := s'.mem } Lp Rl nn ty b s' I fs g l c := by
   have o : ∀ q : W, ¬ (68719478272 ≤ q.toNat ∧ q.toNat < 68719478336) → ¬ (68719482240 ≤ q.toNat ∧ q.toNat < 68719482496) → ¬ (224682573824 ≤ q.toNat ∧ q.toNat < 226427404288) →
       ¬ (287762808832 ≤ q.toNat ∧ q.toNat < 287763070976) → q.toNat ≠ 68719478352 → s'.mem q = s.mem q := fun q a b c d e => hs q fun x => by unfold XoR at x; omega
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => o q (by omega) (by omega) (by omega) (by omega) (by omega)
+  have mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 2 ^ 32 → s'.mem q = s.mem q := fun q q1 q2 => o q (by omega) (by omega) (by omega) (by omega) (by omega)
   have hF : FrS C s'.mem fs.atoms B env := by
     refine h.fr.same hA h.bN (fun q hq => ?_) (h.fr.dep.kinds.congr fun q h1 h2 => o q (by omega) (by omega) (by omega) (by omega) (by omega)) (fun _ x => x) rfl rfl rfl
     rcases hq with x | x | x | x | x
@@ -114,7 +114,7 @@ theorem FInv.xo' (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs 
     bB := h.bB
     hi := h.hi
     mono := h.mono
-    den := fun N h1 h2 => (h.den N h1 h2).imp fun _ => Nd.den_mem mn
+    den := fun N h1 h2 h0 => (h.den N h1 h2 h0).imp fun _ => Nd.den_mem mn
     sur := fun N t hd => h.sur N t (Nd.den_mem (fun q q1 q2 => (mn q q1 q2).symm) hd)
     nd := by
       obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd
@@ -143,13 +143,13 @@ theorem xe_sort_of_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (
   have gl : ∀ q : W, q.toNat % 8 = 0 → 68719476736 ≤ q.toNat → q.toNat < 335007449088 → C.dom q = true := fun q a b c => hA q a (by omega) c
   have hN2 : 2 ^ 31 ≤ (I.N tn).toNat ∧ (I.N tn).toNat < 2 ^ 32 := ⟨hp0.evm.nod.lo tn ht, by have := h.hi tn ht; have := h.bB; omega⟩
   have den0 := den_of_rep hA hp0.evm.nod h.pre.wf.nodes (fun n q => ⟨by have := h.hi n q; have := h.bB; omega, h.hi n q⟩) h.mono tn ht
-  obtain ⟨-, r13, -⟩ := row_rd (C := C) s.mem hN2.2 (dom_w1 hA hN2.1 hN2.2).1
+  obtain ⟨-, r13, -⟩ := row_rd (C := C) s.mem hN2.2 (hp0.evm.nod.al tn ht) (dom_w1 hA hN2.1 hN2.2 (hp0.evm.nod.al tn ht)).1
   have f0 := (h.fr.fv _ _ den0 _ r13).2 hfv
   generalize BitVec.ofNat 64 ((s.mem (w1A (I.N tn))).toNat / 2 ^ 40 % 256) = v at r13 f0
-  have ea := (node_ad hN2.2).2 13 (by decide)
+  have ea := (node_ad hN2.2) 13 (by decide)
   have e13 : (13 : W).toNat = 13 := rfl
-  have hfl : ∀ {m : W → W}, (∀ q, ¬ XoR q → ¬ Few q → q ≠ GCHP → m q = s.mem q) → ld8 C m (I.N tn <<< (4 : Nat) + 13) = some v := fun hm => by
-    have := align8_toNat (I.N tn <<< (4 : Nat) + 13)
+  have hfl : ∀ {m : W → W}, (∀ q, ¬ XoR q → ¬ Few q → q ≠ GCHP → m q = s.mem q) → ld8 C m (I.N tn + 13) = some v := fun hm => by
+    have := align8_toNat (I.N tn + 13)
     refine (ld8_congr (hm _ (fun x => ?_) (fun x => ?_) fun x => ?_)).trans r13
     · unfold XoR at x; omega
     · unfold Few at x; omega

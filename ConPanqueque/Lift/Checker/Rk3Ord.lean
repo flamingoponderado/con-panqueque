@@ -21,18 +21,18 @@ variable {C : Ctx} {M : W} {K : Nat} {X : MlS → W → St σ → Prop} {s0 s : 
 /-- The ordering does not write in the rows of the nodes. -/
 theorem OrI.row (h : OrI C M K s0 s) (hD : DomAll C) {N a b c : W} {k : Nat} (r : Row C s0.mem B N k a b c) : Row C s.mem B N k a b c := by
   have e := node_ad r.hi
-  have lo := r.lo; have hi := r.hi
+  have lo := r.lo; have hi := r.hi; have al := r.al
   have nu : ∀ q : W, q.toNat < 68719476736 → s.mem q = s0.mem q := fun q hq => h.same q fun x => by have := x.num; omega
-  have key : ∀ j : W, j.toNat < 16 → j.toNat % 4 = 0 → ld32 C s.mem (N <<< (4 : Nat) + j) = ld32 C s0.mem (N <<< (4 : Nat) + j) := fun j j1 j2 => by
-    have e2 : (N <<< (4 : Nat) + j).toNat = (N <<< (4 : Nat)).toNat + j.toNat := by rw [BitVec.toNat_add]; omega
-    have a8 := align8_toNat (N <<< (4 : Nat) + j)
+  have key : ∀ j : W, j.toNat < 16 → j.toNat % 4 = 0 → ld32 C s.mem (N + j) = ld32 C s0.mem (N + j) := fun j j1 j2 => by
+    have e2 : (N + j).toNat = N.toNat + j.toNat := by rw [BitVec.toNat_add]; omega
+    have a8 := align8_toNat (N + j)
     exact ld32_congr (by omega) (nu _ (by omega))
-  have e12 : (N <<< (4 : Nat) + 12).toNat = (N <<< (4 : Nat)).toNat + 12 := by rw [BitVec.toNat_add, show (12 : W).toNat = 12 from rfl]; omega
-  have a12 := align8_toNat (N <<< (4 : Nat) + 12)
-  have k0 : ld32 C s.mem (N <<< (4 : Nat)) = ld32 C s0.mem (N <<< (4 : Nat)) := by
+  have e12 : (N + 12).toNat = N.toNat + 12 := by rw [BitVec.toNat_add, show (12 : W).toNat = 12 from rfl]; omega
+  have a12 := align8_toNat (N + 12)
+  have k0 : ld32 C s.mem N = ld32 C s0.mem N := by
     have k1 := key 0 (by decide) (by decide)
-    rwa [show N <<< (4 : Nat) + 0 = N <<< (4 : Nat) from BitVec.add_zero _] at k1
-  exact ⟨r.lo, r.hi, r.bd, (ld8_congr (nu _ (by omega))).trans r.tg, k0.trans r.a, (key 4 (by decide) (by decide)).trans r.b, (key 8 (by decide) (by decide)).trans r.c⟩
+    rwa [show N + 0 = N from BitVec.add_zero _] at k1
+  exact ⟨r.lo, r.hi, r.al, r.bd, (ld8_congr (nu _ (by omega))).trans r.tg, k0.trans r.a, (key 4 (by decide) (by decide)).trans r.b, (key 8 (by decide) (by decide)).trans r.c⟩
 
 /-- The recursive call. -/
 noncomputable def goUsed (C : Ctx) (N i k : W) : PM σ W := Fd C Nm.prog (nm [114, 107, 95, 117, 115, 101, 100, 95, 103, 111]) [N, i, k]

@@ -94,8 +94,8 @@ set_option maxHeartbeats 1000000 in
 /-- **No argument mentions the block.** -/
 theorem Kx.argsOcc (x : Kx V G g0 s) {names : List Name} {np hi m : Nat} (hN : x.Nn names np) (h1 : np ≤ hi) (h2 : hi < 2 ^ 32) {r : List W} (hr : r.getD m 0 = nw hi) {N : W} {t : Expr} (hd : x.D N t)
     {Q : SR → St σ → Prop} (hQ : ∀ N' s' (y : Kx V G g0 s'), (∀ k, x.Le k NoW y) → y.top = x.top → (∀ a ∈ t.getAppArgs, a.nestOcc names np hi = false) → Q (SR.norm (N' :: r)) s') :
-    wp (PM.while (fun x1 x2 => (ld8 C x2.mem (x1.getD 0 0 <<< (4 : Nat) + 12)).bind fun x => some (if x = 4 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD 0 0 <<< (4 : Nat) + 4)) fun y =>
-      (Fd C Nm.prog (nm [110, 101, 115, 116, 95, 111, 99, 99]) [y, x.getD (m + 1) 0]).call (fun w => if w = 0 then PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 <<< (4 : Nat))) fun v => PM.pure (SR.norm (x.set 0 v)) else PM.throw (nm [69, 114, 114]) 18) PM.throw) (N :: r)) Q X s := by
+    wp (PM.while (fun x1 x2 => (ld8 C x2.mem (x1.getD 0 0 + 12)).bind fun x => some (if x = 4 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD 0 0 + 4)) fun y =>
+      (Fd C Nm.prog (nm [110, 101, 115, 116, 95, 111, 99, 99]) [y, x.getD (m + 1) 0]).call (fun w => if w = 0 then PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0)) fun v => PM.pure (SR.norm (x.set 0 v)) else PM.throw (nm [69, 114, 114]) 18) PM.throw) (N :: r)) Q X s := by
   refine wp_while (fun vs s2 => ∃ (y : Kx V G g0 s2) (N' : W) (t' : Expr), vs = N' :: r ∧ (∀ k, x.Le k NoW y) ∧ y.top = x.top ∧ y.D N' t' ∧ ((∀ a ∈ t'.getAppArgs, a.nestOcc names np hi = false) → ∀ a ∈ t.getAppArgs, a.nestOcc names np hi = false)) ?_
     ⟨x, N, t, rfl, fun _ => .refl _, rfl, hd, id⟩
   rintro vs s2 ⟨y, N', t', rfl, y1, y2, y3, y4⟩
@@ -128,8 +128,8 @@ set_option maxHeartbeats 1000000 in
 theorem Kx.usedRun (x : Kx V G g0 s) {c nd kp o cu fv fu cr ct lp : W} {r : List W} {kinds : List NestFieldKind} {nds : List Expr} {hi : Nat} {cur : Expr} (hk : x.KsA kp kinds) (hl : kinds.length = nds.length) (hd : x.D c (closeTelescope nds hi cur))
     {Q : SR → St σ → Prop} (hQ : ∀ t s' (y : Kx V G g0 s'), (∀ k Z, x.Le k Z y) → y.top = x.top → (∀ i, i < nds.length → kinds.getD i .ordinary ≠ .ordinary → structUsedLater (closeTelescope nds hi cur) 0 i = false) →
       Q (SR.norm (t :: c :: nw nds.length :: nd :: kp :: o :: cu :: fv :: fu :: cr :: ct :: lp :: nw nds.length :: r)) s') :
-    wp (PM.while (fun x1 _ => some (if x1.getD 2 0 < x1.getD 12 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 <<< (4 : Nat) + 4)) fun v => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 4 0 + x.getD 2 0 <<< (2 : Nat))) fun v_4 =>
-      (if v_4 = 0 then PM.pure (SR.norm (x.set 0 v)) else PM.ev (fun s => ld32 C s.mem ((x.set 0 v).getD 0 0 <<< (2 : Nat))) fun y => if y &&& 1 = 0 then PM.pure (SR.norm (x.set 0 v)) else PM.throw (nm [69, 114, 114]) 18).seqS fun x =>
+    wp (PM.while (fun x1 _ => some (if x1.getD 2 0 < x1.getD 12 0 then 1 else 0)) (fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 0 0 + 4)) fun v => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 4 0 + x.getD 2 0 <<< (2 : Nat))) fun v_4 =>
+      (if v_4 = 0 then PM.pure (SR.norm (x.set 0 v)) else PM.ev (fun s => ld32 C s.mem ((x.set 0 v).getD 0 0 >>> (2 : Nat) + 536870912)) fun y => if y &&& 1 = 0 then PM.pure (SR.norm (x.set 0 v)) else PM.throw (nm [69, 114, 114]) 18).seqS fun x =>
       PM.pure (SR.norm (x.set 2 (x.getD 2 0 + 1)))) (c :: c :: 0 :: nd :: kp :: o :: cu :: fv :: fu :: cr :: ct :: lp :: nw nds.length :: r)) Q X s := by
   have hkb := hk.1.2.2
   have hkl := hk.1.2.1
@@ -206,7 +206,7 @@ theorem Kx.fieldsRun {x0 : Kx V G g0 s0} {x : Kx V G g0 s} (x0x : x0.Le x0.top N
     (hkn : kp.toNat + 4 * (vs.length + 1) ≤ nd.toNat) (hfk : kp.toNat = x0.top) (hHk : ∀ a, kp.toNat ≤ a → a < x.top → H a) (hhi : hi + vs.length ≤ 2 ^ 30) (hhx : vs.length < 2 ^ 32)
     {Q : SR → St σ → Prop} (hQ : ∀ s' (y : Kx V G g0 s') ks nds st', x0.Le x0.top (WkZ t) y → y.Wks H st' l t → y.KsA kp ks → ks.length = vs.length → y.Ts nd nds → nds.length = vs.length → (∀ m, y.P m → x.P m ∧ FldK G.env m.M q T ctx f prog hi vs st ks nds st') →
       Q (SR.norm (nw vs.length :: nd :: kp :: nw vs.length :: cu :: fv :: nw f :: cr :: ct :: lp :: nf :: dd :: i :: dn :: ds' :: ph :: mp :: ou :: ro :: ff :: pp :: nw prog.length :: nw hi :: r)) s') :
-    wp (PM.while (fun x1 _ => some (if x1.getD 0 0 < x1.getD 3 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD 5 0 + x.getD 0 0 <<< (2 : Nat))) fun y => PM.ev (fun s => ld32 C s.mem (y <<< (4 : Nat) + 4)) fun y =>
+    wp (PM.while (fun x1 _ => some (if x1.getD 0 0 < x1.getD 3 0 then 1 else 0)) (fun x => PM.ev (fun s => ld32 C s.mem (x.getD 5 0 + x.getD 0 0 <<< (2 : Nat))) fun y => PM.ev (fun s => ld32 C s.mem (y + 4)) fun y =>
       (Fd C Nm.prog (nm [110, 101, 115, 116, 95, 112, 111, 115]) [x.getD 6 0, x.getD 20 0, x.getD 21 0, x.getD 22 0 + x.getD 0 0, 0, y]).call (fun w => PM.ev (fun x => ld64 C x.mem 68719478576) fun v =>
         PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD 2 0 + x.getD 0 0 <<< (2 : Nat)) v) (PM.upd (fun x_1 => ConPanqueque.Lift.st32 C x_1 (x.getD 1 0 + x.getD 0 0 <<< (2 : Nat)) w) (PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))))) PM.throw)
       (0 :: nd :: kp :: nw vs.length :: cu :: fv :: nw f :: cr :: ct :: lp :: nf :: dd :: i :: dn :: ds' :: ph :: mp :: ou :: ro :: ff :: pp :: nw prog.length :: nw hi :: r)) Q X s := by

@@ -66,8 +66,8 @@ theorem Rng.mono {nv nv' nf nn : Nat} {r : VRec} (h : Rng nv nf nn r) (hv : nv �
 
 /-- The translation is faithful on the ids in use. -/
 structure IdOK (I : IdMap) (nv nf nn : Nat) : Prop where
-  V_lo : ∀ v, 0 < v → v < nv → 2 ^ 27 + v ≤ (I.V v).toNat
-  V_hi : ∀ v, 0 < v → v < nv → (I.V v).toNat < 2 ^ 28
+  V_lo : ∀ v, 0 < v → v < nv → 2 ^ 28 + v ≤ (I.V v).toNat
+  V_hi : ∀ v, 0 < v → v < nv → (I.V v).toNat < 402653184
   V_mono : ∀ v v', 0 < v → v < v' → v' < nv → (I.V v).toNat < (I.V v').toNat
   F_lt : ∀ f, f < nf → (I.F f).toNat < 2 ^ 32
   F_inj : ∀ f f', f < nf → f' < nf → I.F f = I.F f' → f = f'
@@ -187,13 +187,13 @@ structure VFlat (I : IdMap) (S : ValSt) (nf nn : Nat) (vals : Array VRec) : Prop
   lt : ∀ v, 0 < v → v < vals.size → (I.V v).toNat < S.n
   rng : ∀ v r, 0 < v → vals[v]? = some r → Rng vals.size nf nn r
   row : ∀ v r, 0 < v → vals[v]? = some r → S.key (I.V v) = toKey I r
-  all : ∀ i : W, 2 ^ 27 < i.toNat → i.toNat < S.n →
+  all : ∀ i : W, 2 ^ 28 < i.toNat → i.toNat < S.n →
     (∃ v, 0 < v ∧ v < vals.size ∧ I.V v = i) ∨ ∃ n f, I.T n f = i
-  tys : ∀ n f, I.T n f ≠ 0 → (2 ^ 27 < (I.T n f).toNat ∧ (I.T n f).toNat < S.n) ∧ (n < nn ∧ f < nf) ∧ S.key (I.T n f) = .row 10 (I.N n) (I.F f) 0
+  tys : ∀ n f, I.T n f ≠ 0 → (2 ^ 28 < (I.T n f).toNat ∧ (I.T n f).toNat < S.n) ∧ (n < nn ∧ f < nf) ∧ S.key (I.T n f) = .row 10 (I.N n) (I.F f) 0
 
 /-- Two ids of the store have different keys. -/
 theorem ValRep.key_inj {C : Ctx} {m : W → W} {S : ValSt} (h : ValRep C m S) {i j : W}
-    (i1 : 2 ^ 27 < i.toNat) (i2 : i.toNat < S.n) (j1 : 2 ^ 27 < j.toNat) (j2 : j.toNat < S.n)
+    (i1 : 2 ^ 28 < i.toNat) (i2 : i.toNat < S.n) (j1 : 2 ^ 28 < j.toNat) (j2 : j.toNat < S.n)
     (e : S.key i = S.key j) : i = j := by
   obtain ⟨p, hp⟩ := (h.ids i).mpr ⟨i1, i2⟩
   obtain ⟨q, hq⟩ := (h.ids j).mpr ⟨j1, j2⟩
@@ -203,7 +203,7 @@ theorem ValRep.key_inj {C : Ctx} {m : W → W} {S : ValSt} (h : ValRep C m S) {i
 /-- A key the memory has is the key of the row the flat machine has. -/
 theorem VFlat.hit {I : IdMap} {S : ValSt} {nf nn : Nat} {vals : Array VRec}
     (h : VFlat I S nf nn vals) {C : Ctx} {m : W → W} (hR : ValRep C m S) {r : VRec} {w : W}
-    (hr : Rng vals.size nf nn r) (w1 : 2 ^ 27 < w.toNat) (w2 : w.toNat < S.n)
+    (hr : Rng vals.size nf nn r) (w1 : 2 ^ 28 < w.toNat) (w2 : w.toNat < S.n)
     (hk : S.key w = toKey I r) : ∃ v, I.V v = w ∧ findIx r vals.toList 0 = some v := by
   have key : ∀ v, vals[v]? = some r → I.V v = w := fun v hv => by
     have v0 : 0 < v := Nat.pos_of_ne_zero fun e => by
@@ -228,7 +228,7 @@ theorem VFlat.hit {I : IdMap} {S : ValSt} {nf nn : Nat} {vals : Array VRec}
 
 theorem VFlat.miss {I : IdMap} {S : ValSt} {nf nn : Nat} {vals : Array VRec}
     (h : VFlat I S nf nn vals) {r : VRec} (hr : Rng vals.size nf nn r)
-    (hk : ∀ i : W, 2 ^ 27 < i.toNat → i.toNat < S.n → S.key i ≠ toKey I r) :
+    (hk : ∀ i : W, 2 ^ 28 < i.toNat → i.toNat < S.n → S.key i ≠ toKey I r) :
     findIx r vals.toList 0 = none := by
   cases hf : findIx r vals.toList 0 with
   | none => rfl
@@ -248,14 +248,14 @@ def IdMap.addV (I : IdMap) (v : Nat) (w : W) : IdMap :=
 
 /-- **A new row on both sides.** -/
 theorem VFlat.push {I : IdMap} {S S' : ValSt} {nf nn : Nat} {vals : Array VRec}
-    (h : VFlat I S nf nn vals) (n0 : 2 ^ 27 < S.n) (n1 : S.n + 1 < 2 ^ 28) {r : VRec}
+    (h : VFlat I S nf nn vals) (n0 : 2 ^ 28 < S.n) (n1 : S.n + 1 < 402653184) {r : VRec}
     (hr : Rng vals.size nf nn r) (hn : S'.n = S.n + 1)
     (hkey : S'.key = updK S.key (BitVec.ofNat 64 S.n) (toKey I r)) :
     vals.size < vCap ∧
       VFlat (I.addV vals.size (BitVec.ofNat 64 S.n)) S' nf nn (vals.push r) := by
   have hs0 : 0 < vals.size := (Array.getElem?_eq_some_iff.mp h.v0).1
   have hin : (BitVec.ofNat 64 S.n).toNat = S.n := by rw [BitVec.toNat_ofNat]; omega
-  have hsz : 2 ^ 27 + vals.size ≤ S.n := by
+  have hsz : 2 ^ 28 + vals.size ≤ S.n := by
     by_cases h1 : vals.size = 1
     · omega
     · have q1 := h.ids.V_lo (vals.size - 1) (by omega) (by omega)

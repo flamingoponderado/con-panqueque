@@ -36,13 +36,13 @@ theorem Kx.lsLen (x : Kx V G g0 s) {w : W} {us : List Level} (h : x.Lz w us) : l
   exact ⟨(hl.rows j hj).w4, by omega⟩
 
 /-- A constant's node, read. -/
-theorem Kx.D.cst {x : Kx V G g0 s} {N : W} {n : Name} {us : List Level} (h : x.D N (.const n us)) : ∃ (k : Nat) (b : W), ld32 C s.mem (N <<< (4 : Nat)) = some (nw k) ∧ ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧ k < 2 ^ 27 ∧ x.Q.fs.atoms.name k = n ∧ x.Lz b us := by
+theorem Kx.D.cst {x : Kx V G g0 s} {N : W} {n : Name} {us : List Level} (h : x.D N (.const n us)) : ∃ (k : Nat) (b : W), ld32 C s.mem N = some (nw k) ∧ ld32 C s.mem (N + 4) = some b ∧ k < 2 ^ 27 ∧ x.Q.fs.atoms.name k = n ∧ x.Lz b us := by
   obtain ⟨_, a, b, _, r, -, v⟩ := Den.view h
   cases v with
   | const e1 e2 h1 h2 h3 => exact ⟨_, b, e1 ▸ r.a, r.b, h1, rfl, _, e2, h3, rfl⟩
 
 /-- The tag of a term. -/
-theorem Kx.D.tag4 {x : Kx V G g0 s} {N : W} {t : Expr} (h : x.D N t) : ∃ tg : Nat, ld8 C s.mem (N <<< (4 : Nat) + 12) = some (nw tg) ∧ (nw tg = 4 ↔ ∃ f a, t = .app f a) := by
+theorem Kx.D.tag4 {x : Kx V G g0 s} {N : W} {t : Expr} (h : x.D N t) : ∃ tg : Nat, ld8 C s.mem (N + 12) = some (nw tg) ∧ (nw tg = 4 ↔ ∃ f a, t = .app f a) := by
   obtain ⟨tg, a, b, c, r, hk, v⟩ := Den.view h
   refine ⟨tg, r.tg, ?_⟩
   have e : nw tg = 4 ↔ tg = 4 := ⟨fun q => nw_inj (by omega) (by decide) q, fun q => by rw [q]; rfl⟩

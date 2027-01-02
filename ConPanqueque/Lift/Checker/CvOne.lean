@@ -22,7 +22,7 @@ variable {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat �
 theorem one_arg_test (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {v : Nat} (hv : VOK fs v) :
     ∃ w, ld32 C s.mem (I.V v <<< (5 : Nat) + 20) = some w ∧ (w &&& 4294902015 = 11 ||| 65536 ↔ ∃ hd a, fs.vals[v]? = some (.app hd [a])) := by
   obtain ⟨r, t, hr, ht, -, -, k11, -⟩ := h.tag hv
-  have hi : (I.V v).toNat < 2 ^ 28 := by
+  have hi : (I.V v).toNat < 402653184 := by
     obtain ⟨cells, hp, -⟩ := h.far
     obtain ⟨S, F, hM⟩ := hp.evm.mach
     have := hM.st.vf.lt v hv.1 hv.2; have := hM.st.val.n1; omega

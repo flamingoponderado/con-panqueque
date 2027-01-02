@@ -173,7 +173,7 @@ structure PendAt (C : Ctx) (m : W → W) (I : IdMap) (nv : Nat) (pend : W) (P : 
 /-- The tag of a node that needs its frame. -/
 theorem NRow.big {m : W → W} {N : W} {r : NM.L2.NRec} (h : NRow C m I nn N r) (h1 : ∀ i, r ≠ .bvar i) (h2 : ∀ l, r ≠ .sort l)
     (h3 : ∀ c ls, r ≠ .const c ls) (h4 : ∀ k x, r ≠ .lit k x) (h5 : ∀ a i e, r ≠ .proj a i e) :
-    ∃ t, ld8 C m (N <<< (4 : Nat) + 12) = some t ∧ (t = 4 ∨ t = 5 ∨ t = 6 ∨ t = 7) := by
+    ∃ t, ld8 C m (N + 12) = some t ∧ (t = 4 ∨ t = 5 ∨ t = 6 ∨ t = 7) := by
   cases r with
   | bvar i => exact absurd rfl (h1 i)
   | sort l => exact absurd rfl (h2 l)
@@ -325,7 +325,7 @@ theorem evalN_wp {wr : Bool} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (h
   by_cases hlow : (∃ l, e.row = .sort l) ∨ ∃ c ls, e.row = .const c ls
   · -- a sort or a constant
     have key := leaf false fun v fs' => lf v fs' (hlow.imp id fun q => .inl q)
-    obtain ⟨t, t1, ht⟩ : ∃ t, ld8 C s.mem (I.N n <<< (4 : Nat) + 12) = some t ∧ (t = 2 ∨ t = 3) := by
+    obtain ⟨t, t1, ht⟩ : ∃ t, ld8 C s.mem (I.N n + 12) = some t ∧ (t = 2 ∨ t = 3) := by
       rcases hlow with ⟨l, hr⟩ | ⟨c, ls, hr⟩ <;> rw [hr] at hrow
       · exact ⟨2, hrow.1, .inl rfl⟩
       · exact ⟨3, hrow.1, .inr rfl⟩

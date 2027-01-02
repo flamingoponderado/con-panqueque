@@ -187,7 +187,7 @@ theorem noCells_ok : FarOK noCells where
   uniq := fun a b x y h _ h0 => absurd (noCells_get h) (by omega)
 
 def valSt0 (b nb : W) (bits : Nat) : ValSt :=
-  ⟨b, nb, bits, 28, 2 ^ 27 + 1, 2 ^ 28 + 1, List.replicate (2 ^ bits) none, fun _ => .app 0 []⟩
+  ⟨b, nb, bits, 28, 2 ^ 28 + 1, 1610612736 + 1, List.replicate (2 ^ bits) none, fun _ => .app 0 []⟩
 def frSt0 (b nb : W) (bits : Nat) : FrSt :=
   ⟨b, nb, bits, 28, 2147483649, [], List.replicate (2 ^ bits) none, fun _ => ⟨0, 0, 0, []⟩⟩
 
@@ -196,7 +196,7 @@ theorem Stores.init {C : Ctx} {m : W → W} {I : IdMap} {fs : NM.L2.State} {bv n
     (dv : DomV C) (df : DomF C) (tv : Two C m VT bv nv x 28) (tf : Two C m FT bf nf y 28)
     (zv : ZeroFrom m bv 0 28) (zf : ZeroFrom m bf 0 28)
     (l1 : LayV bv 28) (l2 : LayV nv 28) (l3 : LayF bf 28) (l4 : LayF nf 28)
-    (cv : m (VT + 24) = 0) (cf : m (FT + 24) = 0) (hvn : m VN = 134217729) (hsp : m SPP = 268435457)
+    (cv : m (VT + 24) = 0) (cf : m (FT + 24) = 0) (hvn : m VN = 268435457) (hsp : m SPP = 1610612737)
     (hfw : m FWP = 2147483649)
     (hsep : ∀ a, AreaV (valSt0 bv nv x) a → ¬ AreaF (frSt0 bf nf y) a)
     (hN : ∀ n, n < nn → (I.N n).toNat < 2 ^ 32)

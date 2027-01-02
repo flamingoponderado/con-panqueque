@@ -57,8 +57,8 @@ universe w
 variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g0 : State} {s s' : St σ}
 
 /-- **The parts of a node.** -/
-theorem Kx.kid (x : Kx V G g0 s) {N : W} {t F Y : Expr} {o : Option Expr} (hd : x.D N t) (h : kdE t = some (F, Y, o)) : ∃ a b c, ld8 C s.mem (N <<< (4 : Nat) + 12) = some (nw (tgE t)) ∧ (tgE t = 4 ∨ tgE t = 5 ∨ tgE t = 6 ∨ tgE t = 7) ∧ (tgE t = 7 ↔ o ≠ none) ∧
-    ld32 C s.mem (N <<< (4 : Nat)) = some a ∧ ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧ ld32 C s.mem (N <<< (4 : Nat) + 8) = some c ∧
+theorem Kx.kid (x : Kx V G g0 s) {N : W} {t F Y : Expr} {o : Option Expr} (hd : x.D N t) (h : kdE t = some (F, Y, o)) : ∃ a b c, ld8 C s.mem (N + 12) = some (nw (tgE t)) ∧ (tgE t = 4 ∨ tgE t = 5 ∨ tgE t = 6 ∨ tgE t = 7) ∧ (tgE t = 7 ↔ o ≠ none) ∧
+    ld32 C s.mem N = some a ∧ ld32 C s.mem (N + 4) = some b ∧ ld32 C s.mem (N + 8) = some c ∧
     x.D a F ∧ x.D b Y ∧ a.toNat < N.toNat ∧ b.toNat < N.toNat ∧ ∀ Z, o = some Z → x.D c Z ∧ c.toNat < N.toNat := by
   obtain ⟨k, a, b, c, r, hk, v⟩ := Den.view hd
   cases v with
@@ -71,8 +71,8 @@ theorem Kx.kid (x : Kx V G g0 s) {N : W} {t F Y : Expr} {o : Option Expr} (hd : 
   | bvar | sort | const | lit | proj | fvar => simp only [kdE, reduceCtorEq] at h
 
 /-- The part of a projection. -/
-theorem Kx.pkid (x : Kx V G g0 s) {N : W} {t E : Expr} {S : Name} {i : Nat} (hd : x.D N t) (h : t = .proj S i E) : ∃ a b c, ld8 C s.mem (N <<< (4 : Nat) + 12) = some 12 ∧ ld32 C s.mem (N <<< (4 : Nat)) = some a ∧
-    ld32 C s.mem (N <<< (4 : Nat) + 4) = some b ∧ ld32 C s.mem (N <<< (4 : Nat) + 8) = some c ∧ x.Nm a S ∧ c = nw i ∧ i < 2 ^ 32 ∧ x.D b E ∧ b.toNat < N.toNat := by
+theorem Kx.pkid (x : Kx V G g0 s) {N : W} {t E : Expr} {S : Name} {i : Nat} (hd : x.D N t) (h : t = .proj S i E) : ∃ a b c, ld8 C s.mem (N + 12) = some 12 ∧ ld32 C s.mem N = some a ∧
+    ld32 C s.mem (N + 4) = some b ∧ ld32 C s.mem (N + 8) = some c ∧ x.Nm a S ∧ c = nw i ∧ i < 2 ^ 32 ∧ x.D b E ∧ b.toNat < N.toNat := by
   obtain ⟨k, a, b, c, r, hk, v⟩ := Den.view hd
   cases v with
   | proj e1 e2 o1 o2 o3 k1 =>
@@ -217,10 +217,10 @@ theorem depthGo_wp : ∀ (n : Nat) {s : St σ} (x : Kx V G g0 s) {N : W} {t : Ex
     dsimp only [Nm.l_ix_depth_go, Nm.s_ix_depth_go]
     have leaf : t.depth = 1 → x.DpP t 1 s := fun e => ⟨by rw [e]; rfl, x, fun _ => .refl _, rfl, hM⟩
     -- the node is not a leaf: its parts are measured, the note is made
-    have big : ∀ {tg : W} {κ : List W → W → PM σ SR}, (tg < 4 → False) → (8 ≤ tg → tg = 12) → tg ≠ 13 → ld8 C s.mem (N <<< (4 : Nat) + 12) = some tg →
+    have big : ∀ {tg : W} {κ : List W → W → PM σ SR}, (tg < 4 → False) → (8 ≤ tg → tg = 12) → tg ≠ 13 → ld8 C s.mem (N + 12) = some tg →
         (∀ s2 (y : Kx V G g0 s2), (∀ k, x.Le k NoW y) → y.top = x.top → y.Mm DpN → wp (κ [tg, N] 0)
           (fun r s3 => ∃ m, r = .norm [nw m, 0, N ||| 1152921504606846976, tg, N] ∧ t.depth = m + 1 ∧ ∃ z : Kx V G g0 s3, (∀ k, x.Le k NoW z) ∧ z.top = x.top ∧ z.Mm DpN) X s2) →
-        wp (PM.ev (fun x => ld8 C x.mem (N <<< (4 : Nat) + 12)) fun v => if v < 4 then PM.pure 1 else ((if 8 ≤ v then if v ≠ 12 then PM.pure (SR.retv 1) else PM.pure (SR.norm [v, N]) else PM.pure (SR.norm [v, N])).seqS fun x =>
+        wp (PM.ev (fun x => ld8 C x.mem (N + 12)) fun v => if v < 4 then PM.pure 1 else ((if 8 ≤ v then if v ≠ 12 then PM.pure (SR.retv 1) else PM.pure (SR.norm [v, N]) else PM.pure (SR.norm [v, N])).seqS fun x =>
           if x.getD 0 0 = 13 then PM.pure (SR.retv 1) else PM.popS List.tail ((Nm.l_tab_get C 68719482624 (x.getD 1 0 ||| 1152921504606846976)).call (fun w => if w = 0 then PM.popS (fun vs => vs.tail.tail) ((κ x w).seqS fun x =>
             ((Nm.l_tab_put C 68719482624 (x.getD 2 0) ((x.set 0 (x.getD 0 0 + 1)).getD 0 0)).call (fun _ => PM.pure (SR.norm (x.set 0 (x.getD 0 0 + 1)))) PM.throw).seqS fun x => PM.pure (SR.retv (x.getD 0 0))) else PM.pure (SR.retv w)) PM.throw)).retS)
           (x.DpP t) X s := fun {tg κ} t1 t2 t3 r1 hk => by

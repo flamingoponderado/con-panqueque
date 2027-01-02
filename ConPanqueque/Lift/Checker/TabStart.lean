@@ -53,7 +53,7 @@ theorem prRep_start (hP : Region.Post C m0 m) (hF : Fresh fs) (hd : C.dom PDN = 
     · rw [ld64, if_pos hd]; exact congrArg some hP.ctr.pdn
     · rw [hF.c]; cases neg <;> simp [hitW, hitWL, prL, wordsOf]
 
-theorem fyRep_start (hP : Region.Post C m0 m) (hF : Fresh fs) (h1 : C.dom LSRN = true) (h2 : C.dom LSQN = true) (hN : ∀ n, n < fs.nodes.size → (I.N n).toNat < 2 ^ 31 + 2 ^ 27) : FyRep C gh0 m I fs [] where
+theorem fyRep_start (hP : Region.Post C m0 m) (hF : Fresh fs) (h1 : C.dom LSRN = true) (h2 : C.dom LSQN = true) (hN : ∀ n, n < fs.nodes.size → (I.N n).toNat < 4026531840) : FyRep C gh0 m I fs [] where
   vz _ _ := rfl
   nz _ _ _ := rfl
   kok := by rw [hF.c]; intro p hp; exact nomatch hp
@@ -92,7 +92,7 @@ structure Stat (C : Ctx) (S : SPar) (Lp : Nat → Nat) (Rl : Nat → W) (nn : Na
   ci : ∀ c c' w, c < 2 ^ 27 → c' < 2 ^ 27 → (fs.ct c).kind ≠ 0 → (fs.ct c').kind ≠ 0 → ld32 C m (98784247808 + nw c <<< (2 : Nat)) = some w →
     ld32 C m (98784247808 + nw c' <<< (2 : Nat)) = some w → c = c'
   ar : ArOK fs
-  nhi : ∀ n, n < fs.nodes.size → (I.N n).toNat < 2 ^ 31 + 2 ^ 27
+  nhi : ∀ n, n < fs.nodes.size → (I.N n).toNat < 4026531840
 
 section
 variable {C : Ctx} {m0 m : W → W} {I : IdMap} {fs : State} {hD : DomL C} {S : SPar} {Lp : Nat → Nat} {Rl : Nat → W} {nn : Nat} {slot : Nat → Nat → Nat} {cmp : LvlCmp} {φ : HolFfiState σ}

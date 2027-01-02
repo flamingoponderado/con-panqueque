@@ -21,7 +21,7 @@ universe w
 variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g : State} {s s' : St σ} {Z : W → Prop} {R : ∀ (g : State) (s : St σ), Bst G g s → Prop} {Q0 : Bst G g s} {P : ConLeche.Model.EnvModel V G.env → Prop} {L : List (W × Expr)}
 
 /-- **The flags and the range of a node.** -/
-theorem Blt.inf {N : W} {t : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) ∈ L) : ∃ f r, ld8 C s'.mem (N <<< (4 : Nat) + 13) = some f ∧ ld32 C s'.mem (N <<< (4 : Nat) + 12) = some r ∧
+theorem Blt.inf {N : W} {t : Expr} (h : Blt V Z R Q0 P L s') (hN : (N, t) ∈ L) : ∃ f r, ld8 C s'.mem (N + 13) = some f ∧ ld32 C s'.mem (N + 12) = some r ∧
     (f &&& 1 = 0 → t.hasLevelParam = false) ∧ (f &&& 4 = 0 ↔ t.hasFvar = false) ∧ (r >>> (16 : Nat) = 65535 ∨ t.bvarBound ≤ (r >>> (16 : Nat)).toNat) := by
   obtain ⟨v, h1, h2⟩ := h.flag hN
   obtain ⟨g1, sg, Q, hq, -, hr, h3⟩ := h

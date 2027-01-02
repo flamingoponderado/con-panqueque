@@ -28,7 +28,7 @@ noncomputable def blS (C : Ctx) (v c : W) (x : List W) : PM σ SR :=
 
 /-- The value is pushed. -/
 noncomputable def blP (C : Ctx) (q : W) (x : List W) (v h : W) : PM σ SR :=
-  PM.ev (fun s => ld32 C s.mem (v <<< (4 : Nat))) fun i => PM.ev (fun s => ld64 C s.mem (q - i <<< (3 : Nat))) fun w => if w >>> (32 : Nat) = 0 then PM.pure (SR.norm (w :: x))
+  PM.ev (fun s => ld32 C s.mem (v)) fun i => PM.ev (fun s => ld64 C s.mem (q - i <<< (3 : Nat))) fun w => if w >>> (32 : Nat) = 0 then PM.pure (SR.norm (w :: x))
     else PM.popS (fun vs => vs.tail.tail) (((Nm.l_sc_fo C w).call (fun r => PM.pure (SR.norm ((q - i <<< (3 : Nat)) :: h :: r :: x))) PM.throw).seqS fun x => PM.upd (fun m => st64 C m (x.getD 0 0) (x.getD 2 0)) (PM.pure (SR.norm x)))
 
 noncomputable def lpI (C : Ctx) (q K _lv : W) (x : List W) (v h : W) : PM σ SR :=
@@ -37,12 +37,12 @@ noncomputable def lplI (C : Ctx) (q K lv : W) (x : List W) (v h : W) : PM σ SR 
   if h &&& 255 = 1 then blP C q x v h else if h &&& 256 = 0 then PM.popS List.tail ((Nm.l_sc_lp C v q K).call (fun w => PM.pure (SR.norm (h :: w :: x))) PM.throw)
     else PM.popS List.tail ((Nm.l_sc_lpl C v q K lv).call (fun w => PM.pure (SR.norm (h :: w :: x))) PM.throw)
 noncomputable def lpL (C : Ctx) (x : List W) (k : List W → PM σ SR) : PM σ SR :=
-  (if x.getD 0 0 = 1 then PM.ev (fun s => ld32 C s.mem (x.getD 2 0 <<< (4 : Nat))) fun v => PM.ev (fun s => ld64 C s.mem (x.getD 3 0 - v <<< (3 : Nat))) fun w => blS C w (x.getD 3 0 - v <<< (3 : Nat)) x
+  (if x.getD 0 0 = 1 then PM.ev (fun s => ld32 C s.mem (x.getD 2 0)) fun v => PM.ev (fun s => ld64 C s.mem (x.getD 3 0 - v <<< (3 : Nat))) fun w => blS C w (x.getD 3 0 - v <<< (3 : Nat)) x
     else PM.pure (SR.norm x)).seqS k
 
 noncomputable def ilY (C : Ctx) (v h k : W) (x : List W) : PM σ SR :=
-  if k < h >>> (16 : Nat) then PM.ev (fun s => ld8 C s.mem (v <<< (4 : Nat) + 12)) fun y => if y = 1 then
-      PM.ev (fun s => ld64 C s.mem 68720001032) fun t => PM.ev (fun s => ld32 C s.mem (v <<< (4 : Nat))) fun i => PM.ev (fun s => ld64 C s.mem (t - (i - k + 1) <<< (3 : Nat))) fun w =>
+  if k < h >>> (16 : Nat) then PM.ev (fun s => ld8 C s.mem (v + 12)) fun y => if y = 1 then
+      PM.ev (fun s => ld64 C s.mem 68720001032) fun t => PM.ev (fun s => ld32 C s.mem (v)) fun i => PM.ev (fun s => ld64 C s.mem (t - (i - k + 1) <<< (3 : Nat))) fun w =>
         if w >>> (32 : Nat) = 0 then PM.pure (SR.norm (w :: x)) else PM.popS List.tail ((Nm.l_sc_il C v k).call (fun r => PM.pure (SR.norm (w :: r :: x))) PM.throw)
     else (Nm.l_sc_il C v k).call (fun w => PM.pure (SR.norm (w :: x))) PM.throw
   else PM.pure (SR.norm (v :: x))
@@ -50,25 +50,24 @@ noncomputable def ilU (C : Ctx) (v h k : W) (x : List W) : PM σ SR :=
   if k < h >>> (16 : Nat) then (Nm.l_sc_il C v k).call (fun w => PM.pure (SR.norm (w :: x))) PM.throw else PM.pure (SR.norm (v :: x))
 
 noncomputable def ilP (C : Ctx) (a0 a1 : W) : PM σ W :=
-  PM.ev (fun s => ld8 C s.mem (a0 <<< (4 : Nat) + 12)) fun v => ((if v = 1 then
-      PM.ev (fun s => ld64 C s.mem 68720001032) fun t => PM.ev (fun s => ld32 C s.mem (a0 <<< (4 : Nat))) fun i => PM.ev (fun s => ld64 C s.mem (t - (i - a1 + 1) <<< (3 : Nat))) fun w =>
+  PM.ev (fun s => ld8 C s.mem (a0 + 12)) fun v => ((if v = 1 then
+      PM.ev (fun s => ld64 C s.mem 68720001032) fun t => PM.ev (fun s => ld32 C s.mem (a0)) fun i => PM.ev (fun s => ld64 C s.mem (t - (i - a1 + 1) <<< (3 : Nat))) fun w =>
         blR C w (t - (i - a1 + 1) <<< (3 : Nat)) [v, a0, a1]
-    else PM.pure (SR.norm [v, a0, a1])).seqS (mwP C (igB C (Nm.l_sc_il C) (fun v h k _ x => ilY C v h k x) (ilY C) (ilU C)))).retS
+    else PM.pure (SR.norm [v, a0, a1])).seqS fun x => rwP C (igB C (Nm.l_sc_il C) (fun v h k _ x => ilY C v h k x) (ilY C) (ilU C)) (x.getD 1 0) (x.getD 2 0) x).retS
 
-noncomputable def illP (C : Ctx) (a0 a1 : W) : PM σ W :=
-  PM.ev (fun s => ld32 C s.mem (a0 <<< (4 : Nat) + 12)) fun v => if v >>> (16 : Nat) ≤ a1 then
-      PM.ev (fun s => ld8 C s.mem (a0 <<< (4 : Nat) + 13)) fun v => if v &&& 1 = 0 then PM.pure a0 else
-        PM.ev (fun s => ld64 C s.mem 68720001168) fun v => ((Nm.l_sc_lv1 C a0 v).call (fun w => PM.pure (SR.retv w)) PM.throw).retS
-    else PM.ev (fun s => ld8 C s.mem (a0 <<< (4 : Nat) + 13)) fun v => if v &&& 1 = 0 then ((Nm.l_sc_il C a0 a1).call (fun w => PM.pure (SR.retv w)) PM.throw).retS else
-      PM.ev (fun s => ld8 C s.mem (a0 <<< (4 : Nat) + 12)) fun v => PM.ev (fun s => ld64 C s.mem 68720001024) fun g => PM.ev (fun s => ld64 C s.mem (mslot (mkey a0 a1))) fun v1 =>
-        ((gmP C (mkey a0 a1) g v1 [v, a0, a1]).seqS fun x => if 65520 ≤ x.getD 5 0 then PM.throw (nm [69, 114, 114]) 22 else
-          PM.popS List.tail ((mcB C (Nm.l_sc_ill C) (g1P C) (g4P C) (g5P C) x).seqS (mputP C))).retS
+/-- The word of the environment for a loose variable, if its value is there. -/
+noncomputable def bvL (C : Ctx) (D : W → List W) (T2 : List W → List W) (L2 : W → W → W → List W) (v h k : W) : PM σ SR :=
+  PM.ev (fun s => ld64 C s.mem 68720001032) fun t => PM.ev (fun s => ld32 C s.mem (v)) fun i => PM.ev (fun s => ld64 C s.mem (t - (i - k + 1) <<< (3 : Nat))) fun w =>
+    if w >>> (32 : Nat) = 0 then PM.pure (SR.norm (D w)) else PM.popS T2 ((Nm.l_sc_il C v k).call (fun r => PM.pure (SR.norm (L2 w h r))) PM.throw)
+
+noncomputable def illQ (C : Ctx) (D : W → List W) (T : List W → List W) (L : W → W → List W) (T2 : List W → List W) (L2 : W → W → W → List W) (v h k : W) : PM σ SR :=
+  dP C (Nm.l_sc_il C) (Nm.l_sc_ill C) (bvL C D T2 L2 v h k) D T L v h k
 
 /-- `sc_fo` behind the size (`x`: the size, where the environment ends, the term, the word). -/
 noncomputable def foW (C : Ctx) (x : List W) : PM σ SR :=
   PM.ev (fun s => ld64 C s.mem 68720001032) fun v => PM.ev (fun s => ld64 C s.mem 68720001024) fun v_2 =>
     PM.popS (fun vs => vs.tail.tail) ((if x.getD 3 0 >>> (63 : Nat) = 0 then PM.pure (SR.norm (v_2 :: v :: x))
-      else PM.ev (fun s => ld64 C s.mem (x.getD 1 0)) fun v_3 => PM.ev (fun s => ld32 C s.mem (x.getD 2 0 <<< (4 : Nat) + 12)) fun v_4 =>
+      else PM.ev (fun s => ld64 C s.mem (x.getD 1 0)) fun v_3 => PM.ev (fun s => ld32 C s.mem (x.getD 2 0 + 12)) fun v_4 =>
         if v_4 >>> (16 : Nat) = 0 then PM.popS List.tail ((Nm.l_sc_lv1 C (x.getD 2 0) v_3).call (fun w => PM.pure (SR.retv w)) PM.throw)
         else PM.ev (fun s => ld64 C s.mem 68720001168) fun v_5 => PM.popS (fun vs => vs.tail.tail)
           (((Nm.l_sc_walk C).call (fun _ => PM.pure (SR.norm (v_5 :: v_3 :: v_2 :: v :: x))) PM.throw).seqS fun x =>
@@ -78,19 +77,19 @@ noncomputable def foW (C : Ctx) (x : List W) : PM σ SR :=
         ((Nm.l_sc_il C (x.getD 4 0) 0).call (fun w => PM.upd (fun m => st64 C m 68720001032 (x.getD 1 0)) (PM.upd (fun m => st64 C m 68720001024 (x.getD 0 0)) (PM.pure (SR.retv w)))) PM.throw))
 
 noncomputable def foS (C : Ctx) (x : List W) : PM σ SR :=
-  (if x.getD 0 0 < 256 then (if x.getD 3 0 >>> (63 : Nat) = 0 then PM.pure (SR.norm x) else PM.ev (fun s => ld8 C s.mem (x.getD 2 0 <<< (4 : Nat) + 13)) fun y => if y &&& 1 = 0 then PM.pure (SR.norm x)
+  (if x.getD 0 0 < 64 then (if x.getD 3 0 >>> (63 : Nat) = 0 then PM.pure (SR.norm x) else PM.ev (fun s => ld8 C s.mem (x.getD 2 0 + 13)) fun y => if y &&& 1 = 0 then PM.pure (SR.norm x)
         else PM.ev (fun s => ld64 C s.mem (x.getD 1 0)) fun y => (Nm.l_sc_lpl C (x.getD 2 0) (x.getD 1 0 - 8) 65536 y).call (fun w => PM.pure (SR.retv w)) PM.throw).seqS fun x =>
       (Nm.l_sc_lp C (x.getD 2 0) (x.getD 1 0 - 8) 65536).call (fun w => PM.pure (SR.retv w)) PM.throw
     else PM.pure (SR.norm x)).seqS (foW C)
 
 noncomputable def foP (C : Ctx) (a0 : W) : PM σ W :=
-  if a0 >>> (32 : Nat) = 0 then PM.pure a0 else PM.ev (fun s => ld8 C s.mem ((a0 &&& 4294967295) <<< (4 : Nat) + 12)) fun v =>
-    ((if v = 1 then PM.ev (fun s => ld32 C s.mem ((a0 &&& 4294967295) <<< (4 : Nat))) fun y =>
+  if a0 >>> (32 : Nat) = 0 then PM.pure a0 else PM.ev (fun s => ld8 C s.mem ((a0 &&& 4294967295) + 12)) fun v =>
+    ((if v = 1 then PM.ev (fun s => ld32 C s.mem (a0 &&& 4294967295)) fun y =>
           PM.ev (fun s => ld64 C s.mem (143881404416 + (a0 >>> (32 : Nat) &&& 2147483647) <<< (3 : Nat) - (y + 1) <<< (3 : Nat))) fun v =>
             blR C v (143881404416 + (a0 >>> (32 : Nat) &&& 2147483647) <<< (3 : Nat) - (y + 1) <<< (3 : Nat)) [143881404416 + (a0 >>> (32 : Nat) &&& 2147483647) <<< (3 : Nat), a0 &&& 4294967295, a0]
         else PM.pure (SR.norm [143881404416 + (a0 >>> (32 : Nat) &&& 2147483647) <<< (3 : Nat), a0 &&& 4294967295, a0])).seqS fun x =>
-      PM.ev (fun s => ld32 C s.mem (214748366848 + x.getD 1 0 <<< (4 : Nat) + 4)) fun v => PM.ev (fun s => ld32 C s.mem (x.getD 1 0 <<< (4 : Nat) + 12)) fun v_1 =>
-        PM.popS List.tail ((if v_1 < 65536 then PM.pure (SR.norm (256 :: x)) else if v = 0 then (Nm.l_sc_sz C (x.getD 1 0)).call (fun w => PM.pure (SR.norm (w :: x))) PM.throw
+      PM.ev (fun s => ld32 C s.mem (246960621568 + x.getD 1 0 + 4)) fun v => PM.ev (fun s => ld32 C s.mem (x.getD 1 0 + 12)) fun v_1 =>
+        PM.popS List.tail ((if v_1 < 65536 then PM.pure (SR.norm (64 :: x)) else if v = 0 then (Nm.l_sc_sz C (x.getD 1 0)).call (fun w => PM.pure (SR.norm (w :: x))) PM.throw
           else PM.pure (SR.norm (v :: x))).seqS (foS C))).retS
 
 /-! ## They are the texts -/
@@ -105,11 +104,14 @@ theorem Fd_sc_lpl (a0 a1 a2 a3 : W) : Fd (σ := σ) C Nm.prog (nm [115, 99, 95, 
 theorem Fd_sc_il (a0 a1 : W) : Fd (σ := σ) C Nm.prog (nm [115, 99, 95, 105, 108]) [a0, a1] = Nm.l_sc_il C a0 a1 := by unfold Fd; rw [Nm.F_sc_il h]; rfl
 theorem Fd_sc_ill (a0 a1 : W) : Fd (σ := σ) C Nm.prog (nm [115, 99, 95, 105, 108, 108]) [a0, a1] = Nm.l_sc_ill C a0 a1 := by unfold Fd; rw [Nm.F_sc_ill h]; rfl
 
+theorem Fd_sc_illf (a0 a1 : W) : Fd (σ := σ) C Nm.prog (nm [115, 99, 95, 105, 108, 108, 102]) [a0, a1] = Nm.l_sc_illf C a0 a1 := by unfold Fd; rw [Nm.F_sc_illf h]; rfl
+
 theorem fun_fo : Nm.l_sc_fo (σ := σ) C = fun x0 => Fd C Nm.prog (nm [115, 99, 95, 102, 111]) [x0] := by funext x0; exact (Fd_sc_fo h _).symm
 theorem fun_lp : Nm.l_sc_lp (σ := σ) C = fun x0 x1 x2 => Fd C Nm.prog (nm [115, 99, 95, 108, 112]) [x0, x1, x2] := by funext x0 x1 x2; exact (Fd_sc_lp h _ _ _).symm
 theorem fun_lpl : Nm.l_sc_lpl (σ := σ) C = fun x0 x1 x2 x3 => Fd C Nm.prog (nm [115, 99, 95, 108, 112, 108]) [x0, x1, x2, x3] := by funext x0 x1 x2 x3; exact (Fd_sc_lpl h _ _ _ _).symm
 theorem fun_il : Nm.l_sc_il (σ := σ) C = fun x0 x1 => Fd C Nm.prog (nm [115, 99, 95, 105, 108]) [x0, x1] := by funext x0 x1; exact (Fd_sc_il h _ _).symm
 theorem fun_ill : Nm.l_sc_ill (σ := σ) C = fun x0 x1 => Fd C Nm.prog (nm [115, 99, 95, 105, 108, 108]) [x0, x1] := by funext x0 x1; exact (Fd_sc_ill h _ _).symm
+theorem fun_illf : Nm.l_sc_illf (σ := σ) C = fun x0 x1 => Fd C Nm.prog (nm [115, 99, 95, 105, 108, 108, 102]) [x0, x1] := by funext x0 x1; exact (Fd_sc_illf h _ _).symm
 theorem fun_lv1 : Nm.l_sc_lv1 (σ := σ) C = fun x0 x1 => Fd C Nm.prog (nm [115, 99, 95, 108, 118, 49]) [x0, x1] := by funext x0 x1; exact (Fd_sc_lv1 h _ _).symm
 theorem fun_sz : Nm.l_sc_sz (σ := σ) C = fun x0 => Fd C Nm.prog (nm [115, 99, 95, 115, 122]) [x0] := by funext x0; exact (Fd_sc_sz h _).symm
 
@@ -122,8 +124,11 @@ theorem sc_lpl_eq (a0 a1 a2 a3 : W) : Nm.l_sc_lpl (σ := σ) C a0 a1 a2 a3 = plP
 theorem sc_il_eq (a0 a1 : W) : Nm.l_sc_il (σ := σ) C a0 a1 = ilP C a0 a1 := by
   unfold ilP ilY ilU blR; conv => rhs; rw [fun_fo h, fun_il h]
   rfl
-theorem sc_ill_eq (a0 a1 : W) : Nm.l_sc_ill (σ := σ) C a0 a1 = illP C a0 a1 := by
-  unfold illP mcB g1P g4P g5P; conv => rhs; rw [fun_il h, fun_ill h, fun_lv1 h]
+theorem sc_ill_eq (a0 a1 : W) : Nm.l_sc_ill (σ := σ) C a0 a1 = dlP C (Nm.l_sc_il C) (Nm.l_sc_ill C) (Nm.l_sc_illf C) (illQ C) a0 a1 := by
+  unfold dlP dlB dF dY illQ dP bvL; conv => rhs; rw [fun_il h, fun_ill h, fun_illf h, fun_lv1 h]
+  rfl
+theorem sc_illf_eq (a0 a1 : W) : Nm.l_sc_illf (σ := σ) C a0 a1 = dfP C (Nm.l_sc_illf C) (illQ C) a0 a1 := by
+  unfold dfP illQ dP bvL; conv => rhs; rw [fun_il h, fun_ill h, fun_illf h, fun_lv1 h]
   rfl
 theorem sc_fo_eq (a0 : W) : Nm.l_sc_fo (σ := σ) C a0 = foP C a0 := by
   unfold foP foS foW blR; conv => rhs; rw [fun_fo h, fun_lp h, fun_lpl h, fun_il h, fun_ill h, fun_lv1 h, fun_sz h]
@@ -173,7 +178,12 @@ def IlS (p : Pm) (φ : HolFfiState σ) (X : MlS → W → St σ → Prop) (d : D
 
 def IllS (p : Pm) (φ : HolFfiState σ) (X : MlS → W → St σ → Prop) (d : Den) (N : Nat) : Prop :=
   ∀ R, ClE d R → (∀ m g, R m g → CEnv m g.D g.A d) → ∀ (t n γ i : Nat) (v : Nat → Expr) (I : NM.Inst), Frm d t n v → (∀ m g, R m g → m (nw 68720001032) = nw t) → Lvi R i I → (∀ m g, R m g → m (nw 68720001168) = nw i) → Wkg R γ (inl I v n) →
-    ∀ (s : St σ) (g : Gs) (k e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → e < N1 → k ≤ 65520 → E.looseBVarsBounded (k + n) = true → wp (Nm.l_sc_ill p.C (nw e) (nw k)) (Ans p R φ N g (inl I v n E k)) X s
+    ∀ (s : St σ) (g : Gs) (k e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → e < N1 → k ≤ 65520 → E.looseBVarsBounded (k + n) = true →
+      wp (Nm.l_sc_ill p.C (nw e) (nw k)) (Ans p R φ N g (inl I v n E k)) X s ∧ ((∃ F Y, E = .app F Y) → wp (Nm.l_sc_illf p.C (nw e) (nw k)) (Ans p R φ N g (inl I v n E k)) X s)
+
+theorem IllS.l (h : IllS p φ X d N) : ∀ R, ClE d R → (∀ m g, R m g → CEnv m g.D g.A d) → ∀ (t n γ i : Nat) (v : Nat → Expr) (I : NM.Inst), Frm d t n v → (∀ m g, R m g → m (nw 68720001032) = nw t) → Lvi R i I → (∀ m g, R m g → m (nw 68720001168) = nw i) → Wkg R γ (inl I v n) →
+    ∀ (s : St σ) (g : Gs) (k e : Nat) (E : Expr), At p R φ N s g → g.D e = some E → e < N1 → k ≤ 65520 → E.looseBVarsBounded (k + n) = true → wp (Nm.l_sc_ill p.C (nw e) (nw k)) (Ans p R φ N g (inl I v n E k)) X s :=
+  fun R h1 h2 t n γ i v I h3 h4 h5 h6 h7 s g k e E a1 a2 a3 a4 a5 => (h R h1 h2 t n γ i v I h3 h4 h5 h6 h7 s g k e E a1 a2 a3 a4 a5).1
 
 /-- A call with less clock. -/
 theorem less {P : Nat → Prop} (_ : ∀ N', N' < N → P N') {m : PM σ W} {s : St σ} {g : Gs} {E : Expr} (hc : s.dec.clock < N) (h : wp m (Ans p R φ s.dec.clock g E) X s.dec) : wp m (Ans p R φ N g E) X s.dec :=
@@ -295,7 +305,7 @@ theorem il_step (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p
   have psh : ∀ {g : Gs} {E : Expr} {x : List W} (w : W) (s' : St σ), s'.clock ≤ N → Ans p R φ N g E w s' → wp (PM.pure (SR.norm (w :: x))) (Pt p R φ N g E x) X s' := fun w s' _ h => wp_pure ⟨w, rfl, h⟩
   have out : ∀ {s : St σ} {g : Gs} {k n' : Nat} {E : Expr} {h : W} {x : List W}, At p R φ N s g → k ≤ 65520 → g.D n' = some E → Hw n' E h → P E k → ¬ nw k < h >>> (16 : Nat) → wp (PM.pure (SR.norm (nw n' :: x))) (Pt p R φ N g (f E k) x) X s := fun hA hk hE hw hP c =>
     wp_pure ⟨_, rfl, _, _, rfl, by rw [hf.self _ _ hP (bounded_of_rng (by omega) (by have := mt (hw.lt (by omega)).2 c; omega))]; exact hE, hA, Up.refl _⟩
-  have tg : ∀ {s : St σ} {g : Gs} {n' : Nat} {E : Expr}, At p R φ N s g → g.D n' = some E → ∃ t, ld8 p.C s.mem (nw n' <<< (4 : Nat) + 12) = some (nw t) ∧ t < 256 ∧ (t = 1 ↔ ∃ i, E = .bvar i) := fun hA hE => by
+  have tg : ∀ {s : St σ} {g : Gs} {n' : Nat} {E : Expr}, At p R φ N s g → g.D n' = some E → ∃ t, ld8 p.C s.mem (nw n' + 12) = some (nw t) ∧ t < 256 ∧ (t = 1 ↔ ∃ i, E = .bvar i) := fun hA hE => by
     obtain ⟨t, fl, -, h2, -, h3, -, -, h5⟩ := hA.inv.hd hC hE; exact ⟨t, h3, h2, h5⟩
   have sp : ∀ {s : St σ} {g : Gs}, At p R φ N s g → ld64 p.C s.mem 68720001032 = some (nw t) := fun hA => by rw [← hT _ _ hA.r]; exact ld64_nw hC (k := 68720001032) (by decide) (by decide) (by decide)
   have bv : ∀ {i k : Nat}, k ≤ 65520 → k + 1 ≤ NM.rng (.bvar i) → (Expr.bvar i).looseBVarsBounded (k + n) = true → k ≤ i ∧ i < k + n := fun hk h1 h2 => by
@@ -329,47 +339,39 @@ theorem il_step (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p
     refine wp_ev (sp hA) (wp_ev r1 (wp_ev (by rw [adr h1 h2 i32]; exact q3) ?_))
     rw [adr h1 h2 i32, hf.bv, ins_bvar h1 h2]
     exact blR_wp hY hR hE i1 hA (hF.at_ (i - k) (by omega)) _ fun _ _ h => h
-  · exact mwP_wp hY hR.clw.clo hφ hW hA he (by omega) fun hk' y z => igB_wp hY hS hR.clw.clo hφ hf.hom bdn rc (fun _ => pY) pY pU hA he t1 c1 hk' hr hb _ _ _
+  · exact rwP_wp hY hR.clw.clo hφ hW hA he (by omega) (by omega) fun hk' y z => igB_wp hY hS hR.clw.clo hφ hf.hom bdn rc (fun _ => pY) pY pU hA he t1 c1 hk' hr hb _ _
 
 theorem ill_step (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p) (hφ : DropOk φ relName) (i4 : ∀ N', N' < N → IlS p φ X d N') (i5 : ∀ N', N' < N → IllS p φ X d N') : IllS p φ X d N := by
   intro R hR hE t n γ i v I hF hT hI hJ hW s g k e E hA he e1 hk hb
   have hC := hY.dm
-  have rl := NM.rng_le E
-  obtain ⟨h, w1, w2⟩ := hA.inv.hw hC he
-  obtain ⟨fl, f1, f2, f3, -⟩ := hA.inv.rdFl hC he
-  have rt : ∀ w s', Ans p R φ N g (inl I v n E k) w s' → wp (PM.pure (SR.retv w)) (retQ (Ans p R φ N g (inl I v n E k))) X s' := fun _ _ h => wp_pure h
-  rw [sc_ill_eq hctx]
-  unfold illP
-  refine wp_ev w1 (wp_ite (fun c => ?_) fun c => ?_)
-  · rw [w2.r, nw_le (by omega) (by omega)] at c
-    have ho : inl I v n E k = lf I E := inl_out (bounded_of_rng (by omega) c)
-    refine wp_ev f2 (wp_ite (fun c1 => wp_pure ⟨g, e, rfl, by rw [ho, lf_none ((f3 e1).1 ((nw_bit0 f1).1 c1))]; exact he, hA, Up.refl _⟩) fun _ => ?_)
-    obtain ⟨j1, j2⟩ := hI _ _ hA.r
-    have hv : ld64 p.C s.mem 68720001168 = some (nw i) := by rw [← hJ _ _ hA.r]; exact ld64_nw hC (k := 68720001168) (by decide) (by decide) (by decide)
-    refine wp_ev hv (wp_retS (wp_callN hA.clk (fun _ => ?_) fun w s' _ h => rt w s' h))
-    rw [ho, ← j2]; exact sc_lv1_wp hctx hY hS hR.clu hφ hA.dec he e1 j1
-  · rw [w2.r, nw_le (by omega) (by omega)] at c
-    refine wp_ev f2 (wp_ite (fun c1 => ?_) fun c1 => ?_)
-    · have hl := (f3 e1).1 ((nw_bit0 f1).1 c1)
-      exact wp_retS (wp_callN hA.clk (fun hc => less i4 hc (i4 _ hc R hR hE t n γ v (inl I v n) (fun e _ => e.hasLevelParam = false) hF hT ⟨inl_hom I v n, nlp_dn, fun _ _ => rfl, fun _ _ h1 h2 => by rw [inl_out h2, lf_none h1]⟩ hW s.dec g k e E
-        ⟨hA.inv, hA.r, hA.ffi, Nat.le_refl _⟩ he hk (by omega) ⟨hb, hl⟩)) fun w s' _ h => rt w s' h)
-    · have hl : E.hasLevelParam ≠ false := fun h => c1 ((nw_bit0 f1).2 ((f3 e1).2 h))
-      have hE' : cmp E = true := by
-        cases E <;> first | rfl | exact absurd rfl hl | exact absurd (by simp [NM.rng]) c
-      obtain ⟨u, -, ht, -⟩ := hA.inv.rdTg hC he
-      obtain ⟨v1, h1, h2⟩ := gm_wp (X := X) hC hW hA he (k := k) (by omega)
-      refine wp_ev ht (wp_ev (hW.ld hC hA).1 (wp_ev h1 (wp_retS (wp_seqS (h2 _ _ _ (fun _ _ h => h) ?_)))))
-      simp only [List.getD_cons_zero, List.getD_cons_succ]
-      refine wp_ite (fun _ => wp_throw (hY.ex _ _ g hA.inv (hφ.same hA.ffi))) fun c => ?_
-      have c : k < 65520 := by have := mt (nw_le (a := 65520) (b := k) (by omega) (by omega)).2 c; omega
-      have rc : RaOk p R φ N X (inl I v n) (fun e k => e.looseBVarsBounded (k + n) = true) N1 (Nm.l_sc_ill p.C) := fun s g k e E h1 h2 h3 h4 h5 h6 =>
-        less i5 h2 (i5 _ h2 R hR hE t n γ i v I hF hT hI hJ hW s.dec g k e E ⟨h1.inv, h1.r, h1.ffi, Nat.le_refl _⟩ h4 h6 h3 h5)
-      have cl := hR.clw.clo
-      refine wp_popS (wp_seqS ((mcB_wp hY hS cl hφ (inl_hom I v n) (bd_dn n) rc (g1_ok hY hS cl hφ (inl_hom I v n)) (g4_ok hY hS cl hφ (inl_hom I v n)) (g5_ok hY hS cl hφ (inl_hom I v n)) hA he ht hE' c hb e1 _ _ _).imp ?_ fun _ _ _ x => x))
-      rintro (l | l | l | w) s' h
-      · obtain ⟨_, rfl, g', r, rfl, h3, h4, h5⟩ := h
-        exact (mput_wp hY cl hW h4 (h5.D _ _ he) (by omega) h3 _).imp (fun r s' hr => by cases r <;> first | exact hr.elim | exact Ans.up hr h5) fun _ _ _ x => x
-      all_goals exact h.elim
+  have f1 := hF.lo; have f2 := hF.hi
+  have rc : RaOk p R φ N X (inl I v n) (BD n) N1 (Nm.l_sc_ill p.C) := fun s g k e E h1 h2 h3 h4 h5 h6 =>
+    less i5 h2 (i5 _ h2 R hR hE t n γ i v I hF hT hI hJ hW s.dec g k e E ⟨h1.inv, h1.r, h1.ffi, Nat.le_refl _⟩ h4 h6 h3 h5).1
+  have rf : RfL p R φ N X (inl I v n) (BD n) (Nm.l_sc_illf p.C) := fun s g k e F Y h1 h2 h3 h4 h5 h6 =>
+    less i5 h2 ((i5 _ h2 R hR hE t n γ i v I hF hT hI hJ hW s.dec g k e _ ⟨h1.inv, h1.r, h1.ffi, Nat.le_refl _⟩ h4 h6 h3 h5).2 ⟨F, Y, rfl⟩)
+  have ig : RgL p R φ N X (inl I v n) (BD n) (Nm.l_sc_il p.C) := fun s g k e E h1 h2 h3 h4 h5 h6 h7 =>
+    less i4 h2 (i4 _ h2 R hR hE t n γ v (inl I v n) (fun e _ => e.hasLevelParam = false) hF hT ⟨inl_hom I v n, nlp_dn, fun _ _ => rfl, fun _ _ h1 h2 => by rw [inl_out h2, lf_none h1]⟩ hW s.dec g k e E
+      ⟨h1.inv, h1.r, h1.ffi, Nat.le_refl _⟩ h4 h3 h7 ⟨h6, h5⟩)
+  have sp : ∀ {s : St σ} {g : Gs}, At p R φ N s g → ld64 p.C s.mem 68720001032 = some (nw t) := fun hA => by rw [← hT _ _ hA.r]; exact ld64_nw hC (k := 68720001032) (by decide) (by decide) (by decide)
+  have pc : PcL p R φ N X (inl I v n) (BD n) (illQ p.C) := by
+    intro D T L T2 L2 hTL hTL2 s g k e E h hA hk he e1 hb hw Q hQ
+    unfold illQ
+    refine dP_wp hctx hY hS hR.clu hφ hI hJ rc ig hTL hA hk he e1 hb hw hQ ?_
+    rintro j rfl h1 h2
+    have r0 : k + 1 ≤ NM.rng (.bvar j) := by simp only [NM.rng]; omega
+    obtain ⟨-, i32, r1⟩ := hA.inv.rdBvar hC he
+    obtain ⟨-, q3, -, q5⟩ := (hE _ _ hA.r).look hC hF (i := j - k) (by omega)
+    have adr : nw t - (nw j - nw k + 1) <<< (3 : Nat) = nw (t - 8 * (j - k + 1)) := by
+      rw [nw_sub h1 (by omega), show (1 : W) = nw 1 from rfl, nw_add, nw_shl (by omega), nw_sub (by omega) (by omega)]
+    refine wp_ev (sp hA) (wp_ev r1 (wp_ev (by rw [adr]; exact q3) (wp_ite (fun c2 => ?_) fun _ => wp_popS (wp_callN hA.clk (fun hc => ig s g k e (.bvar j) hA hc hk he rfl hb r0) fun w s' _ h' => wp_pure ?_))))
+    · obtain ⟨r, r2, r3⟩ := q5.node (fun h => hA.inv.rows.lt32 h) c2
+      exact wp_pure (hQ _ _ ⟨g, r, r2, by show g.D r = some (ins v n (.bvar j) k); rw [ins_bvar h1 h2]; exact r3, hA, Up.refl _⟩)
+    · show Q (.norm (T2 (L2 _ h w))) s'
+      rw [hTL2]; exact hQ w s' h'
+  refine ⟨?_, ?_⟩
+  · rw [sc_ill_eq hctx]; exact dlP_wp hctx hY hS hR.clu hφ hI hJ hW rc rf ig pc hA he e1 hk hb
+  · rintro ⟨F, Y, rfl⟩
+    rw [sc_illf_eq hctx]; exact dfP_wp hY hS hR.clw.clo hφ (inl_hom I v n) (bd_dn n) rf pc hA he hk hb e1
 
 /-- **A walk inside of a run**: what it needs (`R2`), and that all is as before when the parameters are put back. -/
 theorem walk_in (hY : Hyp p X) (hR : ClE d R) (hE : ∀ m g, R m g → CEnv m g.D g.A d) (hφ : DropOk φ relName) {s : St σ} {g : Gs} (hA : At p R φ N s g) (f : Expr → Nat → Expr) {x : List W} {K : List W → PM σ SR} {Q : SR → St σ → Prop}
@@ -469,7 +471,7 @@ theorem fo_step (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p
       refine wp_upd (st64_nw hC (k := 68720001032) (nw t) (by decide) (by decide) (by decide)) (wp_upd (st64_nw hC (k := 68720001168) (nw i) (by decide) (by decide) (by decide)) ?_)
       have ev : ∀ k, k < 2 ^ 64 → upd1 (upd1 s2.mem (nw 68720001032) (nw t)) (nw 68720001168) (nw i) (nw k) = if k = 68720001168 then nw i else if k = 68720001032 then nw t else s2.mem (nw k) := fun k hk => by rw [upd_nw _ _ (by decide) hk, upd_nw _ _ (by decide) hk]
       obtain ⟨g2, R2, e1, e2, c2, d2, hA2, hW, hV, hO⟩ := hh (upd1 (upd1 s2.mem (nw 68720001032) (nw t)) (nw 68720001168) (nw i)) fun k hk hn => by rw [ev k hk, ite_eq_right fun c => hn (.inr c), ite_eq_right fun c => hn (.inl c)]
-      refine wp_callN hA2.clk (fun hc => less i5 hc (i5 _ hc R2 c2 d2 t n (g.gn + 1) i v (g.A.inst i) hF (fun m' g' h => by rw [(hV m' g' h).1 _ (by unfold Par; omega), ev _ (by decide)]; rfl)
+      refine wp_callN hA2.clk (fun hc => less i5 hc ((i5 _ hc).l R2 c2 d2 t n (g.gn + 1) i v (g.A.inst i) hF (fun m' g' h => by rw [(hV m' g' h).1 _ (by unfold Par; omega), ev _ (by decide)]; rfl)
         (fun m' g' h => lvi m' g' (hB.r.2.toStm.trans (hV m' g' h).2)) (fun m' g' h => by rw [(hV m' g' h).1 _ (by unfold Par; omega), ev _ (by decide)]; rfl) hW _ g2 0 x Y
         ⟨hA2.inv, hA2.r, hA2.ffi, Nat.le_refl _⟩ (by rw [e1]; exact hx) x1 (by omega) (by rw [Nat.zero_add]; exact bd))) ?_
       rintro _ s4 _ ⟨g4, r, rfl, h2, h3, h4⟩
@@ -488,7 +490,7 @@ theorem fo_step (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p
         exact o2 k k64 c1 (by unfold Par at hk; omega)
       exact ⟨g4, r, rfl, h2, hb.1, hb.2⟩
   -- the size is known
-  have goS : ∀ (u : W) (s1 : St σ), At p (fun m' g' => R m' g' ∧ Stn d s.mem m' g g') φ N s1 g → (u < 256 → 1 ≤ NM.rng Y) → wp (foS p.C [u, nw t, nw x, clo x t l]) (popQ List.tail (retQ (Ans p R φ N g (inl I v n Y 0)))) X s1 := fun u s1 hB hu => by
+  have goS : ∀ (u : W) (s1 : St σ), At p (fun m' g' => R m' g' ∧ Stn d s.mem m' g g') φ N s1 g → (u < 64 → 1 ≤ NM.rng Y) → wp (foS p.C [u, nw t, nw x, clo x t l]) (popQ List.tail (retQ (Ans p R φ N g (inl I v n Y 0)))) X s1 := fun u s1 hB hu => by
     have lp : lf I Y = Y → 1 ≤ NM.rng Y → ∀ {Q : SR → St σ → Prop}, (∀ w s', Ans p R φ N g (inl I v n Y 0) w s' → Q (.retv w) s') → wp ((Nm.l_sc_lp p.C (nw x) (nw t - 8) 65536).call (fun w => PM.pure (SR.retv w)) PM.throw) Q X s1 := fun h hr Q hQ => by
       rw [t8, k0]
       refine wp_callN hB.clk (fun hc => less i2 hc (i2 _ hc _ hR1 hE1 t n v hF s1.dec g 0 x Y ⟨hB.inv, hB.r, hB.ffi, Nat.le_refl _⟩ hx (by omega) (by omega) (by rw [Nat.zero_add]; exact bd))) fun w s' _ h' => wp_pure (hQ _ _ (out _ _ ?_))
@@ -512,12 +514,11 @@ theorem fo_step (hctx : CtxOK p.C Nm.prog Nm.exns) (hY : Hyp p X) (hS : Svc σ p
     rw [j2, t8, k0]
     exact wp_callN hB.clk (fun hc => less i3 hc (i3 _ hc _ hR1 hE1 t n i v _ hF (fun m' g' h => ⟨Nat.lt_of_lt_of_le j1 h.2.A.nin, h.2.A.inst i j1⟩) s1.dec g 0 x Y ⟨hB.inv, hB.r, hB.ffi, Nat.le_refl _⟩ hx x1 (by omega) (by omega) (by rw [Nat.zero_add]; exact bd)))
       fun w s' _ h' => wp_pure (out _ _ h')
-  show wp (PM.ev (fun s => ld32 p.C s.mem (214748366848 + nw x <<< (4 : Nat) + 4)) fun v => PM.ev (fun s => ld32 p.C s.mem (nw x <<< (4 : Nat) + 12)) fun v_1 =>
-    PM.popS List.tail ((if v_1 < 65536 then PM.pure (SR.norm [256, nw t, nw x, clo x t l]) else if v = 0 then (Nm.l_sc_sz p.C (nw x)).call (fun w => PM.pure (SR.norm [w, nw t, nw x, clo x t l])) PM.throw
+  show wp (PM.ev (fun s => ld32 p.C s.mem (246960621568 + nw x + 4)) fun v => PM.ev (fun s => ld32 p.C s.mem (nw x + 12)) fun v_1 =>
+    PM.popS List.tail ((if v_1 < 65536 then PM.pure (SR.norm [64, nw t, nw x, clo x t l]) else if v = 0 then (Nm.l_sc_sz p.C (nw x)).call (fun w => PM.pure (SR.norm [w, nw t, nw x, clo x t l])) PM.throw
       else PM.pure (SR.norm [v, nw t, nw x, clo x t l])).seqS (foS p.C))) (retQ (Ans p R φ N g (inl I v n Y 0))) X s
-  rw [nw_shl (by omega), show (214748366848 : W) = nw 214748366848 from rfl, show (4 : W) = nw 4 from rfl, nw_add, nw_add]
+  rw [show (246960621568 : W) = nw 246960621568 from rfl, show (4 : W) = nw 4 from rfl, nw_add, nw_add]
   refine wp_ev (ld32_rd hC (by omega) (by omega) (by omega)) ?_
-  rw [← nw_shl (n := x) (k := 4) (by omega)]
   refine wp_ev w1 (wp_popS (wp_seqS (wp_ite (fun c => wp_pure (goS _ _ hA1 fun h => absurd h (by decide))) fun c => ?_)))
   have r1 : 1 ≤ NM.rng Y := (w2.k 0 (by decide)).1 (by rw [← k0]; exact BitVec.not_lt.1 c)
   refine wp_ite (fun _ => wp_callN hA1.clk (fun _ => sc_sz_wp hctx hY cl N s.dec g x Y hA1.dec hx r1) fun w s' _ ⟨_, _, _, h⟩ => wp_pure (goS _ _ h fun _ => r1)) fun _ => wp_pure (goS _ _ hA1 fun _ => r1)

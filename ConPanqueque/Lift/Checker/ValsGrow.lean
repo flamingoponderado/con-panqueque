@@ -35,7 +35,7 @@ theorem hi32_join {a b : W} (ha : a.toNat < 2 ^ 32) (hb : b.toNat < 2 ^ 32) :
   rw [hi32, join_toNat ha hb, BitVec.toNat_ofNat]; omega
 
 /-- The two halves of the first word of a plain row. -/
-theorem row_ab {C : Ctx} {m : W → W} {i a b : W} (hi : i.toNat < 2 ^ 28)
+theorem row_ab {C : Ctx} {m : W → W} {i a b : W} (hi : i.toNat < 402653184)
     (ha : a.toNat < 2 ^ 32) (hb : b.toNat < 2 ^ 32)
     (h : ld64 C m (rowV i) = some (b <<< (32 : Nat) ||| a)) :
     ld32 C m (rowV i) = some a ∧ ld32 C m (rowV i + 4) = some b := by
@@ -64,7 +64,7 @@ def IxOwn (S : ValSt) (a : W) : Prop :=
     (S.nb.toNat ≤ a.toNat ∧ a.toNat < S.nb.toNat + 4 * 2 ^ S.cap)
 
 /-- There is room for another row before the index has to grow. -/
-def SlackV (S : ValSt) : Prop := S.n - 2 ^ 27 - 1 < 2 ^ (S.bits - 1)
+def SlackV (S : ValSt) : Prop := S.n - 2 ^ 28 - 1 < 2 ^ (S.bits - 1)
 
 /-- One step of the hash of a spine. -/
 def hstep (h x : W) : W := (h ^^^ x) * 14029467366897019727
@@ -76,7 +76,7 @@ theorem foldl_take_succ {l : List W} {j : Nat} {x : W} (h : l[j]? = some x) (z :
 /-- **`vt_grow_ret`**: the index is rebuilt with twice the slots; the rows and their ids stay. -/
 theorem vt_grow_wp {C : Ctx} {X : MlS → W → St σ → Prop}
     (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {S : ValSt} {r : W}
-    (h : ValRep C s.mem S) (hfull : S.n - 2 ^ 27 - 1 ≤ 2 ^ (S.bits - 1))
+    (h : ValRep C s.mem S) (hfull : S.n - 2 ^ 28 - 1 ≤ 2 ^ (S.bits - 1))
     (hf : HintOk s.ffi relName) :
     wp (l_vt_grow_ret C r) (fun w s' => w = r ∧ SameF s.ffi s'.ffi ∧
       (∃ B slots, 2 ^ S.bits ≤ 2 ^ (B - 1) ∧ ValRep C s'.mem { S with b := S.nb, nb := S.b, bits := B, slots := slots } ∧
@@ -86,7 +86,7 @@ theorem vt_grow_wp {C : Ctx} {X : MlS → W → St σ → Prop}
   have eVT24 : (VT + 24).toNat = 68719481240 := rfl
   have eVN : VN.toNat = 68719477768 := rfl
   have eSP : SPP.toNat = 68719477776 := rfl
-  have v0 : V0.toNat = 2 ^ 27 := rfl
+  have v0 : V0.toNat = 2 ^ 28 := rfl
   have n0 := h.n0; have n1 := h.n1; have sp1 := h.sp1
   have hbh := h.lb.hi; have hbv := h.lb.vn; have hbd := h.two.db
   have hnh := h.lnb.hi; have hnv := h.lnb.vn; have hnd := h.two.dn; have hap := h.two.ap
@@ -110,10 +110,10 @@ theorem vt_grow_wp {C : Ctx} {X : MlS → W → St σ → Prop}
   have hp0 : 2 ^ S.bits = 2 * 2 ^ (S.bits - 1) := by rw [← Nat.pow_succ']; congr 1; omega
   have hcap28 := two1.cap_le
   have hnf := two1.b1.fits; have hna := two1.b1.al
-  have low1 : ∀ a : W, a.toNat < 2 ^ 33 → m1 a = s.mem a := fun a ha => hfr a (by omega) (by omega)
+  have low1 : ∀ a : W, a.toNat < 12884901888 → m1 a = s.mem a := fun a ha => hfr a (by omega) (by omega)
   have hVN : m1 VN = BitVec.ofNat 64 S.n := (hfr VN (by omega) (by omega)).trans h.nxt
-  have rows1 : ∀ (m2 : W → W), (∀ a : W, a.toNat < 2 ^ 33 → m2 a = s.mem a) →
-      ∀ i : W, 2 ^ 27 < i.toNat → i.toNat < S.n → RowAt C m2 S.sp i (S.key i) :=
+  have rows1 : ∀ (m2 : W → W), (∀ a : W, a.toNat < 12884901888 → m2 a = s.mem a) →
+      ∀ i : W, 2 ^ 28 < i.toNat → i.toNat < S.n → RowAt C m2 S.sp i (S.key i) :=
     fun m2 hm i i1 i2 => (h.rows i i1 i2).frame (by omega) (Nat.le_refl _) sp1
       (fun a a1 a2 a3 => ld32_congr a1 (hm _ (by rw [align8_toNat]; omega)))
       (fun a a1 a2 => hm a (by omega))
@@ -122,18 +122,18 @@ theorem vt_grow_wp {C : Ctx} {X : MlS → W → St σ → Prop}
   refine wp_seqM (fun vs s' => ∃ slots,
     vs = [BitVec.ofNat 64 S.n, BitVec.ofNat 64 S.n, r] ∧ SameF s.ffi s'.ffi ∧
     IdxAt C s'.mem VT S.nb B (encV S.key) slots ∧
-    OA.Inv S.key (homeV B) slots ∧ OA.load slots = S.n - 2 ^ 27 - 1 ∧
-    (∀ x : W, (∃ j : Nat, slots[j]? = some (some x)) ↔ 2 ^ 27 < x.toNat ∧ x.toNat < S.n) ∧
+    OA.Inv S.key (homeV B) slots ∧ OA.load slots = S.n - 2 ^ 28 - 1 ∧
+    (∀ x : W, (∃ j : Nat, slots[j]? = some (some x)) ↔ 2 ^ 28 < x.toNat ∧ x.toNat < S.n) ∧
     ∀ a : W, (a.toNat < S.nb.toNat ∨ S.nb.toNat + 4 * 2 ^ B ≤ a.toNat) →
       s'.mem a = m1 a) ?_ ?_
-  · refine wp_while (fun vs s' => ∃ i slots, 2 ^ 27 < i ∧ i ≤ S.n ∧
+  · refine wp_while (fun vs s' => ∃ i slots, 2 ^ 28 < i ∧ i ≤ S.n ∧
       vs = [BitVec.ofNat 64 S.n, BitVec.ofNat 64 i, r] ∧ SameF s.ffi s'.ffi ∧
       IdxAt C s'.mem VT S.nb B (encV S.key) slots ∧
-      OA.Inv S.key (homeV B) slots ∧ OA.load slots = i - 2 ^ 27 - 1 ∧
-      (∀ x : W, (∃ j : Nat, slots[j]? = some (some x)) ↔ 2 ^ 27 < x.toNat ∧ x.toNat < i) ∧
+      OA.Inv S.key (homeV B) slots ∧ OA.load slots = i - 2 ^ 28 - 1 ∧
+      (∀ x : W, (∃ j : Nat, slots[j]? = some (some x)) ↔ 2 ^ 28 < x.toNat ∧ x.toNat < i) ∧
       ∀ a : W, (a.toNat < S.nb.toNat ∨ S.nb.toNat + 4 * 2 ^ B ≤ a.toNat) →
         s'.mem a = m1 a) ?_
-      ⟨2 ^ 27 + 1, _, by omega, by omega, rfl, hf1, two1.empty zero1 _,
+      ⟨2 ^ 28 + 1, _, by omega, by omega, rfl, hf1, two1.empty zero1 _,
         OA.Inv.empty (Nat.two_pow_pos _) (fun k => homeV_lt (by omega) k),
         by rw [OA.load_replicate],
         fun x => ⟨fun ⟨j, hj⟩ => absurd hj OA.replicate_get, fun h => by omega⟩, fun _ _ => rfl⟩
@@ -275,7 +275,7 @@ theorem vt_grow_wp {C : Ctx} {X : MlS → W → St σ → Prop}
   · rintro _ ⟨m2, c2, f2⟩ ⟨slots, rfl, hf2, idx, inv, hload, hids, hkeep⟩
     have hkeep : ∀ a : W, (a.toNat < S.nb.toNat ∨ S.nb.toNat + 4 * 2 ^ B ≤ a.toNat) →
       m2 a = m1 a := hkeep
-    have low2 : ∀ a : W, a.toNat < 2 ^ 33 → m2 a = s.mem a :=
+    have low2 : ∀ a : W, a.toNat < 12884901888 → m2 a = s.mem a :=
       fun a ha => (hkeep a (by omega)).trans (low1 a ha)
     refine wp_pure ⟨rfl, hf2, ⟨B, slots, hpB, {
       dom := h.dom
@@ -295,7 +295,7 @@ theorem vt_grow_wp {C : Ctx} {X : MlS → W → St σ → Prop}
       room := hload
       ids := hids
       rows := rows1 m2 low2 }, ?_⟩, fun a ha => ?_⟩
-    · show S.n - 2 ^ 27 - 1 < 2 ^ (B - 1)
+    · show S.n - 2 ^ 28 - 1 < 2 ^ (B - 1)
       have := Nat.two_pow_pos (S.bits - 1); omega
     · simp only [IxOwn] at ha
       exact (hkeep a (by omega)).trans (hfr a (by omega) (by omega))
@@ -346,16 +346,16 @@ theorem key_push {S : ValSt} {k : VKey} {sp : Nat} :
 
 /-- The address of the type column, as the text computes it. -/
 theorem tyA_text (i : W) :
-    68719476736 + (312995741696 - 68719476736) + i <<< (2 : Nat) = tyA i := by
-  rw [show (68719476736 + (312995741696 - 68719476736) : W) = TYB from by decide, tyA]
+    68719476736 + (312458870784 - 68719476736) + i <<< (2 : Nat) = tyA i := by
+  rw [show (68719476736 + (312458870784 - 68719476736) : W) = TYB from by decide, tyA]
 
-theorem slack_push {S : ValSt} {k : VKey} {sp x : Nat} (hx : x = S.n - 2 ^ 27) (h0 : 2 ^ 27 < S.n)
+theorem slack_push {S : ValSt} {k : VKey} {sp x : Nat} (hx : x = S.n - 2 ^ 28) (h0 : 2 ^ 28 < S.n)
     (h : x < 2 ^ (S.bits - 1)) : SlackV (S.push k sp) := by
   simp only [SlackV, ValSt.push]; omega
 
-theorem full_push {S : ValSt} {k : VKey} {sp : Nat} (h : S.n - 2 ^ 27 - 1 < 2 ^ (S.bits - 1))
-    (h0 : 2 ^ 27 < S.n) :
-    (S.push k sp).n - 2 ^ 27 - 1 ≤ 2 ^ ((S.push k sp).bits - 1) := by
+theorem full_push {S : ValSt} {k : VKey} {sp : Nat} (h : S.n - 2 ^ 28 - 1 < 2 ^ (S.bits - 1))
+    (h0 : 2 ^ 28 < S.n) :
+    (S.push k sp).n - 2 ^ 28 - 1 ≤ 2 ^ ((S.push k sp).bits - 1) := by
   simp only [ValSt.push]; omega
 
 theorem intern_new_wp {C : Ctx} {X : MlS → W → St σ → Prop}
@@ -382,9 +382,9 @@ theorem intern_new_wp {C : Ctx} {X : MlS → W → St σ → Prop}
   refine wp_ev (a := BitVec.ofNat 64 S.n)
     (by show ld64 C s.mem VN = _; rw [ld64, ite_eq_left h.dom.vn, h.nxt])
     (wp_ite (fun _ => wp_throw (hX _)) fun hcap => ?_)
-  have hcap : S.n + 1 < 2 ^ 28 := by
-    have hc : ¬ (268435455 : W) ≤ BitVec.ofNat 64 S.n := hcap
-    have e : (268435455 : W).toNat = 268435455 := rfl
+  have hcap : S.n + 1 < 402653184 := by
+    have hc : ¬ (402653183 : W) ≤ BitVec.ofNat 64 S.n := hcap
+    have e : (402653183 : W).toNat = 402653183 := rfl
     rw [BitVec.le_def, hin, e] at hc; omega
   refine wp_retS (wp_seqM (fun vs s' => vs = [k, vd, BitVec.ofNat 64 S.n, 68719476736, tag, a, b, k,
     slot4 S.b j, hrow tag a b k &&& M] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ?_)
@@ -476,7 +476,7 @@ theorem intern_new_wp {C : Ctx} {X : MlS → W → St σ → Prop}
   have hlim : ld64 C m9 (VT + 32) = some (BitVec.ofNat 64 (2 ^ (S.bits - 1))) := by
     rw [ld64, ite_eq_left (hR.two.d_dom _ (by decide) (by decide) (by decide))]
     exact congrArg some hR.two.p4
-  have hin1 : (BitVec.ofNat 64 (S.n - 2 ^ 27 - 1) + 1).toNat = S.n - 2 ^ 27 := by
+  have hin1 : (BitVec.ofNat 64 (S.n - 2 ^ 28 - 1) + 1).toNat = S.n - 2 ^ 28 := by
     have h1w : (1 : W).toNat = 1 := rfl
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, h1w]; omega
   have hl2 : (BitVec.ofNat 64 (2 ^ (S.bits - 1))).toNat = 2 ^ (S.bits - 1) := by
@@ -487,13 +487,13 @@ theorem intern_new_wp {C : Ctx} {X : MlS → W → St σ → Prop}
   unfold SlackV at hs
   refine wp_ev hlim (wp_ite (fun hge => ?_) fun hlt => ?_)
   · -- the index is full: it grows
-    have hfull : (S.push (.row tag a b k) S.sp).n - 2 ^ 27 - 1 ≤
+    have hfull : (S.push (.row tag a b k) S.sp).n - 2 ^ 28 - 1 ≤
         2 ^ ((S.push (.row tag a b k) S.sp).bits - 1) := full_push hs n0
     refine wp_popS (wp_call ((vt_grow_wp (s := St.dec ⟨m9, c0, s.ffi⟩) (r := i) hX hR hfull hf).imp
       ?_ fun _ _ _ hx => wp_throw hx))
     rintro w ⟨m10, c10, f10⟩ ⟨rfl, hf10, ⟨B1, slots, -, hR', hS'⟩, hfr⟩
     have hfr : ∀ c, ¬ IxOwn S c → m10 c = m9 c := fun c hc => hfr c fun h => hc (ixOwn_push.mp h)
-    have away : ∀ c : W, c.toNat < 2 ^ 33 → ¬ IxOwn S c := fun c hc => by
+    have away : ∀ c : W, c.toNat < 12884901888 → ¬ IxOwn S c := fun c hc => by
       simp only [IxOwn, eVT]; omega
     have q := tyA_toNat (i := w) (by omega)
     have tyaway : ∀ c : W, 312995741696 + 2 ^ 29 ≤ c.toNat → c.toNat < 312995741696 + 2 ^ 30 →
@@ -514,7 +514,7 @@ theorem intern_new_wp {C : Ctx} {X : MlS → W → St σ → Prop}
     · exact (ld32_congr (by omega) (hfr _ (tyaway _ (by omega) (by omega)))).trans zt
     · exact ((ld32_congr c1 (hfr _ (tyaway _ c2 c3))).trans (gt c c1 c2 c3 c4)).trans
         (ld32_congr c1 (xo _ (by rw [align8_toNat]; omega)))
-  · have hlt : ¬ BitVec.ofNat 64 (2 ^ (S.bits - 1)) ≤ BitVec.ofNat 64 (S.n - 2 ^ 27 - 1) + 1 := hlt
+  · have hlt : ¬ BitVec.ofNat 64 (2 ^ (S.bits - 1)) ≤ BitVec.ofNat 64 (S.n - 2 ^ 28 - 1) + 1 := hlt
     rw [BitVec.le_def, hin1, hl2] at hlt
     refine wp_pure ⟨rfl, SameF.refl _, ?_⟩
     show Fresh C s.mem m9 S _ _ _
@@ -534,8 +534,8 @@ theorem intern_spec {C : Ctx} {X : MlS → W → St σ → Prop}
     (h : ValRep C s.mem S) (hs : SlackV S) (hp : Plain tag a b k)
     (hvd : VdIs C s.mem tag a b vd) (hf : HintOk s.ffi relName) :
     wp (l_intern C tag a b k) (fun w s' => SameF s.ffi s'.ffi ∧
-      ((s'.mem = s.mem ∧ 2 ^ 27 < w.toNat ∧ w.toNat < S.n ∧ S.key w = .row tag a b k) ∨
-        ((∀ i : W, 2 ^ 27 < i.toNat → i.toNat < S.n → S.key i ≠ .row tag a b k) ∧
+      ((s'.mem = s.mem ∧ 2 ^ 28 < w.toNat ∧ w.toNat < S.n ∧ S.key w = .row tag a b k) ∨
+        ((∀ i : W, 2 ^ 28 < i.toNat → i.toNat < S.n → S.key i ≠ .row tag a b k) ∧
           w = BitVec.ofNat 64 S.n ∧ Fresh C s.mem s'.mem S (.row tag a b k)
             (k ||| vd <<< (32 : Nat)) (tag <<< (32 : Nat))))) X s := by
   refine intern_wp h.toIdx hp (fun i c hg => ?_) fun j c _ hpr => ?_

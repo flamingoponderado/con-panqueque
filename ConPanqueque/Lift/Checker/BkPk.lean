@@ -63,7 +63,7 @@ def PosK (ctx : NestCtx) (q : QCtx) (T : Nat → Expr) (f : Nat) : Prop :=
 theorem range_one (e : Expr) (d c : Nat) : e.abstractRange d 1 c = e.abstract1 d c := by rw [abstractRange_succ, abstractRange_zero]; rfl
 
 /-- **The bit of the variable 0**: clear only when the variable does not occur. -/
-theorem Kx.nm1 (x : Kx V G g0 s) {N : W} {t : Expr} (hd : x.D N t) : ∃ w, ld32 C s.mem (N <<< (2 : Nat)) = some w ∧ (w &&& 1 = 0 → t.hasLooseBVarB 0 = false) := by
+theorem Kx.nm1 (x : Kx V G g0 s) {N : W} {t : Expr} (hd : x.D N t) : ∃ w, ld32 C s.mem (N >>> (2 : Nat) + 536870912) = some w ∧ (w &&& 1 = 0 → t.hasLooseBVarB 0 = false) := by
   obtain ⟨_, _, _, _, _, _, q⟩ := x.Q.inv.nd
   obtain ⟨-, -, ⟨M, F, ⟨-, -, w, w1, w2⟩, hM⟩, -⟩ := q.all N t hd
   refine ⟨w, w1, fun h => ?_⟩

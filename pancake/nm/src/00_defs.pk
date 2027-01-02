@@ -3,16 +3,16 @@
 //
 // ---------------------------------------------------------------------------------------------
 // Memory.  The C runtime maps [1 GiB, MEM_END) at fixed addresses before `main` (anonymous, zero,
-// no reserve) and maps the input file at INB.  Five stores are addressed WITHOUT a base: an id is
-// the address shifted right, so a field read is `shl; mov disp(reg)`.
+// no reserve) and maps the input file at INB.  The stores are addressed WITHOUT a base register: the id
+// of a node is its address (after doppio, whose ids lead to the node too), other ids are addresses shifted right.
 //
 //   store            id range          address = id << s        element
-//   spine pool  SP   [2^28, 2^29)      id << 2  in [1, 2) GiB   u32 value id
-//   value aux        [2^27, 2^28)      id << 4  in [2, 4) GiB   16 B  (same id as the value)
-//   values           [2^27, 2^28)      id << 5  in [4, 8) GiB   32 B
-//   node mask words  [2^31, 2^32)      id << 2  in [8, 16) GiB  u32    (same id as the node; see NMW)
+//   node mask words  [2^31, 2^32)      (id >>> 2) + NMB in [1, 1.5) GiB  u32  (same id as the node; see NMW)
+//   nodes            [2^31, 2^32)      id       in [2, 4) GiB   16 B  (so the ids are multiples of 16)
+//   value aux        [2^28, VEND)      id << 4  in [4, 6) GiB   16 B  (same id as the value)
+//   spine pool  SP   [SP0, 2^31)       id << 2  in [6, 8) GiB   u32 value id
+//   values           [2^28, VEND)      id << 5  in [8, 12) GiB  32 B
 //   frames           [2^31, 2^32)      id << 3  in [16, 32) GiB header 24 B + u32 entries, 8-aligned
-//   nodes            [2^31, 2^32)      id << 4  in [32, 64) GiB 16 B
 //
 // Id 0 is "none" in every store.  Everything else is addressed base + offset with a constant base
 // at or above GLOB (64 GiB).
@@ -20,16 +20,16 @@
 exception Err : 1;      // a check failed (value = code, see E_*); caught by the record driver
 
 #define GIB 0x40000000
-#define SP0 0x10000000
-#define V0  0x08000000
-#define VEND 0x10000000
+#define SP0 0x60000000
+#define V0  0x10000000
+#define VEND 0x18000000
 #define F0  0x80000000
 #define FEND 0x90000000   // frame ids are F0 + 28 bits (the slots of T_FT)
 #define N0  0x80000000
 
-// ---- nodes: 16 B at n << 4: a(0) b(4) c(8) tag(12, u8) flags(13, u8) rng(14, u16)
+// ---- nodes: 16 B at n: a(0) b(4) c(8) tag(12, u8) flags(13, u8) rng(14, u16)
 // The loose-variable mask of a node (64 bits: bit i < 63 = index i may occur, bit 63 = OVF) is
-// stored as ONE 32-bit word at n << 2 (NMW):
+// stored as ONE 32-bit word at (n >>> 2) + NMB (NMW):
 //   mask < 2^31:  the word is the mask;
 //   otherwise:    bit 31 set, bit 30 = the mask's OVF bit, bits 1..29 = k, bit 0 = the mask's bit 0,
 //                 and the mask is the u64 at WMB + (k << 3) (k >= 1; a node whose wide mask equals a
@@ -54,19 +54,20 @@ exception Err : 1;      // a check failed (value = code, see E_*); caught by the
 #define NF_OK 2
 #define OVF 0x8000000000000000
 #define LOW63 0x7FFFFFFFFFFFFFFF
-#macro NA(n) ld32 (n << 4)
-#macro NB(n) ld32 ((n << 4) + 4)
-#macro NC(n) ld32 ((n << 4) + 8)
-#macro NTAG(n) ld8 ((n << 4) + 12)
-#macro NFLAGS(n) ld8 ((n << 4) + 13)
-#macro NRNG(n) ((ld32 ((n << 4) + 12)) >>> 16)
+#macro NA(n) ld32 (n)
+#macro NB(n) ld32 (n + 4)
+#macro NC(n) ld32 (n + 8)
+#macro NTAG(n) ld8 (n + 12)
+#macro NFLAGS(n) ld8 (n + 13)
+#macro NRNG(n) ((ld32 (n + 12)) >>> 16)
 #define NMWIDE 0x80000000
 #define NMWTOP 0x7FFFFFFF   // a word above this is wide (the test against a 31-bit constant is one instruction shorter)
-#macro NMW(n) ld32 (n << 2)
+#macro NMW(n) ld32 ((n >>> 2) + NMB)
+#define NMB 0x20000000
 #macro NMWM(w) ld64 (WMB + (((w >>> 1) & 0x1FFFFFFF) << 3))
-#macro NM1(n) ((ld32 (n << 2)) & 1)
-#macro NMOVF(n) (((ld32 (n << 2)) >>> 30) == 3)
-#macro NLP(n) ((ld8 ((n << 4) + 13)) & 1)
+#macro NM1(n) ((ld32 ((n >>> 2) + NMB)) & 1)
+#macro NMOVF(n) (((ld32 ((n >>> 2) + NMB)) >>> 30) == 3)
+#macro NLP(n) ((ld8 (n + 13)) & 1)
 
 // ---- values: 32 B at v << 5
 //   a(0) b(4) head(8) vd(12) unf(16) tag(20, u8) flags(21, u8) nargs(22, u16) wcc(24) w(28)

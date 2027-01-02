@@ -42,7 +42,7 @@ theorem cell_wp (K : Kx p φ X) (hR : Clo R) {s : St σ} {g : Gs} (hA : At p R �
   have c64 : c < 2 ^ 64 := by omega
   have e : ∀ j, j < 2 ^ 64 → j ≠ c → upd1 s.mem (nw c) v (nw j) = s.mem (nw j) := fun j h1 h2 => upd1_ne _ _ (nw_ne h1 c64 h2)
   have nc : ∀ k, (Par k ∨ k = 68719477760 ∨ (143881404416 ≤ k ∧ k < 148176371712) ∨ (col N0 ≤ k ∧ k < col NE)) → k ≠ c := fun k h q => by
-    have c1 : ∀ n, col n = 214748366848 + 16 * n := fun _ => rfl
+    have c1 : ∀ n, col n = 246960621568 + n := fun _ => rfl
     rw [c1, c1] at h; unfold Par at h; omega
   exact wp_upd (st64_nw hC (k := c) _ (by omega) (by omega) (by omega)) (hk _ ⟨hA.inv.quiet K.hY.fr hC fun k hk hn => e k hk fun q => hn (by unfold Qt; omega),
     hR _ _ _ _ hA.r (Stq.of_eq hA.inv fun k hk h => e k hk (nc k h)), hA.ffi, hA.clk⟩ (upd1_self _ _ _) e)
@@ -333,7 +333,7 @@ theorem step_ca (K : Kx p φ X) (ih : ∀ M, M < N → Grp p φ X M) (hG : Cg R 
   have sD : Sb op (inl I v n B 0) := by
     rcases hi with ⟨-, rfl⟩ | ⟨-, c, -⟩
     · rw [inl_id]; exact Bd.ins ⟨b1, b2, b3⟩ sv
-    · exact (Bd.lf' _ (Bool.eq_false_iff.2 fun q => absurd ((hA.inv.rows.fv _ _ hd).2 q) (by have n1 : N1 = 2281701376 := rfl; have n3 : N3 = 2290089984 := rfl; omega)) b1 b2).ins sv
+    · exact (Bd.lf' _ (Bool.eq_false_iff.2 fun q => absurd ((hA.inv.rows.fv _ _ hd).2 q) (by have n1 : N1 = 4026531840 := rfl; have n3 : N3 = 4160749568 := rfl; omega)) b1 b2).ins sv
   show wp (PM.ev _ _) _ _ _
   fds K.ctx
   obtain ⟨tg, _, _, _, -, -, -, -, -, r1, -⟩ := hA.inv.dec hC ha

@@ -32,7 +32,7 @@ theorem FInv.ruleAdd (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I
   have o := hs
   obtain ⟨r1, h1, h2, hold, h4⟩ := h.rul
   obtain rfl : r1 = r0 := nw_inj (by omega) (by omega) (Option.some.inj (h1.symm.trans hr0))
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => o q (by unfold RuW; omega)
+  have mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 2 ^ 32 → s'.mem q = s.mem q := fun q q1 q2 => o q (by unfold RuW; omega)
   have hF : FrS C s'.mem fs.atoms B env := by
     refine h.fr.same hA h.bN (fun q hq => ?_) (h.fr.dep.kinds.congr fun q h1 h2 => o q (by unfold RuW; omega)) (fun _ x => x) rfl rfl rfl
     rcases hq with x | x | x | x | x
@@ -96,7 +96,7 @@ theorem FInv.ruleAdd (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I
     bB := h.bB
     hi := h.hi
     mono := h.mono
-    den := fun N h1 h2 => (h.den N h1 h2).imp fun _ => Nd.den_mem mn
+    den := fun N h1 h2 h0 => (h.den N h1 h2 h0).imp fun _ => Nd.den_mem mn
     sur := fun N t hd => h.sur N t (Nd.den_mem (fun q q1 q2 => (mn q q1 q2).symm) hd)
     nd := by
       obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd

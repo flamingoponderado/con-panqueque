@@ -123,16 +123,16 @@ theorem tyf_put_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : FyIn C T) (h : E
 /-- The word `VTYF(v)` is written. -/
 theorem EPre.vtyfW (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : FyIn C T) (h : EPre (lvlSvc hctx hD hX slot S) (T e) nn ty b s I fs) {v : Nat} (hv : VOK fs v) {w : W} (hw : w.toNat < 2 ^ 32) (l e' : List Ent)
     (hR : ∀ m', (∀ q, FyOwn q → m' q = s.mem q) → FyRep C (ty.put 5 v w) m' I (setT (setTf l) fs) e') :
-    ∃ m', st32 C s.mem (312995741696 + I.V v <<< (2 : Nat)) w = some m' ∧ ∀ s' : St σ, s'.mem = m' → s'.ffi = s.ffi →
+    ∃ m', st32 C s.mem (312458870784 + I.V v <<< (2 : Nat)) w = some m' ∧ ∀ s' : St σ, s'.mem = m' → s'.ffi = s.ffi →
       EStep (lvlSvc hctx hD hX slot S) (T e') nn ty b s.mem s.ffi I fs (ty.put 5 v w) s' I (setT (setTf l) fs) := by
   obtain ⟨cells, hp, hF⟩ := h.far
   obtain ⟨Sv, F, hM⟩ := hp.evm.mach
   obtain ⟨m', u1, u2, u3⟩ := hM.putCol (c := 5) (by decide) hv.1 hv.2 hw
   have hS : AreaS (align8 (colA 5 (I.V v))) := by
     obtain ⟨-, a2, a3, a4⟩ := hM.st.aux hv.1 hv.2
-    have ea : (colA 5 (I.V v)).toNat = 312995741696 + 4 * (I.V v).toNat := by
+    have ea : (colA 5 (I.V v)).toNat = 312458870784 + 4 * (I.V v).toNat := by
       show (TYB + I.V v <<< (2 : Nat)).toNat = _
-      rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, show TYB.toNat = 312995741696 from rfl]; omega
+      rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, show TYB.toNat = 312458870784 from rfl]; omega
     have := align8_toNat (colA 5 (I.V v))
     refine .inl ?_
     unfold WV; omega
@@ -144,8 +144,8 @@ theorem vtyf_put_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : FyIn C T) (h : 
     (hent : EntOK I fs (.val v, p)) (he : PendE fs (.val v) p e) {a w : W} (ha' : a = I.V v) (hw : w = tyW I p.1) {Q : SR → St σ → Prop}
     (hQ : ∀ s' ty', EStep (lvlSvc hctx hD hX slot S) (T []) nn ty b s.mem s.ffi I fs ty' s' I (setT (addTf (.val v) ((NM.assoc (.val v) fs.c.t.tyf).getD p)) fs) →
       Q (.retv (tyW I ((NM.assoc (.val v) fs.c.t.tyf).getD p).1)) s') :
-    wp (PM.ev (fun x_1 => ld32 C x_1.mem (312995741696 + a <<< (2 : Nat))) fun u =>
-      if u = 0 then PM.upd (fun x_1 => st32 C x_1 (312995741696 + a <<< (2 : Nat)) w) (PM.pure (SR.retv w)) else PM.pure (SR.retv u)) Q X s := by
+    wp (PM.ev (fun x_1 => ld32 C x_1.mem (312458870784 + a <<< (2 : Nat))) fun u =>
+      if u = 0 then PM.upd (fun x_1 => st32 C x_1 (312458870784 + a <<< (2 : Nat)) w) (PM.pure (SR.retv w)) else PM.pure (SR.retv u)) Q X s := by
   subst ha' hw
   have hR := hT.get h.tab
   have hv := hent.key.1
@@ -174,8 +174,8 @@ theorem vtyf_put_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : FyIn C T) (h : 
 theorem vtyf_clos_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : FyIn C T) (h : EPre (lvlSvc hctx hD hX slot S) (T e) nn ty b s I fs) {v n f0 f : Nat} {r : VRec} {p : T2 × Pend2}
     (hv : VOK fs v) (hr : fs.vals[v]? = some r) (hc : closOf r = some (n, f0)) (ht : TrimAt fs n f0 f) (hk : NM.assoc (.node n f) fs.c.t.tyf = some p) {a w : W} (ha' : a = I.V v) (hw : w = tyW I p.1)
     {Q : SR → St σ → Prop} (hQ : ∀ s' ty', EStep (lvlSvc hctx hD hX slot S) (T e) nn ty b s.mem s.ffi I fs ty' s' I fs → Q (.retv (tyW I p.1)) s') :
-    wp (PM.ev (fun x_1 => ld32 C x_1.mem (312995741696 + a <<< (2 : Nat))) fun u =>
-      if u = 0 then PM.upd (fun x_1 => st32 C x_1 (312995741696 + a <<< (2 : Nat)) w) (PM.pure (SR.retv w)) else PM.pure (SR.retv u)) Q X s := by
+    wp (PM.ev (fun x_1 => ld32 C x_1.mem (312458870784 + a <<< (2 : Nat))) fun u =>
+      if u = 0 then PM.upd (fun x_1 => st32 C x_1 (312458870784 + a <<< (2 : Nat)) w) (PM.pure (SR.retv w)) else PM.pure (SR.retv u)) Q X s := by
   subst ha' hw
   have hR := hT.get h.tab
   obtain ⟨htl, -⟩ := h.tyw32 (hR.kok _ (List.mem_append_right _ (NM.assoc_mem hk))).ty

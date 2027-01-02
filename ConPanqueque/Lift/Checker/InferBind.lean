@@ -153,7 +153,7 @@ noncomputable def ifLet (C : Ctx) (x : List W) : PM σ SR :=
                                     (fun w =>
                                       PM.ev
                                         (fun x_1 =>
-                                          ld32 C x_1.mem (x.getD 11 0 <<< (4 : Nat) + 8))
+                                          ld32 C x_1.mem (x.getD 11 0 + 8))
                                         fun v =>
                                         PM.popS (fun vs => vs.tail.tail)
                                           ((Nm.l_fr_open C v (x.getD 8 0) w).call
@@ -182,8 +182,8 @@ noncomputable def ifProj (C : Ctx) (x : List W) : PM σ SR :=
           PM.popS List.tail
             ((Fd C Nm.prog (nm [101, 118, 97, 108]) [v, x.getD 2 0]).call
               (fun w_1 =>
-                PM.ev (fun s => ld32 C s.mem (x.getD 5 0 <<< (4 : Nat))) fun v_1 =>
-                  PM.ev (fun s => ld32 C s.mem (x.getD 5 0 <<< (4 : Nat) + 8)) fun v_2 =>
+                PM.ev (fun s => ld32 C s.mem (x.getD 5 0)) fun v_1 =>
+                  PM.ev (fun s => ld32 C s.mem (x.getD 5 0 + 8)) fun v_2 =>
                     PM.popS List.tail
                       ((Fd C Nm.prog
                             (nm [105, 110, 102, 101, 114, 95, 112, 114, 111, 106])
@@ -226,7 +226,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
   {Wh : Nat × Nat → Nat → K Nat} {Sx : Nat → NM.L2.Steps}
 
 /-- The variables behind the first. -/
-def ifL (I : IdMap) (n g : Nat) (t fw : W) : List W := [pair (I.F g) (I.N n), I.F g, t, I.N n <<< (4 : Nat), I.N n, fw, 1]
+def ifL (I : IdMap) (n g : Nat) (t fw : W) : List W := [pair (I.F g) (I.N n), I.F g, t, I.N n, I.N n, fw, 1]
 
 theorem runs_inferLam {dn bn n f : Nat} {td : T2} {u1 d x g : Nat} {tb : T2} {fs0 fs1 fs2 fs3 fs4 fs5 fs6 : State} (h1 : Runs (fun k => In k dn f) fs0 td fs1) (h2 : Runs (fun k => ensureSortT2 (Wh k) td) fs1 u1 fs2)
     (h3 : Evals (lvlOps slot) false dn f fs2 d fs3) (h4 : fresh2 (fvdOf fs3 f) d fs3 = .ok (x, fs4)) (h5 : frMake f bn [x] fs4 = .ok (g, fs5)) (h6 : Runs (fun k => In k bn g) fs5 tb fs6) :
@@ -423,7 +423,7 @@ theorem ifLet_wp (H : ChkCtx hctx hD hX slot S T nn Cv In Ck N) (hWn : WnAt (lvl
   refine wp_callC (N := N) hc7 (fun _ => evl st7 r5) ?_
   rintro _ s8 hc8 ⟨x, fs8, I8, ty8, ⟨⟨a8, hx⟩, rfl⟩, st8⟩
   have st8 := st7.trans st8
-  have hbn : ld32 C s8.mem (I.N n <<< (4 : Nat) + 8) = some (I.N bn) := by
+  have hbn : ld32 C s8.mem (I.N n + 8) = some (I.N bn) := by
     obtain ⟨r', _, n1', n2', -⟩ := st8.pre.ntag hnn
     cases (nodeRow_le st8.le hn).symm.trans n1'
     rw [← st8.ext.N]
@@ -525,7 +525,7 @@ theorem ifProj_wp {Tc : W → RestSvc σ (lvlSvc hctx hD hX slot S).A} {ch : W} 
   have st4 : EStep (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty3 b s3.mem s3.ffi I3 fs3 ty4 s4 I4 fs4 := st4
   obtain ⟨htp4, etp⟩ := htp.step st4
   have st4' := st3.trans st4
-  obtain ⟨u1, u3⟩ : ld32 C s4.mem (I.N n <<< (4 : Nat)) = some (nw sn) ∧ ld32 C s4.mem (I.N n <<< (4 : Nat) + 8) = some (nw i) := by
+  obtain ⟨u1, u3⟩ : ld32 C s4.mem (I.N n) = some (nw sn) ∧ ld32 C s4.mem (I.N n + 8) = some (nw i) := by
     obtain ⟨r', _, n1', n2', -⟩ := st4'.pre.ntag hnn
     cases (nodeRow_le st4'.le hn).symm.trans n1'
     rw [← st4'.ext.N]

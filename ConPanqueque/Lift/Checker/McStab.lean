@@ -410,7 +410,7 @@ theorem stab_succ (H : McE C X hctx hD hX slot S Lp Rl T nn) (M : MK (lvlSvc hct
   have hNl : 2 ^ 31 ≤ (I.N n).toNat := by obtain ⟨cells, hp, -⟩ := hP.far; exact hp.evm.nod.lo n (by rw [← hp.evm.nod.sz]; exact a4)
   have hin : ii < fs.atoms.nin := a6.nin hwf
   refine wp_ev (by show ld32 C _ (MA i 0 + 4) = _; rw [MA4 hi]; exact a1) (wp_ev (by show ld32 C _ (MA i 0 + 8) = _; rw [MA8 hi]; exact a2) (wp_ev (by exact w1) (wp_popS (wp_seqS ?_))))
-  refine mask_rd (A := fun v => PM.pure (SR.norm [v, y, I.N n, k, MA i 0, cref i])) w2 (ld32_lt (by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega) w1) (fun hov => wp_pure ?_) fun c => wp_pure ⟨ty, I, fs, h.pre.refl b, .inl rfl⟩
+  refine mask_rd (A := fun v => PM.pure (SR.norm [v, y, I.N n, k, MA i 0, cref i])) w2 (ld32_lt (hP.mask4 a4) w1) (fun hov => wp_pure ?_) fun c => wp_pure ⟨ty, I, fs, h.pre.refl b, .inl rfl⟩
   obtain ⟨hkeep, hbit⟩ := hMw.narrow hov
   have huse : ∀ j, uses (absN fs.atoms fs.nodes n) j = true → j < 63 := fun j hj => (hkeep j (NM.uses_iff'.mp hj).1.1).1
   refine wp_ev (by exact l1) (wp_popS (wp_seqI (fun ys s4 => s4.mem = s3.mem ∧ s4.ffi = s3.ffi ∧ s4.clock ≤ N ∧ ∃ ii', ys = [nw ii', Mw, y, I.N n, k, MA i 0, cref i] ∧ ii' < fs.atoms.nin ∧ ii' < 2 ^ 32 ∧ V = clo (absN fs.atoms fs.nodes n) (fs.atoms.inst ii') l) ?_ ?_))

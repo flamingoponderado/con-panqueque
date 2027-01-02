@@ -34,17 +34,17 @@ theorem DomAll.map (hA : DomAll C) {a l : W} (h1 : 2 ^ 30 ≤ a.toNat) (h2 : a.t
 
 /-- **Nothing is known yet**: the invariant of the core with no term in it. -/
 theorem core_start {m7 m : W → W} (A : Atoms) (r : RsK C m7 m) (z : ∀ k, k < 2 ^ 64 → k % 8 = 0 → CoreW k → ¬ RkA k → k ≠ 68720001024 → k ≠ 68720001104 → m7 (nw k) = 0) (gn : m7 (nw 68720001104) = 1) :
-    CoreI C Env.empty m A (2 ^ 31 + 1) := by
+    CoreI C Env.empty m A (2 ^ 31 + 16) := by
   have z' : ∀ k, k < 2 ^ 64 → k % 8 = 0 → CoreW k → ¬ RkA k → k ≠ 68720001024 → k ≠ 68720001104 → m (nw k) = 0 := fun k h1 h2 h3 h4 h5 h6 => (r.off k h1 h4).trans (z k h1 h2 h3 h4 h5 h6)
   have w1 : ∀ i, i < 8192 → m (nw (242665652224 + 16 * i + 8)) = 0 := fun i hi => z' _ (by omega) (by omega) (by unfold CoreW; omega) (by unfold RkA; omega) (by omega) (by omega)
-  refine ⟨Env.empty, m, ⟨fun _ => none, A, N1 + 1, N3 + 1, [], fun _ => none, 1⟩, N0 + 1, ?_, fun _ _ => rfl, NM.EnvLeT.refl _, .refl _, Nat.le_refl _, fun _ _ _ q => nomatch q⟩
+  refine ⟨Env.empty, m, ⟨fun _ => none, A, N1 + 16, N3 + 16, [], fun _ => none, 1⟩, N0 + 16, ?_, fun _ _ => rfl, NM.EnvLeT.refl _, .refl _, Nat.le_refl _, fun _ _ _ q => nomatch q⟩
   exact {
     old := trivial
     perm := (fun _ _ q => nomatch q)
-    rows := ⟨(fun _ _ q => nomatch q), fun n h1 h2 => absurd h2 (Nat.not_lt.2 h1), fun n h1 h2 => absurd h2 (Nat.not_lt.2 h1), fun n h1 h2 => absurd h2 (Nat.not_lt.2 h1), (by decide : N0 < N0 + 1 ∧ N0 + 1 ≤ N1), (by decide : N1 < N1 + 1 ∧ N1 + 1 ≤ N3), (by decide : N3 < N3 + 1 ∧ N3 + 1 ≤ NE), (fun _ _ q => nomatch q), (fun _ _ q => nomatch q)⟩
+    rows := ⟨(fun _ _ q => nomatch q), fun n h1 h2 h3 => absurd (show N0 < n ∧ n < N0 + 16 ∧ n % 16 = 0 from ⟨h1, h2, h3⟩) (by omega), fun n h1 h2 h3 => absurd (show N1 < n ∧ n < N1 + 16 ∧ n % 16 = 0 from ⟨h1, h2, h3⟩) (by omega), fun n h1 h2 h3 => absurd (show N3 < n ∧ n < N3 + 16 ∧ n % 16 = 0 from ⟨h1, h2, h3⟩) (by omega), (by decide : N0 < N0 + 16 ∧ N0 + 16 ≤ N1), (by decide : N1 < N1 + 16 ∧ N1 + 16 ≤ N3), (by decide : N3 < N3 + 16 ∧ N3 + 16 ≤ NE), (fun _ _ q => nomatch q), ⟨(fun _ _ q => nomatch q), (by decide : (2147483648 + 16) % 16 = 0), (by decide : (4026531840 + 16) % 16 = 0), (by decide : (4160749568 + 16) % 16 = 0)⟩, (fun _ _ q => nomatch q)⟩
     nk := r.nk
     nn := r.nn
-    cells := ⟨(fun _ _ q => nomatch q), fun n h1 h2 _ => ⟨z' _ (by unfold col; omega) (by unfold col; omega) (by unfold col CoreW; omega) (by unfold col RkA; omega) (by unfold col; omega) (by unfold col; omega),
+    cells := ⟨(fun _ _ q => nomatch q), fun n h1 h2 _ _ => ⟨z' _ (by unfold col; omega) (by unfold col; omega) (by unfold col CoreW; omega) (by unfold col RkA; omega) (by unfold col; omega) (by unfold col; omega),
       z' _ (by unfold col; omega) (by unfold col; omega) (by unfold col CoreW; omega) (by unfold col RkA; omega) (by unfold col; omega) (by unfold col; omega)⟩⟩
     hk := r.hk
     hn := r.hn
@@ -60,12 +60,17 @@ theorem core_start {m7 m : W → W} (A : Atoms) (r : RsK C m7 m) (z : ∀ k, k <
     lch := ⟨fun i hi l j h1 h2 h3 h4 => by
       rw [z' (240786604032 + 16 * i) (by omega) (by omega) (by unfold CoreW; omega) (by unfold RkA; omega) (by omega) (by omega)] at h4
       have := congrArg BitVec.toNat h4
+      rw [Sh.nw64 (by omega), show (0 : W).toNat = 0 from rfl] at this; omega⟩
+    rwm := ⟨rfl, fun _ _ q => nomatch q⟩
+    sld := ⟨fun i hi e j h1 h2 h3 h4 => by
+      rw [r.sl i hi] at h4
+      have := congrArg BitVec.toNat h4
       rw [Sh.nw64 (by omega), show (0 : W).toNat = 0 from rfl] at this; omega⟩ }
 
 set_option maxRecDepth 8000 in
 /-- **`sc_init`.** -/
 theorem sc_init_wp (hA : DomAll C) {s : St σ} (hv : Virgin s.mem 227903799296) (hz : ∀ k, k < 2 ^ 64 → k % 8 = 0 → CoreW k → s.mem (nw k) = 0) (hf : DropOk s.ffi relName) (hh : KeepOk s.ffi hugeName) {Q : W → St σ → Prop}
-    (hK : ∀ s', SameF s.ffi s'.ffi → (∀ A, CoreI C Env.empty s'.mem A (2 ^ 31 + 1)) → (∀ q : W, ¬ ScW q → q ≠ TABP → s'.mem q = s.mem q) → Q 0 s') : wp (Nm.l_sc_init C) Q X s := by
+    (hK : ∀ s', SameF s.ffi s'.ffi → (∀ A, CoreI C Env.empty s'.mem A (2 ^ 31 + 16)) → (∀ q : W, ¬ ScW q → q ≠ TABP → s'.mem q = s.mem q) → Q 0 s') : wp (Nm.l_sc_init C) Q X s := by
   have hR := DomAll.reg hA
   have hC : Dm C := Dm.of hA
   dsimp only [Nm.l_sc_init, Nm.s_sc_init]
@@ -79,7 +84,7 @@ theorem sc_init_wp (hA : DomAll C) {s : St σ} (hv : Virgin s.mem 227903799296) 
   have o5 : ∀ q : W, q ≠ TABP → ¬ (68720001280 ≤ q.toNat ∧ q.toNat < 68720001600) → s5.mem q = s.mem q := fun q q1 q2 => h5.out q q1 fun t ht c => by have := scNT_num t ht; omega
   refine wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) (wp_st64 (hR.glob _ (by decide) (by decide) (by decide)) ?_)))))))))
   generalize hm6 : upd1 _ _ _ = m6
-  have e6 : ∀ k, k < 2 ^ 64 → m6 (nw k) = if k = 68720001096 then nw (N3 + 3072) else if k = 68720001080 then nw (N3 + 1) else if k = 68720001160 then nw (N1 + 3072) else if k = 68720001144 then nw (N1 + 1) else if k = 68720001088 then nw 52 else if k = 68720001152 then nw 52 else if k = 68720001136 then 0 else if k = 68720001120 then 0 else if k = 68720001104 then 1 else if k = 68720001024 then 1 else s5.mem (nw k) := fun k hk => by
+  have e6 : ∀ k, k < 2 ^ 64 → m6 (nw k) = if k = 68720001096 then nw (N3 + 49152) else if k = 68720001080 then nw (N3 + 16) else if k = 68720001160 then nw (N1 + 49152) else if k = 68720001144 then nw (N1 + 16) else if k = 68720001088 then nw 52 else if k = 68720001152 then nw 52 else if k = 68720001136 then 0 else if k = 68720001120 then 0 else if k = 68720001104 then 1 else if k = 68720001024 then 1 else s5.mem (nw k) := fun k hk => by
     rw [← hm6]
     refine (upd_nw (a := 68720001096) _ _ (by decide) hk).trans ?_
     refine ite_congr rfl (fun _ => rfl) fun _ => (upd_nw (a := 68720001080) _ _ (by decide) hk).trans ?_
@@ -126,11 +131,12 @@ theorem sc_init_wp (hA : DomAll C) {s : St σ} (hv : Virgin s.mem 227903799296) 
       have hj : j < 4096 := hj
       exact Sh.rd_zero (zf _ (by omega) (by omega) (by unfold CoreW; omega) (by omega)) (by omega))⟩
     gc := fun i hi => Sh.rd_zero (zf _ (by omega) (by omega) (by unfold CoreW; omega) (by omega)) (by omega)
+    sl := fun i hi => zf _ (by omega) (by omega) (by unfold CoreW; omega) (by omega)
     scl := ⟨_, tb nSCL (by decide), fun _ => rfl⟩
     tb := ⟨⟨_, tb nSCP (by decide), fun _ => rfl⟩, ⟨_, tb nSCE (by decide), fun _ => rfl⟩, ⟨_, tb nSCF (by decide), fun _ => rfl⟩, ⟨_, tb nSCK (by decide), fun _ => rfl⟩⟩
     off := fun _ _ _ => rfl }
   have f8 : SameF s.ffi s5.ffi := h5.same
-  have hco : ∀ A, CoreI C Env.empty m6 A (2 ^ 31 + 1) := fun A => core_start A r (fun k k1 k2 k3 k4 k5 k6 => by
+  have hco : ∀ A, CoreI C Env.empty m6 A (2 ^ 31 + 16) := fun A => core_start A r (fun k k1 k2 k3 k4 k5 k6 => by
     unfold RkA at k4
     exact z6 k k1 k2 k3 (by omega) (by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]; omega)) (e6 68720001104 (by decide))
   have out : ∀ q : W, ¬ ScW q → q ≠ TABP → m6 q = s.mem q := fun q q1 q2 => by

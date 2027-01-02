@@ -136,8 +136,8 @@ theorem Mach.renum (h : Mach C m I S F cells nn fs ty) (hs : fs.nodes.size = nn)
 
 theorem NodeRep.renum {nodes : Array NEnt} (h : NodeRep C m I nn nodes) (hN : ∀ n, n < nn → N n = I.N n) : NodeRep C m (reN I N) nn nodes := by
   have hl : ∀ {n e}, nodes[n]? = some e → n < nn := fun q => h.sz ▸ (Array.getElem?_eq_some_iff.mp q).1
-  refine ⟨h.sz, h.cap, fun n hn => by show _ ≤ (N n).toNat; rw [hN n hn]; exact h.lo n hn, fun n e hn => ?_, fun n e hn => ?_, fun n e hn ho => ?_, fun n hn => by
-    show ∃ w, ld32 C m (N n <<< (4 : Nat) + 12) = _ ∧ _
+  refine ⟨h.sz, h.cap, fun n hn => by show _ ≤ (N n).toNat; rw [hN n hn]; exact h.lo n hn, fun n hn => by show (N n).toNat % 16 = 0; rw [hN n hn]; exact h.al n hn, fun n e hn => ?_, fun n e hn => ?_, fun n e hn ho => ?_, fun n hn => by
+    show ∃ w, ld32 C m (N n + 12) = _ ∧ _
     rw [hN n hn]; exact h.rng n hn⟩
   · show NodeRow C m _ nn (N n) e
     rw [hN n (hl hn)]
@@ -150,9 +150,9 @@ theorem NodeRep.renum {nodes : Array NEnt} (h : NodeRep C m I nn nodes) (hN : �
     case letE t v b => obtain ⟨a1, a2, a3, a4, b1, b2, b3⟩ := r; rw [hN _ b1, hN _ b2, hN _ b3]; exact ⟨a1, a2, a3, a4, b1, b2, b3⟩
     case proj s i x => obtain ⟨a1, a2, a3, a4, b1, b2, b3⟩ := r; rw [hN _ b3]; exact ⟨a1, a2, a3, a4, b1, b2, b3⟩
     all_goals exact r
-  · show ∃ w, ld32 C m (N n <<< (2 : Nat)) = _ ∧ _
+  · show ∃ w, ld32 C m (N n >>> (2 : Nat) + 536870912) = _ ∧ _
     rw [hN n (hl hn)]; exact h.ovf n e hn
-  · show ∃ w, ld32 C m (N n <<< (2 : Nat)) = _ ∧ _
+  · show ∃ w, ld32 C m (N n >>> (2 : Nat) + 536870912) = _ ∧ _
     rw [hN n (hl hn)]; exact h.far n e hn ho
 
 theorem LcOK.renum (h : LcOK C m I nn fs) (hN : ∀ n, n < nn → N n = I.N n) : LcOK C m (reN I N) nn fs := fun j hj =>

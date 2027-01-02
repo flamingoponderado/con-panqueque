@@ -56,13 +56,13 @@ theorem FInv.many (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
   have wf1 := hw.setCt ct' cfg'
   have ct1 : CtOK env' (feSt ct' cfg' a' fs) := CtOK.mono (s := NM.L2.setCt ct' cfg' fs) ok wf1 (wf1.setAtoms hmore.ext).1
   have hnm := hmore.ext.name
-  have zz : ld8 C s'.mem ((2147483648 : W) <<< (4 : Nat) + 12) = some 0 :=
+  have zz : ld8 C s'.mem ((2147483648 : W) + 12) = some 0 :=
     (ld8_congr (o _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))).trans h.z
   have hK : Kinds C s'.mem fs.atoms env' := by
     have := kinds_of hct ct1.kind
     unfold Kinds at this ⊢; rw [hnm] at this; exact this
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
-  have hden : Nd.DenC C s'.mem (cutN fs.atoms S.keep) B := fun N h1 h2 => (h.den N h1 h2).imp fun _ => Nd.den_mem mn
+  have mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 2 ^ 32 → s'.mem q = s.mem q := fun q q1 q2 => o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
+  have hden : Nd.DenC C s'.mem (cutN fs.atoms S.keep) B := fun N h1 h2 h0 => (h.den N h1 h2 h0).imp fun _ => Nd.den_mem mn
   have hxc : (cutN fs.atoms S.keep).Ext a' := (cutN_ext _ _).trans hmore.ext
   have hbk : ∀ N t, Den C s'.mem a' B N t → Den C s'.mem fs.atoms B N t := fun _ _ => Nd.den_back2 zz hden (cutN_ext _ _) hxc
   have mn' : ∀ {N t}, Den C s'.mem fs.atoms B N t → Den C s.mem fs.atoms B N t := Nd.den_mem fun q q1 q2 => (mn q q1 q2).symm
@@ -130,7 +130,7 @@ theorem FInv.many (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
     bB := h.bB
     hi := h.hi
     mono := h.mono
-    den := by rw [hSk]; exact fun N h1 h2 => (hden N h1 h2).imp fun _ hd => hd.keep (Nd.cut_cut hxc) (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩
+    den := by rw [hSk]; exact fun N h1 h2 h0 => (hden N h1 h2 h0).imp fun _ hd => hd.keep (Nd.cut_cut hxc) (Nat.le_refl _) fun _ _ _ _ => ⟨rfl, rfl, rfl, rfl⟩
     sur := fun N t hd => h.sur N t (mn' (hbk N t hd))
     nd := by
       obtain ⟨cnt, ps, n, P, sl, hn, q⟩ := h.nd

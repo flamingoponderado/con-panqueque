@@ -113,7 +113,7 @@ theorem Bst.scr {Z : W → Prop} (Q : Bst G g s) (hφ : SameF s.ffi s'.ffi) (hs 
       refine ⟨by rw [o _ (by unfold XoR; decide) (by decide) (by decide) (by decide)]; exact Q.inv.xo.xd, fun t ht => (Q.inv.xo.tab t ht).imp fun _ q => q.frame (xLay G.hA t ht) fun a ha => ?_⟩
       have r := xOwnR ht ha
       exact o a (xOwn ht ha).1 (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (by omega))
-  have mn : ∀ q : W, 2 ^ 35 ≤ q.toNat → q.toNat < 2 ^ 36 → s'.mem q = s.mem q := fun q q1 q2 => hz q fun x => by
+  have mn : ∀ q : W, 2 ^ 31 ≤ q.toNat → q.toNat < 2 ^ 32 → s'.mem q = s.mem q := fun q q1 q2 => hz q fun x => by
     rcases x with x | x | x
     · unfold RkW at x; omega
     · subst x; omega
@@ -126,7 +126,7 @@ theorem Bst.node (Q : Bst G g s) {k : Nat} {a b1 c1 : W} {t : Expr} (hv : View Q
     wp (Nm.l_nd_mk C (nw k) a b1 c1) (fun w s' => ∃ Q' : Bst G g s', Q.Le NoW Q' ∧ Q'.D w t) X s := by
   have h := Q.inv
   obtain ⟨cnt, ps, n, P, sl, hn, hB, hM⟩ := h.ndm
-  have hv' : View Q.fs.atoms (Den C s.mem Q.fs.atoms (2 ^ 31 + cnt)) (nw (2 ^ 31 + cnt)) a b1 c1 k t := by rw [← hB]; exact hv
+  have hv' : View Q.fs.atoms (Den C s.mem Q.fs.atoms (2 ^ 31 + 16 * cnt)) (nw (2 ^ 31 + 16 * cnt)) a b1 c1 k t := by rw [← hB]; exact hv
   refine (nd_mk_wp G.hctx G.hA (G.hE 11) h.litK h.drop hM hv' ha hb hc hls).imp (fun w s' q => ?_) fun _ _ _ x => x
   obtain ⟨slot', B', K, nn', ty', N', ns', r1, r2, r3, r4, r5, r6, r7, r8⟩ := h.node hB hM.t.pos hM.t.tab.cap hv hk hcn q
   have hsz := h.sz
