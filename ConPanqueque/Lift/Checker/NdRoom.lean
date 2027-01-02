@@ -28,6 +28,47 @@ structure NdS (C : Ctx) (m : W → W) (sl : Nat → W) (cnt hn : Nat) : Prop ext
   le : cnt ≤ limF hn
   nd : m 68719476744 = nw (2 ^ 31 + 16 * cnt)
 
+/-- The id right behind the newer child. -/
+theorem adj_id {k : W × W} {n : Nat} {M : W} (h : Adj k n) (hM : M.toNat = kch k) (hn : n < 2 ^ 27) : M + 16 = nid n := by
+  have := h.2
+  exact BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_add, nid_nat hn, hM, show (16 : W).toNat = 16 from rfl]; omega)
+
+/-- **The look behind the newer child**, before the probe: the node that is there if it is the application with the key, and otherwise no node right behind the newer child has it. -/
+theorem adj_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} {s : St σ} {sl : Nat → W} {cnt hn : Nat} (hT : NdS C s.mem sl cnt hn) {tag k0 k1 : W} (hK : KeyA tag k0 k1) {M : W} (hM : M.toNat = kch (k0, k1))
+    (lo : 2 ^ 31 ≤ kch (k0, k1)) (hi : kch (k0, k1) < 2 ^ 31 + 16 * cnt) (al : kch (k0, k1) % 16 = 0) {vs : List W} {Q : SR → St σ → Prop}
+    (hret : ∀ n, 0 < n → n < cnt → keyOf s.mem n = (k0, k1) → Q (SR.retv (nid n)) s) (hno : (∀ n, 0 < n → n < cnt → Adj (k0, k1) n → keyOf s.mem n ≠ (k0, k1)) → Q (SR.norm vs) s) :
+    wp (if tag = 4 then PM.ev (fun s => ld64 C s.mem 68719476744) fun v =>
+        if M + 16 < v then PM.ev (fun s => ld64 C s.mem (M + 16)) fun v =>
+            if v = k0 then PM.ev (fun s => ld8 C s.mem (M + 16 + 12)) fun v => if v = 4 then PM.pure (SR.retv (M + 16)) else PM.pure (SR.norm vs)
+            else PM.pure (SR.norm vs)
+        else PM.pure (SR.norm vs)
+      else PM.pure (SR.norm vs)) Q X s := by
+  have hc := hT.tab.cap
+  have e16 : (16 : W).toNat = 16 := rfl
+  have m16 : (M + 16).toNat = kch (k0, k1) + 16 := by rw [BitVec.toNat_add, hM, e16]; omega
+  refine wp_ite (fun c => ?_) fun c => wp_pure (hno fun n _ _ q => absurd (hK.hi.symm.trans q.1) c)
+  refine wp_ev (a := nw (2 ^ 31 + 16 * cnt)) (by show ld64 C s.mem _ = _; rw [← hT.nd]; exact ld64_dom (hA _ (by decide) (by decide) (by decide))) (wp_ite (fun g => ?_) fun g => wp_pure (hno fun n _ n1 q => absurd ?_ g))
+  · rw [BitVec.lt_def, m16, nw_toNat (by omega)] at g
+    obtain ⟨n, hn⟩ : ∃ n, kch (k0, k1) + 16 = 2 ^ 31 + 16 * n := ⟨(kch (k0, k1) + 16 - 2 ^ 31) / 16, by omega⟩
+    have n27 : n < 2 ^ 27 := by omega
+    have hid := nid_nat n27
+    have ha : Adj (k0, k1) n := ⟨hK.hi.trans c, hn⟩
+    rw [adj_id ha hM n27]
+    have no : keyOf s.mem n ≠ (k0, k1) → Q (SR.norm vs) s := fun ne => hno fun n' _ _ q => by
+      have := q.2; obtain rfl : n' = n := by omega
+      exact ne
+    obtain ⟨d1, d0⟩ := dom_w1 (C := C) hA (N := nid n) (by omega) (by omega) (by omega)
+    have r12 := (row_rd (C := C) s.mem (N := nid n) (by omega) (by omega) d1).1
+    refine wp_ev (a := s.mem (nid n)) (by exact ld64_dom d0) (wp_ite (fun g2 => ?_) fun g2 => wp_pure (no fun x => g2 (Prod.mk.inj x).1))
+    have ke := key_eq hK (m := s.mem) (n := n) g2
+    rw [ite_eq_left c] at ke
+    refine wp_ev r12 (wp_ite (fun g4 => wp_pure (hret n (by omega) (by omega) (ke.2 ?_))) fun g4 => wp_pure (no fun x => g4 ?_))
+    · have g4 := congrArg BitVec.toNat g4
+      rw [BitVec.toNat_ofNat, show (4 : W).toNat = 4 from rfl] at g4; omega
+    · rw [ke.1 x]; rfl
+  · have := q.2
+    rw [BitVec.lt_def, m16, nw_toNat (by omega)]; omega
+
 /-- The area of the table. -/
 def InT (a : W) : Prop := 106300440576 ≤ a.toNat ∧ a.toNat < 106300440576 + 2 ^ 31
 

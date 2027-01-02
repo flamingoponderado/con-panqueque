@@ -17,7 +17,7 @@ section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {sl : Nat → W} {cnt hn : Nat}
 
 /-- **The probe loop with the test `CHK`.** -/
-theorem probe_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {k0 k1 : W} (hk : kch (k0, k1) < 2 ^ 31 + 16 * cnt) {R : List W} {Q : SR → St σ → Prop} {CHK : List W → PM σ SR}
+theorem probe_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {k0 k1 : W} (hk : kch (k0, k1) < 2 ^ 31 + 16 * cnt) (hna : ∀ n, 0 < n → n < cnt → Adj (k0, k1) n → keyOf s.mem n ≠ (k0, k1)) {R : List W} {Q : SR → St σ → Prop} {CHK : List W → PM σ SR}
     (hchk : ∀ n s' e j, 0 < n → n < cnt → Still s s' →
       wp (CHK (enc n (keyOf s.mem n) :: e :: hsh (k0, k1) >>> (32 : Nat) :: htg (k0, k1) :: slA j :: R)) (midQ (fun vs s2 => vs = enc n (keyOf s.mem n) :: e :: hsh (k0, k1) >>> (32 : Nat) :: htg (k0, k1) :: slA j :: R ∧ Still s s2 ∧ keyOf s.mem n ≠ (k0, k1))
         fun r s2 => ∃ w, r = .retv w ∧ Q (.retv w) s2) X s')
@@ -45,7 +45,7 @@ theorem probe_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {k0
   try nrm
   refine wp_ev (a := sl (path (k0, k1) hn i)) (by show ld32 C s1.mem _ = _; rw [m1]; exact hT.rd _ hj) (wp_popS (wp_seqS (wp_ite (fun e => ?_) fun e => ?_)))
   · refine wp_pure ?_
-    exact hmiss i _ _ h2 e (hT.tab.miss e h3) ⟨m1, f1⟩
+    exact hmiss i _ _ h2 e (hT.tab.miss e h3 hna) ⟨m1, f1⟩
   refine wp_pure ?_
   show wp _ _ _ _
   try nrm

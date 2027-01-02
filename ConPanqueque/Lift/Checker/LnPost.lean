@@ -30,9 +30,9 @@ theorem PuOwn.num {q : W} (h : PuOwn q) : ((68719482944 ≤ q.toNat ∧ q.toNat 
 
 theorem MkPost.late {C : Ctx} (hA : DomAll C) {A : Atoms} {env : Env} {cnt : Nat} {ps ps2 : Nat → List W} {n P n2 P2 : Nat} {sl : Nat → W} {hn : Nat} {s s6 : St σ} (h : NdM C s.mem A env cnt ps n P sl hn) (hr : cnt < limF hn)
     {k : Nat} {a b c c' : W} {t : Expr} (hk : k ≤ 13) (hk9 : k ≠ 9) (ha : a.toNat < 2 ^ 32) (hb : b.toNat < 2 ^ 32) (hc : c.toNat < 2 ^ 32) (hv : View A (Den C s.mem A (2 ^ 31 + 16 * cnt)) (nw (2 ^ 31 + 16 * cnt)) a b c k t)
-    {i : Nat} (i1 : ∀ i', i' < i → sl (path (mkey k a b c) hn i') ≠ 0) (i2 : sl (path (mkey k a b c) hn i) = 0) (i3 : ∀ i, 0 < i → i < cnt → keyOf s.mem i ≠ mkey k a b c)
+    {sl' : Nat → W} (i1 : SlNew sl sl' cnt hn (mkey k a b c)) (i3 : ∀ i, 0 < i → i < cnt → keyOf s.mem i ≠ mkey k a b c)
     (hφ : SameF s.ffi s6.ffi) (e : ∀ q, ¬ LnW (2 ^ 31 + 16 * cnt) q → s6.mem q = s.mem q)
-    (hsl : ∀ j, j < 2 ^ 29 → ld32 C s6.mem (slA j) = some (if j = path (mkey k a b c) hn i then enc cnt (mkey k a b c) else sl j))
+    (hsl : ∀ j, j < 2 ^ 29 → ld32 C s6.mem (slA j) = some (sl' j))
     (hnn : n ≤ n2) (hp : P ≤ P2) (hx : ∀ j, j < n → ps2 j = ps j) (hs : PsC C s6.mem ps2 n2 P2) (hu : PunC s6.mem ps2 n2)
     (hrow : Row C s6.mem (2 ^ 31 + 16 * cnt + 16) (nw (2 ^ 31 + 16 * cnt)) k a b c') (hch : Ch C s.mem k a c c') (hcnt : s6.mem 68719476744 = nw (2 ^ 31 + 16 * cnt + 16))
     (hmw : ∀ N' M' F', 2 ^ 31 ≤ N'.toNat → N'.toNat < 2 ^ 32 → N'.toNat % 16 = 0 → N' ≠ nw (2 ^ 31 + 16 * cnt) → MW C s.mem N' M' F' → MW C s6.mem N' M' F') (hpa : ∀ N' : W, N'.toNat < 2 ^ 31 + 16 * cnt → N'.toNat % 16 = 0 → ld32 C s6.mem (psA N') = ld32 C s.mem (psA N'))
@@ -81,7 +81,7 @@ theorem MkPost.late {C : Ctx} (hA : DomAll C) {A : Atoms} {env : Env} {cnt : Nat
     have hid := nid_nat (n := i) (by omega)
     have a1 := w1A_toNat (N := nid i) (by omega)
     unfold keyOf; rw [low _ (by omega) (by omega), low _ (by omega) (by omega)]
-  refine ⟨hφ, .inr ⟨ps2, n2, P2, _, hn, c', enB, hnn, hx, ⟨E6, h.t.push hr hkc i1 i2 i3 hsl key6 keyo cA cB hcnt, fun i i0 hi => ?_⟩, D6, hrow, hch, i3, fun q q1 q2 q3 _ _ => e q fun c => ?_, .same cC, fun q => absurd q hk9⟩⟩
+  refine ⟨hφ, .inr ⟨ps2, n2, P2, _, hn, c', enB, hnn, hx, ⟨E6, h.t.push hr hkc i1 i3 hsl key6 keyo cA cB hcnt, fun i i0 hi => ?_⟩, D6, hrow, hch, i3, fun q q1 q2 q3 _ _ => e q fun c => ?_, .same cC, fun q => absurd q hk9⟩⟩
   · by_cases c : i = cnt
     · subst c; exact ⟨t, by rw [← enB]; exact D6⟩
     · obtain ⟨t', ht'⟩ := h.d i i0 (by omega)

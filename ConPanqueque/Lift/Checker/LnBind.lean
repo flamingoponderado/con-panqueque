@@ -175,12 +175,12 @@ theorem bind_wide_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s
   exact ⟨_, Fr, M', F', d1, d2, cF, r'.ffi.trans g4', r'.mw, fun N' M' F' n1 n2 na n3 hh => r'.old N' M' F' n1 n2 na n3 (by rw [m4']; exact hh), by have := r'.fr; rw [m4'] at this; exact this, r'.n⟩
 
 section
-variable {f a : W} {F E : Expr} {ix i k : Nat} {s s1 : St σ} {k1 k2 i1 i2 : Nat} {l1 l2 M1 M2 Fr1 Fr2 c1 c2 : W}
+variable {f a : W} {F E : Expr} {sl' : Nat → W} {i k : Nat} {s s1 : St σ} {k1 k2 i1 i2 : Nat} {l1 l2 M1 M2 Fr1 Fr2 c1 c2 : W}
 
 set_option maxHeartbeats 1600000 in
 /-- **`fe_bind_w`**: a part has a wide mask. -/
 theorem fe_bind_w_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hf : DropOk s.ffi relName) (hk : IsB k)
-    (b : BinS C A env cnt ps n P sl hn k f a 0 (((l1 ||| l2) &&& 5) ||| (l1 &&& l2 &&& 2)) (bdT k F E) (max (NM.rng F) (dr (NM.rng E))) ix i s s1) (hF : Den C s.mem A (2 ^ 31 + 16 * cnt) f F) (hE : Den C s.mem A (2 ^ 31 + 16 * cnt) a E)
+    (b : BinS C A env cnt ps n P sl sl' hn k f a 0 (((l1 ||| l2) &&& 5) ||| (l1 &&& l2 &&& 2)) (bdT k F E) (max (NM.rng F) (dr (NM.rng E))) i s s1) (hF : Den C s.mem A (2 ^ 31 + 16 * cnt) f F) (hE : Den C s.mem A (2 ^ 31 + 16 * cnt) a E)
     (pf : Part C s.mem A env ps n f F k1 l1 M1 Fr1 i1 c1) (pe : Part C s.mem A env ps n a E k2 l2 M2 Fr2 i2 c2) {q : W} {Q : W → St σ → Prop} (hK : ∀ s', LnPost C A env cnt ps n P k f a 0 (bdT k F E) i s s' → wp (goLine C q) Q X s') :
     wp (Nm.l_fe_bind_w C q (nw (2 ^ 31 + 16 * cnt)) f a) Q X s1 := by
   have c27 := b.c27
@@ -250,7 +250,8 @@ theorem fe_bind_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ 
   rw [slA_end hl, ← p1, ← p0]
   -- the probe
   have T : NdT C s1.mem sl cnt hn := by rw [m1]; exact h.t.toNdT
-  refine wp_popS (wp_seqS (probe_wp (k0 := ky.1) (k1 := ky.2) (R := [f ||| a <<< (32 : Nat), q, nw k, f, a, nw i]) hA T hpos (by show kch ky < _; omega) ?_ ?_))
+  refine wp_popS (wp_seqS (probe_wp (k0 := ky.1) (k1 := ky.2) (R := [f ||| a <<< (32 : Nat), q, nw k, f, a, nw i]) hA T hpos (by show kch ky < _; omega)
+    (fun _ _ _ q => absurd (show ktg ky = 4 from q.1) (by rw [← hky, mkey_tag hk13 (by decide)]; exact fun e => hk4.2.2.2.1 (nw_inj (by omega) (by decide) e))) ?_ ?_))
   · intro j s2 e x j0 j1 ⟨m2, g2⟩
     have c27 : j < 2 ^ 27 := by omega
     have hid := nid_nat c27
@@ -330,7 +331,7 @@ theorem fe_bind_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ 
   have hRR : max (dr (NM.rng E)) (NM.rng F) = max (NM.rng F) (dr (NM.rng E)) := Nat.max_comm _ _
   have hch : Ch C s.mem k f 0 0 := ⟨fun _ => rfl, fun x => absurd x hk4.2.2.2.1⟩
   refine wp_seqI (fun vs s3 => vs = [nw (2 ^ 31 + 16 * cnt), e, hsh ky >>> (32 : Nat), htg ky, slA (path ky hn ix), f ||| a <<< (32 : Nat), q, nw k, f, a, nw i] ∧
-    ∃ s2', BinS C A env cnt ps n P sl hn k f a 0 (((flw b1 o1 false ||| flw b2 o2 false) &&& 5) ||| (flw b1 o1 false &&& flw b2 o2 false &&& 2)) (bdT k F E) (max (NM.rng F) (dr (NM.rng E))) ix i s s2' ∧
+    ∃ s2', BinS C A env cnt ps n P sl (fun j => if j = path ky hn ix then enc cnt ky else sl j) hn k f a 0 (((flw b1 o1 false ||| flw b2 o2 false) &&& 5) ||| (flw b1 o1 false &&& flw b2 o2 false &&& 2)) (bdT k F E) (max (NM.rng F) (dr (NM.rng E))) i s s2' ∧
       ∃ M Fr M' F', Cm M' F' ((ow M2).down Fr2.toNat, (ow M2).fdown Fr2.toNat) ∧ ow M = (ow (M1 ||| M')).clip (max (NM.rng F) (dr (NM.rng E))) ∧
         Fcut M Fr (min Fr1.toNat F'.toNat) ∧ MRes C (nw (2 ^ 31 + 16 * cnt)) M Fr s2' s3) ?_ ?_
   · refine wp_popS (wp_seqI (fun vs s3 => vs = [nw (dr (NM.rng E)), ((s.mem (w1A f) ||| s.mem (w1A a)) &&& (1 : W) <<< (40 : Nat)) ||| (s.mem (w1A f) &&& s.mem (w1A a) &&& (2 : W) <<< (40 : Nat)) ||| nw k <<< (32 : Nat), s.mem (w1A a), s.mem (w1A f),
@@ -361,11 +362,11 @@ theorem fe_bind_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ 
     rw [bind_word pf.wo pe.wo]
     refine wp_st64 (dom_w1 (N := nw (2 ^ 31 + 16 * cnt)) hA (by omega) (by omega) (by omega)).1 ?_
     generalize hs3 : (⟨upd1 s4.mem (nw (2 ^ 31 + 16 * cnt) + 8) _, s4.clock, s4.ffi⟩ : St σ) = s3
-    have b : BinS C A env cnt ps n P sl hn k f a 0 (((flw b1 o1 false ||| flw b2 o2 false) &&& 5) ||| (flw b1 o1 false &&& flw b2 o2 false &&& 2)) (bdT k F E) (max (NM.rng F) (dr (NM.rng E))) ix i s s3 := by
-      refine ⟨h, hr', hk13, hk4.2.2.2.2, f2, a2, by decide, by rw [flw_join]; exact flw_lt _ _ _, hv, hch, by rw [hky]; exact i1, by rw [hky]; exact i2, by rw [hky]; exact i3, ?_, by rw [← hs3]; show SameF s.ffi s4.ffi; rw [g6]; exact .refl _⟩
+    have b : BinS C A env cnt ps n P sl (fun j => if j = path ky hn ix then enc cnt ky else sl j) hn k f a 0 (((flw b1 o1 false ||| flw b2 o2 false) &&& 5) ||| (flw b1 o1 false &&& flw b2 o2 false &&& 2)) (bdT k F E) (max (NM.rng F) (dr (NM.rng E))) i s s3 := by
+      refine ⟨h, hr', hk13, hk4.2.2.2.2, f2, a2, by decide, by rw [flw_join]; exact flw_lt _ _ _, hv, hch, by rw [hky]; exact .inl ⟨ix, i1, i2, rfl⟩, by rw [hky]; exact i3, ?_, by rw [← hs3]; show SameF s.ffi s4.ffi; rw [g6]; exact .refl _⟩
       rw [← hs3]
-      show Mid C s.mem (upd1 s4.mem _ _) _ _ _ _ _ _ _ _ _ _ _ _
-      rw [m6, hky]; exact hmid k _ _ _
+      show Mid C s.mem (upd1 s4.mem _ _) _ _ _ _ _ _ _ _ _
+      rw [m6]; exact hmid k _ _ _
     clear hs3
     -- the mask
     have wm3 := b.hm.wm h c27

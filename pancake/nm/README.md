@@ -57,9 +57,14 @@ The first column is wall time with eight processes against one thread. **With on
 doppio on most of the large libraries**, by a factor of up to 1.17; on reachability, init and std it is level or ahead. Eight
 processes also use more processor time in total than one.
 
-The arena ranks by the user instructions for Mathlib. With eight processes they are 287 G (version 0.2.6: 381 G, version 0.2.4: 589 G).
-Part of the last step is that a node's number is the address of its row, so that no shift is needed to read it. This is
+The arena ranks by the user instructions for Mathlib. With eight processes they are 285 G (version 0.2.7: 287 G, version 0.2.6: 381 G, version 0.2.4: 589 G).
+Part of the step to 0.2.7 is that a node's number is the address of its row, so that no shift is needed to read it. This is
 also from doppio, where a number leads to the node in the same way.
+
+An export lists most applications right after their newer child. Such a node is not entered in the hash table of the nodes:
+a look at the row behind the newer child finds it. This saves the probe and the slot (0.7 to 0.9 % of the instructions on
+std, cslib and Mathlib). The rule is doppio's, in
+its reader as well as in its checker; con-advisor, a Codex agent that advises on this project, suggested it for our reader.
 
 A definition or a theorem is checked on shared terms first (`src/61_sc.pk`): equal terms are one node, and a term keeps its
 type and its normal forms. What this core does not settle (a difference it finds, a case it does not have, its

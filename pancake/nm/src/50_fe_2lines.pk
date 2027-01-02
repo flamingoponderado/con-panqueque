@@ -65,26 +65,34 @@ fun fe_bind_room(q, tag, t, b, i) { st FE_CUR, q; nd_room(); return fe_bind(q, t
 // application f a (node ids), export index i
 fun fe_app(q, f, a, i) {
   var k0 = f | (a << 32);
-  var s = k0 * GOLD;
-  s = (s ^ (s >>> 29) ^ (N_APP << 32)) * MIX2;
-  var tg = (s >>> 27) & 15;
-  var h2 = s >>> 32;
-  // the sixteen slots at the newer child first (fe/0defs.pkt), then from the hash's home slot
-  { var m = f; if a >+ m { m = a; } m = m - N0; s = NHCB + (m >>> 1); };
-  var e = s + 64;
-  while 1 {
-    var x = ld32 s;
-    if x == 0 { break; }
-    if (x & 15) == tg {
-      var id = x - tg;
-      if (ld64 id) == k0 { if (ld8 (id + 12)) == N_APP { return fe_hit(q, id, i); } }
+  var m = f; if a >+ m { m = a; }
+  var n = ld64 G_NDN; var y = m + 16;
+  // (a row right behind its newer child is not in the table: it is found here; as in doppio's reader, see fe/0defs.pkt)
+  if y == n {
+    if n >=+ (ld64 FE_NHLIM) { return fe_app_room(q, f, a, i); }
+  } else {
+    if (ld64 y) == k0 { if (ld8 (y + 12)) == N_APP { return fe_hit(q, y, i); } }
+    var s = k0 * GOLD;
+    s = (s ^ (s >>> 29) ^ (N_APP << 32)) * MIX2;
+    var tg = (s >>> 27) & 15;
+    var h2 = s >>> 32;
+    // the sixteen slots at the newer child first (fe/0defs.pkt), then from the hash's home slot
+    s = NHCB + ((m - N0) >>> 1);
+    var e = s + 64;
+    while 1 {
+      var x = ld32 s;
+      if x == 0 { break; }
+      if (x & 15) == tg {
+        var id = x - tg;
+        if (ld64 id) == k0 { if (ld8 (id + 12)) == N_APP { return fe_hit(q, id, i); } }
+      }
+      s = s + 4;
+      if s == e { s = NHCB + (((h2 * (ld64 FE_NHN)) >>> 32) << 2); e = 0; }
     }
-    s = s + 4;
-    if s == e { s = NHCB + (((h2 * (ld64 FE_NHN)) >>> 32) << 2); e = 0; }
+    if n >=+ (ld64 FE_NHLIM) { return fe_app_room(q, f, a, i); }
+    st32 s, n + tg;
   }
-  var n = ld64 G_NDN;
-  if n >=+ (ld64 FE_NHLIM) { return fe_app_room(q, f, a, i); }
-  st32 s, n + tg; st G_NDN, n + 16;
+  st G_NDN, n + 16;
   st32 FE_XI + (i << 2), n;
   { var h = ld64 FE_NIE;
     if i == h { st FE_NIE, i + 1; }
