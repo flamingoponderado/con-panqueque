@@ -38,9 +38,9 @@ def LnPost (C : Ctx) (A : Atoms) (env : Env) (cnt : Nat) (ps : Nat → List W) (
   ∃ w m0 κ, PrF s.mem m0 ∧ MkPost C A env cnt ps n P k a b c t ⟨m0, κ, s.ffi⟩ w s' ∧ LnX C s.mem s'.mem i w
 
 /-- The words so far. -/
-structure Mid (C : Ctx) (m m' : W → W) (sl : Nat → W) (cnt : Nat) (hn : Nat) (ky : W × W) (ix i : Nat) (k : Nat) (a b c' fl : W) (r : Nat) : Prop where
+structure Mid (C : Ctx) (m m' : W → W) (sl' : Nat → W) (cnt i : Nat) (k : Nat) (a b c' fl : W) (r : Nat) : Prop where
   fr : ∀ q, ¬ InT q → q.toNat ≠ 68719476744 → ¬ Prs q → ¬ (2 ^ 31 + 16 * cnt ≤ q.toNat ∧ q.toNat < 2 ^ 31 + 16 * cnt + 16) → m' q = m q
-  sl : ∀ j, j < 2 ^ 29 → ld32 C m' (slA j) = some (if j = path ky hn ix then enc cnt ky else sl j)
+  sl : ∀ j, j < 2 ^ 29 → ld32 C m' (slA j) = some (sl' j)
   nd : m' 68719476744 = nw (2 ^ 31 + 16 * cnt + 16)
   w0 : m' (nw (2 ^ 31 + 16 * cnt)) = a ||| b <<< (32 : Nat)
   w1 : m' (w1A (nw (2 ^ 31 + 16 * cnt))) = c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat)
@@ -51,10 +51,10 @@ variable {C : Ctx} {s s1 s2 s3 : St σ} {A : Atoms} {env : Env} {cnt : Nat} {ps 
 
 open Classical in
 /-- **The node is there.** -/
-theorem Mid.done (hA : DomAll C) (h : NdM C s.mem A env cnt ps n P sl hn) (hr : cnt < limF hn) {k : Nat} {a b c c' fl M Fr : W} {r ix i q : Nat} {t : Expr} (hk : k ≤ 13) (hk9 : k ≠ 9) (ha : a.toNat < 2 ^ 32) (hb : b.toNat < 2 ^ 32) (hc : c.toNat < 2 ^ 32)
+theorem Mid.done (hA : DomAll C) (h : NdM C s.mem A env cnt ps n P sl hn) (hr : cnt < limF hn) {k : Nat} {a b c c' fl M Fr : W} {r i q : Nat} {sl' : Nat → W} {t : Expr} (hk : k ≤ 13) (hk9 : k ≠ 9) (ha : a.toNat < 2 ^ 32) (hb : b.toNat < 2 ^ 32) (hc : c.toNat < 2 ^ 32)
     (hc' : c'.toNat < 2 ^ 32) (hf8 : fl.toNat < 8) (hv : View A (Den C s.mem A (2 ^ 31 + 16 * cnt)) (nw (2 ^ 31 + 16 * cnt)) a b c k t) (hch : Ch C s.mem k a c c')
-    (i1 : ∀ i', i' < ix → sl (path (mkey k a b c) hn i') ≠ 0) (i2 : sl (path (mkey k a b c) hn ix) = 0) (i3 : ∀ i, 0 < i → i < cnt → keyOf s.mem i ≠ mkey k a b c)
-    (hm : Mid C s.mem s1.mem sl cnt hn (mkey k a b c) ix i k a b c' fl r) (hφ : SameF s.ffi s1.ffi) (hM : MRes C (nw (2 ^ 31 + 16 * cnt)) M Fr s1 s2) (hP : PuRes C ps n P s2 s3 ps' n' P') (hq : q < n')
+    (i1 : SlNew sl sl' cnt hn (mkey k a b c)) (i3 : ∀ i, 0 < i → i < cnt → keyOf s.mem i ≠ mkey k a b c)
+    (hm : Mid C s.mem s1.mem sl' cnt i k a b c' fl r) (hφ : SameF s.ffi s1.ffi) (hM : MRes C (nw (2 ^ 31 + 16 * cnt)) M Fr s1 s2) (hP : PuRes C ps n P s2 s3 ps' n' P') (hq : q < n')
     (hval : NVal A env (ps' q) t fl r M Fr) :
     ∃ m6, st32 C s3.mem (psA (nw (2 ^ 31 + 16 * cnt))) (nw q) = some m6 ∧ ∀ κ, LnPost C A env cnt ps n P k a b c t i s ⟨m6, κ, s3.ffi⟩ := by
   have hc27 : cnt < 117440512 := by unfold limF at hr; have := h.t.hn28; split at hr <;> omega
@@ -108,7 +108,7 @@ theorem Mid.done (hA : DomAll C) (h : NdM C s.mem A env cnt ps n P sl hn) (hr : 
   have hrow' : Row C m6 (2 ^ 31 + 16 * cnt + 16) (nw (2 ^ 31 + 16 * cnt)) k a b c' := by rw [hN]; exact hrow
   refine ⟨N, m0, 0, pr0, ?_, ⟨fun j hj => ?_, ?_, fun q q1 q2 q3 q4 q5 q6 => (prs6 q q1).trans (hx.rest q q1 q2 q3 q4 q5 q6)⟩⟩
   · rw [← hN]
-    refine MkPost.late (s := ⟨m0, 0, s.ffi⟩) (s6 := ⟨m6, κ, s3.ffi⟩) (ps2 := ps') (n2 := n') (P2 := P') hA h0 hr hk hk9 ha hb hc (view_map (hN ▸ hv) fun _ _ hd => hd.prs pr0) i1 i2 (fun i i0 hi => by rw [show keyOf m0 i = _ from k0 i hi]; exact i3 i i0 hi)
+    refine MkPost.late (s := ⟨m0, 0, s.ffi⟩) (s6 := ⟨m6, κ, s3.ffi⟩) (ps2 := ps') (n2 := n') (P2 := P') hA h0 hr hk hk9 ha hb hc (view_map (hN ▸ hv) fun _ _ hd => hd.prs pr0) i1 (fun i i0 hi => by rw [show keyOf m0 i = _ from k0 i hi]; exact i3 i i0 hi)
       (hφ.trans (by rw [← hM.ffi]; exact hP.ffi)) (fun q hq => ?_) (fun j hj => ?_) hP.nn hP.pp hP.ext (hP.sets.keep hA fun q hq => ?_) (hP.pun.mono (Nat.le_refl _) (fun _ _ => rfl) fun k hk => ?_) hrow' ?_ nd6 ?_ ?_ ?_ ?_
     · show m6 q = m0 q
       by_cases hp : Prs q

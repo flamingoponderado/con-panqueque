@@ -5,7 +5,7 @@ import ConPanqueque.Lift.Checker.RecInv
 # the search in the hash table of the nodes
 
 `NdT`: the table in memory, over the keys that the node rows have.  **`find_wp`**: the probe loop of `nd_mk` returns the node with the key, or stops at the first empty slot of the
-path, and then no node has the key.
+path, and then no node has the key (that the node right behind the newer child has not is a hypothesis).
 -/
 
 namespace ConPanqueque.Lift.Nd
@@ -108,7 +108,7 @@ theorem hom_slot (k : W × W) (h : hn ≤ 2 ^ 28) : 106300440576 + (hsh k >>> (3
 def endA (k : W × W) (i : Nat) : W := if kch k = 0 then 0 else if i < 16 then slA (loc k + 16) else 0
 
 /-- **The probe loop.** -/
-theorem find_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {tag k0 k1 : W} (hK : KeyA tag k0 k1) (hk : kch (k0, k1) < 2 ^ 31 + 16 * cnt) {R : List W} {Q : SR → St σ → Prop}
+theorem find_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {tag k0 k1 : W} (hK : KeyA tag k0 k1) (hk : kch (k0, k1) < 2 ^ 31 + 16 * cnt) (hna : ∀ n, 0 < n → n < cnt → Adj (k0, k1) n → keyOf s.mem n ≠ (k0, k1)) {R : List W} {Q : SR → St σ → Prop}
     (hret : ∀ n s', 0 < n → n < cnt → keyOf s.mem n = (k0, k1) → Still s s' → Q (SR.retv (nid n)) s')
     (hmiss : ∀ i e s', (∀ i', i' < i → sl (path (k0, k1) hn i') ≠ 0) → sl (path (k0, k1) hn i) = 0 → (∀ n, 0 < n → n < cnt → keyOf s.mem n ≠ (k0, k1)) → Still s s' →
       Q (SR.norm (e :: hsh (k0, k1) >>> (32 : Nat) :: htg (k0, k1) :: slA (path (k0, k1) hn i) :: k1 :: k0 :: tag :: R)) s') :
@@ -144,7 +144,7 @@ theorem find_wp (hA : DomAll C) (hT : NdT C s.mem sl cnt hn) (h1 : 0 < cnt) {tag
   try nrm
   refine wp_ev (a := sl (path (k0, k1) hn i)) (by show ld32 C s1.mem _ = _; rw [m1]; exact hT.rd _ hj) (wp_popS (wp_seqS (wp_ite (fun e => ?_) fun e => ?_)))
   · refine wp_pure ?_
-    exact hmiss i _ _ h2 e (hT.tab.miss e h3) ⟨m1, f1⟩
+    exact hmiss i _ _ h2 e (hT.tab.miss e h3 hna) ⟨m1, f1⟩
   refine wp_pure ?_
   show wp _ _ _ _
   nrm

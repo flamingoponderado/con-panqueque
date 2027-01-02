@@ -4,7 +4,7 @@ import ConPanqueque.Lift.Checker.ValsFlat
 # the hash table of the nodes, as a function from slots to words
 
 A node has a key (two words).  A key has a path of slots: the eight slots at its newest child, if it has one, then the slots from the home of its hash on, upwards without a wrap.
-`NdH`: every filled slot holds a node, no node twice, every node is on the path of its key before any empty slot, and the slots above `hn + cnt + 16` are empty.
+`NdH`: every filled slot holds a node, no node twice, every node is on the path of its key before any empty slot or is an application right behind its newer child (`Adj`), and the slots above `hn + cnt + 16` are empty.
 Nothing here is about memory.
 -/
 
@@ -61,11 +61,14 @@ theorem enc_inj {n n' : Nat} (h : n < 2 ^ 27) (h' : n' < 2 ^ 27) {k k' : W × W}
   have := htg_lt k; have := htg_lt k'
   exact ⟨by omega, BitVec.eq_of_toNat_eq (by omega)⟩
 
+/-- The node `n` is an application right behind its newer child: it need not be in the table. -/
+def Adj (k : W × W) (n : Nat) : Prop := ktg k = 4 ∧ kch k + 16 = 2 ^ 31 + 16 * n
+
 /-- **The table.** -/
 structure NdH (sl : Nat → W) (key : Nat → W × W) (cnt hn : Nat) : Prop where
   val : ∀ j, sl j = 0 ∨ ∃ n, 0 < n ∧ n < cnt ∧ sl j = enc n (key n)
   inj : ∀ j j', sl j ≠ 0 → sl j = sl j' → j = j'
-  all : ∀ n, 0 < n → n < cnt → ∃ i, (∀ i', i' < i → sl (path (key n) hn i') ≠ 0) ∧ sl (path (key n) hn i) = enc n (key n)
+  all : ∀ n, 0 < n → n < cnt → Adj (key n) n ∨ ∃ i, (∀ i', i' < i → sl (path (key n) hn i') ≠ 0) ∧ sl (path (key n) hn i) = enc n (key n)
   top : ∀ j, hn + cnt + 16 ≤ j → sl j = 0
   cap : cnt ≤ 117440512
   hn0 : 0 < hn
@@ -122,10 +125,11 @@ theorem NdH.bound (h : NdH sl key cnt hn) (h1 : 0 < cnt) {k : W × W} (hk : kch 
         rw [ite_eq_right (by omega), show i' + 16 - 16 = i' by omega] at this; exact this
       omega
 
-/-- An empty slot on the path, and none of the nodes before it has the key: no node has it. -/
+/-- An empty slot on the path, and none of the nodes before it has the key, nor the one right behind the newer child: no node has it. -/
 theorem NdH.miss (h : NdH sl key cnt hn) {k : W × W} {i : Nat} (hz : sl (path k hn i) = 0)
-    (hi : ∀ i', i' < i → ∀ n, 0 < n → n < cnt → sl (path k hn i') = enc n (key n) → key n ≠ k) : ∀ n, 0 < n → n < cnt → key n ≠ k := fun n n0 n1 e => by
-  obtain ⟨j, j1, j2⟩ := h.all n n0 n1
+    (hi : ∀ i', i' < i → ∀ n, 0 < n → n < cnt → sl (path k hn i') = enc n (key n) → key n ≠ k) (ha : ∀ n, 0 < n → n < cnt → Adj k n → key n ≠ k) : ∀ n, 0 < n → n < cnt → key n ≠ k := fun n n0 n1 e => by
+  rcases h.all n n0 n1 with q | ⟨j, j1, j2⟩
+  · rw [e] at q; exact ha n n0 n1 q e
   rw [e] at j1
   rcases Nat.lt_trichotomy j i with x | x | x
   · exact hi j x n n0 n1 (by rw [← j2, e]) e
@@ -160,12 +164,12 @@ theorem NdH.put (h : NdH sl key cnt hn) (h1 : 0 < cnt) {k : W × W} (hk : kch k 
   · by_cases c : n = cnt
     · subst c
       simp only [ite_true]
-      refine ⟨i, fun i' x => ?_, ite_eq_left rfl⟩
+      refine .inr ⟨i, fun i' x => ?_, ite_eq_left rfl⟩
       by_cases y : path k hn i' = path k hn i
       · simp only [y, ite_true]; exact e0
       · simp only [y, ite_false]; exact hi i' x
     · simp only [c, ite_false]
-      obtain ⟨j, j1, j2⟩ := h.all n n0 (by omega)
+      refine (h.all n n0 (by omega)).imp id fun ⟨j, j1, j2⟩ => ?_
       refine ⟨j, fun i' x => ?_, ?_⟩
       · by_cases y : path (key n) hn i' = path k hn i
         · simp only [y, ite_true]; exact e0
@@ -180,6 +184,29 @@ theorem NdH.put (h : NdH sl key cnt hn) (h1 : 0 < cnt) {k : W × W} (hk : kch k 
     · simp only [c, c', ite_true, ite_false] at e; exact absurd e.symm (hu n' b0 (by omega))
     · simp only [c, c', ite_true, ite_false] at e; exact absurd e (hu n a0 (by omega))
     · simp only [c, c', ite_false] at e; exact h.uq n n' a0 (by omega) b0 (by omega) e
+
+/-- **A new node right behind its newer child**: the slots stay. -/
+theorem NdH.adj (h : NdH sl key cnt hn) {k : W × W} (ha : Adj k cnt) (hc : cnt < 117440512) (h8 : cnt < hn) (hu : ∀ n, 0 < n → n < cnt → key n ≠ k) : NdH sl (fun n => if n = cnt then k else key n) (cnt + 1) hn := by
+  have kn : ∀ n, n < cnt → (if n = cnt then k else key n) = key n := fun n x => ite_eq_right (by omega)
+  refine ⟨fun j => (h.val j).imp id fun ⟨n, n0, n1, e⟩ => ⟨n, n0, by omega, by simp only [kn n n1]; exact e⟩, h.inj, fun n n0 n1 => ?_, fun j hj => h.top j (by omega), hc, h.hn0, h8, fun n n' a0 a1 b0 b1 e => ?_⟩
+  · by_cases c : n = cnt
+    · subst c; simp only [ite_true]; exact .inl ha
+    · simp only [c, ite_false]; exact h.all n n0 (by omega)
+  · by_cases c : n = cnt <;> by_cases c' : n' = cnt
+    · rw [c, c']
+    · simp only [c, c', ite_true, ite_false] at e; exact absurd e.symm (hu n' b0 (by omega))
+    · simp only [c, c', ite_true, ite_false] at e; exact absurd e (hu n a0 (by omega))
+    · simp only [c, c', ite_false] at e; exact h.uq n n' a0 (by omega) b0 (by omega) e
+
+/-- **The slots after a new node**: one more in the first empty slot of its path, or the same when it is right behind its newer child. -/
+def SlNew (sl sl' : Nat → W) (cnt hn : Nat) (k : W × W) : Prop :=
+  (∃ i, (∀ i', i' < i → sl (path k hn i') ≠ 0) ∧ sl (path k hn i) = 0 ∧ sl' = fun j => if j = path k hn i then enc cnt k else sl j) ∨ (sl' = sl ∧ Adj k cnt)
+
+theorem NdH.new (h : NdH sl key cnt hn) (h1 : 0 < cnt) {sl' : Nat → W} {k : W × W} (hk : kch k < 2 ^ 31 + 16 * cnt) (hs : SlNew sl sl' cnt hn k) (hc : cnt < 117440512) (h8 : cnt < hn) (hu : ∀ n, 0 < n → n < cnt → key n ≠ k) :
+    NdH sl' (fun n => if n = cnt then k else key n) (cnt + 1) hn := by
+  rcases hs with ⟨i, i1, i2, rfl⟩ | ⟨rfl, ha⟩
+  · exact h.put h1 hk i1 i2 hc h8 hu
+  · exact h.adj ha hc h8 hu
 end
 end ConPanqueque.Lift.Nd
 #print axioms ConPanqueque.Lift.Nd.NdH.put

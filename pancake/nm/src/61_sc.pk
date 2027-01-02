@@ -182,14 +182,15 @@ fun nd_get(tag, a, b, c) {
   s = (s ^ (s >>> 29) ^ k1) * MIX2;
   var tg = (s >>> 27) & 15;
   var h2 = s >>> 32;
-  // the sixteen slots at the newest child first (fe/0defs.pkt), then from the hash's home slot
+  // an application: the row behind the newer child; then the sixteen slots at the newest child, then the home slot (fe/0defs.pkt)
   var e = 0;
   { var m = 0;
     if tag >=+ N_APP { if tag <=+ N_LET {
       m = a; if b >+ m { m = b; }
       if tag == N_LET { if c >+ m { m = c; } }
     } else { if tag == N_PROJ { m = b; } } }
-    if m { m = m - N0; s = NHCB + (m >>> 1); e = s + 64; }
+    if m { if tag == N_APP { var y = m + 16; if y <+ (ld64 G_NDN) { if (ld64 y) == k0 { if (ld8 (y + 12)) == N_APP { return y; } } } }
+      m = m - N0; s = NHCB + (m >>> 1); e = s + 64; }
     else { s = NHCB + (((h2 * (ld64 FE_NHN)) >>> 32) << 2); } };
   while 1 {
     var x = ld32 s;

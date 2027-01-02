@@ -53,9 +53,9 @@
 // home slot as above.  Nothing is ever removed, so slots found full stay full and a later probe of
 // the same key takes the same way.  An export lists a node right after its children (three of four
 // nodes follow their newest child directly), so most probes fall on the slots written last instead
-// of a slot anywhere in the table (a cache and address-translation miss each).  Two slots per node
-// leave half of them free; with 9/8 and eight slots many probes went on to the home slot.  Leaves
-// (variables, sorts, constants, literals, free variables) have the hash's home slot only.
+// of a slot anywhere in the table.  Leaves (variables, sorts, constants, literals, free variables) have the home slot only.
+// AN APPLICATION RIGHT BEHIND ITS NEWER CHILD is found there, before any probe, and need not be in the table (nd_room
+// enters it all the same).  The rule is doppio's (Apache-2.0), in its reader too; con-advisor suggested it for this reader.
 #define FE_NHN (GLOB + 0x508)     // home slots
 #define FE_NHLIM (GLOB + 0x580)   // the node id at which nd_room must be called before a node is made
 #define FE_NDCAP (N0 + 0x70000000)

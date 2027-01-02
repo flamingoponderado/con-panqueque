@@ -67,22 +67,21 @@ theorem NdE.part (hA : DomAll C) {m : W → W} {B : Nat} (h : NdE C m A env B ps
   rw [show (8 : W).toNat = 8 from rfl] at this
   exact ⟨k, fl, M, Fr, i, c, r.lo, r.al, hk, g1, g2, ld32_lt (by omega) r.c, r.tg, r.c, m1, i1, i2, ⟨f2, rfl, m2, i3⟩⟩
 
-/-- The slot is not that of a counter. -/
-theorem mid_writes (hA : DomAll C) {m : W → W} (h : NdS C m sl cnt hn) (c27 : cnt < 2 ^ 27) {i ix : Nat} (hi : i < 2 ^ 30) {ky : W × W} (hj : path ky hn ix < 2 ^ 29) (a b : W) :
-    ∃ m1 m3, st32 C m (slA (path ky hn ix)) (enc cnt ky) = some m1 ∧ st32 C (upd1 m1 68719476744 (nw (2 ^ 31 + 16 * cnt + 16))) (xiA i) (nw (2 ^ 31 + 16 * cnt)) = some m3 ∧
+/-- **The writes after that of the slot**, if there is one. -/
+theorem mid_rest (hA : DomAll C) {m m1 : W → W} {sl' : Nat → W} (c27 : cnt < 2 ^ 27) {i : Nat} (hi : i < 2 ^ 30) (a b : W) (u2 : ∀ j, j < 2 ^ 29 → ld32 C m1 (slA j) = some (sl' j)) (u3 : ∀ q, ¬ InT q → m1 q = m q) :
+    ∃ m3, st32 C (upd1 m1 68719476744 (nw (2 ^ 31 + 16 * cnt + 16))) (xiA i) (nw (2 ^ 31 + 16 * cnt)) = some m3 ∧
       ∀ m5, Xn m3 m5 i → ∃ mA, mA = upd1 m5 (nw (2 ^ 31 + 16 * cnt)) (a ||| b <<< (32 : Nat)) ∧
       (∀ q, ¬ InT q → q.toNat ≠ 68719476744 → ¬ Prs q → ¬ (2 ^ 31 + 16 * cnt ≤ q.toNat ∧ q.toNat < 2 ^ 31 + 16 * cnt + 16) → mA q = m q) ∧
-      ∀ (k : Nat) (c' fl : W) (r : Nat), Mid C m (upd1 mA (w1A (nw (2 ^ 31 + 16 * cnt))) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat))) sl cnt hn ky ix i k a b c' fl r := by
+      ∀ (k : Nat) (c' fl : W) (r : Nat), Mid C m (upd1 mA (w1A (nw (2 ^ 31 + 16 * cnt))) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat))) sl' cnt i k a b c' fl r := by
   have hNB : (nw (2 ^ 31 + 16 * cnt)).toNat = 2 ^ 31 + 16 * cnt := nw_toNat (by omega)
   generalize hN : nw (2 ^ 31 + 16 * cnt) = N at *
   have aw := w1A_toNat (N := N) (by omega)
   have e44 : (68719476744 : W).toNat = 68719476744 := rfl
   have e36 : (68719483136 : W).toNat = 68719483136 := rfl
   have e84 : (68719483184 : W).toNat = 68719483184 := rfl
-  obtain ⟨m1, u1, u2, u3⟩ := slot_st (C := C) hA h.rd hj (enc_lt c27 ky)
   have xn := xiA_nat hi; have xa := align8_toNat (xiA i)
   obtain ⟨m3, v1, v2, v3, v4⟩ := st32_frame (C := C) (m := upd1 m1 68719476744 (nw (2 ^ 31 + 16 * cnt + 16))) (a := xiA i) N (by omega) (hA _ (by omega) (by omega) (by omega))
-  refine ⟨m1, m3, u1, v1, fun m5 hm => ⟨_, rfl, ?_, fun k c' fl r => ?_⟩⟩
+  refine ⟨m3, v1, fun m5 hm => ⟨_, rfl, ?_, fun k c' fl r => ?_⟩⟩
   · intro q q1 q2 q3 q4
     unfold Prs at q3
     rw [upd1_ne _ _ (ne_of_toNat (by omega)), hm.out _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)), v4 _ (ne_of_toNat (by omega)), upd1_ne _ _ (ne_of_toNat (by omega)), u3 _ q1]
@@ -116,6 +115,16 @@ theorem mid_writes (hA : DomAll C) {m : W → W} (h : NdS C m sl cnt hn) (c27 : 
       rw [v4 _ (ne_of_toNat (by omega)), upd1_ne _ _ (ne_of_toNat (by omega)), u3 _ (by unfold InT; omega)]; exact hM2
     · unfold Prs at q1
       exact g q (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) q3 q3' (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (by unfold InT; omega)
+
+/-- The slot is not that of a counter. -/
+theorem mid_writes (hA : DomAll C) {m : W → W} (h : NdS C m sl cnt hn) (c27 : cnt < 2 ^ 27) {i ix : Nat} (hi : i < 2 ^ 30) {ky : W × W} (hj : path ky hn ix < 2 ^ 29) (a b : W) :
+    ∃ m1 m3, st32 C m (slA (path ky hn ix)) (enc cnt ky) = some m1 ∧ st32 C (upd1 m1 68719476744 (nw (2 ^ 31 + 16 * cnt + 16))) (xiA i) (nw (2 ^ 31 + 16 * cnt)) = some m3 ∧
+      ∀ m5, Xn m3 m5 i → ∃ mA, mA = upd1 m5 (nw (2 ^ 31 + 16 * cnt)) (a ||| b <<< (32 : Nat)) ∧
+      (∀ q, ¬ InT q → q.toNat ≠ 68719476744 → ¬ Prs q → ¬ (2 ^ 31 + 16 * cnt ≤ q.toNat ∧ q.toNat < 2 ^ 31 + 16 * cnt + 16) → mA q = m q) ∧
+      ∀ (k : Nat) (c' fl : W) (r : Nat), Mid C m (upd1 mA (w1A (nw (2 ^ 31 + 16 * cnt))) (c' ||| nw k <<< (32 : Nat) ||| fl <<< (40 : Nat) ||| nw r <<< (48 : Nat))) (fun j => if j = path ky hn ix then enc cnt ky else sl j) cnt i k a b c' fl r := by
+  obtain ⟨m1, u1, u2, u3⟩ := slot_st (C := C) hA h.rd hj (enc_lt c27 ky)
+  obtain ⟨m3, v⟩ := mid_rest hA c27 hi a b u2 u3
+  exact ⟨m1, m3, u1, v⟩
 
 /-- **The counter after the number `i`.** -/
 theorem xnext_in (hA : DomAll C) {i : Nat} (hi : i < 2 ^ 30) {vs : List W} {k : List W → PM σ SR} {Q : SR → St σ → Prop} {X : MlS → W → St σ → Prop} {s : St σ} (h : ∀ m', Xn s.mem m' i → wp (k vs) Q X { s with mem := m' }) :

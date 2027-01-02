@@ -87,14 +87,14 @@ theorem NdM.prs (hA : DomAll C) (h : NdM C m A env cnt ps n P sl hn) (hf : PrF m
   ⟨h.e.prs hA (by have := h.t.tab.cap; omega) hf, h.t.prs hA hf, fun i i0 hi => (h.d i i0 hi).imp fun _ hd => hd.prs hf⟩
 
 /-- **One more entry in the table.** -/
-theorem NdS.push (h : NdS C m sl cnt hn) (hr : cnt < limF hn) {ky : W × W} (hk : kch ky = 0 ∨ (2 ^ 31 ≤ kch ky ∧ kch ky < 2 ^ 31 + 16 * cnt ∧ kch ky % 16 = 0)) {i : Nat} (i1 : ∀ i', i' < i → sl (path ky hn i') ≠ 0) (i2 : sl (path ky hn i) = 0) (hu : ∀ n, 0 < n → n < cnt → keyOf m n ≠ ky)
-    (hsl : ∀ j, j < 2 ^ 29 → ld32 C m' (slA j) = some (if j = path ky hn i then enc cnt ky else sl j)) (key : keyOf m' cnt = ky) (keyo : ∀ i, i < cnt → keyOf m' i = keyOf m i)
+theorem NdS.push (h : NdS C m sl cnt hn) (hr : cnt < limF hn) {ky : W × W} (hk : kch ky = 0 ∨ (2 ^ 31 ≤ kch ky ∧ kch ky < 2 ^ 31 + 16 * cnt ∧ kch ky % 16 = 0)) {sl' : Nat → W} (hs : SlNew sl sl' cnt hn ky) (hu : ∀ n, 0 < n → n < cnt → keyOf m n ≠ ky)
+    (hsl : ∀ j, j < 2 ^ 29 → ld32 C m' (slA j) = some (sl' j)) (key : keyOf m' cnt = ky) (keyo : ∀ i, i < cnt → keyOf m' i = keyOf m i)
     (e1 : m' 68719478024 = m 68719478024) (e2 : m' 68719478144 = m 68719478144) (e3 : m' 68719476744 = nw (2 ^ 31 + 16 * (cnt + 1))) :
-    NdS C m' (fun j => if j = path ky hn i then enc cnt ky else sl j) (cnt + 1) hn := by
+    NdS C m' sl' (cnt + 1) hn := by
   have hpos := h.pos; have h28 := h.hn28; have h20 := h.h20
   have hlim : limF hn ≤ 117440512 := by unfold limF; split <;> omega
   have hlim8 : limF hn ≤ hn := by unfold limF; split <;> omega
-  refine ⟨⟨(h.tab.put hpos (k := ky) (by rcases hk with e | e <;> omega) i1 i2 (by omega) (by omega) hu).congr fun i hi => ?_, hsl, h28, e1.trans h.hnc⟩, fun i i0 hi => ?_, by omega, h.h20, e2.trans h.lim, by omega, e3⟩
+  refine ⟨⟨(h.tab.new hpos (k := ky) (by rcases hk with e | e <;> omega) hs (by omega) (by omega) hu).congr fun i hi => ?_, hsl, h28, e1.trans h.hnc⟩, fun i i0 hi => ?_, by omega, h.h20, e2.trans h.lim, by omega, e3⟩
   · by_cases c : i = cnt
     · subst c; simp only [ite_true]; exact key
     · simp only [c, ite_false]; exact keyo i (by omega)

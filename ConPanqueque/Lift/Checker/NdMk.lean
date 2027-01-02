@@ -270,8 +270,23 @@ theorem nd_mk_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X :
   rintro vs s2 ⟨rfl, m2, f2⟩
   nrm
   generalize hky : mkey k a b c = ky at hKA hkc hkv ⊢
+  -- a node with the key
+  have hit : ∀ i s4, 0 < i → i < cnt → keyOf s1.mem i = ky → Still s1 s4 → MkPost C A env cnt ps n P k a b c t s (nid i) s4 := by
+    intro i s4 i0 i1 hi ⟨h14, f4⟩
+    refine ⟨by rw [f4]; exact f1, .inl ⟨i, sl1, hn1, rfl, i0, i1, ⟨by rw [h14]; exact E1, by rw [h14]; exact T1, fun j j0 j1 => ?_⟩, ?_, by rw [h14]; exact fr1⟩⟩
+    · obtain ⟨t', ht'⟩ := h.d j j0 j1; rw [h14]; exact ⟨t', ht'.frT fr1⟩
+    · obtain ⟨t', ht'⟩ := h.d i i0 i1
+      obtain ⟨k', a', b', c', r', hk', v'⟩ := (ht'.frT fr1).view
+      have rl := (row_rd (C := C) s1.mem r'.hi r'.al (dom_w1 hA r'.lo r'.hi r'.al).1).2.2.1
+      have e := (r'.key hA (by omega) hk').symm.trans (hi.trans hky.symm)
+      have aN := (node_ad (N := nid i) r'.hi)
+      have a4 := aN 4 (by decide); have a8 := aN 8 (by decide)
+      rw [show (4 : W).toNat = 4 from rfl] at a4; rw [show (8 : W).toNat = 8 from rfl] at a8
+      have h16 := r'.al; obtain ⟨rfl, rfl, rfl, e4⟩ := mkey_inj hk' hk13 (ld32_lt (by omega) r'.a) (ld32_lt (by omega) r'.b) (ld32_lt (by omega) r'.c) ha hb hc e
+      rw [h14]
+      exact .of_view r' (view_mv v' (view_c hv1 e4))
   -- where the probe starts
-  refine wp_popS (wp_seqI (fun vs s3 => vs = endA ky 0 :: hsh ky >>> (32 : Nat) :: htg ky :: slA (path ky hn1 0) :: ky.2 :: ky.1 :: nw k :: [a, b, c] ∧ Still s1 s3) ?_ ?_)
+  refine wp_popS (wp_seqI (fun vs s3 => vs = endA ky 0 :: hsh ky >>> (32 : Nat) :: htg ky :: slA (path ky hn1 0) :: ky.2 :: ky.1 :: nw k :: [a, b, c] ∧ Still s1 s3 ∧ ∀ n, 0 < n → n < cnt → Adj ky n → keyOf s1.mem n ≠ ky) ?_ ?_)
   · refine wp_popS (wp_seqI (fun vs s3 => ∃ M : W, M.toNat = kch ky ∧ vs = M :: 0 :: hsh ky >>> (32 : Nat) :: htg ky :: hsh ky :: ky.2 :: ky.1 :: nw k :: [a, b, c] ∧ Still s1 s3) ?_ ?_)
     · simp only [hsh_eq, htg_eq]
       have n4 : (4 : W).toNat = 4 := rfl
@@ -301,9 +316,9 @@ theorem nd_mk_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X :
         rw [ite_eq_right (by omega), ite_eq_right (by omega)] at hkv; exact hkv.symm
     rintro vs s3 ⟨M, hM, rfl, m3, f3⟩
     nrm
-    refine wp_ite (fun g => ?_) fun g => wp_pure ⟨?_, m3, f3⟩
+    refine wp_ite (fun g => ?_) fun g => ?_
     · have hz : kch ky = 0 := by rw [← hM, g]; rfl
-      refine wp_ev (a := nw hn1) (by show ld64 C s3.mem _ = _; rw [m3, ← T1.hnc]; exact ld64_dom (hA _ (by decide) (by decide) (by decide))) (wp_pure ⟨?_, m3, f3⟩)
+      refine wp_ev (a := nw hn1) (by show ld64 C s3.mem _ = _; rw [m3, ← T1.hnc]; exact ld64_dom (hA _ (by decide) (by decide) (by decide))) (wp_pure ⟨?_, ⟨m3, f3⟩, fun n _ _ q => by have := q.2; omega⟩)
       nrm
       rw [hom_slot ky h28, path_leaf hz]
       unfold endA; rw [ite_eq_left hz, Nat.add_zero]
@@ -311,6 +326,12 @@ theorem nd_mk_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X :
       have hr := hkc.resolve_left hz
       have hl : loc ky + 16 < 2 ^ 29 := by unfold loc; omega
       have h27 : kch ky < 4026531840 := by omega
+      -- right behind the newer child
+      refine wp_seqI (fun vs s4 => vs = [M, 0, hsh ky >>> (32 : Nat), htg ky, hsh ky, ky.2, ky.1, nw k, a, b, c] ∧ Still s1 s4 ∧ ∀ n, 0 < n → n < cnt → Adj ky n → keyOf s1.mem n ≠ ky)
+        (adj_wp (k0 := ky.1) (k1 := ky.2) hA (by rw [m3]; exact T1) hKA hM hr.1 hr.2.1 hr.2.2 (fun n n0 n1 e => hit n s3 n0 n1 (by rw [← m3]; exact e) ⟨m3, f3⟩) fun no => ⟨rfl, ⟨m3, f3⟩, fun n n0 n1 q => by rw [← m3]; exact no n n0 n1 q⟩) ?_
+      rintro vs s4 ⟨rfl, st, no⟩
+      nrm
+      refine wp_pure ⟨?_, st, no⟩
       have q1 := loc_slot hM hr.1 h27 hr.2.2
       have q2 := slA_end hl
       have q3 : path ky hn1 0 = loc ky := (path_kid hz (Nat.zero_lt_succ 15)).trans (Nat.add_zero _)
@@ -321,25 +342,12 @@ theorem nd_mk_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X :
       generalize (106300440576 : W) = z2
       generalize (32 : W) = z3
       rfl
-  rintro vs s3 ⟨rfl, m3, f3⟩
+  rintro vs s3 ⟨rfl, ⟨m3, f3⟩, hna⟩
   -- the probe
   have T3 : NdT C s3.mem sl1 cnt hn1 := by rw [m3]; exact T1.toNdT
-  refine wp_seqS (find_wp (tag := nw k) (k0 := ky.1) (k1 := ky.2) (R := [a, b, c]) hA T3 hpos hKA (by rcases hkc with e | e <;> (show kch ky < _; omega)) ?_ ?_)
+  refine wp_seqS (find_wp (tag := nw k) (k0 := ky.1) (k1 := ky.2) (R := [a, b, c]) hA T3 hpos hKA (by rcases hkc with e | e <;> (show kch ky < _; omega)) (by rw [m3]; exact hna) ?_ ?_)
   · intro i s4 i0 i1 hi ⟨m4, f4⟩
-    have hi : keyOf s1.mem i = ky := by rw [← m3]; exact hi
-    have h14 : s4.mem = s1.mem := m4.trans m3
-    refine ⟨by rw [f4, f3]; exact f1, .inl ⟨i, sl1, hn1, rfl, i0, i1, ⟨by rw [h14]; exact E1, by rw [h14]; exact T1, fun j j0 j1 => ?_⟩, ?_, by rw [h14]; exact fr1⟩⟩
-    · obtain ⟨t', ht'⟩ := h.d j j0 j1; rw [h14]; exact ⟨t', ht'.frT fr1⟩
-    · obtain ⟨t', ht'⟩ := h.d i i0 i1
-      obtain ⟨k', a', b', c', r', hk', v'⟩ := (ht'.frT fr1).view
-      have rl := (row_rd (C := C) s1.mem r'.hi r'.al (dom_w1 hA r'.lo r'.hi r'.al).1).2.2.1
-      have e := (r'.key hA (by omega) hk').symm.trans (hi.trans hky.symm)
-      have aN := (node_ad (N := nid i) r'.hi)
-      have a4 := aN 4 (by decide); have a8 := aN 8 (by decide)
-      rw [show (4 : W).toNat = 4 from rfl] at a4; rw [show (8 : W).toNat = 8 from rfl] at a8
-      have h16 := r'.al; obtain ⟨rfl, rfl, rfl, e4⟩ := mkey_inj hk' hk13 (ld32_lt (by omega) r'.a) (ld32_lt (by omega) r'.b) (ld32_lt (by omega) r'.c) ha hb hc e
-      rw [h14]
-      exact .of_view r' (view_mv v' (view_c hv1 e4))
+    exact hit i s4 i0 i1 (by rw [← m3]; exact hi) ⟨m4.trans m3, f4.trans f3⟩
   · intro i e s4 i1 i2 i3 ⟨m4, f4⟩
     have h14 : s4.mem = s1.mem := m4.trans m3
     have hb3 := T3.tab.bound hpos (k := ky) (by rcases hkc with e | e <;> omega) i1

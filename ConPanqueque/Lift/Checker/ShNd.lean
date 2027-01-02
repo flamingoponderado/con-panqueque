@@ -35,8 +35,9 @@ theorem nd_get_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} {
   rintro vs s2 ⟨rfl, m2, f2⟩
   nrm
   generalize hky : mkey k a b c = ky at hKA hkc hkv ⊢
+  have hit : ∀ i s4, 0 < i → i < cnt → keyOf s.mem i = ky → Still s s4 → Still s s4 ∧ (nid i = 0 ∨ ∃ n, nid i = nid n ∧ 0 < n ∧ n < cnt ∧ keyOf s.mem n = ky) := fun i _ i0 i1 hi st => ⟨st, .inr ⟨i, rfl, i0, i1, hi⟩⟩
   -- where the probe starts
-  refine wp_popS (wp_seqI (fun vs s3 => vs = endA ky 0 :: hsh ky >>> (32 : Nat) :: htg ky :: slA (path ky hn 0) :: ky.2 :: ky.1 :: nw k :: [a, b, c] ∧ Still s s3) ?_ ?_)
+  refine wp_popS (wp_seqI (fun vs s3 => vs = endA ky 0 :: hsh ky >>> (32 : Nat) :: htg ky :: slA (path ky hn 0) :: ky.2 :: ky.1 :: nw k :: [a, b, c] ∧ Still s s3 ∧ ∀ n, 0 < n → n < cnt → Adj ky n → keyOf s.mem n ≠ ky) ?_ ?_)
   · refine wp_popS (wp_seqI (fun vs s3 => ∃ M : W, M.toNat = kch ky ∧ vs = M :: 0 :: hsh ky >>> (32 : Nat) :: htg ky :: hsh ky :: ky.2 :: ky.1 :: nw k :: [a, b, c] ∧ Still s s3) ?_ ?_)
     · simp only [hsh_eq, htg_eq]
       have n4 : (4 : W).toNat = 4 := rfl
@@ -66,9 +67,9 @@ theorem nd_get_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} {
         rw [ite_eq_right (by omega), ite_eq_right (by omega)] at hkv; exact hkv.symm
     rintro vs s3 ⟨M, hM, rfl, m3, f3⟩
     nrm
-    refine wp_ite (fun g => ?_) fun g => wp_pure ⟨?_, m3, f3⟩
+    refine wp_ite (fun g => ?_) fun g => ?_
     · have hz : kch ky = 0 := by rw [← hM, g]; rfl
-      refine wp_ev (a := nw hn) (by show ld64 C s3.mem _ = _; rw [m3, ← T1.hnc]; exact ld64_dom (hA _ (by decide) (by decide) (by decide))) (wp_pure ⟨?_, m3, f3⟩)
+      refine wp_ev (a := nw hn) (by show ld64 C s3.mem _ = _; rw [m3, ← T1.hnc]; exact ld64_dom (hA _ (by decide) (by decide) (by decide))) (wp_pure ⟨?_, ⟨m3, f3⟩, fun n _ _ q => by have := q.2; omega⟩)
       nrm
       rw [hom_slot ky h28, path_leaf hz]
       unfold endA; rw [ite_eq_left hz, Nat.add_zero]
@@ -76,6 +77,12 @@ theorem nd_get_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} {
       have hr := hkc.resolve_left hz
       have hl : loc ky + 16 < 2 ^ 29 := by unfold loc; omega
       have h27 : kch ky < 4026531840 := by omega
+      -- right behind the newer child
+      refine wp_seqI (fun vs s4 => vs = [M, 0, hsh ky >>> (32 : Nat), htg ky, hsh ky, ky.2, ky.1, nw k, a, b, c] ∧ Still s s4 ∧ ∀ n, 0 < n → n < cnt → Adj ky n → keyOf s.mem n ≠ ky)
+        (adj_wp (k0 := ky.1) (k1 := ky.2) hA (by rw [m3]; exact T1) hKA hM hr.1 hr.2.1 hr.2.2 (fun n n0 n1 e => hit n s3 n0 n1 (by rw [← m3]; exact e) ⟨m3, f3⟩) fun no => ⟨rfl, ⟨m3, f3⟩, fun n n0 n1 q => by rw [← m3]; exact no n n0 n1 q⟩) ?_
+      rintro vs s4 ⟨rfl, st, no⟩
+      nrm
+      refine wp_pure ⟨?_, st, no⟩
       have q1 := loc_slot hM hr.1 h27 hr.2.2
       have q2 := slA_end hl
       have q3 : path ky hn 0 = loc ky := (path_kid hz (Nat.zero_lt_succ 15)).trans (Nat.add_zero _)
@@ -86,10 +93,10 @@ theorem nd_get_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop} {
       generalize (106300440576 : W) = z2
       generalize (32 : W) = z3
       rfl
-  rintro vs s3 ⟨rfl, m3, f3⟩
+  rintro vs s3 ⟨rfl, ⟨m3, f3⟩, hna⟩
   -- the probe
   have T3 : NdT C s3.mem sl cnt hn := by rw [m3]; exact T1.toNdT
-  refine wp_seqS (find_wp (tag := nw k) (k0 := ky.1) (k1 := ky.2) (R := [a, b, c]) hA T3 hpos hKA (by rcases hkc with e | e <;> (show kch ky < _; omega)) ?_ ?_)
+  refine wp_seqS (find_wp (tag := nw k) (k0 := ky.1) (k1 := ky.2) (R := [a, b, c]) hA T3 hpos hKA (by rcases hkc with e | e <;> (show kch ky < _; omega)) (by rw [m3]; exact hna) ?_ ?_)
   · intro i s4 i0 i1 hi ⟨m4, f4⟩
     exact ⟨⟨m4.trans m3, f4.trans f3⟩, .inr ⟨i, rfl, i0, i1, by rw [← m3]; exact hi⟩⟩
   · intro i e s4 _ _ _ ⟨m4, f4⟩
